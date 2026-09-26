@@ -147,27 +147,32 @@ agroSphere/
 │  │     └─ dpa/page.tsx                  → 1.9
 │  │
 │  ├─ (platform)/                        ── SUPER ADMIN — admin.agrosphere.com, see Section 2
-│  │  ├─ layout.tsx                       → platform-role guard (5.1.2), distinct cookie namespace (5.1.4) — renders
-│  │  │                                      PlatformSidebar (nav to Tenants/Billing/Settings/Support/Moderation/Audit)
-│  │  │                                      ONCE here; every super-admin page renders inside this layout, see 0.3d
+│  │  ├─ layout.tsx                       → platform-role guard (5.1.2) + mandatory MFA hard-gate for BOTH
+│  │  │                                      platform_owner and platform_staff (5.1.2, 5.1.6a) — redirects to
+│  │  │                                      mfa-setup/page.tsx until enrolled — distinct cookie namespace (5.1.4)
+│  │  │                                      — renders PlatformSidebar (nav to Tenants/Billing/Settings/Support/
+│  │  │                                      Moderation/Audit) ONCE here; every super-admin page renders inside
+│  │  │                                      this layout, see 0.3d
 │  │  ├─ super-admin/
 │  │  │  ├─ login/page.tsx                → 2.1.1
 │  │  │  ├─ mfa-setup/page.tsx            → 5.1.6a's hard-gate destination
 │  │  │  ├─ page.tsx                      → analytics dashboard, 2.4
 │  │  │  ├─ tenants/
 │  │  │  │  ├─ page.tsx                   → list, 2.2.2
-│  │  │  │  ├─ new/page.tsx               → 2.2.1
+│  │  │  │  ├─ new/page.tsx               → 2.2.1 (platform_owner only)
 │  │  │  │  └─ [id]/
 │  │  │  │     ├─ page.tsx                → detail/impersonation launch, 2.2.2
-│  │  │  │     └─ edit/page.tsx           → 2.2.1a
-│  │  │  ├─ billing/page.tsx              → 2.3
+│  │  │  │     └─ edit/page.tsx           → 2.2.1a (platform_owner only)
+│  │  │  ├─ billing/page.tsx              → 2.3 (platform_owner only)
 │  │  │  ├─ settings/
-│  │  │  │  ├─ page.tsx                   → 2.5
-│  │  │  │  ├─ staff/page.tsx             → 2.1.3
+│  │  │  │  ├─ page.tsx                   → 2.5 (platform_owner only)
+│  │  │  │  ├─ staff/page.tsx             → 2.1.3 (platform_owner only)
 │  │  │  │  └─ marketing/page.tsx         → 2.5.4, edits the (marketing) route group's SectionContent
+│  │  │  │                                   (Legal Pages sub-section restricted to platform_owner)
 │  │  │  ├─ support/page.tsx              → 2.6.1
-│  │  │  ├─ moderation/page.tsx           → 2.6.2
-│  │  │  └─ audit/page.tsx                → 2.7
+│  │  │  ├─ moderation/page.tsx           → 2.6.2 (also surfaces pending Officer.correctionRequestedAt
+│  │  │  │                                   flags from 3.6.2a, alongside content moderation)
+│  │  │  └─ audit/page.tsx                → 2.7 (platform_owner only)
 │  │
 │  ├─ (dashboard)/                       ── COMPANY DASHBOARD — {tenant}.agrosphere.com/dashboard, see Section 3
 │  │  ├─ layout.tsx                       → tenant + role + plan-tier guard (5.1.2, 2.3.1a) — renders DashboardSidebar
@@ -258,18 +263,25 @@ agroSphere/
 │  │  │                                      matching Section 3's numbering exactly (this list is exhaustive, not
 │  │  │                                      illustrative — every module with a dashboard route in 3.15 has a folder):
 │  │  ├─ layout/ (DashboardSidebar.tsx, DashboardTopbar.tsx — rendered ONCE by app/(dashboard)/layout.tsx, see 0.3d)
+│  │  ├─ setup/ (SetupChecklist.tsx)                                                        → 3.2
+│  │  ├─ account/ (ProfileForm.tsx, MfaEnrollment.tsx)                                      → 3.1.3a
 │  │  ├─ products/ (ProductForm.tsx, ProductList.tsx, StockAdjustModal.tsx, ...)          → 3.3
 │  │  ├─ categories/ (CategoryForm.tsx, CategoryList.tsx)                                  → 3.4
-│  │  ├─ orders/ (OrderStatusControl.tsx — enforces 3.5.1a's valid-transition table client-side too, ...) → 3.5
+│  │  ├─ orders/ (OrderStatusControl.tsx — enforces 3.5.1a's valid-transition table client-side too,
+│  │  │            ManualOrderForm.tsx — 3.5.1d, follows the same transition rules, ...)    → 3.5
 │  │  ├─ finance/ (RevenueChart.tsx, RefundModal.tsx, DisputeLog.tsx)                       → 3.5.3
 │  │  ├─ discounts/ (DiscountForm.tsx, DiscountList.tsx)                                    → 3.5.4
-│  │  ├─ staff/ (StaffInviteForm.tsx, StaffList.tsx, RoleAssignment.tsx)                    → 3.1
+│  │  ├─ staff/ (StaffInviteForm.tsx, StaffList.tsx, RoleAssignment.tsx,
+│  │  │           OwnershipTransferModal.tsx — 3.1.5)                                       → 3.1
 │  │  ├─ agents/ (OfficerForm.tsx, OfficerList.tsx, DuplicateMergeModal.tsx)                → 3.6
 │  │  ├─ case-studies/ (CaseStudyForm.tsx, TimelineBuilder.tsx)                             → 3.7
 │  │  ├─ customers/ (CustomerList.tsx, CustomerDetail.tsx, BlockCustomerModal.tsx)          → 3.9
 │  │  ├─ reviews/ (ReviewModerationList.tsx, TenantResponseForm.tsx)                        → 3.3.3
 │  │  ├─ bundles/ (BundleForm.tsx, BundleList.tsx)                                          → 3.14.9
 │  │  ├─ ai/ (DocumentUpload.tsx, ChatLogViewer.tsx, DiagnosisMappingRules.tsx)             → 3.11, 3.12
+│  │  ├─ analytics/ (CohortChart.tsx, LtvTable.tsx, DiagnosisFunnelChart.tsx)               → 3.13.1
+│  │  ├─ audit/ (AuditLogTable.tsx)                                                         → 3.14.11
+│  │  ├─ billing/ (PlanCard.tsx, StripeStatusBadge.tsx)                                     → 2.3.1 (tenant-side)
 │  │  └─ cms/ (ThemeEditor.tsx, SectionContentEditor.tsx, PagePreview.tsx — renders 3.10's
 │  │             page/section editor and the 3.10.2a preview/version-history mechanism)     → 3.10
 │  └─ storefront/                         ── User-Side Storefront — THIS IS WHERE THE EXISTING components/ TREE MOVES:
@@ -520,6 +532,7 @@ Products marked `regulatoryClass = restricted_use` cannot be published (`isActiv
 | DocumentChunk | id, documentId, tenantId, content, embedding (`Unsupported("vector(1536)")`, raw-SQL only — see [0.7](#07-data-isolation-policy)), chunkIndex |
 | ChatSession / ChatMessage | id, tenantId, userId (nullable for guest), sessionId, **anonymousId** (nullable — a client-issued UUID cookie for guests with no `userId`, the identity used for guest rate-limiting and disclaimer-acknowledgment persistence, see [5.6a](#56a-guest-identity-for-ai-rate-limiting)), role, content, sourceChunkIds[], **disclaimerAcknowledgedAt**, createdAt |
 | DiagnosisRequest | id, tenantId, userId (nullable), **anonymousId** (nullable, same guest-identity mechanism as ChatSession), imageUrl (Cloudinary, signed delivery), kindwiseResponse (json), **status** (processing/complete/failed — the state the diagnosis-flow narrative in [6.4](#64-farmer-diagnosis-to-purchase-flow) depends on), detectedDisease, confidence, **belowConfidenceThreshold** (boolean), recommendedProductIds[], **disclaimerAcknowledgedAt**, createdAt |
+| FieldData | id, tenantId, customerId (nullable — same guest `anonymousId` pattern as ChatSession/DiagnosisRequest), name, boundary (GeoJSON polygon), areaAcres, perimeter, simulatedHealth/ndvi/moisture/risk (json snapshot), createdAt — see [4.7](#47-field-mapping). Scoped by `(customerId, tenantId)` exactly like `User`'s own per-tenant identity model, so the same farmer's drawn field on one tenant's storefront never appears on another's. |
 
 **Trust & integrity entities**
 
@@ -756,6 +769,7 @@ A dedicated deep-dive page (not just the home page's brief "How it works" sectio
 The single, authoritative, public rendering of the plan tiers already defined in [2.3.1](#231-plan-tiers) — this page must be **sourced from the same underlying plan/feature-gating data** the platform itself uses for enforcement ([2.3.1a](#231a-feature-gating-matrix)), never a hand-maintained duplicate copy that can drift out of sync with what a tenant actually gets after signing up. Concretely: the pricing page reads from the same `Plan`/feature-matrix configuration Super Admin manages in [2.5.1](#251-feature-flags-per-plan-tier), so changing a plan's price or included features in one place updates both the enforcement logic and the public marketing page.
 
 - Full Startup / Standard / Business comparison table, matching [2.3.1a](#231a-feature-gating-matrix) exactly (including the take-rate disclosure from [2.3.1c](#231c-take-rate-on-payment-processing) — pricing transparency is a trust signal in a category this sensitive, not something to bury in fine print).
+- **"Exactly" excludes rows not yet shipped.** [2.3.1a](#231a-feature-gating-matrix)'s matrix carries two rows for capabilities that are fast-follow/post-MVP ("Custom domain," [5.19](#519-custom-domain--white-labeling); "Tenant-facing API/webhooks," [5.20](#520-tenant-api--webhook-access-post-mvp)) — at MVP launch, this pricing page renders only the MVP-shipped subset of the matrix's rows, omitting those two entirely, rather than showing a ✅ against a feature that doesn't exist yet. Once a fast-follow row actually ships, it is added to this page's rendering in the same release that ships it — never before.
 - Each tier's "Get Started" CTA carries the selected plan through to [1.5](#15-signup--get-started), pre-selecting it in the onboarding wizard.
 - FAQ block addressing the questions a prospective tenant will actually have: how payments work (Stripe Connect, direct payout, [5.2](#52-payments--stripe-connect-express)), what happens on a plan downgrade, whether there's a contract/lock-in (there isn't — month-to-month, matching [2.3.1](#231-plan-tiers)'s standing upgrade/downgrade policy).
 - **Version history**: every published change to plan pricing/features is versioned (same `revisionOf`/`publishedAt` mechanism as tenant CMS content, [3.10.2a](#3102a-preview--version-history)) — since a tenant's signup captures `Tenant.priceLockedAt` ([0.6](#06-core-data-model)), a dispute over "what price was shown at signup" is resolvable against this version history rather than being unauditable. See [2.3.4](#234-pricing-changes--grandfathering) for the full grandfathering policy this versioning supports.
@@ -789,6 +803,8 @@ A form (name, company, email, message — each with basic length/format validati
 **Abuse protection.** This is a public, unauthenticated form reachable with zero tenant context, and is rate-limited per IP ([5.6](#56-rate-limiting--upstash-redis)) plus protected by a bot-filtering challenge (e.g. an invisible/low-friction CAPTCHA) on submit — closing a gap where [5.16](#516-fraud--abuse-controls) covered tenant-level and review fraud but never named marketing-site form abuse as a vector.
 
 Submissions are filed as a **`pre_sales`-typed ticket** in the same Support Tickets system used elsewhere ([2.6.1](#261-support-tickets) — the ticket model carries an explicit `type` field distinguishing `pre_sales` / `platform_issue` / `billing` / `tenant_support` precisely so this routing claim is real, not just asserted prose, see [2.6.1](#261-support-tickets) for the full model) rather than a disconnected mailbox with no operational visibility.
+
+**Reply delivery for pre-sales tickets.** A `pre_sales` ticket's submitter has no `User` account and no tenant at the time of submission — there is no `/dashboard/support` thread for them to check, unlike the other three ticket types (`platform_issue` / `billing` / `tenant_support`), which are read by an authenticated party with dashboard access. `platform_staff` replies to a `pre_sales` ticket are therefore delivered by direct email (Resend, [5.5](#55-transactional-email)) to the `email` address captured on the Contact form, not via any in-system thread view — this is a materially different delivery mechanism from the other ticket types and must not be inferred from the general triage-and-respond language in [2.6.1](#261-support-tickets).
 
 | Route |
 |---|
@@ -909,6 +925,8 @@ A prospective pesticide company applies (or is manually created by the platform 
 **2.2.1a Editing an Approved Tenant**
 Not previously specified — a real missing CRUD gap. `platform_owner` can edit a tenant's core info from `/super-admin/tenants/[id]/edit` ([2.8](#28-super-admin-route-map)): `name` (legal/display name), `businessCategory`, `businessRegistrationNumber` (e.g. correcting a data-entry error found post-approval, or reflecting a real re-registration), and — as an explicit override tool for edge cases (fraud response, dispute resolution, a sales-negotiated custom deal) — `plan` directly, bypassing the normal tenant-initiated upgrade/downgrade flow in [2.3.1](#231-plan-tiers). **`subdomain` remains genuinely immutable**, even to `platform_owner` — this is not an oversight but the deliberate consequence of the "never reissued" guarantee in [0.4](#04-tenancy-model); a tenant that needs a different subdomain requires a new `Tenant` row (functionally a re-onboarding), not an edit. Every edit through this route is written to `AuditLog`.
 
+**Interaction with grandfathered pricing ([2.3.4](#234-pricing-changes--grandfathering)).** An admin `plan` override defaults to the same re-lock behavior as a normal tenant-initiated upgrade/downgrade: `priceLockedAt` is reset and the tenant is billed the new plan's then-current list price going forward. For the explicitly-named "sales-negotiated custom deal" case, the edit form additionally exposes an optional `customPriceOverride` field — when set, that value (not the plan's list price) becomes the tenant's locked billing rate, and the reason is required in the same `AuditLog` entry as the plan change itself. A `plan` edit with no `customPriceOverride` set never silently leaves the tenant's prior grandfathered price attached to a different plan's feature set.
+
 **2.2.1b Pending-Application SLA & Applicant Status Visibility**
 Not previously specified — an application could otherwise sit in `pending` indefinitely with no escalation and no applicant-facing visibility. Now:
 - A `pending` application older than **5 business days** (measured from `Tenant.pendingSince`) triggers an automated reminder to `platform_owner`/`platform_staff` via the same channel as new-application notifications, and surfaces as an overdue flag in `/super-admin/tenants` (sortable/filterable by pending age).
@@ -927,7 +945,7 @@ A prior design left "read-only impersonation" almost entirely unspecified — a 
 - Impersonation mints a **distinct, short-lived token** (30 minutes, non-renewable) carrying both the admin's real identity and the target tenant context. It never simply extends or reuses the admin's own session.
 - Read-only is enforced **server-side**: every mutating route handler explicitly rejects any request carrying an impersonation-context token, regardless of what the UI shows or hides. A hidden button is not the security control.
 - Every impersonation session — start, end, admin, tenant, duration, and a **mandatory free-text reason** — is written to the append-only `ImpersonationSession` table. This is queryable from `/super-admin/audit`.
-- Impersonation tokens are excluded from any session refresh/remember-me mechanism and cannot be extended or replayed after the 30-minute expiry.
+- Impersonation tokens are excluded from any session refresh/remember-me mechanism and cannot be extended or replayed after the 30-minute expiry. **Back-to-back re-launch is permitted** — an admin may start a new impersonation session against the same tenant immediately after (or before) the previous one expires, since legitimate support cases can run longer than 30 minutes; the 30-minute cap bounds each individual session's exposure window, it is not a per-tenant daily/session-count limit. The control against abuse is the audit trail itself (a visible chain of `ImpersonationSession` rows, each independently reason-gated and, for `platform_staff`, independently triggering the tenant-owner notification email), not a re-launch cooldown.
 - `platform_staff` impersonation additionally sends an automatic notification email to the affected tenant's `tenant_owner` ("AgroSphere support accessed your dashboard on [date] — reason: [reason]"), both for transparency and as a natural check against casual misuse. `platform_owner` impersonation does not require this notification but is still fully logged.
 - **Edge cases, stated explicitly**: (a) if the impersonating admin's own account is deactivated mid-session ([2.1.3](#213-platform-staff-removal)), the impersonation token is force-invalidated immediately, not left to expire naturally at the 30-minute mark; (b) if the target tenant is suspended while an impersonation session against it is active, impersonation continues to function in its normal read-only capacity — suspension blocks writes/new orders for the tenant's own users, it does not block a platform admin's read-only support access, since diagnosing a suspended tenant's issue is a plausible reason to be impersonating them in the first place.
 
@@ -1176,7 +1194,7 @@ Searchable/filterable (by category, stock status, active/inactive, regulatory cl
 | name, description | Rich enough for storefront display. **Minimum 1 image, minimum 20-word description** — concrete values given here rather than "a basic gate" left unquantified. |
 | price, currency | Decimal + explicit currency, see [0.8](#08-localization--currency). |
 | category | Select from tenant's own categories ([3.4](#34-category-management)). |
-| images[] | Cloudinary upload, multiple; minimum one image enforced as stated above. |
+| images[] | Cloudinary upload, multiple; minimum one image enforced as stated above. Storage quota is checked before the upload is accepted (against `Tenant.storageUsedBytes` and the plan's cap — see [5.4.1](#541-storage-quota-enforcement)), not after. |
 | stock | Integer — required for real commerce. See [3.3.1a](#331a-stock-decrement--concurrency-control) for decrement mechanics. |
 | lowStockThreshold | Optional per-product override — see [3.3.1b](#331b-low-stock-threshold-configuration). |
 | sku | Optional internal reference code. **Unique per tenant when set** (nullable, but non-null values are enforced unique via a partial unique index `WHERE sku IS NOT NULL`) — closes a prior gap where nothing prevented duplicate SKUs. |
@@ -1193,6 +1211,8 @@ View/hide/**delete**/**restore** customer reviews attached to a product, plus a 
 
 **3.3.3a Review Integrity**
 Reviews are gated to **verified purchasers only** — a review can only be submitted against an `Order` where `status = delivered` for that specific product, closing a fake-review-fraud gap. Review submission is rate-limited per customer per product (reusing the existing Upstash rate-limiting infrastructure), and unusual rating velocity on a product is flagged into the moderation queue ([2.6.2](#262-content-moderation)) as a possible manipulation signal.
+
+**Interaction with post-delivery disputes.** A review remains valid and visible even if the underlying `Order` later transitions to `disputed` or is refunded after delivery — there is no automatic review retraction, since the review reflects the farmer's genuine experience with the product at time of use, independent of a later payment-level dispute. However, an order entering `disputed` or being refunded *after* a review was already submitted against it is added as an additional rating-velocity/manipulation signal feeding the moderation queue ([2.6.2](#262-content-moderation)), alongside the existing anomaly checks — closing the chargeback-fraud vector where a customer leaves a positive review then disputes the charge, which would otherwise go entirely unflagged.
 
 ### 3.4 Category Management
 
@@ -1249,6 +1269,8 @@ Any transition not in this table (e.g. `pending` → `delivered` directly) is re
 
 A farmer can cancel their own order from `/profile` while it is `pending` or `payment_confirmed` **and not yet `processing`** — once a tenant has begun fulfillment, cancellation becomes a staff-mediated action (the farmer can request it via the tenant support channel, [3.9.1](#391-farmer-facing-support-channel), but cannot self-cancel past that point, since the tenant may have already committed physical/logistics resources). A successful self-cancellation: reverses payment via Stripe refund (same mechanism as [6.11](#611-refund-initiation)), restores stock ([3.3.1a](#331a-stock-decrement--concurrency-control)), sets `Order.status = cancelled` with `cancelledBy = customer` ([0.6](#06-core-data-model)), and notifies tenant staff.
 
+**Race against a concurrent staff "mark processing" action.** A farmer's cancellation and a staff member's `payment_confirmed → processing` transition can be submitted in the same window against the same order. The cancellation action is an atomic conditional update — `UPDATE Order SET status = 'cancelled' WHERE status IN ('pending','payment_confirmed') AND id = :orderId` — mirroring the [3.3.1a](#331a-stock-decrement--concurrency-control) stock-decrement pattern rather than a naive read-then-write. If the update affects zero rows (because staff concurrently moved the order to `processing` in the same window), the farmer's cancellation request is rejected with "This order has already begun processing — contact support to request cancellation," rather than silently succeeding against a stale status read and cancelling an order staff just began fulfilling.
+
 **3.5.1c Partial Shipment — Explicitly Out of Scope at MVP**
 
 Confirmed structurally unsupported by the current schema (`Order.status` is a single top-level enum, not per-line-item) — rather than leave this as a silent gap, it is named here as a **deliberate MVP scope decision**: split/staggered fulfillment (some items ship, others backorder) is not supported. An order ships as a single unit; if a tenant cannot fulfill part of an order, the standard path is to cancel/refund the unavailable line item(s) pre-shipment (via [6.11](#611-refund-initiation)'s partial-refund capability) rather than partially shipping. This is flagged as a real limitation for the target market specifically — agri-input buying is often seasonal/bulk ([3.14.6](#3146-bulk-reorder), [5.21.5](#5215-group-buying-at-cooperative-scale)), exactly the kind of commerce where partial fulfillment is common — and named as a **Phase 2 schema change** (would require `OrderItem.status` or a dedicated `Shipment` entity, not just new UI) rather than a near-term fast-follow, since it's a structural change, not a surface one.
@@ -1286,6 +1308,8 @@ Numbers sourced from Stripe Connect account data (that tenant's own account) com
 **Stacking rule with volume pricing**: a discount code and a [3.14.10](#31410-group--volume-pricing) price-break are **mutually exclusive on the same line item** — whichever gives the farmer the better price applies, they do not compound. This is stated explicitly here since both features exist simultaneously at Standard+ and an unstated interaction would be a real checkout-math bug waiting to happen.
 
 **UI states**: an invalid/expired/exhausted code entered at checkout shows an inline, specific reason ("This code has expired" / "This code has reached its usage limit" / "Code not found") rather than a single generic "invalid code" message — each failure mode is distinguishable so a farmer isn't left guessing why a code that clearly exists didn't work.
+
+**Redemption count on cancellation/refund.** A cancelled or refunded order's coupon redemption is **not** returned to the customer's `usageLimitPerCustomer` count, nor to `usageLimitGlobal` — a code is treated as consumed at the moment it is successfully applied to a completed checkout, regardless of what happens to that order's payment state afterward. This deliberately closes a redemption-cycling vector where a customer could otherwise purchase using a single-use code, cancel or refund the order, and reuse the same code — see [6.11](#611-refund-initiation) and [6.15](#615-farmer-initiated-cancellation), neither of which touches `Discount` usage counters as part of their stock/payment reversal.
 
 ### 3.6 Field Officers / Agents Management
 
@@ -1328,7 +1352,7 @@ A tenant can set `isActive = false` on its own `OfficerTenantListing` at any tim
 | problem, solution, result | Narrative text blocks. |
 | yieldIncrease | Headline stat, e.g. "+34%". Tenants are contractually required (via ToS) to retain substantiation records for any efficacy claim made here, since this is displayed next to a direct purchase link — an unsubstantiated efficacy claim is a false-advertising exposure in most jurisdictions. |
 | crop, location, duration | — |
-| beforeImage, afterImage | Cloudinary, feeds the before/after slider on the public page. |
+| beforeImage, afterImage | Cloudinary, feeds the before/after slider on the public page. Storage quota is checked before the upload is accepted (see [5.4.1](#541-storage-quota-enforcement)), not after. |
 | productId | FK to that tenant's own Product — "Product Used" link. **If the linked Product is later archived** ([3.3.1](#331-product-list)), the case study page shows the "Product Used" info (name, image — using the same `OrderItem`-style read-only snapshot pattern) without a live "Buy Now" link, rather than a broken/dangling CTA — closing a gap where an archived product's continued reference from live public content was unaddressed. |
 | tags[] | Used for public filtering. |
 | farmer.name, farmer.avatar | Testimonial attribution. |
@@ -1404,7 +1428,7 @@ Default seed values (from the current `styleGuideline.md`):
 | Secondary — Fresh Leaf | `#4CAF50` |
 | Accent — Golden Wheat | `#C9A227` |
 
-Editable per tenant: primaryColor, secondaryColor, accentColor, fontFamily, logo upload, favicon upload. Applied at runtime as CSS custom properties on the tenant's root layout, served from the cached theme lookup described in [5.10](#510-caching-strategy). **Color input validation**: each color field requires a valid hex code (rejected otherwise, not silently accepted as an invalid CSS value) and the editor surfaces a **contrast-ratio warning** (not a hard block) when a chosen `primaryColor`/`accentColor` would fail WCAG AA contrast against white/black text — a soft guardrail rather than no validation at all.
+Editable per tenant: primaryColor, secondaryColor, accentColor, fontFamily, logo upload, favicon upload. Applied at runtime as CSS custom properties on the tenant's root layout, served from the cached theme lookup described in [5.10](#510-caching-strategy). **Color input validation**: each color field requires a valid hex code (rejected otherwise, not silently accepted as an invalid CSS value) and the editor surfaces a **contrast-ratio warning** (not a hard block) when a chosen `primaryColor`/`accentColor` would fail WCAG AA contrast against white/black text — a soft guardrail rather than no validation at all. Logo/favicon uploads go through the same storage-quota check as any other Cloudinary upload before being accepted (see [5.4.1](#541-storage-quota-enforcement)).
 
 **3.10.2 Page & Section Content Editor**
 For every storefront page (Home, Products, Case Studies, Nearby Help, Field Mapping, Precision Dose, Cart, Profile), a plain structured form per section: Headline, Subheadline, Body Text, Image — matching the exact sections already coded (Hero, Categories, WhyChoose, CropSolutions, Testimonials, ChatFAQ, Newsletter, Contact, etc), with a locale selector per [0.8](#08-localization--currency). No rich-text editor, no drag-and-drop — fields map 1:1 onto existing component props. **The set of sections per page is fixed** (matches the coded components), not tenant-extensible — a tenant cannot add a new custom section; this is a deliberate constraint of the "structured forms over a page builder" decision ([7.1](#71-explicitly-out-of-scope-mvp)), stated explicitly here rather than left ambiguous next to `SectionContent.order`'s existence. Reordering *within* the fixed section set for a page **is** a real capability, surfaced as drag-to-reorder in the section list (using `SectionContent.order`, [0.6](#06-core-data-model)) — the field existed in the schema before this fix but had no corresponding UI capability stated; that gap is closed here.
@@ -1517,6 +1541,8 @@ Tenants can group multiple products into a bundle with its own price (e.g. a "Ri
 
 **Bundle stock-decrement.** A bundle purchase decrements stock on **every constituent Product**, using the same atomic, `stockVersion`-guarded mechanism as a standalone product purchase ([3.3.1a](#331a-stock-decrement--concurrency-control)) — applied to all constituent products within a single database transaction, so a bundle purchase either fully succeeds (all constituents decremented) or fully fails, never a partial decrement across some constituents. **Partial availability within a bundle** (one constituent out of stock, others available) blocks the bundle purchase entirely at checkout — the bundle is shown as unavailable/out-of-stock on the storefront the moment any constituent's stock reaches zero, rather than allowing a purchase that can only be partially fulfilled, consistent with [3.5.1c](#351c-partial-shipment--explicitly-out-of-scope-at-mvp)'s no-partial-fulfillment decision.
 
+**Constituent Product archived after Bundle creation.** If a constituent `Product` is later archived ([3.3.1](#331-product-list)) while still referenced by an active `Bundle`, the `Bundle` is automatically set `isActive = false` in the same transaction — mirroring the pattern already used for archived products referenced by a live Case Study ([3.7.1](#371-case-study-editor)), which never leaves a dangling live purchase path to an archived product. The tenant sees a dashboard prompt on `/dashboard/bundles` to either replace the archived constituent with an active one or confirm the bundle's retirement, rather than the bundle silently sitting perpetually out-of-stock with no explanation.
+
 **3.14.10 Group / Volume Pricing** *(Standard+)*
 Tiered price breaks on a per-product basis (e.g. 1–9 units at list price, 10–49 at a 5% break, 50+ at a 10% break), and a lightweight "group order" cart flow for farmer cooperatives buying collectively — a recognized pattern in the target market where agri-input purchasing frequently happens through collectives rather than individual farmers. `Product` gains an optional `priceBreaks[]` field (`{minQty, price}`); checkout applies the matching break automatically based on cart quantity.
 
@@ -1608,7 +1634,7 @@ Same smart-tagging logic (role/strength/coverage derived from category) as the c
 **Stale cart items.** If a cart line item's underlying `Product` is archived ([3.3.1](#331-product-list)) or deactivated (`isActive = false`) between add-to-cart and the next cart view, it is **automatically removed from the cart with a visible notice** ("AgriShield Pro is no longer available and was removed from your cart") rather than silently persisting as a broken line item or blocking checkout with an opaque error — closing a gap where this interaction was entirely unaddressed. `OrderItem`'s name/price snapshot ([0.6](#06-core-data-model)) protects *completed* orders from this issue; the cart, being pre-purchase, has no such snapshot and needs this explicit removal behavior instead.
 
 **4.3.4 Checkout**
-New — did not exist before. Stripe Checkout session created against the *tenant's* Connect account, so payment lands directly with that company (see [5.2](#52-payments--stripe-connect-express)). Tax is calculated via Stripe Tax ([5.2.5](#525-tax-calculation--remittance)). If any cart line item is `requiresApplicatorCredential`, checkout requires an applicator license reference before payment can proceed. CSRF-protected per [5.1.10](#5110-csrf-policy) — since Stripe's redirect back to `/checkout/success` is a browser GET navigation, not a cross-origin POST, it does not trigger the Origin/Referer CSRF check at all, so no special-cased interaction with [5.1.4](#514-cookie--session-scoping-policy)'s `SameSite` carve-out is actually needed here; that carve-out exists for the (distinct) cookie-delivery concern, not for CSRF validation of the redirect itself, stated explicitly here to close a previously-unreconciled cross-reference.
+New — did not exist before. Stripe Checkout session created against the *tenant's* Connect account, so payment lands directly with that company (see [5.2](#52-payments--stripe-connect-express)). Tax is calculated via Stripe Tax ([5.2.5](#525-tax-calculation--remittance)). The same Checkout Session additionally sets `payment_intent_data.application_fee_amount` to the platform's take-rate share — see [5.2.6](#526-take-rate-collection-mechanism) for the full mechanism; it is attached at Session-creation time, not applied after the fact. If any cart line item is `requiresApplicatorCredential`, checkout requires an applicator license reference before payment can proceed. CSRF-protected per [5.1.10](#5110-csrf-policy) — since Stripe's redirect back to `/checkout/success` is a browser GET navigation, not a cross-origin POST, it does not trigger the Origin/Referer CSRF check at all, so no special-cased interaction with [5.1.4](#514-cookie--session-scoping-policy)'s `SameSite` carve-out is actually needed here; that carve-out exists for the (distinct) cookie-delivery concern, not for CSRF validation of the redirect itself, stated explicitly here to close a previously-unreconciled cross-reference.
 
 **Stock unavailability at checkout time.** Re-validated server-side at Checkout Session creation, not assumed from the cart's last-known state: any line item whose current `stock` is insufficient for the requested quantity blocks checkout for **that item only** — the farmer sees a clear per-item message ("Only 3 left — update quantity to continue") and can adjust or remove that item to proceed with the rest of the cart, rather than the entire checkout failing opaquely or (worse) succeeding and silently overselling. This is the checkout-time surface of the stock-locking mechanism specified in [3.3.1a](#331a-stock-decrement--concurrency-control) — the actual atomic decrement happens at payment confirmation, but availability is checked again here as an earlier, farmer-facing UX gate. See [6.16](#616-checkout-time-stock-unavailability) for the full flow.
 
@@ -1624,7 +1650,7 @@ New — did not exist before. Stripe Checkout session created against the *tenan
 
 ### 4.4 Precision Dose Calculator
 
-Crop → Medicine/Product → Area (acres) → Severity → computed dose, sourced from that tenant's [3.8 calculator config](#38-dosage-calculator-configuration) rather than the hardcoded `data/calculator-data.ts`. Add-to-cart CTA on result.
+Crop → Medicine/Product → Area (acres) → Severity → computed dose, sourced from that tenant's [3.8 calculator config](#38-dosage-calculator-configuration) rather than the hardcoded `data/calculator-data.ts`. Add-to-cart CTA on result. The Area field can be manually entered, or pre-filled from a saved [Field Mapping](#47-field-mapping) boundary's calculated `areaAcres` — either way, the dose computation itself always runs against that tenant's own calculator config and Product catalog.
 
 | Route |
 |---|
@@ -1654,7 +1680,11 @@ Geolocation-gated Leaflet map of that tenant's field officers, Haversine distanc
 
 ### 4.7 Field Mapping
 
-GPS-based farm boundary drawing tool (Leaflet), area/perimeter calculation, simulated health/NDVI/moisture/risk analysis. Persistence of `FieldData` becomes tenant/customer-scoped server-side storage (currently local-only) — a fast-follow rather than MVP-blocking, since the underlying UI is already built.
+GPS-based farm boundary drawing tool (Leaflet), area/perimeter calculation, simulated health/NDVI/moisture/risk analysis.
+
+**Persistence and scoping — MVP-required, not fast-follow.** A prior draft deferred server-side persistence as a fast-follow, leaving farmer-drawn field data local-only with no documented isolation guarantee — a real gap, since browser localStorage happening to be origin-scoped per subdomain is an incidental property of the browser, not a designed tenant-isolation control, and the platform's stated isolation policy ([0.7](#07-data-isolation-policy)) does not get to rely on accidents. `FieldData` is now a first-class tenant-scoped entity (see [0.6](#06-core-data-model) for the field table) persisted server-side at MVP: `tenantId` + `customerId` (nullable for a guest, using the same `anonymousId` pattern as [5.6a](#56a-guest-identity-for-ai-rate-limiting)) scope every row, so the same farmer's drawn boundary on `bayer.agrosphere.com` never appears on `syngenta.agrosphere.com`, even for what is otherwise "the same" person — mirroring the `(email, tenantId)` per-tenant identity model already established for `User` in [0.6](#06-core-data-model). Saved fields surface in `/profile` ([4.10](#410-profile--order-history)) alongside order history and wishlist, scoped identically.
+
+**Linkage to Precision Dose.** A saved field's calculated `areaAcres` can pre-fill the Area field when a farmer navigates to [4.4 Precision Dose Calculator](#44-precision-dose-calculator) from a saved field boundary ("Calculate dose for this field" action on the field's detail view) — the dose is still computed against that tenant's own [3.8 calculator config](#38-dosage-calculator-configuration) and Product catalog exactly as a manually-entered area would be; only the Area input's source differs, not the downstream calculation or tenant scoping.
 
 | Route |
 |---|
@@ -1767,7 +1797,7 @@ Executed as an explicit sequential pipeline, evaluated fresh on every request (n
 
 **5.1.2 Auth Guards**
 
-Guards run in strict sequence: tenant resolution/suspension ([5.1.1](#511-tenant-resolution-runs-first-on-every-request)) → session validation → tenant-match check → role check → MFA check → email-verification check (see [5.1.6a](#516a-multi-factor-authentication-for-privileged-accounts) and [5.1.11](#5111-mfa--email-verification-guard-integration) for how the two newest guard dimensions integrate into this exact sequence). Each is a hard gate evaluated before any tenant-scoped data query executes — see [5.1.6](#516-session-freshness--revocation-policy) for how "wrong role" is enforced server-side, not just cosmetically.
+Guards run in strict sequence: tenant resolution/suspension ([5.1.1](#511-tenant-resolution-runs-first-on-every-request)) → session validation → tenant-match check → role check → MFA check → email-verification check → plan-tier check (see [5.1.6a](#516a-multi-factor-authentication-for-privileged-accounts), [5.1.11](#5111-mfa--email-verification-guard-integration), and [5.1.12](#5112-plan-tier-guard-integration) for how the three newest guard dimensions integrate into this exact sequence). Each is a hard gate evaluated before any tenant-scoped data query executes — see [5.1.6](#516-session-freshness--revocation-policy) for how "wrong role" is enforced server-side, not just cosmetically.
 
 | Path prefix | Unauthenticated | Wrong role | Wrong tenant |
 |---|---|---|---|
@@ -1786,6 +1816,23 @@ Guards run in strict sequence: tenant resolution/suspension ([5.1.1](#511-tenant
 
 **5.1.11 MFA & Email-Verification Guard Integration**
 Both checks above execute as steps 5 and 6 of the same sequential pipeline stated in [5.1.2](#512-auth-guards) — after tenant-match and role checks, before any tenant-scoped data query. Neither is a middleware-only check: consistent with [5.1.5](#515-defense-in-depth-against-middleware-bypass)'s defense-in-depth principle, the MFA-required-but-not-enabled state and the email-verification state are both re-derived from the verified session/user record inside the route handler itself, not trusted from a middleware-set header.
+
+**5.1.12 Plan-Tier Guard Integration**
+
+Previously, plan-tier gating was asserted as enforced ("route handlers and server components re-derive `Tenant.plan`... before executing any gated logic," [2.3.1a](#231a-feature-gating-matrix)) but never actually wired into this guard table's stated pipeline — the same class of gap MFA and email-verification had before [5.1.11](#5111-mfa--email-verification-guard-integration) closed it. Plan-tier is now the explicit seventh guard dimension, evaluated after email-verification, before any tenant-scoped data query for the gated resource:
+
+| Route / surface | Minimum plan | Enforcement behavior |
+|---|---|---|
+| `/dashboard/agents` (Field Officers) | Standard | Route handler checks `Tenant.plan` server-side; below-plan request renders a locked-preview page (feature screenshot + "Upgrade to Standard" CTA), never the live data. |
+| `/dashboard/discounts` | Standard | Same locked-preview pattern. |
+| `/dashboard/finance` advanced view (refunds, disputes, payout reconciliation) | Standard | Basic view ([3.5.3](#353-finance--revenue)) remains visible at Startup; only the advanced tooling is gated, checked at the specific action/route level, not the whole `/dashboard/finance` page. |
+| `/dashboard/bundles`, group/volume pricing, abandoned-cart recovery, back-in-stock, tenant-visible audit log | Standard | Same locked-preview pattern. |
+| `/dashboard/ai/*` (documents, chat-logs, settings, diagnosis-log), `/dashboard/analytics` | Business | Same locked-preview pattern. |
+| `/nearby-help`, `/field-officers/[id]` (storefront) | Standard (tenant's own plan) | If the tenant's plan doesn't include this feature, the route renders a tenant-facing "not available for this store" page rather than a farmer-facing upgrade CTA (farmers don't manage the tenant's plan) — the check is on the resolved tenant's `plan`, not the visiting farmer's own account. |
+| `/chatbot`, `/api/chat` (storefront) | Business | Same tenant-plan-gated pattern as above. |
+| `/api/diagnose` | Business | Same tenant-plan-gated pattern as above. |
+
+Server-side rejection for an API route uses the `{error: "plan_upgrade_required", requiredPlan: "standard" \| "business"}` shape already defined in [5.23](#523-api-contract-reference) — this guard section is what actually triggers that response; 5.23 only documents its shape. A page route uses the locked-preview render described above instead of a raw error response.
 
 **5.1.3 Post-Login Redirects**
 
@@ -1827,6 +1874,7 @@ Absent from the original design — a real gap given `platform_owner` has unrest
 - **Mandatory** for `platform_owner` and `platform_staff` — enforced at `/super-admin/login`, cannot be skipped or deferred, given the blast radius of a compromised platform account.
 - **Strongly enforced for `tenant_owner`** — required before Stripe Connect settings or staff-removal actions become available, even if the account was created without MFA initially (a soft nudge at every login until enabled, then a hard gate specifically in front of `/dashboard/billing` and staff-removal). `tenant_admin` and scoped staff roles are not required to enable MFA at MVP, but the option is available to all roles.
 - **MFA reset/disable** follows the same session-freshness mechanism as everything else in this section: disabling or resetting MFA increments `User.sessionVersion`, immediately invalidating any other active session for that account — closing the obvious bypass where an attacker who compromises a session could otherwise silently disable MFA and retain access indefinitely.
+- **Verified email is a prerequisite for `tenant_owner` MFA enrollment.** [4.1](#41-authentication)'s email-verification nudge becomes a hard prerequisite specifically for the `/dashboard/account` MFA-setup route: a `tenant_owner` cannot enable TOTP MFA until their email is verified, since email is the only account-recovery channel if the authenticator device is later lost. This closes a compound-lockout case — an unverified, typo'd email plus a lost TOTP device would otherwise leave the account unrecoverable short of `platform_owner` intervention via the ownership-transfer path ([3.1.5](#315-ownership-transfer)).
 
 **5.1.7 Middleware Matcher Scope**
 
@@ -1940,6 +1988,8 @@ Local development uses Resend's sandbox domain (`onboarding@resend.dev`), which 
 **5.6a Guest Identity for AI Rate-Limiting**
 "Per customer session" in the table below is precisely defined, not left ambiguous for the unauthenticated case: an authenticated customer's key is `userId`; a guest's key is the client-issued `anonymousId` cookie described in [4.8](#48-ai-chatbot--rag)/[4.9](#49-disease-diagnosis) (a signed UUID, the same mechanism the cart already uses for guest identity, [4.1](#41-authentication)) — never a bare, unkeyed "per customer session" that silently falls through to only the tenant-wide daily cap for anonymous traffic. This closes a gap where guest rate-limiting had no defined mechanism despite guests being an explicitly supported case at the data-model level (`DiagnosisRequest.userId`/`anonymousId` both nullable-or-present, [0.6](#06-core-data-model)).
 
+**Accepted limitation: `anonymousId` reset.** Signing the cookie prevents *tampering* with an existing `anonymousId` value, but it does nothing to stop a guest from clearing cookies or opening a private window to obtain a fresh, validly-signed `anonymousId` at will — the per-session key is therefore not abuse-proof against a motivated bypass. This is an accepted, explicit tradeoff, not an unstated gap: the per-session key's purpose is fairness/UX pacing (so one guest's heavy use doesn't immediately exhaust the shared pool for others in the common case), while the **tenant-wide daily cap** ([5.6](#56-rate-limiting--upstash-redis), server-reconciled against plan tier) is the actual cost-control backstop against `anonymousId`-cycling, since it is independent of any single cookie value.
+
 | Endpoint | Limit basis |
 |---|---|
 | `/api/chat` | Per customer session (`userId` or `anonymousId`, see [5.6a](#56a-guest-identity-for-ai-rate-limiting)) + per tenant daily cap (server-reconciled cost cap tied to plan tier, [2.3.1](#231-plan-tiers)) |
@@ -1951,6 +2001,7 @@ Local development uses Resend's sandbox domain (`onboarding@resend.dev`), which 
 | `/nearby-help`, `/field-officers/[id]` | Per IP — deters bulk scraping of field-officer contact data |
 | Product review submission | Per customer per product (already asserted in [3.3.3a](#333a-review-integrity); listed here too so this table is the actually-complete reference it claims to be, not a partial one a reader has to cross-check against module text) |
 | `/dashboard/orders/[id]` refund action | Per staff account — closing a gap where refund initiation, a real-money action, had no stated throttle unlike password reset or login |
+| `/api/checkout` (Checkout Session creation, [4.3.4](#434-checkout)) | Per customer session (`userId`) **and** per IP — closing a gap where the single highest-value fraud/abuse target in the storefront (card testing, checkout-session-creation spam driving real Stripe API cost) had no stated throttle, despite lower-value actions like `/contact` and password reset already being rate-limited |
 | `/contact` (Marketing Site) | Per IP, plus bot-filtering challenge — see [1.6](#16-contact--sales) |
 
 ### 5.7 Per-Tenant Secrets
@@ -2109,6 +2160,8 @@ Credentials are static and intentionally memorable rather than randomly generate
 **5.22.5 Super Admin Visibility**
 The demo tenant appears in `/super-admin/tenants` like any other, clearly labeled (`isDemo` badge), excluded from platform revenue/GMV analytics in [2.4.1](#241-cross-tenant-dashboard) (it generates no real revenue and would distort MRR/GMV reporting if counted), but included in AI-usage-cost tracking, since demo traffic still costs real OpenAI/Kindwise spend and should be visible as a platform cost line, not hidden.
 
+**Take-rate/GMV metering exclusion.** This exclusion also applies to the [2.3.2](#232-usage-metering) usage-metering counters that feed monthly platform invoice reconciliation, not just the [2.4.1](#241-cross-tenant-dashboard) analytics dashboard — a distinct touchpoint on the same underlying `Order.applicationFeeAmount` field. `Tenant.isDemo = true` orders never accrue into the GMV/take-rate running totals in [2.3.2](#232-usage-metering), since Stripe test-mode charges carry no real `application_fee_amount` settlement and must never contribute to real invoice math, even harmlessly.
+
 ### 5.23 API Contract Reference
 
 > Every route in this document has a stated access-control level (who can call it), but not a stated request/response shape. This section closes that gap for the highest-traffic and most structurally complex endpoints — the ones a frontend/mobile client actually needs a real contract for, not an exhaustive listing of all ~80 routes, most of which are conventional CRUD that follows the field tables already given per module. All routes return `application/json`; all authenticated routes expect the session cookie (no separate bearer-token API at MVP, consistent with [0.2](#02-technology-stack)'s NextAuth-only auth model).
@@ -2133,6 +2186,9 @@ Response 409 (stock unavailable, see 6.16):
 
 Response 400 (missing applicator credential):
 { "error": "applicator_credential_required", "productIds": ["prd_4b91c0"] }
+
+Response 429 (rate limit exceeded, see 5.6a):
+{ "error": "rate_limited", "retryAfterSeconds": 30 }
 ```
 
 **POST `/api/diagnose`** (image diagnosis, [4.9](#49-disease-diagnosis))
@@ -2374,7 +2430,7 @@ Never previously walked through end-to-end despite [4.1](#41-authentication) and
 
 ### 6.6 Order Lifecycle, Farmer to Fulfillment
 
-1. Farmer checks out → CSRF-verified Stripe Checkout Session created against the tenant's Connect account, tax calculated via Stripe Tax; if a restricted-use item is in the cart, an applicator credential reference is captured first. If a discount code is applied (Standard+, [3.5.4](#354-discounts--coupons)) or a group/volume price break is reached (Standard+, [3.14.10](#31410-group--volume-pricing)), the adjusted total is reflected before payment.
+1. Farmer checks out → CSRF-verified Stripe Checkout Session created against the tenant's Connect account, tax calculated via Stripe Tax, with `application_fee_amount` set on the same Session per [5.2.6](#526-take-rate-collection-mechanism); if a restricted-use item is in the cart, an applicator credential reference is captured first. If a discount code is applied (Standard+, [3.5.4](#354-discounts--coupons)) or a group/volume price break is reached (Standard+, [3.14.10](#31410-group--volume-pricing)), the adjusted total is reflected before payment.
 2. Payment succeeds → Stripe webhook (deduplicated against `StripeWebhookEvent`) → Inngest job → `Order.status = payment_confirmed` → confirmation email (Resend), including the downloadable invoice/tax PDF ([3.14.3](#3143-invoice--tax-document-generation)).
 3. Tenant staff view the order in `/dashboard/orders`, update status through `processing → shipped → delivered`.
 4. Each status change triggers a customer email.
