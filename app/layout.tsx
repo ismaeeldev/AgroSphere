@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono, Inter } from "next/font/google";
 import "./globals.css";
-import { ChatbotFAB } from "@/components/ui/ChatbotFAB";
-import { ClientLayoutWrapper } from "@/components/layout/ClientLayoutWrapper";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -24,9 +22,7 @@ export const metadata: Metadata = {
   description: "Premium pesticide and crop protection solutions for modern farmers.",
 };
 
-import { CartProvider } from "@/context/CartContext";
 import { ToastProvider } from "@/context/ToastContext";
-import { AuthProvider } from "@/context/AuthContext";
 
 export default function RootLayout({
   children,
@@ -37,14 +33,8 @@ export default function RootLayout({
     <html lang="en">
       <body className={`${geistSans.variable} ${geistMono.variable} ${inter.variable} antialiased`}>
         <ToastProvider>
-          <AuthProvider>
-            <CartProvider>
-              <ClientLayoutWrapper>
-                {children}
-              </ClientLayoutWrapper>
-              <ChatbotFAB />
-            </CartProvider>
-          </AuthProvider>
+          {/* Module 15.1 renders a staging-only banner here, gated behind NEXT_PUBLIC_IS_STAGING — fixed-positioned, outside the normal layout flow */}
+          {children}
         </ToastProvider>
       </body>
     </html>

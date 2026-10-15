@@ -5,10 +5,10 @@ import { motion, AnimatePresence } from "framer-motion";
 import { X, MessageCircle, Camera, Check, Leaf } from "lucide-react";
 import Image from "next/image";
 
-import { ChatbotMode, ScanContext } from "./chatbot/types";
-import { ModeSwitcher } from "./chatbot/ModeSwitcher";
-import { ChatMode } from "./chatbot/ChatMode";
-import { ScanMode } from "./chatbot/ScanMode";
+import { ChatbotMode, ScanContext } from "@/components/storefront/chatbot/ui/types";
+import { ModeSwitcher } from "@/components/storefront/chatbot/ui/ModeSwitcher";
+import { ChatMode } from "@/components/storefront/chatbot/ui/ChatMode";
+import { ScanMode } from "@/components/storefront/chatbot/ui/ScanMode";
 
 export function ChatbotWidget() {
   const [open, setOpen] = useState(false);
