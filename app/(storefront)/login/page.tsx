@@ -10,7 +10,9 @@ import { Label } from "@/components/ui/label";
 import { Eye, EyeOff, Mail, Lock, ArrowRight, Leaf } from "lucide-react";
 
 import { useAuth } from "@/context/AuthContext";
-import { useToast } from "@/context/ToastContext";
+import { toast } from "sonner";
+import { TOAST_DURATION } from "@/lib/toasts";
+import { parseApiError } from "@/lib/api-error";
 import { useRouter } from "next/navigation";
 
 export default function LoginPage() {
@@ -18,7 +20,6 @@ export default function LoginPage() {
   const [focused, setFocused] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const { login } = useAuth();
-  const { toast } = useToast();
   const router = useRouter();
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -36,17 +37,24 @@ export default function LoginPage() {
         body: JSON.stringify({ email, password }),
       });
 
-      const data = await response.json();
-
-      if (!response.ok) {
-        throw new Error(data.message || "Login failed");
+      let body: unknown;
+      try {
+        body = await response.json();
+      } catch {
+        body = null;
       }
 
+      if (!response.ok) {
+        throw parseApiError(body);
+      }
+
+      const data = body as { token: string; user: Parameters<typeof login>[1] };
       login(data.token, data.user);
-      toast("Welcome back! Login successful", "success");
+      toast.success("Welcome back! Login successful", { duration: TOAST_DURATION.success });
       router.push("/");
-    } catch (error: any) {
-      toast(error.message || "An error occurred during login", "error");
+    } catch (error) {
+      const apiError = parseApiError(error);
+      toast.error(apiError.message, { duration: TOAST_DURATION.error });
     } finally {
       setLoading(false);
     }

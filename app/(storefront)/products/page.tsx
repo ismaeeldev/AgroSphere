@@ -8,13 +8,11 @@ import { Search, Star, ShoppingCart, Leaf, ChevronLeft, ChevronRight, FilterX, C
 import Image from "next/image";
 import Link from "next/link";
 import { useCart } from "@/context/CartContext";
-import { useToast } from "@/context/ToastContext";
 
 const ITEMS_PER_PAGE = 8;
 
 export default function ProductsPage() {
   const { addToCart } = useCart();
-  const { toast } = useToast();
   const [addingId, setAddingId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [activeCategory, setActiveCategory] = useState("All");

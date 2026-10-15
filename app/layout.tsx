@@ -22,7 +22,7 @@ export const metadata: Metadata = {
   description: "Premium pesticide and crop protection solutions for modern farmers.",
 };
 
-import { ToastProvider } from "@/context/ToastContext";
+import { ToastProvider } from "@/context/ToastProvider";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryProvider } from "@/components/shared/QueryProvider";
 import { OfflineBanner } from "@/components/shared/OfflineBanner";

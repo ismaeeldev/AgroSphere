@@ -24,13 +24,11 @@ import { notFound } from "next/navigation";
 import { useState } from "react";
 
 import { useCart } from "@/context/CartContext";
-import { useToast } from "@/context/ToastContext";
 
 export default function CaseStudyDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const study = CASE_STUDIES.find(s => s.id === id);
   const { addToCart } = useCart();
-  const { toast } = useToast();
   const [sliderPos, setSliderPos] = useState(50);
   const [added, setAdded] = useState(false);
 

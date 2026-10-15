@@ -25,7 +25,6 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { useCart } from "@/context/CartContext";
-import { useToast } from "@/context/ToastContext";
 
 export default function PrecisionDosePage() {
   const [selectedCrop, setSelectedCrop] = useState(CROPS[0].id);
@@ -36,7 +35,6 @@ export default function PrecisionDosePage() {
   const [isCalculating, setIsCalculating] = useState(false);
   const [added, setAdded] = useState(false);
   const { addToCart } = useCart();
-  const { toast } = useToast();
 
   const filteredMedicines = useMemo(() => {
     return PRODUCTS.filter(m => 

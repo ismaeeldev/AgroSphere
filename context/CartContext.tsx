@@ -45,11 +45,11 @@ const deriveTagsFromCategory = (category: string) => {
   }
 };
 
-import { useToast } from "@/context/ToastContext";
+import { toast } from "sonner";
+import { cartToasts, TOAST_DURATION } from "@/lib/toasts";
 
 export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [cart, setCart] = useState<CartItem[]>([]);
-  const { toast } = useToast();
 
   // Initialize with dummy data as requested (so we can visually see the cart page)
   useEffect(() => {
@@ -88,7 +88,9 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const existing = cart.find((item) => item.id === productId);
 
     if (existing) {
-      toast(`${product.name} quantity increased`, "info");
+      toast.info(cartToasts.increaseQuantity.success(product.name), {
+        duration: TOAST_DURATION.info,
+      });
       setCart((prevCart) =>
         prevCart.map((item) =>
           item.id === productId ? { ...item, quantity: item.quantity + 1 } : item
@@ -96,7 +98,9 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
       );
     } else {
       const tags = deriveTagsFromCategory(product.category);
-      toast(`${product.name} added to your Protection Plan`, "success");
+      toast.success(cartToasts.add.success(product.name), {
+        duration: TOAST_DURATION.success,
+      });
       setCart((prevCart) => [
         ...prevCart,
         {
@@ -110,13 +114,17 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
         },
       ]);
     }
-  }, [cart, toast]);
+  }, [cart]);
 
   const removeFromCart = useCallback((productId: string) => {
     const product = PRODUCTS.find(p => p.id === productId);
     setCart((prevCart) => prevCart.filter((item) => item.id !== productId));
-    if (product) toast(`${product.name} removed from Plan`, "info");
-  }, [toast]);
+    if (product) {
+      toast.info(cartToasts.remove.success(product.name), {
+        duration: TOAST_DURATION.info,
+      });
+    }
+  }, []);
 
   const updateQuantity = useCallback((productId: string, quantity: number) => {
     if (quantity < 1) return;
@@ -129,8 +137,8 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const clearCart = useCallback(() => {
     setCart([]);
-    toast("Protection Plan cleared", "info");
-  }, [toast]);
+    toast.info(cartToasts.clear.success, { duration: TOAST_DURATION.info });
+  }, []);
 
   const totalItems = useMemo(() => cart.reduce((total, item) => total + item.quantity, 0), [cart]);
   const totalPrice = useMemo(() => cart.reduce((total, item) => total + item.price * item.quantity, 0), [cart]);

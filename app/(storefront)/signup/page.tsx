@@ -10,7 +10,9 @@ import { Label } from "@/components/ui/label";
 import { Eye, EyeOff, Mail, Lock, User, ArrowRight, Leaf, CheckCircle } from "lucide-react";
 
 import { useAuth } from "@/context/AuthContext";
-import { useToast } from "@/context/ToastContext";
+import { toast } from "sonner";
+import { TOAST_DURATION } from "@/lib/toasts";
+import { parseApiError } from "@/lib/api-error";
 import { useRouter } from "next/navigation";
 
 export default function SignupPage() {
@@ -19,7 +21,6 @@ export default function SignupPage() {
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
   const { login } = useAuth();
-  const { toast } = useToast();
   const router = useRouter();
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -32,7 +33,9 @@ export default function SignupPage() {
     const password = formData.get("password") as string;
 
     if (password.length < 5) {
-      toast("Password must be at least 5 characters long", "error");
+      toast.error("Password must be at least 5 characters long", {
+        duration: TOAST_DURATION.error,
+      });
       setLoading(false);
       return;
     }
@@ -44,20 +47,27 @@ export default function SignupPage() {
         body: JSON.stringify({ name, email, password }),
       });
 
-      const data = await response.json();
+      let body: unknown;
+      try {
+        body = await response.json();
+      } catch {
+        body = null;
+      }
 
       if (!response.ok) {
-        throw new Error(data.message || "Registration failed");
+        throw parseApiError(body);
       }
 
       // Automatically log in after registration or show success state
+      const data = body as { token: string; user: Parameters<typeof login>[1] };
       login(data.token, data.user);
-      toast("Account created successfully!", "success");
+      toast.success("Account created successfully!", { duration: TOAST_DURATION.success });
       setDone(true);
       // Wait a bit then redirect
       setTimeout(() => router.push("/"), 2000);
-    } catch (error: any) {
-      toast(error.message || "An error occurred during registration", "error");
+    } catch (error) {
+      const apiError = parseApiError(error);
+      toast.error(apiError.message, { duration: TOAST_DURATION.error });
     } finally {
       setLoading(false);
     }
