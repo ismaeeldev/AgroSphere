@@ -8,6 +8,7 @@ import { NAV_LINKS } from "@/constants";
 import { Container } from "./Container";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
+import { toast } from "sonner";
 import { useCart } from "@/context/CartContext";
 import { useAuth } from "@/context/AuthContext";
 import { User as UserIcon, LogOut, ChevronDown } from "lucide-react";
