@@ -79,7 +79,7 @@ export function AuthVisual({ heading, subheading }: AuthVisualProps) {
             className="text-3xl font-extrabold text-white tracking-tight"
             style={{ fontFamily: '"Segoe UI", sans-serif' }}
           >
-            Agri<span className="text-[#4CAF50]">Vision</span>
+            Agro<span className="text-[#4CAF50]">Sphere</span>
           </span>
         </div>
 

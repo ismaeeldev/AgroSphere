@@ -89,7 +89,7 @@ export default function LoginPage() {
           <motion.div variants={itemVariants} className="flex items-center gap-2 mb-8 lg:hidden">
             <Leaf className="w-7 h-7 text-[#4CAF50]" />
             <span className="text-2xl font-extrabold text-[#1B5E20]" style={{ fontFamily: '"Segoe UI", sans-serif' }}>
-              Agri<span className="text-[#4CAF50]">Vision</span>
+              Agro<span className="text-[#4CAF50]">Sphere</span>
             </span>
           </motion.div>
 

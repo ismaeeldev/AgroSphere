@@ -12,7 +12,7 @@ export function StorefrontFooter() {
             <Link href="/" className="flex items-center gap-2">
               <Leaf className="h-8 w-8 text-[#4CAF50]" />
               <span className="text-2xl font-bold text-white tracking-tight">
-                Agri<span className="text-[#4CAF50]">Vision</span>
+                Agro<span className="text-[#4CAF50]">Sphere</span>
               </span>
             </Link>
             <p className="text-white/60 text-sm max-w-sm">
