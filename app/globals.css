@@ -137,10 +137,22 @@
   }
   html {
     @apply font-sans;
+    --offline-banner-offset: 0px;
+  }
+  html[data-offline-banner-visible] {
+    --offline-banner-offset: 37px;
   }
   button, [role="button"] {
     cursor: pointer;
   }
+}
+
+/* OfflineBanner (components/shared/OfflineBanner.tsx) is fixed top-0 at 37px tall.
+   Every interface's own fixed-position top chrome (nav bars) must offset by this
+   same variable so the banner never overlaps it — see that component for why this
+   is a CSS variable rather than each interface hardcoding 37px independently. */
+.site-fixed-top-chrome {
+  top: var(--offline-banner-offset);
 }
 
 .section-padding {

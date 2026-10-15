@@ -2,6 +2,7 @@ import { ClientLayoutWrapper } from "@/components/storefront/layout/ClientLayout
 import { CartProvider } from "@/context/CartContext";
 import { AuthProvider } from "@/context/AuthContext";
 import { ChatbotFAB } from "@/components/ui/ChatbotFAB";
+import { ErrorBoundary } from "@/components/shared/ErrorBoundary";
 
 export default function StorefrontLayout({
   children,
@@ -12,8 +13,7 @@ export default function StorefrontLayout({
     <AuthProvider>
       <CartProvider>
         <ClientLayoutWrapper>
-          {/* Module 1.6 wraps {children} here with an interface-scoped error boundary — do not nest a second one inside individual pages */}
-          {children}
+          <ErrorBoundary>{children}</ErrorBoundary>
         </ClientLayoutWrapper>
         <ChatbotFAB />
       </CartProvider>

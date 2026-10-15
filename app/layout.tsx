@@ -24,6 +24,8 @@ export const metadata: Metadata = {
 
 import { ToastProvider } from "@/context/ToastContext";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { QueryProvider } from "@/components/shared/QueryProvider";
+import { OfflineBanner } from "@/components/shared/OfflineBanner";
 
 export default function RootLayout({
   children,
@@ -33,12 +35,15 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} ${inter.variable}`}>
       <body className="antialiased">
-        <TooltipProvider>
-          <ToastProvider>
-            {/* Module 15.1 renders a staging-only banner here, gated behind NEXT_PUBLIC_IS_STAGING — fixed-positioned, outside the normal layout flow */}
-            {children}
-          </ToastProvider>
-        </TooltipProvider>
+        <QueryProvider>
+          <TooltipProvider>
+            <ToastProvider>
+              <OfflineBanner />
+              {/* Module 15.1 renders a staging-only banner here, gated behind NEXT_PUBLIC_IS_STAGING — fixed-positioned, outside the normal layout flow */}
+              {children}
+            </ToastProvider>
+          </TooltipProvider>
+        </QueryProvider>
       </body>
     </html>
   );

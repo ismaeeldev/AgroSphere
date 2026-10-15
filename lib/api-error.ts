@@ -1,0 +1,70 @@
+export interface ApiError {
+  error: string;
+  message: string;
+  retryable: boolean;
+  retryAfterSeconds?: number;
+  [key: string]: unknown;
+}
+
+const GENERIC_FALLBACK: ApiError = {
+  error: "internal_error",
+  message: "Something went wrong on our end — this has been reported.",
+  retryable: false,
+};
+
+export function parseApiError(response: unknown): ApiError {
+  if (
+    typeof response === "object" &&
+    response !== null &&
+    "error" in response &&
+    "message" in response &&
+    "retryable" in response &&
+    typeof (response as Record<string, unknown>).error === "string" &&
+    typeof (response as Record<string, unknown>).message === "string" &&
+    typeof (response as Record<string, unknown>).retryable === "boolean"
+  ) {
+    return response as ApiError;
+  }
+  return GENERIC_FALLBACK;
+}
+
+type ErrorDisplayBehavior = {
+  displayAs: "inline-field" | "toast" | "redirect" | "retry-action";
+};
+
+const VALIDATION_ERROR_CODES = new Set(["validation_error", "invalid_input"]);
+const AUTH_ERROR_CODES = new Set([
+  "session_expired",
+  "unauthorized",
+  "wrong_tenant",
+  "insufficient_permission",
+]);
+
+/**
+ * Maps SRS 5.22a.2's error-class table to the correct UI behavior. This project's
+ * error codes are endpoint-specific (stock_unavailable, plan_upgrade_required, ...),
+ * so classification is driven by the shared fields every class sets consistently
+ * (retryable, retryAfterSeconds) plus a small set of recognized auth/validation codes,
+ * not by enumerating every possible `error` string.
+ */
+export function getErrorClassBehavior(apiError: ApiError): ErrorDisplayBehavior {
+  if (apiError.error === "internal_error") {
+    return { displayAs: "toast" };
+  }
+  if (AUTH_ERROR_CODES.has(apiError.error)) {
+    return { displayAs: "redirect" };
+  }
+  if (VALIDATION_ERROR_CODES.has(apiError.error)) {
+    return { displayAs: "inline-field" };
+  }
+  if (apiError.retryAfterSeconds !== undefined) {
+    // Rate limit — toast states the wait (SRS 5.22a.2)
+    return { displayAs: "toast" };
+  }
+  if (apiError.retryable) {
+    // Vendor failure — user-triggered "try again", never a silent auto-retry
+    return { displayAs: "retry-action" };
+  }
+  // State-conflict (stock_unavailable, plan_upgrade_required, etc.) — specific toast
+  return { displayAs: "toast" };
+}
