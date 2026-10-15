@@ -4,7 +4,7 @@ import { useState } from "react";
 import { motion, AnimatePresence, useScroll, useSpring } from "framer-motion";
 import Image from "next/image";
 import Link from "next/link";
-import { Container } from "@/components/layout/Container";
+import { Container } from "@/components/shared/Container";
 import { ChevronLeft, Star, ShieldCheck, TrendingUp, CheckCircle, Leaf } from "lucide-react";
 
 export interface Product {

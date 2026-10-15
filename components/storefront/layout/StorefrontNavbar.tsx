@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Menu, X, Search, ShoppingCart, Leaf, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { NAV_LINKS } from "@/constants";
-import { Container } from "@/components/layout/Container";
+import { Container } from "@/components/shared/Container";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";

@@ -1,7 +1,7 @@
 "use client";
 
 import { motion, Variants } from "framer-motion";
-import { Container } from "@/components/layout/Container";
+import { Container } from "@/components/shared/Container";
 import { CATEGORIES } from "@/data/categories";
 import { useScrollReveal } from "@/hooks/useScrollReveal";
 import * as LucideIcons from "lucide-react";

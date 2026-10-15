@@ -1,4 +1,4 @@
-import { Container } from "@/components/layout/Container";
+import { Container } from "@/components/shared/Container";
 import Link from "next/link";
 import { Facebook, Twitter, Instagram, Linkedin, Leaf } from "lucide-react";
 

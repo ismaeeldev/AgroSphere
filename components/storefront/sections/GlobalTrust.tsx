@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { motion, useAnimation, useInView } from "framer-motion";
-import { Container } from "@/components/layout/Container";
+import { Container } from "@/components/shared/Container";
 import { useRef } from "react";
 
 function AnimatedCounter({ from, to, duration, suffix = "" }: { from: number; to: number; duration: number, suffix?: string }) {

@@ -2,7 +2,7 @@
 
 import { useState, useRef, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Container } from "@/components/layout/Container";
+import { Container } from "@/components/shared/Container";
 import { useScrollReveal } from "@/hooks/useScrollReveal";
 import { Bot, Sparkles, Send } from "lucide-react";
 import { Badge } from "@/components/ui/badge";

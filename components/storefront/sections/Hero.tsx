@@ -2,7 +2,7 @@
 
 import { motion, Variants } from "framer-motion";
 import { Button } from "@/components/ui/button";
-import { Container } from "@/components/layout/Container";
+import { Container } from "@/components/shared/Container";
 import { ArrowRight, Leaf, Sprout, ShieldCheck } from "lucide-react";
 import Image from "next/image";
 

@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
-import { Container } from "@/components/layout/Container";
+import { Container } from "@/components/shared/Container";
 import { PRODUCTS } from "@/data/products";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";

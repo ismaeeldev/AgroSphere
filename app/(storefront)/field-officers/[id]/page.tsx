@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { FIELD_OFFICERS } from "@/data/experts";
 import { MapPin, ShieldCheck, MessageCircle, PhoneCall, Star, Clock, HeartHandshake, ArrowLeft } from "lucide-react";
 import Link from "next/link";
-import { Container } from "@/components/layout/Container";
+import { Container } from "@/components/shared/Container";
 import Image from "next/image";
 
 interface ProfileProps {

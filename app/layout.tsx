@@ -23,6 +23,7 @@ export const metadata: Metadata = {
 };
 
 import { ToastProvider } from "@/context/ToastContext";
+import { TooltipProvider } from "@/components/ui/tooltip";
 
 export default function RootLayout({
   children,
@@ -30,12 +31,14 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
-      <body className={`${geistSans.variable} ${geistMono.variable} ${inter.variable} antialiased`}>
-        <ToastProvider>
-          {/* Module 15.1 renders a staging-only banner here, gated behind NEXT_PUBLIC_IS_STAGING — fixed-positioned, outside the normal layout flow */}
-          {children}
-        </ToastProvider>
+    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} ${inter.variable}`}>
+      <body className="antialiased">
+        <TooltipProvider>
+          <ToastProvider>
+            {/* Module 15.1 renders a staging-only banner here, gated behind NEXT_PUBLIC_IS_STAGING — fixed-positioned, outside the normal layout flow */}
+            {children}
+          </ToastProvider>
+        </TooltipProvider>
       </body>
     </html>
   );

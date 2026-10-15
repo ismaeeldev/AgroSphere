@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Container } from "@/components/layout/Container";
+import { Container } from "@/components/shared/Container";
 import { CASE_STUDIES } from "@/data/case-studies";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";

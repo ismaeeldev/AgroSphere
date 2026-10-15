@@ -17,7 +17,7 @@ import {
   Plus,
   ShieldAlert
 } from "lucide-react";
-import { Container } from "@/components/layout/Container";
+import { Container } from "@/components/shared/Container";
 import { Button } from "@/components/ui/button";
 import { useFieldState } from "./useFieldState";
 import { Badge } from "@/components/ui/badge";

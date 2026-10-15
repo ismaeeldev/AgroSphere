@@ -2,7 +2,7 @@
 
 import { use } from "react";
 import { motion } from "framer-motion";
-import { Container } from "@/components/layout/Container";
+import { Container } from "@/components/shared/Container";
 import { CASE_STUDIES } from "@/data/case-studies";
 import { PRODUCTS } from "@/data/products";
 import { Badge } from "@/components/ui/badge";

@@ -2,7 +2,7 @@
 
 import React, { useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Container } from "@/components/layout/Container";
+import { Container } from "@/components/shared/Container";
 import { useCart } from "@/context/CartContext";
 import { CartItemCard } from "@/components/storefront/cart/CartItem";
 import { RecommendationStrip } from "@/components/storefront/cart/RecommendationStrip";

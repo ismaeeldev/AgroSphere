@@ -1,7 +1,7 @@
 "use client";
 
 import { useAuth } from "@/context/AuthContext";
-import { Container } from "@/components/layout/Container";
+import { Container } from "@/components/shared/Container";
 import { motion } from "framer-motion";
 import { User, Mail, Calendar, ShieldCheck, MapPin, Edit3, ArrowLeft, Settings, Award } from "lucide-react";
 import Link from "next/link";

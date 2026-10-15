@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
-import { Container } from "@/components/layout/Container";
+import { Container } from "@/components/shared/Container";
 import { useScrollReveal } from "@/hooks/useScrollReveal";
 import { ShieldCheck, Truck, Headphones, Users } from "lucide-react";
 

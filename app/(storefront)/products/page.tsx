@@ -3,7 +3,7 @@
 import { useState, useMemo, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { PRODUCTS } from "@/data/products";
-import { Container } from "@/components/layout/Container";
+import { Container } from "@/components/shared/Container";
 import { Search, Star, ShoppingCart, Leaf, ChevronLeft, ChevronRight, FilterX, Check } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
