@@ -6,7 +6,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "seed:catalog": "node --env-file=.env.local node_modules/tsx/dist/cli.mjs prisma/seed/run-seed.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.133.0",

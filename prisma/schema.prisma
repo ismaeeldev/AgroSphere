@@ -137,6 +137,11 @@ model Category {
   description String?
   icon        String?
   image       String?
+  // Nullable — null means this row was NOT created by the versioned default seed (e.g. a tenant
+  // created it independently). A non-null value ties this row to a specific SeedVersion, per SRS
+  // 2.5.3's "editing the master template does not retroactively change already-onboarded
+  // tenants" requirement — see prisma/seed/.
+  seedVersion Int?
 
   tenant   Tenant    @relation(fields: [tenantId], references: [id])
   products Product[]
@@ -168,6 +173,7 @@ model Product {
   approvedLabelUrl             String?
   requiresApplicatorCredential Boolean         @default(false)
   priceBreaks                  Json? // {minQty, price}[], nullable, Standard+ — see SRS 3.14.10
+  seedVersion                  Int? // nullable — ties this row to a SeedVersion if it came from the versioned default seed, same purpose as Category.seedVersion above
 
   tenant     Tenant          @relation(fields: [tenantId], references: [id])
   category   Category        @relation(fields: [categoryId], references: [id])
@@ -580,4 +586,16 @@ model TicketReply {
   // tenantId IS NULL) is correctly visible only under the same platform-context rule the parent
   // ticket itself uses — the join inherits this correctly, no separate OR-null branch needed here.
   @@index([ticketId])
+}
+
+// Tracks versions of the platform-wide default seed dataset (catalog, and — once Module 9 adds
+// it — theme/CMS content). A non-null Category.seedVersion/Product.seedVersion ties that row to
+// one of these versions, so editing the master template later does not retroactively change
+// already-onboarded tenants who received an earlier version — see SRS 2.5.3, prisma/seed/.
+// Platform-wide, not tenant-scoped — intentionally has NO tenantId column and NO RLS policy,
+// since every tenant's seeded rows reference the same shared version history.
+model SeedVersion {
+  id        String   @id @default(cuid())
+  version   Int      @unique
+  createdAt DateTime @default(now())
 }
