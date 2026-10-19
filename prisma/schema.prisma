@@ -34,18 +34,19 @@ model Tenant {
   createdAt                  DateTime               @default(now())
   updatedAt                  DateTime               @updatedAt
 
-  users             User[]
-  categories        Category[]
-  products          Product[]
-  orders            Order[]
-  bundles           Bundle[]
-  tenantDocuments   TenantDocument[]
-  documentChunks    DocumentChunk[]
-  chatSessions      ChatSession[]
-  diagnosisRequests DiagnosisRequest[]
-  // Additional relations are added incrementally as 2.5 introduces those models — do not
-  // pre-declare empty relation fields for models that don't exist yet, Prisma will error on an
-  // undefined relation target.
+  users                 User[]
+  categories            Category[]
+  products              Product[]
+  orders                Order[]
+  bundles               Bundle[]
+  tenantDocuments       TenantDocument[]
+  documentChunks        DocumentChunk[]
+  chatSessions          ChatSession[]
+  diagnosisRequests     DiagnosisRequest[]
+  fieldData             FieldData[]
+  productReviews        ProductReview[]
+  supportTickets        SupportTicket[]
+  impersonationSessions ImpersonationSession[]
 
   @@index([subdomain])
   @@index([status])
@@ -90,11 +91,15 @@ model User {
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
-  tenant                  Tenant?            @relation(fields: [tenantId], references: [id])
+  tenant                  Tenant?                @relation(fields: [tenantId], references: [id])
   orders                  Order[]
   tenantDocumentsUploaded TenantDocument[]
   chatSessions            ChatSession[]
   diagnosisRequests       DiagnosisRequest[]
+  fieldData               FieldData[]
+  productReviews          ProductReview[]
+  assignedTickets         SupportTicket[]
+  impersonationSessions   ImpersonationSession[]
 
   // Composite uniqueness: (email, tenantId) per SRS 0.6 — NOT a global unique on email alone.
   // Prisma's @@unique on a nullable field (tenantId) treats NULL as distinct per-row in Postgres,
@@ -163,9 +168,10 @@ model Product {
   requiresApplicatorCredential Boolean         @default(false)
   priceBreaks                  Json? // {minQty, price}[], nullable, Standard+ — see SRS 3.14.10
 
-  tenant     Tenant      @relation(fields: [tenantId], references: [id])
-  category   Category    @relation(fields: [categoryId], references: [id])
+  tenant     Tenant          @relation(fields: [tenantId], references: [id])
+  category   Category        @relation(fields: [categoryId], references: [id])
   orderItems OrderItem[]
+  reviews    ProductReview[]
   // CHECK (stock >= 0) is added via raw SQL in the migration — not expressible in Prisma 7.10's
   // schema DSL (no @db.Check support yet) — per SRS 3.3.1a's database-level backstop requirement.
 
@@ -202,9 +208,13 @@ model Order {
   cancelledBy             CancelledBy?
   createdAt               DateTime     @default(now())
 
-  tenant   Tenant      @relation(fields: [tenantId], references: [id])
-  customer User        @relation(fields: [customerId], references: [id])
+  tenant   Tenant          @relation(fields: [tenantId], references: [id])
+  customer User            @relation(fields: [customerId], references: [id])
   items    OrderItem[]
+  // ProductReview[], not ProductReview? — uniqueness is @@unique([orderId, productId]) (see
+  // ProductReview model), so one Order with multiple distinct products can carry multiple
+  // reviews, one per product, not a single review per Order.
+  reviews  ProductReview[]
 
   @@index([tenantId])
   @@index([customerId])
@@ -293,7 +303,7 @@ enum DocumentStatus {
 // DocumentChunk's `embedding` column CANNOT be declared in Prisma's schema DSL — pgvector's
 // `vector` type has no native Prisma equivalent. This model is declared WITHOUT the embedding
 // column here; the column, its HNSW index, and the guest-identity XOR CHECK constraints below
-// are added via the manual raw-SQL migration at prisma/migrations/manual/ (see that file for why
+// are added via the manual raw-SQL migration at prisma/manual-migrations/ (see that file for why
 // it is intentionally excluded from Prisma's normal migrate/drift flow). All reads/writes to
 // `embedding` go through $queryRaw/$executeRaw for the lifetime of this project, per SRS 0.7.
 //
@@ -305,7 +315,7 @@ model DocumentChunk {
   tenantId   String
   content    String
   chunkIndex Int
-  // embedding vector(1536) — added via raw SQL, see prisma/migrations/manual/
+  // embedding vector(1536) — added via raw SQL, see prisma/manual-migrations/
 
   document TenantDocument @relation(fields: [documentId], references: [id])
   tenant   Tenant         @relation(fields: [tenantId], references: [id])
@@ -328,7 +338,7 @@ model ChatSession {
   messages ChatMessage[]
 
   // userId XOR anonymousId is enforced at the database level via a CHECK constraint
-  // (chat_session_identity_xor) added in prisma/migrations/manual/ — not just an application
+  // (chat_session_identity_xor) added in prisma/manual-migrations/ — not just an application
   // convention. See that file for the exact SQL.
   @@index([tenantId])
   @@index([sessionId])
@@ -373,7 +383,7 @@ model DiagnosisRequest {
   user   User?  @relation(fields: [userId], references: [id])
 
   // userId XOR anonymousId enforced via diagnosis_request_identity_xor CHECK constraint,
-  // added in prisma/migrations/manual/ — see that file.
+  // added in prisma/manual-migrations/ — see that file.
   @@index([tenantId])
   @@index([userId])
   @@index([anonymousId])
@@ -383,4 +393,151 @@ enum DiagnosisStatus {
   processing
   complete
   failed
+}
+
+model FieldData {
+  id              String   @id @default(cuid())
+  tenantId        String
+  customerId      String? // nullable, FK -> User — same guest-identity XOR pattern as ChatSession/DiagnosisRequest (2.4)
+  anonymousId     String? // nullable — DISTINCT column, never overloaded onto customerId
+  name            String
+  boundary        Json // GeoJSON polygon
+  areaAcres       Decimal  @db.Decimal(10, 2)
+  perimeter       Decimal  @db.Decimal(10, 2)
+  simulatedHealth Json? // json snapshot: ndvi/moisture/risk
+  createdAt       DateTime @default(now())
+
+  tenant   Tenant @relation(fields: [tenantId], references: [id])
+  customer User?  @relation(fields: [customerId], references: [id])
+
+  // customerId XOR anonymousId enforced via field_data_identity_xor CHECK constraint, added in
+  // prisma/manual-migrations/ — not just an application convention, same discipline as 2.4.
+  @@index([tenantId])
+  @@index([customerId])
+  @@index([anonymousId])
+}
+
+model ProductReview {
+  id             String   @id @default(cuid())
+  tenantId       String
+  productId      String
+  customerId     String
+  orderId        String // REQUIRED — proof of purchase, see SRS 3.3.3a. Not nullable.
+  rating         Int
+  body           String
+  tenantResponse String? // nullable — a seller reply, see SRS 3.3.3
+  createdAt      DateTime @default(now())
+
+  tenant   Tenant  @relation(fields: [tenantId], references: [id])
+  product  Product @relation(fields: [productId], references: [id])
+  customer User    @relation(fields: [customerId], references: [id])
+  order    Order   @relation(fields: [orderId], references: [id])
+
+  // Repeat-review question (SRS 3.3.3a): the SRS states review submission is "rate-limited per
+  // customer per product" (an anti-spam/anomaly-detection mechanism, SRS 2.0's feature table
+  // echoes the same "per customer per product" framing) but does NOT state a hard one-review-ever
+  // limit. Per this sub-module's own guide: when genuinely silent, default to the more permissive,
+  // less surprising rule — one review PER ORDER, not per product-ever. A customer who legitimately
+  // buys the same product twice (two separate Orders) can review each purchase experience
+  // separately; a second review attempt against the SAME order+product is blocked below.
+  @@unique([orderId, productId])
+  @@index([tenantId])
+  @@index([productId])
+  @@index([customerId])
+}
+
+model SupportTicket {
+  id          String                @id @default(cuid())
+  tenantId    String? // nullable — pre-sales inquiries from the Marketing Site have no tenant yet
+  type        SupportTicketType
+  priority    SupportTicketPriority @default(normal)
+  status      SupportTicketStatus   @default(open)
+  assignedTo  String? // FK -> platform_staff User, nullable until triaged
+  submittedBy String // email address of submitter, NOT necessarily a User FK (pre-sales submitters have no account)
+  subject     String
+  body        String
+  slaBreachAt DateTime? // computed at creation from priority, see SRS 2.6.1
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+
+  tenant   Tenant? @relation(fields: [tenantId], references: [id])
+  assignee User?   @relation(fields: [assignedTo], references: [id])
+
+  // SupportTicket.tenantId is nullable (pre-sales inquiries have no tenant yet) — flagged
+  // explicitly, per this sub-module's own testing prompt, as something Module 2.6's RLS policy
+  // for this table MUST handle correctly: a naive `WHERE tenant_id = current_setting(...)` RLS
+  // policy does not intuitively include or exclude NULL-tenantId rows across all Postgres
+  // configurations, and a pre-sales ticket must remain visible to platform_staff regardless of
+  // which tenant's session context is active. Do not let this be silently forgotten in 2.6.
+  @@index([tenantId])
+  @@index([status])
+  @@index([assignedTo])
+}
+
+enum SupportTicketType {
+  pre_sales
+  platform_issue
+  billing
+  tenant_support
+}
+
+enum SupportTicketPriority {
+  normal
+  priority
+}
+
+enum SupportTicketStatus {
+  open
+  in_progress
+  resolved
+  closed
+  reopened
+}
+
+model AuditLog {
+  id                String   @id @default(cuid())
+  actorUserId       String?
+  actorNameSnapshot String // captured at write time — remains attributable even if the User is later removed
+  tenantId          String?
+  action            String
+  targetType        String
+  targetId          String
+  // Arbitrary action-specific details. NOT yet written to by any real code path (that starts in
+  // later modules) — flagged here as a future code-review concern: AuditLog has INDEFINITE
+  // retention (see below), so a future module accidentally logging a full Order/Tenant object
+  // here instead of just its ID would bloat this table unboundedly over a 7-year retention
+  // horizon (SRS 5.15.1). Keep metadata small and action-specific when real writes begin.
+  metadata          Json
+  createdAt         DateTime @default(now())
+
+  // Deliberately NO @relation to User on actorUserId — a relation here would require an explicit
+  // onDelete behavior, and the safest choice (SetNull) is already what happens implicitly with no
+  // FK constraint at all: actorUserId simply stays whatever value it was written with, since
+  // nothing enforces referential integrity against User. This guarantees this row can never be
+  // CASCADE-deleted by a future User removal, matching the "evidentiary record" requirement — the
+  // tradeoff (no referential-integrity check, no join convenience) is accepted deliberately.
+  // INDEFINITE per SRS 0.6 (no purge/archive schedule) — this is NOT the
+  // same retention policy as farmer-PII entities under SRS 5.15's GDPR
+  // erasure rules. No purge job should ever be built against this table.
+
+  @@index([tenantId])
+  @@index([actorUserId])
+  @@index([targetType, targetId])
+  @@index([createdAt]) // supports chronological audit-history queries. AuditLog retention is
+}
+
+model ImpersonationSession {
+  id          String    @id @default(cuid())
+  adminUserId String
+  tenantId    String
+  reason      String
+  startedAt   DateTime  @default(now())
+  endedAt     DateTime?
+  expiresAt   DateTime // startedAt + 30 minutes, computed at creation — see SRS 2.2.2a
+
+  admin  User   @relation(fields: [adminUserId], references: [id])
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([adminUserId])
+  @@index([tenantId])
 }
