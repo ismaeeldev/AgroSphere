@@ -52,6 +52,7 @@
 }
 
 :root {
+  color-scheme: light;
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
@@ -91,6 +92,7 @@
 }
 
 .dark {
+  color-scheme: dark;
   --background: oklch(0.145 0 0);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.205 0 0);
@@ -163,7 +165,7 @@
 }
 
 .bg-agriculture-pattern {
-  background-image: radial-gradient(#1B5E20 1px, transparent 1px);
+  background-image: radial-gradient(var(--primary) 1px, transparent 1px);
   background-size: 20px 20px;
   opacity: 0.05;
 }
@@ -180,5 +182,28 @@
   .scrollbar-hide {
     -ms-overflow-style: none;
     scrollbar-width: none;
+  }
+}
+
+::selection {
+  background-color: var(--secondary);
+  color: var(--secondary-foreground);
+}
+
+/* Respect the OS-level reduced-motion preference platform-wide — ThemeGuideline.md
+   Section 7 specifies extensive custom motion (scroll reveal, the ScrollStack
+   spring-physics engine, hover micro-interactions, skeleton shimmer) but never
+   previously addressed this; every custom keyframe/animation/transition this
+   project defines is paused here, in one place, rather than each future module
+   needing to remember its own guard. Framer Motion/GSAP-driven animations are
+   NOT covered by this CSS-only rule — any future module building those should
+   read `window.matchMedia('(prefers-reduced-motion: reduce)')` itself and
+   honor it the same way (see ThemeGuideline.md Section 7.6). */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
