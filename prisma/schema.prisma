@@ -34,12 +34,16 @@ model Tenant {
   createdAt                  DateTime               @default(now())
   updatedAt                  DateTime               @updatedAt
 
-  users      User[]
-  categories Category[]
-  products   Product[]
-  orders     Order[]
-  bundles    Bundle[]
-  // Additional relations are added incrementally as 2.4-2.5 introduce those models — do not
+  users             User[]
+  categories        Category[]
+  products          Product[]
+  orders            Order[]
+  bundles           Bundle[]
+  tenantDocuments   TenantDocument[]
+  documentChunks    DocumentChunk[]
+  chatSessions      ChatSession[]
+  diagnosisRequests DiagnosisRequest[]
+  // Additional relations are added incrementally as 2.5 introduces those models — do not
   // pre-declare empty relation fields for models that don't exist yet, Prisma will error on an
   // undefined relation target.
 
@@ -86,8 +90,11 @@ model User {
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
-  tenant Tenant? @relation(fields: [tenantId], references: [id])
-  orders Order[]
+  tenant                  Tenant?            @relation(fields: [tenantId], references: [id])
+  orders                  Order[]
+  tenantDocumentsUploaded TenantDocument[]
+  chatSessions            ChatSession[]
+  diagnosisRequests       DiagnosisRequest[]
 
   // Composite uniqueness: (email, tenantId) per SRS 0.6 — NOT a global unique on email alone.
   // Prisma's @@unique on a nullable field (tenantId) treats NULL as distinct per-row in Postgres,
@@ -255,4 +262,125 @@ model Bundle {
   orderItems OrderItem[]
 
   @@index([tenantId])
+}
+
+model TenantDocument {
+  id              String         @id @default(cuid())
+  tenantId        String
+  fileName        String
+  fileUrl         String // Cloudinary, SIGNED delivery — see SRS 5.4
+  status          DocumentStatus @default(processing)
+  uploadedBy      String // FK -> User.id
+  moderationScore Decimal?       @db.Decimal(4, 3)
+  createdAt       DateTime       @default(now())
+
+  tenant   Tenant          @relation(fields: [tenantId], references: [id])
+  uploader User            @relation(fields: [uploadedBy], references: [id])
+  chunks   DocumentChunk[]
+
+  @@index([tenantId])
+}
+
+enum DocumentStatus {
+  processing
+  ready
+  failed
+  pending_review
+  flagged
+  rejected // terminal state when human moderation FAILS a document — distinct from "failed"'s pipeline-error meaning
+}
+
+// DocumentChunk's `embedding` column CANNOT be declared in Prisma's schema DSL — pgvector's
+// `vector` type has no native Prisma equivalent. This model is declared WITHOUT the embedding
+// column here; the column, its HNSW index, and the guest-identity XOR CHECK constraints below
+// are added via the manual raw-SQL migration at prisma/migrations/manual/ (see that file for why
+// it is intentionally excluded from Prisma's normal migrate/drift flow). All reads/writes to
+// `embedding` go through $queryRaw/$executeRaw for the lifetime of this project, per SRS 0.7.
+//
+// NOT partitioned by tenantId yet (SRS 0.7: this becomes necessary only once the platform exceeds
+// roughly 50 active tenants with RAG enabled) — do not build that now, just don't forget it later.
+model DocumentChunk {
+  id         String @id @default(cuid())
+  documentId String
+  tenantId   String
+  content    String
+  chunkIndex Int
+  // embedding vector(1536) — added via raw SQL, see prisma/migrations/manual/
+
+  document TenantDocument @relation(fields: [documentId], references: [id])
+  tenant   Tenant         @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+  @@index([documentId])
+}
+
+model ChatSession {
+  id                       String    @id @default(cuid())
+  tenantId                 String
+  userId                   String? // nullable for guest
+  anonymousId              String? // nullable — client-issued UUID cookie for guests with no userId
+  sessionId                String // groups messages into one conversation
+  disclaimerAcknowledgedAt DateTime?
+  createdAt                DateTime  @default(now())
+
+  tenant   Tenant        @relation(fields: [tenantId], references: [id])
+  user     User?         @relation(fields: [userId], references: [id])
+  messages ChatMessage[]
+
+  // userId XOR anonymousId is enforced at the database level via a CHECK constraint
+  // (chat_session_identity_xor) added in prisma/migrations/manual/ — not just an application
+  // convention. See that file for the exact SQL.
+  @@index([tenantId])
+  @@index([sessionId])
+  @@index([userId])
+  @@index([anonymousId])
+}
+
+model ChatMessage {
+  id             String          @id @default(cuid())
+  chatSessionId  String
+  role           ChatMessageRole
+  content        String
+  sourceChunkIds String[] // which DocumentChunk rows were retrieved to ground this response
+  createdAt      DateTime        @default(now())
+
+  chatSession ChatSession @relation(fields: [chatSessionId], references: [id])
+
+  @@index([chatSessionId])
+}
+
+enum ChatMessageRole {
+  user
+  assistant
+}
+
+model DiagnosisRequest {
+  id                       String          @id @default(cuid())
+  tenantId                 String
+  userId                   String? // nullable
+  anonymousId              String? // nullable, same guest-identity mechanism as ChatSession
+  imageUrl                 String // Cloudinary, SIGNED delivery
+  kindwiseResponse         Json
+  status                   DiagnosisStatus @default(processing)
+  detectedDisease          String?
+  confidence               Decimal?        @db.Decimal(5, 4)
+  belowConfidenceThreshold Boolean         @default(false)
+  recommendedProductIds    String[]
+  disclaimerAcknowledgedAt DateTime?
+  createdAt                DateTime        @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  user   User?  @relation(fields: [userId], references: [id])
+
+  // userId XOR anonymousId enforced via diagnosis_request_identity_xor CHECK constraint,
+  // added in prisma/migrations/manual/ — see that file.
+  @@index([tenantId])
+  @@index([userId])
+  @@index([anonymousId])
+}
+
+enum DiagnosisStatus {
+  processing
+  complete
+  failed
 }
