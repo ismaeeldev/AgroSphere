@@ -34,10 +34,14 @@ model Tenant {
   createdAt                  DateTime               @default(now())
   updatedAt                  DateTime               @updatedAt
 
-  users User[]
-  // Additional relations (products, categories, orders, etc.) are added incrementally
-  // as 2.3-2.5 introduce those models — do not pre-declare empty relation fields for
-  // models that don't exist yet, Prisma will error on an undefined relation target.
+  users      User[]
+  categories Category[]
+  products   Product[]
+  orders     Order[]
+  bundles    Bundle[]
+  // Additional relations are added incrementally as 2.4-2.5 introduce those models — do not
+  // pre-declare empty relation fields for models that don't exist yet, Prisma will error on an
+  // undefined relation target.
 
   @@index([subdomain])
   @@index([status])
@@ -83,6 +87,7 @@ model User {
   updatedAt      DateTime  @updatedAt
 
   tenant Tenant? @relation(fields: [tenantId], references: [id])
+  orders Order[]
 
   // Composite uniqueness: (email, tenantId) per SRS 0.6 — NOT a global unique on email alone.
   // Prisma's @@unique on a nullable field (tenantId) treats NULL as distinct per-row in Postgres,
@@ -110,4 +115,144 @@ enum Role {
   content_manager
   field_officer
   customer
+}
+
+model Category {
+  id          String  @id @default(cuid())
+  tenantId    String
+  name        String
+  description String?
+  icon        String?
+  image       String?
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id])
+  products Product[]
+
+  @@index([tenantId])
+}
+
+model Product {
+  id                           String          @id @default(cuid())
+  tenantId                     String
+  categoryId                   String
+  name                         String
+  description                  String
+  price                        Decimal         @db.Decimal(10, 2)
+  currency                     String          @default("USD")
+  images                       String[]
+  stock                        Int
+  stockVersion                 Int             @default(0) // optimistic-concurrency counter, see SRS 3.3.1a
+  lowStockThreshold            Int? // nullable per-product override, falls back to Tenant.defaultLowStockThreshold
+  sku                          String?
+  rating                       Decimal?        @db.Decimal(3, 2)
+  roleTag                      ProductRoleTag?
+  isActive                     Boolean         @default(true)
+  archivedAt                   DateTime? // soft-delete when order history exists — see SRS 3.3.1
+  regulatoryClass              RegulatoryClass @default(general_use)
+  // Required when regulatoryClass = restricted_use AND isActive = true (SRS 3.3.2) — a conditional,
+  // cross-field rule Prisma's schema DSL cannot express and that is NOT enforced by the database.
+  // Enforced at the application layer in Module 6 (Zod schema) — do not assume the DB blocks this.
+  approvedLabelUrl             String?
+  requiresApplicatorCredential Boolean         @default(false)
+  priceBreaks                  Json? // {minQty, price}[], nullable, Standard+ — see SRS 3.14.10
+
+  tenant     Tenant      @relation(fields: [tenantId], references: [id])
+  category   Category    @relation(fields: [categoryId], references: [id])
+  orderItems OrderItem[]
+  // CHECK (stock >= 0) is added via raw SQL in the migration — not expressible in Prisma 7.10's
+  // schema DSL (no @db.Check support yet) — per SRS 3.3.1a's database-level backstop requirement.
+
+  @@index([tenantId])
+  @@index([categoryId])
+  @@index([tenantId, isActive]) // supports the common "active products for this tenant" query pattern
+}
+
+enum ProductRoleTag {
+  pest
+  fungal
+  growth
+  weed
+}
+
+enum RegulatoryClass {
+  general_use
+  restricted_use
+}
+
+model Order {
+  id                      String       @id @default(cuid())
+  tenantId                String
+  customerId              String
+  status                  OrderStatus  @default(pending)
+  subtotal                Decimal      @db.Decimal(10, 2)
+  tax                     Decimal      @db.Decimal(10, 2)
+  total                   Decimal      @db.Decimal(10, 2)
+  currency                String       @default("USD")
+  applicationFeeAmount    Decimal      @db.Decimal(10, 2) // platform's 0.5% take-rate slice, see SRS 5.2.6 — NOT enforced as an actual 0.5%-of-total relationship at this schema layer; that reconciliation is Module 8 (Payments)'s responsibility
+  stripePaymentIntentId   String?
+  shippingAddress         Json
+  applicatorCredentialRef String? // nullable, captured if any line item is restricted_use
+  cancelledBy             CancelledBy?
+  createdAt               DateTime     @default(now())
+
+  tenant   Tenant      @relation(fields: [tenantId], references: [id])
+  customer User        @relation(fields: [customerId], references: [id])
+  items    OrderItem[]
+
+  @@index([tenantId])
+  @@index([customerId])
+  @@index([tenantId, status]) // supports dashboard order-list filtering by status
+}
+
+enum OrderStatus {
+  pending
+  payment_confirmed
+  payment_confirmed_oversold // see SRS 3.5.1/3.3.1a — entered INSTEAD OF payment_confirmed, not from it
+  payment_failed
+  processing
+  shipped
+  delivered
+  cancelled
+  refunded
+  disputed
+}
+
+enum CancelledBy {
+  staff
+  customer
+}
+
+model OrderItem {
+  id        String  @id @default(cuid())
+  orderId   String
+  bundleId  String? // nullable FK -> Bundle, if this line item is part of a bundle purchase
+  productId String
+  name      String // snapshot at time of purchase — NOT a live reference to Product.name
+  price     Decimal @db.Decimal(10, 2) // snapshot at time of purchase
+  quantity  Int
+
+  order   Order   @relation(fields: [orderId], references: [id])
+  product Product @relation(fields: [productId], references: [id])
+  // Never cascade or set-null here — a Bundle referenced by historical OrderItem rows must never
+  // become hard-deletable or silently orphaned; see the Bundle model's note below.
+  bundle  Bundle? @relation(fields: [bundleId], references: [id], onDelete: Restrict)
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+model Bundle {
+  id          String  @id @default(cuid())
+  tenantId    String
+  name        String
+  description String?
+  image       String?
+  bundlePrice Decimal @db.Decimal(10, 2)
+  items       Json // {productId, quantity}[] — see SRS 3.14.9
+  isActive    Boolean @default(true)
+
+  tenant     Tenant      @relation(fields: [tenantId], references: [id])
+  orderItems OrderItem[]
+
+  @@index([tenantId])
 }
