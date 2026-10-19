@@ -47,6 +47,7 @@ model Tenant {
   productReviews        ProductReview[]
   supportTickets        SupportTicket[]
   impersonationSessions ImpersonationSession[]
+  stripeWebhookEvents   StripeWebhookEvent[]
 
   @@index([subdomain])
   @@index([status])
@@ -460,15 +461,15 @@ model SupportTicket {
   createdAt   DateTime              @default(now())
   updatedAt   DateTime              @updatedAt
 
-  tenant   Tenant? @relation(fields: [tenantId], references: [id])
-  assignee User?   @relation(fields: [assignedTo], references: [id])
+  tenant   Tenant?       @relation(fields: [tenantId], references: [id])
+  assignee User?         @relation(fields: [assignedTo], references: [id])
+  replies  TicketReply[]
 
-  // SupportTicket.tenantId is nullable (pre-sales inquiries have no tenant yet) — flagged
-  // explicitly, per this sub-module's own testing prompt, as something Module 2.6's RLS policy
-  // for this table MUST handle correctly: a naive `WHERE tenant_id = current_setting(...)` RLS
-  // policy does not intuitively include or exclude NULL-tenantId rows across all Postgres
-  // configurations, and a pre-sales ticket must remain visible to platform_staff regardless of
-  // which tenant's session context is active. Do not let this be silently forgotten in 2.6.
+  // SupportTicket.tenantId is nullable (pre-sales inquiries have no tenant yet) — handled
+  // correctly by Module 2.6's RLS policy via the nullable-tenantId-with-platform-context-escape
+  // template (see prisma/manual-migrations/) — a pre-sales ticket remains visible to
+  // platform_staff regardless of which tenant's session context is active, and is never visible
+  // under an ordinary tenant-scoped session.
   @@index([tenantId])
   @@index([status])
   @@index([assignedTo])
@@ -504,9 +505,13 @@ model AuditLog {
   targetId          String
   // Arbitrary action-specific details. NOT yet written to by any real code path (that starts in
   // later modules) — flagged here as a future code-review concern: AuditLog has INDEFINITE
-  // retention (see below), so a future module accidentally logging a full Order/Tenant object
-  // here instead of just its ID would bloat this table unboundedly over a 7-year retention
-  // horizon (SRS 5.15.1). Keep metadata small and action-specific when real writes begin.
+  // retention per SRS 0.6, with NO purge/archive schedule ever (not a 7-year window — that figure
+  // belongs to farmer-PII/GDPR retention under SRS 5.15 and does not apply to this table; a
+  // self-introduced error in this exact comment during Module 2.5's build incorrectly cited it
+  // here, corrected during Module 2.6's RLS pass). Because retention is indefinite, a future
+  // module accidentally logging a full Order/Tenant object here instead of just its ID would
+  // bloat this table unboundedly forever, not just over some bounded window — keep metadata small
+  // and action-specific when real writes begin.
   metadata          Json
   createdAt         DateTime @default(now())
 
@@ -540,4 +545,39 @@ model ImpersonationSession {
 
   @@index([adminUserId])
   @@index([tenantId])
+}
+
+// Part of SRS 0.6's authoritative data model but not yet added by 2.2-2.5 — added here (2.6)
+// rather than deferred to Module 8, specifically so this table never exists without an RLS
+// policy already specified for it (see this sub-module's manual RLS migration).
+model StripeWebhookEvent {
+  id          String    @id // the Stripe event id itself, not a generated cuid — Stripe event
+  // ids are already globally unique and this doubles as the idempotency key
+  tenantId    String? // nullable — most webhook events are tenant-scoped, but platform-level
+  // Stripe Connect events (e.g. a Connect-account-level event not tied to any single checkout)
+  // may have no tenant. Uses the nullable-tenantId-with-platform-context-escape RLS template.
+  processedAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  tenant Tenant? @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+}
+
+// Part of SRS 0.6's authoritative data model but not yet added by 2.2-2.5 — added here (2.6) for
+// the same reason as StripeWebhookEvent above.
+model TicketReply {
+  id        String   @id @default(cuid())
+  ticketId  String
+  authorId  String
+  body      String
+  createdAt DateTime @default(now())
+
+  ticket SupportTicket @relation(fields: [ticketId], references: [id])
+
+  // No direct tenantId column — uses the join-based RLS template, joining through to the parent
+  // SupportTicket's own (possibly nullable) tenantId. A reply on a pre-sales ticket (parent
+  // tenantId IS NULL) is correctly visible only under the same platform-context rule the parent
+  // ticket itself uses — the join inherits this correctly, no separate OR-null branch needed here.
+  @@index([ticketId])
 }
