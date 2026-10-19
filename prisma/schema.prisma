@@ -8,4 +8,106 @@ generator client {
   provider = "prisma-client-js"
 }
 
-// Real models land here starting Module 2.2.
+model Tenant {
+  id                         String                 @id @default(cuid())
+  name                       String
+  subdomain                  String                 @unique
+  customDomain               String?
+  businessCategory           String
+  status                     TenantStatus           @default(pending)
+  pendingSince               DateTime?
+  plan                       PlanTier
+  priceLockedAt              DateTime?
+  stripeConnectAccountId     String?
+  stripeOnboardingComplete   Boolean                @default(false)
+  stripeReserveTier          StripeReserveTier      @default(standard)
+  regulatoryReviewStatus     RegulatoryReviewStatus @default(not_required)
+  businessRegistrationNumber String?
+  defaultLocale              String                 @default("en")
+  defaultCurrency            String                 @default("USD")
+  isDemo                     Boolean                @default(false)
+  chatbotEnabled             Boolean                @default(false)
+  // BigInt — JSON.stringify() throws on this field; convert to Number/String before returning Tenant data from any API route (see PROJECT-STATE.md Known Risks)
+  storageUsedBytes           BigInt                 @default(0)
+  staffSeatsUsed             Int                    @default(1)
+  defaultLowStockThreshold   Int                    @default(5)
+  createdAt                  DateTime               @default(now())
+  updatedAt                  DateTime               @updatedAt
+
+  users User[]
+  // Additional relations (products, categories, orders, etc.) are added incrementally
+  // as 2.3-2.5 introduce those models — do not pre-declare empty relation fields for
+  // models that don't exist yet, Prisma will error on an undefined relation target.
+
+  @@index([subdomain])
+  @@index([status])
+}
+
+enum TenantStatus {
+  pending
+  active
+  suspended
+  cancelled
+}
+
+enum PlanTier {
+  startup
+  standard
+  business
+}
+
+enum StripeReserveTier {
+  standard
+  elevated
+  high_risk // Prisma enum values can't contain hyphens — "high-risk" in the SRS becomes high_risk here
+}
+
+enum RegulatoryReviewStatus {
+  not_required
+  pending
+  approved
+}
+
+model User {
+  id             String    @id @default(cuid())
+  tenantId       String?
+  roles          Role[]
+  name           String
+  email          String
+  passwordHash   String?
+  emailVerified  DateTime?
+  mfaEnabled     Boolean   @default(false)
+  mfaSecret      String? // encrypted at rest at the application layer before this column is written — see lib/encryption.ts
+  sessionVersion Int       @default(0)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  tenant Tenant? @relation(fields: [tenantId], references: [id])
+
+  // Composite uniqueness: (email, tenantId) per SRS 0.6 — NOT a global unique on email alone.
+  // Prisma's @@unique on a nullable field (tenantId) treats NULL as distinct per-row in Postgres,
+  // which correctly allows multiple platform-role users (tenantId = null) — but ALSO means two
+  // platform-role users could theoretically share an email without Postgres blocking it, since
+  // NULL != NULL in a unique constraint. The SRS states platform-role email IS globally unique.
+  // Fix: a separate partial unique index for the tenantId-null case is added via raw SQL in the
+  // init_tenant_user migration (Prisma 7.10's DSL has no `where`-clause support for @@unique yet).
+  @@unique([email, tenantId])
+  @@index([tenantId])
+}
+
+// SRS 0.5's role table lists 10 actors; `guest` is unauthenticated (no User row) and is
+// deliberately excluded here. `field_officer` IS a real dashboard-scoped role (the in-app
+// "Agent") and was missing from this sub-module's initial draft enum — added to match SRS 0.5
+// exactly.
+enum Role {
+  platform_owner
+  platform_staff
+  tenant_owner
+  tenant_admin
+  order_manager
+  finance_manager
+  product_manager
+  content_manager
+  field_officer
+  customer
+}
