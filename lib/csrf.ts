@@ -29,11 +29,16 @@ import { NextRequest, NextResponse } from "next/server";
 const ROOT_DOMAIN = process.env.ROOT_DOMAIN ?? "localhost:3000";
 const PLATFORM_HOST = process.env.PLATFORM_HOST ?? `admin.${ROOT_DOMAIN}`;
 
-// Local dev (localhost / 127.0.0.1, any port) is handled explicitly and separately — never a
-// blanket "disable CSRF in development" flag, which would be easy to forget to re-enable
-// correctly for production. The check still runs locally; it just accepts the local-dev origin
-// shape instead of the real subdomain shape.
+// CRITICAL, found during Module 3's post-hoc audit: this function previously decided whether to
+// bypass the CSRF check based ONLY on whether the REQUEST'S OWN Origin header claimed to be
+// localhost/127.0.0.1 — i.e. attacker-controlled input decided whether the security check
+// applied at all. Confirmed exploitable directly: a real request to the real running server with
+// `Origin: http://localhost:9999` (a port that isn't even this app) was accepted. In production,
+// any external attacker could forge `Origin: http://localhost` and bypass CSRF entirely. Fixed to
+// gate the bypass on `process.env.NODE_ENV !== "production"` (a server-side, non-client-
+// controlled signal) IN ADDITION TO the origin shape — never on request content alone.
 function isLocalDevOrigin(origin: string): boolean {
+  if (process.env.NODE_ENV === "production") return false;
   try {
     const url = new URL(origin);
     return url.hostname === "localhost" || url.hostname === "127.0.0.1";
