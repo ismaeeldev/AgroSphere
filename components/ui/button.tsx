@@ -20,6 +20,14 @@ const buttonVariants = cva(
         destructive:
           "bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:border-destructive/40 focus-visible:ring-destructive/20 dark:bg-destructive/20 dark:hover:bg-destructive/30 dark:focus-visible:ring-destructive/40",
         link: "text-primary underline-offset-4 hover:underline",
+        // Marketing Site ONLY — ThemeGuideline.md Section 2.1's documented contrast override.
+        // The base `secondary` token (#4CAF50) only achieves 2.78:1 contrast with white text,
+        // failing WCAG AA; the Marketing Site (the prospective-customer conversion surface) is
+        // required to clear AA. #2E7D32 achieves 5.13:1. Every solid-fill primary CTA on the
+        // Marketing Site (navbar "Get Started," mobile drawer CTA, and every later Module 4
+        // page's own primary CTA) uses this variant by name — never re-derive this hex
+        // independently as a one-off style override.
+        "marketing-cta": "rounded-full bg-[#2E7D32] text-white hover:bg-[#2E7D32]/90",
       },
       size: {
         default:
