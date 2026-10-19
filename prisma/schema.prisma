@@ -101,6 +101,8 @@ model User {
   productReviews          ProductReview[]
   assignedTickets         SupportTicket[]
   impersonationSessions   ImpersonationSession[]
+  accounts                Account[]
+  sessions                Session[]
 
   // Composite uniqueness: (email, tenantId) per SRS 0.6 — NOT a global unique on email alone.
   // Prisma's @@unique on a nullable field (tenantId) treats NULL as distinct per-row in Postgres,
@@ -598,4 +600,51 @@ model SeedVersion {
   id        String   @id @default(cuid())
   version   Int      @unique
   createdAt DateTime @default(now())
+}
+
+// The three models @auth/prisma-adapter requires to exist — confirmed directly against the
+// adapter's own source (p.account/p.session/p.verificationToken calls) during Module 3.1's
+// build. Never added by Module 2.2-2.7 despite "the adapter from Module 2.1" being referenced as
+// if this schema already existed; this sub-module is where it's actually needed and added.
+// Platform-wide infrastructure tables — no tenantId column, no RLS policy (a Session/Account row
+// is looked up by its own token/provider-id, never queried by tenant; RLS would add no real
+// isolation value here and NextAuth's own adapter code has no tenant-context awareness to set
+// app.tenant_id before calling these methods).
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@unique([identifier, token])
 }
