@@ -8,12 +8,14 @@ import { EmptyState } from "@/components/shared/EmptyState";
 // platform-level action. Plain bg-background, same minimal-chrome treatment as the 404 page.
 export default function TenantSuspendedPage() {
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center">
-      <EmptyState
-        icon={Construction}
-        title="Temporarily unavailable"
-        description="This store is currently undergoing maintenance. Please check back soon."
-      />
+    <div className="min-h-screen bg-background flex items-center justify-center px-4">
+      <div className="w-full max-w-md rounded-xl border border-border bg-card p-8 shadow-sm">
+        <EmptyState
+          icon={Construction}
+          title="Temporarily unavailable"
+          description="This store is currently undergoing maintenance. Please check back soon."
+        />
+      </div>
     </div>
   );
 }

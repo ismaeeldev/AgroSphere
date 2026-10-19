@@ -14,12 +14,14 @@ export default async function TenantNotFoundPage({
   const { subdomain } = await searchParams;
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center">
-      <EmptyState
-        icon={SearchX}
-        title="No such company"
-        description={`The subdomain \`${subdomain ?? "unknown"}\` doesn't match any AgroSphere storefront. Check the link and try again.`}
-      />
+    <div className="min-h-screen bg-background flex items-center justify-center px-4">
+      <div className="w-full max-w-md rounded-xl border border-border bg-card p-8 shadow-sm">
+        <EmptyState
+          icon={SearchX}
+          title="No such company"
+          description={`The subdomain \`${subdomain ?? "unknown"}\` doesn't match any AgroSphere storefront. Check the link and try again.`}
+        />
+      </div>
     </div>
   );
 }
