@@ -57,6 +57,7 @@ export const { handlers, auth, signOut } = NextAuth({
           roles: liveUser.roles,
           mfaEnabled: liveUser.mfaEnabled,
           sessionVersion: liveUser.sessionVersion,
+          emailVerified: liveUser.emailVerified,
         };
       }
       return session;

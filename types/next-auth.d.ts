@@ -11,6 +11,7 @@ declare module "next-auth" {
       roles: Role[];
       mfaEnabled: boolean;
       sessionVersion: number;
+      emailVerified: Date | null;
     } & DefaultSession["user"];
   }
 
@@ -19,5 +20,6 @@ declare module "next-auth" {
     roles?: Role[];
     mfaEnabled?: boolean;
     sessionVersion?: number;
+    emailVerified?: Date | null;
   }
 }
