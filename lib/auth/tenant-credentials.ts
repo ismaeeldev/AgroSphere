@@ -1,6 +1,7 @@
 import { randomBytes } from "crypto";
 import bcrypt from "bcryptjs";
 import { withTenantContext } from "../auth-db";
+import { prisma } from "../prisma";
 import { adapter, SESSION_MAX_AGE_SECONDS } from "./tenant-auth";
 
 export type TenantLoginResult =
@@ -31,6 +32,10 @@ export async function tenantCredentialsLogin(
   const sessionToken = randomBytes(32).toString("hex");
   const expires = new Date(Date.now() + SESSION_MAX_AGE_SECONDS * 1000);
   await adapter.createSession!({ sessionToken, userId: user.id, expires });
+  // Freeze the current sessionVersion onto this Session row — see Session.sessionVersionAtCreation's
+  // schema comment for why this snapshot (not a live re-read) is what makes requireSession's
+  // revocation check actually detect drift. Session has no RLS, so this plain update is safe.
+  await prisma.session.update({ where: { sessionToken }, data: { sessionVersionAtCreation: user.sessionVersion } });
 
   return { ok: true, sessionToken, expires };
 }

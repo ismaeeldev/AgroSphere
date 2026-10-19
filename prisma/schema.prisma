@@ -103,6 +103,7 @@ model User {
   impersonationSessions   ImpersonationSession[]
   accounts                Account[]
   sessions                Session[]
+  passwordResetTokens     PasswordResetToken[]
 
   // Composite uniqueness: (email, tenantId) per SRS 0.6 — NOT a global unique on email alone.
   // Prisma's @@unique on a nullable field (tenantId) treats NULL as distinct per-row in Postgres,
@@ -631,10 +632,22 @@ model Account {
 }
 
 model Session {
-  id           String   @id @default(cuid())
-  sessionToken String   @unique
-  userId       String
-  expires      DateTime
+  id                       String   @id @default(cuid())
+  sessionToken             String   @unique
+  userId                   String
+  expires                  DateTime
+  // Snapshot of User.sessionVersion at the moment this Session row was created — NOT a live
+  // value. This is the field requireSession (Module 3.3) compares against a FRESH read of
+  // User.sessionVersion to detect revocation (password reset, role change, MFA reset — SRS
+  // 5.1.6). Found and fixed during Module 3.4's build: the NextAuth `session` callback itself
+  // re-reads User.sessionVersion live on every call and overwrites session.user.sessionVersion
+  // with that live value — comparing that live value against ANOTHER live read (as the original
+  // Module 3.3 implementation did) can never detect drift, since both sides are always equal by
+  // construction. This frozen-at-creation column is what makes the comparison actually mean
+  // something. Nullable only because the column was added after Session rows could already
+  // exist (expand-contract); every Session created via lib/auth/*-credentials.ts from Module 3.4
+  // onward always sets it.
+  sessionVersionAtCreation Int?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -647,4 +660,26 @@ model VerificationToken {
   expires    DateTime
 
   @@unique([identifier, token])
+}
+
+// Password reset flow, per SRS 5.1.9. `token` stores a HASH, never the raw token — the raw value
+// is only ever emailed to the user, never persisted, so a database leak doesn't expose usable
+// reset tokens directly. Indirectly tenant-scoped via User.tenantId (no direct tenantId column
+// here), so this gets the join-based RLS policy template Module 2.6 established for OrderItem/
+// ChatMessage — applied as a manual follow-up migration, see prisma/migrations/.
+//
+// Multiple simultaneously-valid tokens per user are permitted BY DESIGN — no uniqueness
+// constraint on userId. A user who re-requests a reset (double-click, slow email, impatience)
+// gets a second, independently-valid token; using either marks only that row's usedAt.
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  token     String    @unique // hashed
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }

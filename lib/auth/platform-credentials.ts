@@ -1,6 +1,7 @@
 import { randomBytes } from "crypto";
 import bcrypt from "bcryptjs";
 import { withPlatformContext } from "../auth-db";
+import { prisma } from "../prisma";
 import { adapter, SESSION_MAX_AGE_SECONDS } from "./platform-auth";
 
 export type PlatformLoginResult =
@@ -27,6 +28,9 @@ export async function platformCredentialsLogin(email: string, password: string):
   const sessionToken = randomBytes(32).toString("hex");
   const expires = new Date(Date.now() + SESSION_MAX_AGE_SECONDS * 1000);
   await adapter.createSession!({ sessionToken, userId: user.id, expires });
+  // Freeze the current sessionVersion onto this Session row — see tenant-credentials.ts's
+  // identical comment / Session.sessionVersionAtCreation's schema comment for why.
+  await prisma.session.update({ where: { sessionToken }, data: { sessionVersionAtCreation: user.sessionVersion } });
 
   return { ok: true, sessionToken, expires };
 }

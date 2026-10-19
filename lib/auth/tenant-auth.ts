@@ -32,8 +32,10 @@ export const tenantSessionCookie = {
     httpOnly: true,
     sameSite: "lax" as const,
     secure: true,
-    // No `domain` set — defaults to host-only scoping, per SRS 5.1.4's explicit prohibition
-    // on a shared `.agrosphere.com` cookie domain.
+    // NEVER set a `domain` here — see SRS 5.1.4, this is the exact misconfiguration that causes
+    // cross-subdomain cookie leakage. Defaults to host-only scoping, per SRS 5.1.4's explicit
+    // prohibition on a shared `.agrosphere.com` cookie domain. Re-confirmed during Module 3.4's
+    // hardening pass — no environment-specific override exists anywhere in this file.
     path: "/",
   },
 };

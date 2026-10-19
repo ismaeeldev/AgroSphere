@@ -23,7 +23,10 @@ export const platformSessionCookie = {
     httpOnly: true,
     sameSite: "lax" as const,
     secure: true,
-    // No `domain` set — host-only scoping, same as tenant-auth.ts, per SRS 5.1.4.
+    // NEVER set a `domain` here — see SRS 5.1.4, this is the exact misconfiguration that causes
+    // cross-subdomain cookie leakage. Host-only scoping, same as tenant-auth.ts. Re-confirmed
+    // during Module 3.4's hardening pass — no environment-specific override exists anywhere in
+    // this file.
     path: "/",
   },
 };
