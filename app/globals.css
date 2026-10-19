@@ -134,10 +134,12 @@
   }
   body {
     @apply bg-background text-foreground;
+    overflow-x: hidden;
   }
   html {
     @apply font-sans;
     --offline-banner-offset: 0px;
+    overflow-x: hidden;
   }
   html[data-offline-banner-visible] {
     --offline-banner-offset: 37px;
