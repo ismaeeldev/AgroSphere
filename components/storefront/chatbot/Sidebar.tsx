@@ -17,10 +17,10 @@ const MOCK_HISTORY = [
 
 export function Sidebar({ currentChatId }: SidebarProps) {
   return (
-    <aside className="w-80 h-full bg-[#1B5E20] text-white flex flex-col border-r border-white/10 relative overflow-hidden">
+    <aside className="w-80 h-full bg-primary text-primary-foreground flex flex-col border-r border-white/10 relative overflow-hidden">
       {/* Background Glow */}
       <div className="absolute top-0 left-0 w-full h-full pointer-events-none overflow-hidden opacity-20">
-        <div className="absolute top-[-10%] left-[-10%] w-[120%] h-[120%] bg-[radial-gradient(circle_at_50%_50%,#4CAF50_0%,transparent_70%)]" />
+        <div className="absolute top-[-10%] left-[-10%] w-[120%] h-[120%] bg-[radial-gradient(circle_at_50%_50%,var(--secondary)_0%,transparent_70%)]" />
       </div>
 
       {/* Header */}
@@ -31,11 +31,11 @@ export function Sidebar({ currentChatId }: SidebarProps) {
           </div>
           <div>
             <h1 className="font-extrabold text-xl leading-none tracking-tight">AgroSphere</h1>
-            <p className="text-[10px] uppercase tracking-[0.2em] text-[#4CAF50] font-bold mt-1">Intelligence</p>
+            <p className="text-[10px] uppercase tracking-[0.2em] text-secondary font-bold mt-1">Intelligence</p>
           </div>
         </Link>
 
-        <button className="w-full py-4 px-4 rounded-2xl bg-[#4CAF50] hover:bg-[#45a049] text-white font-bold flex items-center justify-center gap-3 transition-all shadow-[0_8px_20px_rgba(76,175,80,0.3)] hover:shadow-[0_12px_28px_rgba(76,175,80,0.4)] hover:-translate-y-0.5 active:scale-95">
+        <button className="w-full py-4 px-4 rounded-2xl bg-secondary hover:bg-secondary/90 text-secondary-foreground font-bold flex items-center justify-center gap-3 transition-all shadow-[0_8px_20px_rgba(76,175,80,0.3)] hover:shadow-[0_12px_28px_rgba(76,175,80,0.4)] hover:-translate-y-0.5 active:scale-95">
           <Plus className="w-5 h-5" />
           <span>New Consultation</span>
         </button>
@@ -57,7 +57,7 @@ export function Sidebar({ currentChatId }: SidebarProps) {
             `}
           >
             <div className="flex items-center gap-3">
-              <MessageSquare className={`w-4 h-4 ${chat.id === currentChatId ? "text-[#4CAF50]" : "text-white/40 group-hover:text-white/60"}`} />
+              <MessageSquare className={`w-4 h-4 ${chat.id === currentChatId ? "text-secondary" : "text-white/40 group-hover:text-white/60"}`} />
               <span className="text-sm font-medium truncate">{chat.title}</span>
             </div>
             <span className="text-[10px] text-white/30 ml-7">{chat.date}</span>
@@ -68,7 +68,7 @@ export function Sidebar({ currentChatId }: SidebarProps) {
       {/* Footer Actions */}
       <div className="p-6 mt-auto border-t border-white/10 relative z-10 bg-black/10 backdrop-blur-md">
         <div className="flex items-center gap-3 p-2 bg-white/5 rounded-2xl border border-white/10 relative group cursor-pointer hover:bg-white/10 transition-all">
-          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#4CAF50] to-[#1B5E20] border-2 border-white/20 flex items-center justify-center font-bold text-sm shadow-inner">
+          <div className="w-10 h-10 rounded-full bg-gradient-to-br from-secondary to-primary border-2 border-white/20 flex items-center justify-center font-bold text-sm shadow-inner">
             JD
           </div>
           <div className="flex-1 min-w-0">

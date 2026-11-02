@@ -20,6 +20,11 @@ export type CachedTenant = {
   status: TenantStatus;
   plan: PlanTier;
   chatbotEnabled: boolean;
+  // Module 7.1 — `Tenant.deletedAt IS NOT NULL` (the 30-day soft-delete recovery window, SRS
+  // 2.2.3), flattened to a boolean so the Storefront layout can block a soft-deleted tenant from
+  // this SAME cached lookup, before any other tenant-data read. `status` alone can't express it:
+  // delete never changes `status` (see schema.prisma's Tenant.suspensionReason note).
+  isDeleted: boolean;
 };
 
 // Edge-compatible cache-MISS fallback query — deliberately NOT the standard `prisma` singleton
@@ -39,13 +44,24 @@ function getEdgePrismaClient(): PrismaClient {
 export async function getCachedTenant(subdomain: string): Promise<CachedTenant | null> {
   const key = `${KEY_PREFIX}${subdomain}`;
 
-  const cached = await redis.get<CachedTenant>(key);
-  if (cached !== null) return cached;
+  // Module 7.1 Pass IV (item 16): a Redis outage/timeout must degrade to a Postgres read, not take
+  // every storefront down — observed live as connect timeouts to Upstash during testing. Cache
+  // read/write failures are logged and treated as a miss / skipped write.
+  let cached: CachedTenant | null = null;
+  try {
+    cached = await redis.get<CachedTenant>(key);
+  } catch (err) {
+    console.error("[tenant-cache] Redis read failed; falling back to Postgres", err);
+  }
+  // An entry written before Module 7.1 added `isDeleted` (still live for up to TTL_SECONDS after
+  // deploy) is treated as a MISS rather than read as "not deleted" — a missing field must never
+  // fail open on the soft-delete access-block.
+  if (cached !== null && typeof cached.isDeleted === "boolean") return cached;
 
   const prisma = getEdgePrismaClient();
   const tenant = await prisma.tenant.findUnique({
     where: { subdomain },
-    select: { id: true, status: true, plan: true, chatbotEnabled: true },
+    select: { id: true, status: true, plan: true, chatbotEnabled: true, deletedAt: true },
   });
 
   if (!tenant) {
@@ -61,15 +77,24 @@ export async function getCachedTenant(subdomain: string): Promise<CachedTenant |
     status: tenant.status,
     plan: tenant.plan,
     chatbotEnabled: tenant.chatbotEnabled,
+    isDeleted: tenant.deletedAt !== null,
   };
 
   // Redis SET is idempotent for an identical value — two near-simultaneous cache-miss requests
   // for the same subdomain both querying Postgres and both writing this same key is benign
   // last-write-wins behavior, not a race to coordinate against. No lock/single-flight needed.
-  await redis.set(key, result, { ex: TTL_SECONDS });
+  try {
+    await redis.set(key, result, { ex: TTL_SECONDS });
+  } catch (err) {
+    console.error("[tenant-cache] Redis write failed; serving uncached", err);
+  }
 
   return result;
 }
+
+// NOTE (Module 7.2 correction): this Upstash/TTL cache is for TENANT RESOLUTION only (SRS 5.10.1).
+// CMS/theme content (TenantTheme, PageConfig, SectionContent) is cached per SRS 5.10.2 with
+// Next.js tag-based revalidation instead — see lib/storefront/home-content.ts and tenant-theme.ts.
 
 // Built now even though nothing calls it yet (Module 5/6 will, on tenant status/plan changes) —
 // retrofitting cache invalidation onto code that doesn't already have the capability is a common,

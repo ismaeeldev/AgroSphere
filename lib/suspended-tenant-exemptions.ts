@@ -11,6 +11,10 @@ export const SUSPENDED_TENANT_EXEMPT_PATH_PREFIXES = [
   "/dashboard/login",
   "/dashboard/billing",
   "/dashboard/orders", // read-only order-fulfillment views, per SRS 2.2.3 — Module 6 builds the real pages
+  // Module 6.5: lets a suspended tenant's order API requests REACH their route handlers, where
+  // rejectIfTenantSuspended (lib/guards) is the real gate — it rejects every order route except
+  // the shipped/delivered fulfillment transition registered in ORDER_FULFILLMENT_ROUTES.
+  "/api/dashboard/orders",
   "/api/auth",
 ] as const;
 

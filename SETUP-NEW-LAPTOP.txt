@@ -1,0 +1,78 @@
+AgroSphere — Setup on New Laptop (after transferring project files, node_modules deleted)
+==========================================================================================
+
+SHORT ANSWER: You do NOT need a separate package list file. package.json +
+package-lock.json already contain the exact list of every dependency and its
+exact version. A single command restores everything:
+
+    cd agroSphere
+    npm ci
+
+That's it for packages. Nothing else to track or re-download manually.
+
+(Use "npm ci", not "npm install", on the new laptop specifically — "npm ci"
+installs EXACTLY what package-lock.json says, byte-for-byte, and refuses to
+run if package.json and the lockfile ever disagree, so it can't silently
+drift to a newer version the way a bare "npm install" sometimes can. This
+was verified on 2026-10-17: `npm ci --dry-run` reproduced the full, currently-
+working dependency tree with zero errors, and `npm ls` on the live install
+showed zero missing/invalid/unmet packages — the lockfile is confirmed
+complete and self-sufficient as of this project's exact current state.)
+
+---
+
+WHAT TO DOUBLE-CHECK AFTER TRANSFERRING
+----------------------------------------
+
+1. Confirm these files actually came over with the transfer (they are NOT
+   tracked by git, so a plain git clone would NOT include them — only a
+   manual file copy brings them along):
+     - .env.local          (all real API keys / DB URLs — see below)
+     - package-lock.json    (should already be in git, but confirm)
+
+2. Run `npm ci` in the agroSphere/ folder. This reads package-lock.json
+   and reinstalls the EXACT same versions you had before — not just
+   "latest", the precise pinned versions (this matters: this project
+   deliberately pinned @tanstack/react-table to 8.21.3 instead of the
+   newer 9.x, and prisma/@prisma/client to matching 7.10.0 — a bare
+   `npm install <package>` without the lockfile could silently drift).
+
+3. One extra step beyond npm ci: Playwright's browser binary.
+   `npm ci` reinstalls the `playwright` npm package itself, but the
+   actual Chromium browser binary it drives is downloaded separately and
+   cached outside node_modules (normally at
+   ~/AppData/Local/ms-playwright on Windows). On a fresh laptop this
+   cache won't exist yet. If you (or an agent) need to run real-browser
+   verification again, run once:
+
+       npx playwright install chromium
+
+   You'll see this is needed if a script calling `require("playwright")`
+   fails to launch a browser.
+
+4. Confirm the dev server still needs the Turbopack workaround on this
+   new machine or not. On the OLD machine, Turbopack (the `npm run dev`
+   default) crashed due to a slow-filesystem issue specific to that
+   sandbox. On a new laptop with a normal fast SSD, this likely will NOT
+   happen — try the normal `npm run dev` first. Only fall back to
+   `npx next dev --webpack` if you see a "Slow filesystem detected"
+   warning or a PostCSS-subprocess-timeout 500 error.
+
+---
+
+WHAT DOES NOT NEED REINSTALLING / RECONFIGURING
+-------------------------------------------------
+
+- Neon database, Upstash Redis, Cloudinary, Resend, OpenAI/Anthropic/
+  Kindwise accounts — these are cloud services, not local installs.
+  They keep working as long as .env.local (with the real keys) made it
+  over in the file transfer.
+- shadcn/ui components already generated in components/ui/ — these are
+  plain source files already in the project, not a separate install step.
+
+---
+
+If anything is missing after `npm ci`, check package.json's
+"dependencies"/"devDependencies" — it is the single source of truth for
+what this project needs. Do not rebuild that list by hand; it already
+reflects everything installed across Modules 1.2–1.7.

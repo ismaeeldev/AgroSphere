@@ -20,7 +20,7 @@ export function ModeSwitcher({ mode, setMode }: Props) {
             transition={{ type: "spring", stiffness: 500, damping: 35 }}
           />
         )}
-        <span className={`relative z-10 transition-colors ${mode === "chat" ? "text-[#1B5E20]" : "text-zinc-500 group-hover:text-zinc-700"}`}>
+        <span className={`relative z-10 transition-colors ${mode === "chat" ? "text-primary" : "text-zinc-500 group-hover:text-zinc-700"}`}>
           💬 Ask AI
         </span>
       </button>
@@ -36,7 +36,7 @@ export function ModeSwitcher({ mode, setMode }: Props) {
             transition={{ type: "spring", stiffness: 500, damping: 35 }}
           />
         )}
-        <span className={`relative z-10 transition-colors ${mode === "scan" ? "text-[#1B5E20]" : "text-zinc-500 group-hover:text-zinc-700"}`}>
+        <span className={`relative z-10 transition-colors ${mode === "scan" ? "text-primary" : "text-zinc-500 group-hover:text-zinc-700"}`}>
           📷 Diagnose Crop
         </span>
       </button>

@@ -68,3 +68,18 @@ export function getErrorClassBehavior(apiError: ApiError): ErrorDisplayBehavior 
   // State-conflict (stock_unavailable, plan_upgrade_required, etc.) — specific toast
   return { displayAs: "toast" };
 }
+
+/**
+ * Toast copy for a caught fetch error. API errors (thrown as the plain ApiError object from
+ * parseApiError) carry a specific server message, which is shown verbatim (ThemeGuideline 8.8).
+ * A native Error — fetch's TypeError on a network failure ("Failed to fetch"), a JSON SyntaxError —
+ * carries browser-internal text that means nothing to staff, so the caller's specific,
+ * actionable fallback is shown instead.
+ */
+export function apiErrorMessage(err: unknown, fallback: string): string {
+  if (err instanceof Error) return fallback;
+  if (err && typeof err === "object" && typeof (err as { message?: unknown }).message === "string") {
+    return (err as { message: string }).message;
+  }
+  return fallback;
+}

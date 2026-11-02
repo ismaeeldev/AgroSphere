@@ -50,7 +50,7 @@ export function ScanResult({ context, onReset, onAskAI }: Props) {
                  initial={{ width: 0 }}
                  animate={{ width: `${context.confidence}%` }}
                  transition={{ duration: 1, delay: 0.5, ease: "easeOut" }}
-                 className="h-full bg-[#4CAF50] rounded-full"
+                 className="h-full bg-secondary rounded-full"
                />
              </div>
              <span className="text-[10px] font-bold text-zinc-400">{context.confidence}% Match</span>
@@ -60,7 +60,7 @@ export function ScanResult({ context, onReset, onAskAI }: Props) {
         {/* Recommendation & AI Tip */}
         <div className="bg-white rounded-2xl border border-zinc-100 shadow-sm overflow-hidden">
           <div className="p-4 border-b border-zinc-100 bg-gradient-to-br from-green-50/50 to-white">
-            <h3 className="text-[#1B5E20] text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 mb-2">
+            <h3 className="text-primary text-xs font-bold uppercase tracking-wider flex items-center gap-1.5 mb-2">
               <ShieldCheck className="w-3.5 h-3.5" />
               Recommendation
             </h3>
@@ -79,11 +79,11 @@ export function ScanResult({ context, onReset, onAskAI }: Props) {
         {product && (
           <div className="mt-4">
             <div className="flex items-center gap-2 mb-2 px-1">
-              <div className="w-1.5 h-1.5 rounded-full bg-[#C9A227] animate-pulse" />
-              <span className="text-xs font-bold text-[#C9A227] uppercase tracking-wider">AI Recommended</span>
+              <div className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
+              <span className="text-xs font-bold text-accent uppercase tracking-wider">AI Recommended</span>
             </div>
             <Link href={`/products/${product.id}`} className="block group">
-              <div className="bg-white rounded-2xl border border-[#C9A227]/30 shadow-[0_4px_20px_rgba(201,162,39,0.1)] p-3 flex gap-4 items-center group-hover:border-[#C9A227] group-hover:shadow-[0_8px_30px_rgba(201,162,39,0.2)] transition-all">
+              <div className="bg-white rounded-2xl border border-accent/30 shadow-[0_4px_20px_rgba(201,162,39,0.1)] p-3 flex gap-4 items-center group-hover:border-accent group-hover:shadow-[0_8px_30px_rgba(201,162,39,0.2)] transition-all">
                 <div className="w-16 h-16 relative bg-zinc-50 rounded-xl overflow-hidden flex-shrink-0">
                   <Image src={product.image} alt={product.name} fill className="object-cover group-hover:scale-110 transition-transform" />
                 </div>
@@ -92,9 +92,9 @@ export function ScanResult({ context, onReset, onAskAI }: Props) {
                   <div className="flex items-center gap-1 mt-0.5">
                     <span className="text-xs text-zinc-500 line-clamp-1">{product.category}</span>
                   </div>
-                  <div className="font-extrabold text-[#1B5E20] mt-1 text-sm">${product.price.toFixed(2)}</div>
+                  <div className="font-extrabold text-primary mt-1 text-sm">${product.price.toFixed(2)}</div>
                 </div>
-                <div className="w-8 h-8 rounded-full bg-green-50 flex items-center justify-center group-hover:bg-[#1B5E20] text-[#1B5E20] group-hover:text-white transition-colors">
+                <div className="w-8 h-8 rounded-full bg-green-50 flex items-center justify-center group-hover:bg-primary text-primary group-hover:text-primary-foreground transition-colors">
                   <ChevronRight className="w-4 h-4" />
                 </div>
               </div>
@@ -114,7 +114,7 @@ export function ScanResult({ context, onReset, onAskAI }: Props) {
         </button>
         <button 
           onClick={onAskAI}
-          className="flex-1 flex items-center justify-center gap-2 h-11 rounded-xl bg-gradient-to-r from-[#1B5E20] to-[#4CAF50] text-white font-bold text-sm shadow-md hover:shadow-lg active:scale-95 transition-all"
+          className="flex-1 flex items-center justify-center gap-2 h-11 rounded-xl bg-gradient-to-r from-primary to-secondary text-white font-bold text-sm shadow-md hover:shadow-lg active:scale-95 transition-all"
         >
           <MessageSquare className="w-4 h-4" />
           Ask AI

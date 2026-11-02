@@ -1,0 +1,76 @@
+import { NextRequest, NextResponse } from "next/server";
+import { withCsrfCheck, tenantSubdomainFromRequest } from "@/lib/csrf";
+import { getOrSetAnonymousId } from "@/lib/guest-identity";
+import { resolveCustomerApiTenant } from "@/lib/storefront/customer-api";
+import { getStorefrontCustomer } from "@/lib/storefront/customer-session";
+import { getCachedTenant } from "@/lib/tenant-cache";
+import { createProductionDiagnosisDeps } from "@/lib/diagnosis/deps";
+import { runDiagnosis } from "@/lib/diagnosis/service";
+import { isAiError, toApiErrorResponse } from "@/lib/ai/resilience";
+import { DIAGNOSIS_MAX_BODY_BYTES, DIAGNOSIS_MESSAGES } from "@/lib/diagnosis/config";
+
+// POST /api/diagnose - Module 11.3 (SRS 4.9). Thin HTTP shell around runDiagnosis (lib/diagnosis/service.ts):
+// tenant from the request's own subdomain only, Business plan gate, identity = logged-in customer userId
+// OR the canonical signed anonymousId (lib/guest-identity.ts - the same mechanism the cart uses).
+export const maxDuration = 60;
+
+const NO_STORE = { "Cache-Control": "private, no-store" };
+const err = (status: number, error: string, message: string, headers: Record<string, string> = {}) =>
+  NextResponse.json({ status: "error", error, message, retryable: status >= 500 }, { status, headers: { ...NO_STORE, ...headers } });
+
+async function handler(req: NextRequest): Promise<NextResponse> {
+  const resolved = await resolveCustomerApiTenant(req);
+  if (!resolved) return err(404, "not_found", "This store is unavailable right now.");
+  const tenant = await getCachedTenant(resolved.subdomain);
+  if (!tenant || tenant.plan !== "business") {
+    return err(403, "feature_unavailable", "This feature isn't available on this store.");
+  }
+
+  // Reject an oversized body BEFORE buffering it (formData() reads everything into memory). One 5 MB photo plus
+  // multipart overhead fits well under 6 MB; a missing/invalid Content-Length falls through to the per-file checks.
+  const declared = Number(req.headers.get("content-length"));
+  if (Number.isFinite(declared) && declared > DIAGNOSIS_MAX_BODY_BYTES) return err(413, "file_too_large", DIAGNOSIS_MESSAGES.tooLarge);
+  if (!(req.headers.get("content-type") ?? "").toLowerCase().startsWith("multipart/form-data")) {
+    return err(400, "invalid_input", DIAGNOSIS_MESSAGES.noImage);
+  }
+
+  const form = await req.formData().catch(() => null);
+  if (!form) return err(400, "invalid_input", "Please choose a photo to scan.");
+  const files = [...form.getAll("image"), ...form.getAll("file"), ...form.getAll("images")].filter((v): v is File => v instanceof File);
+
+  const customer = await getStorefrontCustomer(resolved.tenantId);
+  // getOrSetAnonymousId needs a response to attach a new cookie to; we copy it onto the real response below.
+  const cookieHolder = new NextResponse(null);
+  const anonymousId = getOrSetAnonymousId(req, cookieHolder);
+
+  let result: Awaited<ReturnType<typeof runDiagnosis>>;
+  try {
+    result = await runDiagnosis(
+      {
+        tenantId: resolved.tenantId,
+        identity: customer ? { userId: customer.id, anonymousId: null } : { userId: null, anonymousId },
+        disclaimerAcknowledged: form.get("disclaimerAcknowledged") === "true",
+        files,
+        requestId: (req.headers.get("idempotency-key") ?? "").slice(0, 100) || undefined,
+      },
+      createProductionDiagnosisDeps(),
+    );
+  } catch (e) {
+    console.error("[diagnose] unexpected failure", (e as Error).message);
+    if (isAiError(e)) {
+      // Typed AI failure that escaped the pipeline: keep the diagnosis error shape, take status/Retry-After from the taxonomy.
+      const r = toApiErrorResponse(e);
+      return err(r.status, r.body.error, r.body.message, r.headers);
+    }
+    return err(500, "internal_error", DIAGNOSIS_MESSAGES.vendorFailure);
+  }
+
+  const res = NextResponse.json(result.body, {
+    status: result.httpStatus,
+    headers: { ...NO_STORE, ...("headers" in result ? result.headers : {}) },
+  });
+  for (const c of cookieHolder.cookies.getAll()) res.cookies.set(c);
+  return res;
+}
+
+export const POST = withCsrfCheck(tenantSubdomainFromRequest, handler);

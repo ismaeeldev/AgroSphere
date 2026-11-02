@@ -44,3 +44,6 @@ next-env.d.ts
 docs/
 
 /lib/generated/prisma
+
+# but keep the committed template
+!.env.example

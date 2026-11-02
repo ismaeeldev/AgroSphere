@@ -1,59 +1,65 @@
 "use client";
 
-import React, { useEffect, useState, useMemo } from "react";
-import { MapContainer, TileLayer, Marker, useMap, useMapEvents } from "react-leaflet";
+import React, { useEffect, useMemo, useRef } from "react";
+import { MapContainer, TileLayer, Marker, ZoomControl, useMap } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { Expert } from "@/data/experts";
+import type { NearbyOfficer as Expert } from "@/lib/nearby-help/shared";
 
 export interface MapUIProps {
-  userLocation: [number, number];
+  userLocation: [number, number] | null;
+  /** Used as the map centre when there is no user location (browse mode). */
+  fallbackCenter: [number, number];
   experts: Expert[];
   activeExpert: Expert | null;
   onSelectExpert: (expert: Expert) => void;
   isFallback: boolean;
 }
 
+function escapeHtml(v: string) {
+  return v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
 // Custom control to handle Auto-Center
-function MapController({ center, activeExpert }: { center: [number, number], activeExpert: Expert | null }) {
+function MapController({ center, activeExpert }: { center: [number, number]; activeExpert: Expert | null }) {
   const map = useMap();
+  const first = useRef(true);
 
   useEffect(() => {
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // First run: place the view instantly (no fly-in over a half-loaded tile grid).
+    const animate = !first.current && !reduce;
+    first.current = false;
     if (activeExpert) {
       // Pan slightly lower than the marker so the bottom sheet doesn't cover it
-      map.flyTo([activeExpert.lat - 0.015, activeExpert.lng], 14, { animate: true, duration: 1.5 });
+      map.flyTo([activeExpert.lat - 0.015, activeExpert.lng], 14, { animate, duration: 1.2 });
     } else {
-      map.flyTo(center, 13, { animate: true, duration: 1 });
+      map.flyTo(center, 13, { animate, duration: 1 });
     }
   }, [center, activeExpert, map]);
 
   return null;
 }
 
-// Search this Area Button Logic
-function MapEvents({ onDragEnd }: { onDragEnd: () => void }) {
-  useMapEvents({
-    dragend: () => onDragEnd(),
-  });
-  return null;
-}
+// Icons cached per (listing, active, nearest) so unrelated re-renders never rebuild marker DOM (no ping restart / flicker).
+const ICON_CACHE = new Map<string, L.DivIcon>();
 
-export default function MapUI({ userLocation, experts, activeExpert, onSelectExpert, isFallback }: MapUIProps) {
-  const [showSearchArea, setShowSearchArea] = useState(false);
+export default function MapUI({ userLocation, fallbackCenter, experts, activeExpert, onSelectExpert, isFallback }: MapUIProps) {
+  const center = userLocation ?? fallbackCenter;
 
   // Generate Custom HTML Markers for Leaflet
-  const createCustomIcon = (expert: Expert, isActive: boolean) => {
+  const createCustomIcon = (expert: Expert, isActive: boolean, isNearest: boolean) => {
     const activeClass = isActive ? 'scale-135 z-50' : 'hover:scale-110 z-10';
-    const badgeHtml = isActive ? '<div class="absolute -top-4 whitespace-nowrap text-[10px] font-bold bg-[#1B5E20] text-white px-2 py-0.5 rounded-full shadow-lg z-50 pointer-events-none animate-in fade-in slide-in-from-bottom-1">Nearest</div>' : '';
-    const borderClass = isActive ? 'border-[#4CAF50] shadow-[0_0_15px_rgba(76,175,80,0.8)]' : 'border-white shadow-md';
-    const dotClass = expert.availability === 'Available Now' ? 'bg-green-500' : expert.availability === 'Busy' ? 'bg-yellow-500' : 'bg-red-500';
+    const badgeHtml = isActive && isNearest ? '<div class="absolute -top-4 whitespace-nowrap text-[10px] font-bold bg-primary text-primary-foreground px-2 py-0.5 rounded-full shadow-lg z-50 pointer-events-none animate-in fade-in slide-in-from-bottom-1">Nearest</div>' : '';
+    const borderClass = isActive ? 'border-secondary shadow-[0_0_15px_var(--secondary)]' : 'border-background shadow-md';
+    const dotClass = expert.availability === 'available' ? 'bg-success' : expert.availability === 'busy' ? 'bg-warning' : 'bg-destructive';
 
     const htmlString = '<div class="relative w-12 h-12 flex items-center justify-center transition-transform duration-300 ' + activeClass + '">' +
       badgeHtml +
-      '<div class="absolute inset-0 bg-[#4CAF50] rounded-full opacity-30 animate-ping" style="animation-duration: 3s;"></div>' +
-      '<div class="relative w-10 h-10 rounded-full border-2 ' + borderClass + ' bg-zinc-100 overflow-hidden flex items-center justify-center text-[#1B5E20] font-black pointer-events-auto">' +
-      expert.name.charAt(0) +
-      '<div class="absolute bottom-1 right-1 w-2 h-2.5 rounded-full border border-white ' + dotClass + '"></div>' +
+      '<div class="absolute inset-0 bg-secondary rounded-full opacity-30 animate-ping" style="animation-duration: 3s;"></div>' +
+      '<div class="relative w-10 h-10 rounded-full border-2 ' + borderClass + ' bg-muted overflow-hidden flex items-center justify-center text-primary font-black pointer-events-auto">' +
+      escapeHtml(expert.name.charAt(0)) +
+      '<div class="absolute bottom-1 right-1 w-2 h-2.5 rounded-full border border-background ' + dotClass + '"></div>' +
       '</div>' +
       '</div>';
 
@@ -65,13 +71,27 @@ export default function MapUI({ userLocation, experts, activeExpert, onSelectExp
     });
   };
 
+  // Icons are cached per (listing, active) so unrelated re-renders never rebuild marker DOM (no ping restart / flicker).
+  const nearestId = useMemo(() => {
+    const withD = experts.filter((e) => typeof e.distance === 'number');
+    if (!userLocation || withD.length === 0) return null;
+    return withD.reduce((m, e) => ((e.distance ?? 0) < (m.distance ?? 0) ? e : m)).id;
+  }, [experts, userLocation]);
+  const iconFor = (expert: Expert, isActive: boolean) => {
+    const isNearest = nearestId === expert.id;
+    const key = expert.id + (isActive ? ':a:' : ':i:') + (isNearest ? 'n:' : '') + expert.availability + expert.name;
+    let icon = ICON_CACHE.get(key);
+    if (!icon) { icon = createCustomIcon(expert, isActive, isNearest); ICON_CACHE.set(key, icon); }
+    return icon;
+  };
+
   const userIcon = useMemo(() => {
     return L.divIcon({
       className: "user-leaflet-icon",
       html: `
         <div class="relative w-6 h-6 flex items-center justify-center">
-          <div class="absolute inset-0 bg-blue-500 rounded-full opacity-50 animate-ping"></div>
-          <div class="relative w-4 h-4 rounded-full bg-blue-600 border-2 border-white shadow-md"></div>
+          <div class="absolute inset-0 bg-primary-mid rounded-full opacity-50 animate-ping"></div>
+          <div class="relative w-4 h-4 rounded-full bg-primary-mid border-2 border-background shadow-md"></div>
         </div>
       `,
       iconSize: [24, 24],
@@ -80,33 +100,21 @@ export default function MapUI({ userLocation, experts, activeExpert, onSelectExp
   }, []);
 
   return (
-    <div className="relative w-full h-full rounded-2xl overflow-hidden shadow-inner border border-zinc-200">
-
-      {/* Search this Area Floating Button */}
-      {showSearchArea && (
-        <div className="absolute top-6 left-1/2 -translate-x-1/2 z-[400]">
-          <button
-            onClick={() => setShowSearchArea(false)}
-            className="px-6 py-2.5 bg-white/90 backdrop-blur-md rounded-full shadow-lg border border-zinc-200 text-sm font-bold text-[#1B5E20] hover:bg-zinc-50 transition-colors flex items-center gap-2 animate-in fade-in slide-in-from-top-4"
-          >
-            <span>Search in this area</span>
-          </button>
-        </div>
-      )}
+    <div className="relative isolate z-0 w-full h-full rounded-2xl overflow-hidden shadow-inner border border-border">
 
       {/* Fallback Warning Overlay */}
       {isFallback && (
-        <div className="absolute bottom-6 sm:top-6 sm:bottom-auto left-4 right-4 sm:left-auto sm:right-4 z-[400] bg-white/95 backdrop-blur-md px-4 py-3 rounded-xl border border-zinc-200 shadow-xl flex items-center gap-3">
-          <span className="text-xl">📍</span>
+        <div className="absolute bottom-6 sm:top-6 sm:bottom-auto left-4 right-4 sm:left-auto sm:right-4 z-[400] bg-background/95 backdrop-blur-md px-4 py-3 rounded-xl border border-border shadow-xl flex items-center gap-3">
+          <span className="text-xl" aria-hidden="true">📍</span>
           <div className="flex flex-col">
-            <span className="text-xs font-bold text-zinc-500 uppercase tracking-widest">Location Restricted</span>
-            <span className="text-sm font-bold text-foreground">Showing experts near Lahore (Default)</span>
+            <span className="text-xs font-bold text-muted-foreground uppercase tracking-widest">Location unavailable</span>
+            <span className="text-sm font-bold text-foreground">Showing all field officers (no distances)</span>
           </div>
         </div>
       )}
 
       <MapContainer
-        center={userLocation}
+        center={center}
         zoom={13}
         scrollWheelZoom={true}
         zoomControl={false}
@@ -115,25 +123,26 @@ export default function MapUI({ userLocation, experts, activeExpert, onSelectExp
         {/* Desaturated Light Tile Layer matching UI Guidelines */}
         <TileLayer
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-          url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png"
+          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
           className="map-tiles"
         />
 
-        <MapController center={userLocation} activeExpert={activeExpert} />
-        <MapEvents onDragEnd={() => setShowSearchArea(true)} />
+        <MapController center={center} activeExpert={activeExpert} />
+        <ZoomControl position="bottomright" />
 
         {/* User Location Node */}
-        <Marker position={userLocation} icon={userIcon} />
+        {userLocation && <Marker position={userLocation} icon={userIcon} keyboard={false} />}
 
         {/* Expert Markers */}
         {experts.map(expert => (
           <Marker
             key={expert.id}
             position={[expert.lat, expert.lng]}
-            icon={createCustomIcon(expert, activeExpert?.id === expert.id)}
+            icon={iconFor(expert, activeExpert?.id === expert.id)}
+            title={`${expert.name}, ${expert.role}`}
+            keyboard={true}
             eventHandlers={{
               click: () => {
-                setShowSearchArea(false);
                 onSelectExpert(expert);
               }
             }}
@@ -145,12 +154,13 @@ export default function MapUI({ userLocation, experts, activeExpert, onSelectExp
       {/* Embedded CSS for custom styling of the map to blend it into AgroSphere Theme */}
       <style dangerouslySetInnerHTML={{
         __html: `
-        .leaflet-container { background: #fafafa; }
-        .map-tiles { 
-          filter: sepia(10%) hue-rotate(85deg) saturate(80%) brightness(105%) opacity(0.85); 
-          mix-blend-mode: multiply;
-        }
+        .leaflet-container { background: var(--muted); }
+        .leaflet-tile-pane { opacity: 0.95; }
+        .leaflet-tile { background: var(--muted); }
+        .leaflet-bottom.leaflet-right { margin-bottom: 5.5rem; }
+        @media (prefers-reduced-motion: reduce) { .custom-leaflet-icon *, .user-leaflet-icon * { animation: none !important; transition: none !important; } }
         .custom-leaflet-icon { background: transparent; border: none; }
+        .custom-leaflet-icon:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; border-radius: 9999px; }
         .user-leaflet-icon { background: transparent; border: none; }
       `}} />
     </div>

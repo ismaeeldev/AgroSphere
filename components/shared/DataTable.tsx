@@ -54,6 +54,8 @@ function buildSelectionColumn<TData>(): ColumnDef<TData, unknown> {
 declare module "@tanstack/react-table" {
   interface ColumnMeta<TData, TValue> {
     numeric?: boolean;
+    /** Extra classes for this column's header AND body cells (e.g. a sticky trailing actions column). */
+    className?: string;
   }
 }
 
@@ -69,6 +71,9 @@ interface DataTableProps<TData> {
   };
   enableRowSelection?: boolean;
   onRowSelectionChange?: (selectedRows: TData[]) => void;
+  /** Stable row identity for selection. Without it selection is keyed by row INDEX, so a
+   * filtered/reloaded `data` array silently moves the checkmark onto a different record. */
+  getRowId?: (row: TData) => string;
   pageSize?: number;
 }
 
@@ -79,6 +84,7 @@ export function DataTable<TData>({
   emptyState,
   enableRowSelection = false,
   onRowSelectionChange,
+  getRowId,
   pageSize = 10,
 }: DataTableProps<TData>) {
   const [sorting, setSorting] = useState<SortingState>([]);
@@ -92,6 +98,7 @@ export function DataTable<TData>({
     data,
     columns: tableColumns,
     state: { sorting, rowSelection },
+    getRowId: getRowId ? (row) => getRowId(row) : undefined,
     enableRowSelection,
     onSortingChange: setSorting,
     onRowSelectionChange: (updater) => {
@@ -114,22 +121,29 @@ export function DataTable<TData>({
   const rows = table.getRowModel().rows;
 
   return (
-    <div className="rounded-lg border bg-card shadow-none">
+    <div className="rounded-lg border bg-card shadow-none overflow-x-auto">
       <Table>
         <TableHeader>
           {table.getHeaderGroups().map((headerGroup) => (
             <TableRow key={headerGroup.id} className="h-10 bg-muted/50 hover:bg-muted/50">
               {headerGroup.headers.map((header) => {
                 const sortDirection = header.column.getIsSorted();
+                const numeric = header.column.columnDef.meta?.numeric;
                 return (
                   <TableHead
                     key={header.id}
-                    className="px-4 text-xs uppercase tracking-wide"
+                    className={cn("px-4 text-xs uppercase tracking-wide", numeric && "text-right", header.column.columnDef.meta?.className)}
                   >
                     {header.isPlaceholder ? null : header.column.getCanSort() ? (
+                      // uppercase/tracking repeated here: Tailwind's preflight resets text-transform
+                      // on <button>, so sortable headers otherwise render Title Case next to the
+                      // UPPERCASE non-sortable ones.
                       <button
                         type="button"
-                        className="flex items-center gap-1 outline-none focus-visible:ring-2 focus-visible:ring-ring/50 rounded-sm"
+                        className={cn(
+                          "inline-flex items-center gap-1 rounded-sm uppercase tracking-wide outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+                          numeric && "flex-row-reverse"
+                        )}
                         onClick={header.column.getToggleSortingHandler()}
                       >
                         {flexRender(header.column.columnDef.header, header.getContext())}
@@ -172,7 +186,8 @@ export function DataTable<TData>({
                     key={cell.id}
                     className={cn(
                       "px-4",
-                      cell.column.columnDef.meta?.numeric && "font-mono text-sm"
+                      cell.column.columnDef.meta?.numeric && "text-right font-mono text-sm tabular-nums",
+                      cell.column.columnDef.meta?.className
                     )}
                   >
                     {flexRender(cell.column.columnDef.cell, cell.getContext())}

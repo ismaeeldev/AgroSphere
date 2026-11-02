@@ -124,7 +124,7 @@ export function ChatMode({ scanContext, clearContext }: Props) {
   };
 
   return (
-    <div className="flex flex-col h-full bg-[#f8faf8] relative" style={{ backgroundImage: "radial-gradient(#1B5E20 0.5px, transparent 0.5px)", backgroundSize: "18px 18px" }}>
+    <div className="flex flex-col h-full bg-[#f8faf8] relative" style={{ backgroundImage: "radial-gradient(var(--primary) 0.5px, transparent 0.5px)", backgroundSize: "18px 18px" }}>
 
       {/* Context Badge */}
       <AnimatePresence>
@@ -136,11 +136,11 @@ export function ChatMode({ scanContext, clearContext }: Props) {
             className="absolute top-2 left-4 right-4 z-20 bg-white/90 backdrop-blur-md rounded-xl p-3 border border-green-200 shadow-[0_4px_12px_rgba(76,175,80,0.1)] flex justify-between items-start"
           >
             <div className="flex gap-2">
-              <div className="mt-0.5 text-[#4CAF50]">
+              <div className="mt-0.5 text-secondary">
                 <Leaf className="w-4 h-4" />
               </div>
               <div className="text-xs">
-                <span className="font-bold text-[#1B5E20]">Crop context attached</span>
+                <span className="font-bold text-primary">Crop context attached</span>
                 <p className="text-zinc-600 truncate max-w-[200px]">{scanContext.issue}</p>
               </div>
             </div>
@@ -168,7 +168,7 @@ export function ChatMode({ scanContext, clearContext }: Props) {
                 className={`
                   max-w-[80%] px-4 py-2.5 rounded-2xl text-sm leading-relaxed font-medium shadow-sm
                   ${msg.role === "user"
-                    ? "bg-gradient-to-br from-[#2E7D32] to-[#4CAF50] text-white rounded-br-sm"
+                    ? "bg-gradient-to-br from-primary-mid to-secondary text-white rounded-br-sm"
                     : "bg-white border border-zinc-100 text-zinc-700 rounded-tl-sm"
                   }
                 `}
@@ -188,9 +188,9 @@ export function ChatMode({ scanContext, clearContext }: Props) {
               className="flex items-start gap-2"
             >
               <div className="bg-white border border-zinc-100 px-4 py-3 rounded-2xl rounded-tl-sm shadow-sm flex items-center gap-1.5">
-                <span className="w-1.5 h-1.5 bg-[#4CAF50] rounded-full animate-bounce [animation-delay:-0.3s]" />
-                <span className="w-1.5 h-1.5 bg-[#4CAF50] rounded-full animate-bounce [animation-delay:-0.15s]" />
-                <span className="w-1.5 h-1.5 bg-[#4CAF50] rounded-full animate-bounce" />
+                <span className="w-1.5 h-1.5 bg-secondary rounded-full animate-bounce [animation-delay:-0.3s]" />
+                <span className="w-1.5 h-1.5 bg-secondary rounded-full animate-bounce [animation-delay:-0.15s]" />
+                <span className="w-1.5 h-1.5 bg-secondary rounded-full animate-bounce" />
               </div>
               <span className="text-[10px] text-zinc-400 self-end mb-1">typing…</span>
             </motion.div>
@@ -211,7 +211,7 @@ export function ChatMode({ scanContext, clearContext }: Props) {
             className="
               w-full h-10 pl-4 pr-4 rounded-full text-sm
               bg-zinc-50 border border-zinc-200
-              focus:outline-none focus:border-[#4CAF50] focus:ring-2 focus:ring-[#4CAF50]/20
+              focus:outline-none focus:border-secondary focus:ring-2 focus:ring-secondary/20
               transition-all duration-200 text-zinc-700 placeholder:text-zinc-400
               disabled:opacity-60
             "
@@ -224,7 +224,7 @@ export function ChatMode({ scanContext, clearContext }: Props) {
           disabled={typing || !input.trim()}
           className="
             w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0
-            bg-gradient-to-br from-[#2E7D32] to-[#4CAF50]
+            bg-gradient-to-br from-primary-mid to-secondary
             shadow-[0_4px_16px_rgba(76,175,80,0.4)]
             hover:shadow-[0_6px_20px_rgba(76,175,80,0.6)]
             disabled:opacity-50 disabled:cursor-not-allowed

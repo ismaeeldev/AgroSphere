@@ -20,44 +20,170 @@ model Tenant {
   priceLockedAt              DateTime?
   stripeConnectAccountId     String?
   stripeOnboardingComplete   Boolean                @default(false)
+  // Module 8 audit (M2): Stripe `details_submitted` as last seen; separates "never finished onboarding" from "restricted".
+  stripeDetailsSubmitted     Boolean                @default(false)
   stripeReserveTier          StripeReserveTier      @default(standard)
   regulatoryReviewStatus     RegulatoryReviewStatus @default(not_required)
   businessRegistrationNumber String?
+  // Captured at signup (Module 4.5's submit route) and persisted here, NOT only on
+  // TenantApplicationDraft — that draft row is deleted the moment submission succeeds, so without
+  // a copy on Tenant itself, Module 5.2's approval step would have no way to know who to create
+  // the tenant_owner User for or where to send the invite email. A real gap found and fixed
+  // during 5.2's build: the applicant's name/email must outlive the ephemeral draft.
+  ownerName                  String?
+  ownerEmail                 String?
   defaultLocale              String                 @default("en")
   defaultCurrency            String                 @default("USD")
   isDemo                     Boolean                @default(false)
   chatbotEnabled             Boolean                @default(false)
+  // Module 11.1: set true once the tenant's first AI document clears review; read/written under SELECT ... FOR UPDATE.
+  hasReviewedAiContent       Boolean                @default(false)
+  moderationItems            ModerationItem[]
+  // Module 11.2 (SRS 3.11.5): tenant chat persona. The prefix is capped at 2000 chars (CHECK constraint + server
+  // validation) and is layered AFTER the base prompt + mandatory disclaimer, never before or instead of them.
+  chatAssistantName          String?
+  chatTone                   String                 @default("friendly")
+  chatSystemPromptPrefix     String?
   // BigInt — JSON.stringify() throws on this field; convert to Number/String before returning Tenant data from any API route (see PROJECT-STATE.md Known Risks)
   storageUsedBytes           BigInt                 @default(0)
   staffSeatsUsed             Int                    @default(1)
+  // Module 6.1 — seat cap derived from `plan` at read time is NOT enough for the atomic
+  // conditional-increment pattern (accept-invite route) to work as a single SQL WHERE clause
+  // without a subquery/join, so the resolved cap is mirrored onto the row itself and kept in
+  // sync whenever `plan` changes — by the tenant_staff_seat_cap_sync DB trigger (migration
+  // 20261025090000), on INSERT and on any UPDATE OF "plan"; no app code needs to set it. NULL = unlimited (Business tier) — per SRS 2.3.1a and this
+  // module's spec, never a large sentinel integer. Startup = 3 (owner + 2), Standard = 6 (owner + 5).
+  staffSeatCap               Int?
   defaultLowStockThreshold   Int                    @default(5)
+  // Module 12.2: daily consolidated low-stock email digest to staff.
+  lowStockEmailDigestEnabled Boolean                @default(false)
+  // Module 9.4 (SRS 3.9.1): tenant-owned support contact, surfaced in the storefront footer and
+  // the order-confirmation email. All nullable; email is validated server-side.
+  supportEmail               String?
+  supportPhone               String?
+  supportHours               String?
+  // Module 9.3 (SRS 3.8.3): EXACTLY three fixed severity levels as three scalar columns (not a
+  // table: the row count is not variable, only the values are). 0.1-5.0 CHECKs live in the 9.3
+  // migration. Read them only through getSeverityMultiplier() in lib/dosage/severity.ts.
+  severityMultiplierLow      Decimal                @default(1.0) @db.Decimal(3, 2)
+  severityMultiplierModerate Decimal                @default(1.5) @db.Decimal(3, 2)
+  severityMultiplierSevere   Decimal                @default(2.0) @db.Decimal(3, 2)
+  // Rejection: Module 5.2's approve/reject review workflow writes these; both null until the
+  // tenant is actually rejected or an invite email send fails.
+  rejectionReason            String?
+  inviteEmailFailedAt        DateTime?
+  lastOverdueReminderSentAt  DateTime?
+  // Module 5.3 (SRS 2.2.1a) — a platform_owner-only override for a sales-negotiated deal,
+  // decimal not a plain Int since a negotiated monthly price is real money. customPriceOverride
+  // is null for every tenant on standard list pricing; when set, priceLockedAt is locked at this
+  // value instead of the plan's list price. Reason is required (10-500 chars) whenever an admin
+  // SETS this field — stored here (not only in AuditLog) so a future admin handling a billing
+  // question sees both the override AND its justification directly on the tenant record, per
+  // 5.3's UI Reference ("never buried only in AuditLog history").
+  customPriceOverride        Decimal?               @db.Decimal(10, 2)
+  customPriceOverrideReason  String?
+  // Module 5.5 (SRS 2.2.3) — lifecycle-terminating actions. `status` itself is NEVER changed by
+  // delete (see suspensionReason's own doc note and prisma/schema.prisma's model-level reasoning
+  // repeated in the 5.5 migration) — `deletedAt IS NOT NULL` is the sole source of truth for "in
+  // the 30-day soft-delete recovery window," independent of whatever `status` says. A tenant that
+  // was `suspended` immediately before being deleted stays `suspended` in this column throughout
+  // the deletion window and after a Restore — there is no separate `statusBeforeDeletion` field by
+  // deliberate design (nothing to "remember," since nothing here ever overwrites it).
+  suspensionReason           SuspensionReason?
+  suspensionReasonDetail     String?
+  suspendedAt                DateTime?
+  deletedAt                  DateTime?
+  deletionRecoveryExpiresAt  DateTime?
+  hardDeletedAt              DateTime?
+  subdomainRetired           Boolean                @default(false)
+  // Module 6.2 (SRS 3.2) — set once, permanently, either by the tenant_owner/tenant_admin's
+  // manual "Skip setup guide" dismiss action, or automatically the first render-time check finds
+  // every plan-applicable setup step complete. Every future render-time completion check reads
+  // THIS field first and short-circuits before re-deriving step completion — once non-null, a
+  // later resource deletion (e.g. the tenant's only Product gets archived) must NOT un-dismiss
+  // the checklist. See lib/setup-checklist.ts.
+  setupChecklistDismissedAt  DateTime?
   createdAt                  DateTime               @default(now())
   updatedAt                  DateTime               @updatedAt
 
-  users                 User[]
-  categories            Category[]
-  products              Product[]
-  orders                Order[]
-  bundles               Bundle[]
-  tenantDocuments       TenantDocument[]
-  documentChunks        DocumentChunk[]
-  chatSessions          ChatSession[]
-  diagnosisRequests     DiagnosisRequest[]
-  fieldData             FieldData[]
-  productReviews        ProductReview[]
-  supportTickets        SupportTicket[]
-  impersonationSessions ImpersonationSession[]
-  stripeWebhookEvents   StripeWebhookEvent[]
+  users                   User[]
+  categories              Category[]
+  products                Product[]
+  orders                  Order[]
+  bundles                 Bundle[]
+  tenantDocuments         TenantDocument[]
+  documentChunks          DocumentChunk[]
+  chatSessions            ChatSession[]
+  diagnosisRequests       DiagnosisRequest[]
+  diseaseMappingRules     DiseaseProductMappingRule[]
+  productImportJobs       ProductImportJob[]
+  invoiceCounter          TenantInvoiceCounter?
+  lowStockEvents          LowStockEvent[]
+  productImportRows       ProductImportRow[]
+  fieldData               FieldData[]
+  productReviews          ProductReview[]
+  supportTickets          SupportTicket[]
+  impersonationSessions   ImpersonationSession[]
+  stripeWebhookEvents     StripeWebhookEvent[]
+  sectionContents         SectionContent[]
+  theme                   TenantTheme?
+  dashboardTheme          DashboardTheme?
+  pageConfigs             PageConfig[]
+  staffInvites            StaffInvite[]
+  discounts               Discount[]
+  officerListings         OfficerTenantListing[]
+  caseStudies             CaseStudy[]
+  cropOptions             CropOption[]
+  productDosageConfigs    ProductDosageConfig[]
+  wishlistItems Wishlist[]
+  stockWatches StockWatch[]
+  carts                   Cart[]
+  emailVerificationTokens EmailVerificationToken[]
 
   @@index([subdomain])
   @@index([status])
 }
 
+// Module 6.1 — a single-use, 72h staff invite, reusing PasswordResetToken's hash-at-rest token
+// pattern (lib/password-reset.ts) rather than building a second primitive. Resend REPLACES the
+// token/expiry on this SAME row (never creates a second parallel pending row for the same
+// invite) — cancel marks cancelledAt and the token is simply never consumable again.
+//
+// Deliberately does NOT touch Tenant.staffSeatsUsed at creation time — the seat is only consumed
+// on accept (see app/api/dashboard/staff/accept-invite/route.ts), per SRS 3.1.2a.
+model StaffInvite {
+  id          String    @id @default(cuid())
+  tenantId    String
+  email       String
+  roles       Role[]
+  token       String    @unique // hashed, SHA-256 — same scheme as PasswordResetToken
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  cancelledAt DateTime?
+  invitedBy   String // FK -> User.id, the inviter at send time
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+}
+
 enum TenantStatus {
   pending
   active
+  rejected
   suspended
   cancelled
+}
+
+// Module 5.5 (SRS 2.2.3) — captured at suspend time; determines which reactivation trigger
+// applies later (billing → automatic-only payment-recovery path; policy_violation → manual
+// platform_owner-only path; other → free-text detail in suspensionReasonDetail).
+enum SuspensionReason {
+  billing
+  policy_violation
+  other
 }
 
 enum PlanTier {
@@ -89,10 +215,14 @@ model User {
   mfaEnabled     Boolean   @default(false)
   mfaSecret      String? // encrypted at rest at the application layer before this column is written — see lib/encryption.ts
   sessionVersion Int       @default(0)
+  // Module 9.4 (SRS 3.9.0c): tenant-scoped block flag (a customer's User row is already per-tenant).
+  // A DB CHECK keeps isBlocked and blockedAt consistent. Read via lib/customers/block-check.ts.
+  isBlocked      Boolean   @default(false)
+  blockedAt      DateTime?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
-  tenant                  Tenant?                @relation(fields: [tenantId], references: [id])
+  tenant                  Tenant?                  @relation(fields: [tenantId], references: [id])
   orders                  Order[]
   tenantDocumentsUploaded TenantDocument[]
   chatSessions            ChatSession[]
@@ -104,6 +234,11 @@ model User {
   accounts                Account[]
   sessions                Session[]
   passwordResetTokens     PasswordResetToken[]
+  discountRedemptions     DiscountRedemption[]
+  wishlistItems Wishlist[]
+  stockWatches StockWatch[]
+  carts                   Cart[]
+  emailVerificationTokens EmailVerificationToken[]
 
   // Composite uniqueness: (email, tenantId) per SRS 0.6 — NOT a global unique on email alone.
   // Prisma's @@unique on a nullable field (tenantId) treats NULL as distinct per-row in Postgres,
@@ -146,8 +281,9 @@ model Category {
   // tenants" requirement — see prisma/seed/.
   seedVersion Int?
 
-  tenant   Tenant    @relation(fields: [tenantId], references: [id])
-  products Product[]
+  tenant              Tenant                      @relation(fields: [tenantId], references: [id])
+  products            Product[]
+  diseaseMappingRules DiseaseProductMappingRule[]
 
   @@index([tenantId])
 }
@@ -178,16 +314,139 @@ model Product {
   priceBreaks                  Json? // {minQty, price}[], nullable, Standard+ — see SRS 3.14.10
   seedVersion                  Int? // nullable — ties this row to a SeedVersion if it came from the versioned default seed, same purpose as Category.seedVersion above
 
-  tenant     Tenant          @relation(fields: [tenantId], references: [id])
-  category   Category        @relation(fields: [categoryId], references: [id])
-  orderItems OrderItem[]
-  reviews    ProductReview[]
+  tenant              Tenant                      @relation(fields: [tenantId], references: [id])
+  category            Category                    @relation(fields: [categoryId], references: [id])
+  orderItems          OrderItem[]
+  bundleItems         BundleItem[]
+  reviews             ProductReview[]
+  wishlistItems Wishlist[]
+  stockWatches StockWatch[]
+  cartItems           CartItem[]
+  caseStudies         CaseStudy[]
+  dosageConfig        ProductDosageConfig?
+  diseaseMappingRules DiseaseProductMappingRule[]
+  importRows          ProductImportRow[]
+  lowStockEvents      LowStockEvent[]
   // CHECK (stock >= 0) is added via raw SQL in the migration — not expressible in Prisma 7.10's
   // schema DSL (no @db.Check support yet) — per SRS 3.3.1a's database-level backstop requirement.
+  // Partial unique index on (tenantId, sku) WHERE sku IS NOT NULL is added via a raw-SQL
+  // follow-up migration (Prisma's schema DSL has no `where`-clause support for @@unique yet,
+  // same limitation documented on User's email/tenantId uniqueness above) — see
+  // prisma/migrations/<timestamp>_product_tenant_sku_unique_index/migration.sql.
 
   @@index([tenantId])
   @@index([categoryId])
   @@index([tenantId, isActive]) // supports the common "active products for this tenant" query pattern
+  @@index([tenantId, categoryId, isActive]) // Module 6.4/SRS 3.3.1 — category + active-status filtered list queries
+  @@index([tenantId, stock]) // Module 6.4/SRS 3.3.1 — stock-status filter (in_stock/low_stock/out_of_stock) queries
+}
+
+// Module 12.5 (SRS 3.14.5) - server-persisted wishlist, every plan tier. Unique (customerId, productId)
+// makes the toggle idempotent and race-safe; tenantId is denormalised for RLS. Archived products stay
+// listed (the Profile tab shows "No longer available").
+model Wishlist {
+  id         String   @id @default(cuid())
+  tenantId   String
+  customerId String
+  productId  String
+  createdAt  DateTime @default(now())
+
+  tenant   Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customer User    @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  product  Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([customerId, productId])
+  @@index([tenantId])
+  @@index([customerId, createdAt, id])
+  @@index([productId])
+}
+
+// Module 12.5 (SRS 3.14.8, Standard+) - REPLACES Module 7.3's BackInStockRequest (see migration
+// 20261102230000_wishlist_stock_watch_12_5). notifiedAt is the claim marker (claim-then-send).
+model StockWatch {
+  id         String    @id @default(cuid())
+  tenantId   String
+  customerId String
+  productId  String
+  createdAt  DateTime  @default(now())
+  notifiedAt DateTime?
+
+  tenant   Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customer User    @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  product  Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([customerId, productId])
+  @@index([tenantId, notifiedAt])
+  @@index([productId, notifiedAt])
+}
+
+// Module 7.4 (SRS 4.3.3 / 4.1 "Cart merge on login") — the server-persisted, per-customer cart
+// that replaces the original client-only, demo-seeded CartContext. SRS 0.6 defines NO Cart model;
+// this is a genuinely new addition (first introduced here).
+//
+// Guest-identity shape follows ChatSession/DiagnosisRequest/FieldData's discipline — two DISTINCT
+// nullable columns, never one overloaded field: a logged-in customer's cart is keyed by customerId,
+// a guest's by anonymousId (lib/guest-identity.ts's signed cookie — the project's canonical guest
+// identity). EXACTLY ONE of the two is set: DB-level CHECK `cart_identity_xor` (raw SQL in
+// migration 20261027090000_cart_7_4 — Prisma's DSL cannot express it).
+//
+// "At most one cart per (tenantId, customerId) / (tenantId, anonymousId)": the two @@unique
+// constraints below. The identity columns are nullable and Postgres treats NULLs as DISTINCT in a
+// unique constraint, so each one only ever constrains the rows where that column is set — exactly
+// the semantics of a partial unique index `... WHERE "customerId" IS NOT NULL` — while (unlike a
+// raw-SQL partial index) being visible to Prisma as compound unique keys. That is what lets
+// lib/cart/cart.ts's getCart use an atomic `prisma.cart.upsert` (native INSERT ... ON CONFLICT) as
+// its find-or-create path instead of a racy SELECT-then-INSERT.
+//
+// updatedAt is the "last cart activity" timestamp SRS 3.14.7's later abandoned-cart job reads.
+// It is deliberately NOT `@updatedAt`: getCart's upsert needs a non-empty `update` clause for
+// Prisma to emit a NATIVE `INSERT ... ON CONFLICT` (with `update: {}` Prisma silently falls back
+// to SELECT-then-INSERT — confirmed from the query log during 7.4's build), and with @updatedAt
+// that no-op update would bump the timestamp on every mere cart VIEW. Instead lib/cart/cart.ts
+// sets it explicitly on every CartItem write (touchCart). @@index([tenantId, updatedAt]) supports
+// the abandoned-cart job's per-tenant scan.
+model Cart {
+  id              String   @id @default(cuid())
+  tenantId        String
+  customerId      String? // nullable, FK -> User (logged-in storefront customer)
+  anonymousId     String? // nullable — the guest's signed-cookie UUID (lib/guest-identity.ts)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @default(now()) // maintained explicitly by lib/cart/cart.ts — see above
+  // Module 7.6 — the shipping address entered on /checkout, saved by the create-session route
+  // right before it calls createTenantCheckoutSession. The stub's spec-fixed signature carries only
+  // { tenantId, cartId, customerId, applicatorLicenseRef?, discountId?, idempotencyKey }, so the
+  // address travels WITH the cart; the stub (and Module 8's real implementation) reads it from here
+  // when building the Order. Also pre-fills the form on a return visit. Validated shape: lib/checkout.
+  shippingAddress Json?
+  // Module 12.5 - abandoned-cart reminder claim. Eligible again automatically once updatedAt moves past it.
+  abandonedReminderSentAt DateTime?
+
+  tenant      Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customer    User?            @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  items       CartItem[]
+  bundleItems BundleCartItem[]
+
+  @@unique([tenantId, customerId])
+  @@unique([tenantId, anonymousId])
+  @@index([tenantId, updatedAt])
+}
+
+// No tenantId column of its own — tenant-scoped indirectly via Cart.tenantId, so it gets the
+// join-based RLS policy (same template as PasswordResetToken, Module 3.4). One line per product per
+// cart (@@unique([cartId, productId])) — adding an already-present product increments the existing
+// line rather than creating a duplicate. CHECK (quantity > 0) is raw SQL in the migration.
+model CartItem {
+  id        String   @id @default(cuid())
+  cartId    String
+  productId String
+  quantity  Int
+  createdAt DateTime @default(now())
+
+  cart    Cart    @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@unique([cartId, productId])
+  @@index([productId])
 }
 
 enum ProductRoleTag {
@@ -195,6 +454,7 @@ enum ProductRoleTag {
   fungal
   growth
   weed
+  unknown
 }
 
 enum RegulatoryClass {
@@ -203,32 +463,121 @@ enum RegulatoryClass {
 }
 
 model Order {
-  id                      String       @id @default(cuid())
+  id                      String          @id @default(cuid())
   tenantId                String
   customerId              String
-  status                  OrderStatus  @default(pending)
-  subtotal                Decimal      @db.Decimal(10, 2)
-  tax                     Decimal      @db.Decimal(10, 2)
-  total                   Decimal      @db.Decimal(10, 2)
-  currency                String       @default("USD")
-  applicationFeeAmount    Decimal      @db.Decimal(10, 2) // platform's 0.5% take-rate slice, see SRS 5.2.6 — NOT enforced as an actual 0.5%-of-total relationship at this schema layer; that reconciliation is Module 8 (Payments)'s responsibility
-  stripePaymentIntentId   String?
+  status                  OrderStatus     @default(pending)
+  subtotal                Decimal         @db.Decimal(10, 2)
+  tax                     Decimal         @db.Decimal(10, 2)
+  total                   Decimal         @db.Decimal(10, 2)
+  currency                String          @default("USD")
+  applicationFeeAmount    Decimal         @db.Decimal(10, 2) // platform's 0.5% take-rate slice, see SRS 5.2.6 — NOT enforced as an actual 0.5%-of-total relationship at this schema layer; that reconciliation is Module 8 (Payments)'s responsibility
+  stripePaymentIntentId   String?         @unique // Module 8 audit M4: one PaymentIntent -> one Order (index backs get_order_by_payment_intent)
   shippingAddress         Json
   applicatorCredentialRef String? // nullable, captured if any line item is restricted_use
   cancelledBy             CancelledBy?
-  createdAt               DateTime     @default(now())
+  // Module 6.5 — stock bookkeeping for the order state machine (lib/orders/state-machine.ts).
+  // stockDecrementedAt is set in the SAME transaction as a successful pending -> payment_confirmed
+  // transition (every line item's decrementStock succeeded). It stays NULL for an order that went
+  // payment_confirmed_oversold instead (that path rolls back every partial decrement), so a later
+  // cancel/refund of an order whose stock was never taken can never "restore" phantom stock.
+  // stockRestoredAt is set exactly once, by a conditional UPDATE ... WHERE "stockRestoredAt" IS
+  // NULL, in the same transaction as the restoreStock calls — the caller-side idempotency guard
+  // restoreStock itself does not have (a retried cancel/refund never restores stock twice).
+  stockDecrementedAt      DateTime?
+  stockRestoredAt         DateTime?
+  // Module 6.6 (SRS 3.5.3) — dispute/chargeback fields the Finance page's Dispute/Chargeback log
+  // reads DIRECTLY. CROSS-MODULE FIELD-SHAPE DEPENDENCY: Module 8.5's `charge.dispute.*` webhook
+  // handler MUST populate exactly these four field names (also recorded in PROJECT-STATE.md):
+  //   disputeReason        <- Stripe dispute.reason
+  //   disputeEvidenceDueBy <- Stripe dispute.evidence_details.due_by (unix seconds -> DateTime).
+  //                           The dispute log's countdown / `text-destructive` (<3 days) urgency
+  //                           colouring is computed from THIS value only — this module bakes in NO
+  //                           assumed fixed 7-21 day window.
+  //   disputeAmount        <- Stripe dispute.amount (minor units -> major units, like Order.total)
+  //   disputeOutcome       <- set on charge.dispute.closed (won/lost); NULL while still open
+  // All nullable: NULL on every order that was never disputed.
+  disputeReason           String?
+  disputeEvidenceDueBy    DateTime?
+  disputeAmount           Decimal?        @db.Decimal(10, 2)
+  disputeOutcome          DisputeOutcome?
+  // Module 7.6 (SRS 4.3.4 / 3.5.4) — the discount code the farmer applied at checkout, VALIDATED
+  // (validateDiscountCode) but NOT yet redeemed when this pending order is created. Module 8's
+  // payment_confirmed webhook reads it and calls redeemDiscountCode(order.discountId, ...) inside
+  // the SAME transaction as transitionOrderStatus (see app/api/storefront/checkout/create-session
+  // /route.ts's MODULE 8 INTEGRATION POINT comment). FK RESTRICT: a Discount referenced by an
+  // order can never be hard-deleted out from under it.
+  discountId              String?
+  // The coupon amount taken off (subtotal - discountAmount + tax = total). 0 when no code applied.
+  discountAmount          Decimal         @default(0) @db.Decimal(10, 2)
+  // Module 7.6 — the client-generated Idempotency-Key of the checkout attempt that created this
+  // order. Unique per (tenantId, customerId, key) — the DATABASE-level backstop beneath the Redis
+  // success-cache in create-session (if Redis is down, or two identical requests race past it, the
+  // second insert hits this index and the route replays the FIRST order instead of creating two).
+  checkoutIdempotencyKey  String?
+  groupOrderMembers       Json? // Module 12.4: informational cooperative member breakdown copied at checkout; NOT authoritative
+  // Module 8.2 — the Stripe Checkout Session (cs_...) created for this order. Set right after the
+  // Session-create call succeeds; NULL while the order is still being set up. Unique so a webhook
+  // can map a session back to exactly one order.
+  stripeCheckoutSessionId String?         @unique
+  // Module 8.5 — cumulative amount refunded (major units). Written ONLY by the charge.refunded webhook
+  // handler (lib/stripe/handlers/refund.ts), monotonic (never decremented).
+  refundedAmount          Decimal         @default(0) @db.Decimal(10, 2)
+  // Module 12.2 - cached invoice PDF. invoicePdfUrl is the unsigned authenticated Cloudinary URL (never served directly);
+  // invoiceContentHash keys the cache to the order content; invoiceStaleAt is set by the refund webhook (and by any future
+  // address/status correction); invoiceNumber is allocated once per order from TenantInvoiceCounter.
+  invoiceGeneratedAt      DateTime?
+  invoiceStaleAt          DateTime?
+  invoicePdfUrl           String?
+  invoiceContentHash      String?
+  invoiceNumber           Int?
+  createdAt               DateTime        @default(now())
 
-  tenant   Tenant          @relation(fields: [tenantId], references: [id])
-  customer User            @relation(fields: [customerId], references: [id])
-  items    OrderItem[]
+  tenant              Tenant               @relation(fields: [tenantId], references: [id])
+  customer            User                 @relation(fields: [customerId], references: [id])
+  discount            Discount?            @relation(fields: [discountId], references: [id], onDelete: Restrict)
+  items               OrderItem[]
+  notes               OrderNote[]
+  discountRedemptions DiscountRedemption[]
   // ProductReview[], not ProductReview? — uniqueness is @@unique([orderId, productId]) (see
   // ProductReview model), so one Order with multiple distinct products can carry multiple
   // reviews, one per product, not a single review per Order.
-  reviews  ProductReview[]
+  reviews             ProductReview[]
+  diagnosisRequests   DiagnosisRequest[]
 
+  @@unique([tenantId, customerId, checkoutIdempotencyKey])
+  @@unique([tenantId, invoiceNumber])
   @@index([tenantId])
   @@index([customerId])
-  @@index([tenantId, status]) // supports dashboard order-list filtering by status
+  // Module 6.5 / SRS 3.5.2 — the dashboard order list's exact query shape (tenant + status filter,
+  // ordered/filtered by date). Replaces the narrower (tenantId, status) index, which this one
+  // fully covers as a left prefix.
+  @@index([tenantId, status, createdAt])
+  @@index([discountId])
+}
+
+// Module 6.5 (SRS 3.5.2) — staff-only internal notes on an order. Plain text only, max 2000
+// characters (enforced app-side, client AND server — see lib/orders/notes.ts). Attribution reuses
+// Module 6.1's actorNameSnapshot-at-write-time pattern: the author's display name is captured as
+// a plain string on THIS row when the note is written, so it stays attributable after the author
+// is removed from staff. authorUserId deliberately has NO @relation to User, for the same reason
+// AuditLog.actorUserId has none (a User FK would need an onDelete behavior; no FK means a User
+// removal can never cascade into or block on this row).
+//
+// No tenantId column — RLS is the JOIN-BASED tenant_isolation template (same as OrderItem),
+// scoped through the parent Order's tenantId. See the 6.5 migration.
+model OrderNote {
+  id                 String    @id @default(cuid())
+  orderId            String
+  authorUserId       String
+  authorNameSnapshot String
+  body               String
+  editedAt           DateTime?
+  createdAt          DateTime  @default(now())
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@index([orderId, createdAt])
 }
 
 enum OrderStatus {
@@ -249,14 +598,110 @@ enum CancelledBy {
   customer
 }
 
+// Module 6.6 — Order.disputeOutcome. NULL until the dispute closes (Module 8.5 sets it from
+// charge.dispute.closed).
+enum DisputeOutcome {
+  won
+  lost
+}
+
+// Module 6.6 (SRS 3.5.4) — Discounts & Coupons.
+//
+// `code` uniqueness is per tenant AND case-insensitive, enforced at the DATABASE level by the
+// functional index discount_tenant_code_lower_idx ON "Discount" ("tenantId", lower("code")) —
+// added in the 6.6 raw-SQL migration (Prisma's DSL can't express a functional index), the same
+// pattern and the same database-default-collation scope decision as 6.3's
+// category_tenant_name_lower_idx. The API also auto-uppercases `code` on save.
+//
+// Status (active / scheduled / expired / exhausted / deactivated) is NEVER stored — it is derived
+// live from isActive / startDate / expiryDate / redemptionsUsed / usageLimitGlobal (see
+// lib/discounts/shared.ts's computeDiscountStatus), the same "derive, don't duplicate" rule as
+// 6.2's setup checklist.
+model Discount {
+  id                    String        @id @default(cuid())
+  tenantId              String
+  code                  String
+  type                  DiscountType
+  // percentage: 0 < value <= 100 ; fixed: an amount in the tenant's currency. CHECK-constrained in
+  // the migration as a DB backstop to the API's own validation.
+  value                 Decimal       @db.Decimal(10, 2)
+  usageLimitGlobal      Int? // NULL = unlimited
+  usageLimitPerCustomer Int?          @default(1) // NULL = unlimited per customer
+  minimumOrderValue     Decimal?      @db.Decimal(10, 2)
+  scope                 DiscountScope @default(store_wide)
+  // Product ids (scope = products) or Category ids (scope = categories); empty for store_wide.
+  scopeIds              String[]      @default([])
+  startDate             DateTime? // NULL = active immediately
+  expiryDate            DateTime? // NULL = never expires
+  isActive              Boolean       @default(true) // manual kill switch
+  // Denormalized redemption counter — the concurrency primitive redeemDiscountCode's single
+  // conditional UPDATE ... WHERE "redemptionsUsed" < "usageLimitGlobal" relies on to close the
+  // last-slot race (the same primitive as 6.4's Product.stock/stockVersion conditional update).
+  // Only ever INCREMENTED (by lib/discounts/redemption.ts) — never decremented by any
+  // cancellation/refund path: a code is consumed permanently at successful checkout.
+  redemptionsUsed       Int           @default(0)
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+
+  tenant      Tenant               @relation(fields: [tenantId], references: [id])
+  redemptions DiscountRedemption[]
+  orders      Order[]
+
+  @@index([tenantId])
+}
+
+enum DiscountType {
+  percentage
+  fixed
+}
+
+enum DiscountScope {
+  store_wide
+  products
+  categories
+}
+
+// Module 6.6 — one row per successful redemption, written ONLY by redeemDiscountCode inside the
+// checkout's own transaction, and NEVER deleted or modified afterwards (no cancellation/refund
+// code path touches this table — this is what makes usageLimitPerCustomer survive a refund and
+// closes the redemption-cycling fraud vector). Counted per (discountId, customerId) for the
+// per-customer limit; Discount.redemptionsUsed is the separate tenant-wide counter.
+//
+// No tenantId column — RLS is the JOIN-BASED template through the parent Discount's tenantId
+// (same shape as OrderItem/OrderNote). FKs are RESTRICT, so neither a Discount, an Order nor a
+// User with redemption history can be hard-deleted out from under this evidentiary record.
+model DiscountRedemption {
+  id         String   @id @default(cuid())
+  discountId String
+  customerId String
+  orderId    String
+  redeemedAt DateTime @default(now())
+
+  discount Discount @relation(fields: [discountId], references: [id], onDelete: Restrict)
+  customer User     @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  order    Order    @relation(fields: [orderId], references: [id], onDelete: Restrict)
+
+  // One redemption of a given code per order — a retried checkout can never double-count.
+  @@unique([discountId, orderId])
+  @@index([discountId, customerId]) // the per-customer usage count query
+  @@index([customerId])
+  @@index([orderId])
+}
+
 model OrderItem {
-  id        String  @id @default(cuid())
-  orderId   String
-  bundleId  String? // nullable FK -> Bundle, if this line item is part of a bundle purchase
-  productId String
-  name      String // snapshot at time of purchase — NOT a live reference to Product.name
-  price     Decimal @db.Decimal(10, 2) // snapshot at time of purchase
-  quantity  Int
+  id              String   @id @default(cuid())
+  orderId         String
+  bundleId        String? // nullable FK -> Bundle, if this line item is part of a bundle purchase
+  productId       String
+  name            String // snapshot at time of purchase — NOT a live reference to Product.name
+  price           Decimal  @db.Decimal(10, 2) // snapshot at time of purchase
+  quantity        Int
+  // Module 12.3: bundle purchase snapshot, set on every constituent row of one bundle purchase.
+  // `quantity` above is the TOTAL constituent units (perBundleQty x bundleQuantity) - exactly what
+  // decrementStock/restoreStock move.
+  bundleQuantity  Int?
+  bundleUnitPrice Decimal? @db.Decimal(10, 2)
+  bundleName      String?
 
   order   Order   @relation(fields: [orderId], references: [id])
   product Product @relation(fields: [productId], references: [id])
@@ -266,37 +711,87 @@ model OrderItem {
 
   @@index([orderId])
   @@index([productId])
+  @@index([bundleId])
 }
 
 model Bundle {
-  id          String  @id @default(cuid())
-  tenantId    String
-  name        String
-  description String?
-  image       String?
-  bundlePrice Decimal @db.Decimal(10, 2)
-  items       Json // {productId, quantity}[] — see SRS 3.14.9
-  isActive    Boolean @default(true)
+  id             String   @id @default(cuid())
+  tenantId       String
+  name           String
+  description    String?
+  image          String?
+  bundlePrice    Decimal  @db.Decimal(10, 2)
+  items          Json // legacy mirror of BundleItem rows ({productId, quantity}[]); BundleItem is the source of truth
+  isActive       Boolean  @default(true)
+  // Module 12.3: set (never auto-deactivating) when a constituent product is archived.
+  needsAttention Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @default(now()) @updatedAt
 
-  tenant     Tenant      @relation(fields: [tenantId], references: [id])
-  orderItems OrderItem[]
+  tenant      Tenant           @relation(fields: [tenantId], references: [id])
+  orderItems  OrderItem[]
+  bundleItems BundleItem[]
+  cartItems   BundleCartItem[]
 
+  @@index([tenantId, needsAttention])
   @@index([tenantId])
 }
 
-model TenantDocument {
-  id              String         @id @default(cuid())
-  tenantId        String
-  fileName        String
-  fileUrl         String // Cloudinary, SIGNED delivery — see SRS 5.4
-  status          DocumentStatus @default(processing)
-  uploadedBy      String // FK -> User.id
-  moderationScore Decimal?       @db.Decimal(4, 3)
-  createdAt       DateTime       @default(now())
+model BundleItem {
+  id        String @id @default(cuid())
+  tenantId  String
+  bundleId  String
+  productId String
+  quantity  Int
 
-  tenant   Tenant          @relation(fields: [tenantId], references: [id])
-  uploader User            @relation(fields: [uploadedBy], references: [id])
-  chunks   DocumentChunk[]
+  bundle  Bundle  @relation(fields: [bundleId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@unique([bundleId, productId])
+  @@index([productId])
+  @@index([tenantId])
+}
+
+model BundleCartItem {
+  id        String   @id @default(cuid())
+  tenantId  String
+  cartId    String
+  bundleId  String
+  quantity  Int
+  createdAt DateTime @default(now())
+
+  cart   Cart   @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  bundle Bundle @relation(fields: [bundleId], references: [id], onDelete: Cascade)
+
+  @@unique([cartId, bundleId])
+  @@index([bundleId])
+}
+
+model TenantDocument {
+  id                String         @id @default(cuid())
+  tenantId          String
+  fileName          String
+  fileUrl           String // Cloudinary, SIGNED delivery — see SRS 5.4
+  status            DocumentStatus @default(processing)
+  uploadedBy        String // FK -> User.id
+  moderationScore   Decimal?       @db.Decimal(4, 3)
+  // Module 11.1: rejection reason (also emailed), last completed pipeline step (application-level
+  // resume signal read by Retry), last failure message, and the stored byte size (storage quota
+  // is credited back on delete).
+  rejectionReason   String?
+  lastProcessedStep String?
+  failureReason     String?
+  fileSizeBytes     Int            @default(0)
+  // Module 11.1 scale: real progress (pages), last progress heartbeat for the stuck-document sweeper.
+  pagesTotal        Int?
+  pagesDone         Int            @default(0)
+  progressAt        DateTime       @default(now())
+  createdAt         DateTime       @default(now())
+
+  tenant          Tenant           @relation(fields: [tenantId], references: [id])
+  uploader        User             @relation(fields: [uploadedBy], references: [id])
+  chunks          DocumentChunk[]
+  moderationItems ModerationItem[]
 
   @@index([tenantId])
 }
@@ -320,14 +815,20 @@ enum DocumentStatus {
 // NOT partitioned by tenantId yet (SRS 0.7: this becomes necessary only once the platform exceeds
 // roughly 50 active tenants with RAG enabled) — do not build that now, just don't forget it later.
 model DocumentChunk {
-  id         String @id @default(cuid())
-  documentId String
-  tenantId   String
-  content    String
-  chunkIndex Int
+  id           String  @id @default(cuid())
+  documentId   String
+  tenantId     String
+  content      String
+  chunkIndex   Int
+  // Module 11.1 scale: citation metadata + per-document dedupe hash.
+  pageStart    Int?
+  pageEnd      Int?
+  sectionTitle String?
+  contentHash  String?
+  tokenCount   Int?
   // embedding vector(1536) — added via raw SQL, see prisma/manual-migrations/
 
-  document TenantDocument @relation(fields: [documentId], references: [id])
+  document TenantDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
   tenant   Tenant         @relation(fields: [tenantId], references: [id])
 
   @@index([tenantId])
@@ -364,7 +865,8 @@ model ChatMessage {
   sourceChunkIds String[] // which DocumentChunk rows were retrieved to ground this response
   createdAt      DateTime        @default(now())
 
-  chatSession ChatSession @relation(fields: [chatSessionId], references: [id])
+  chatSession    ChatSession     @relation(fields: [chatSessionId], references: [id])
+  moderationItem ModerationItem?
 
   @@index([chatSessionId])
 }
@@ -386,17 +888,44 @@ model DiagnosisRequest {
   confidence               Decimal?        @db.Decimal(5, 4)
   belowConfidenceThreshold Boolean         @default(false)
   recommendedProductIds    String[]
+  // Module 11.3 - normalized Kindwise category (lib/diagnosis/categories.ts) for log filtering, and the
+  // nullable outcome FK written at checkout-session creation (7-day lookback, most recent row only).
+  diseaseCategory          String?
+  resultingOrderId         String?
   disclaimerAcknowledgedAt DateTime?
   createdAt                DateTime        @default(now())
 
-  tenant Tenant @relation(fields: [tenantId], references: [id])
-  user   User?  @relation(fields: [userId], references: [id])
+  tenant         Tenant @relation(fields: [tenantId], references: [id])
+  user           User?  @relation(fields: [userId], references: [id])
+  resultingOrder Order? @relation(fields: [resultingOrderId], references: [id], onDelete: SetNull)
 
   // userId XOR anonymousId enforced via diagnosis_request_identity_xor CHECK constraint,
   // added in prisma/manual-migrations/ — see that file.
   @@index([tenantId])
   @@index([userId])
   @@index([anonymousId])
+  @@index([tenantId, createdAt])
+  @@index([resultingOrderId])
+}
+
+// Module 11.3 (SRS 3.12.2) - per-tenant override of the automatic role-tag product match. One row per
+// (Kindwise disease category, role tag); both override columns null = "Automatic (by role tag)".
+// There is deliberately NO confidence-threshold column anywhere (platform constant only).
+model DiseaseProductMappingRule {
+  id                 String         @id @default(cuid())
+  tenantId           String
+  diseaseCategory    String
+  roleTag            ProductRoleTag
+  overrideProductId  String?
+  overrideCategoryId String?
+  createdAt          DateTime       @default(now())
+
+  tenant           Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  overrideProduct  Product?  @relation(fields: [overrideProductId], references: [id], onDelete: SetNull)
+  overrideCategory Category? @relation(fields: [overrideCategoryId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, diseaseCategory, roleTag])
+  @@index([tenantId])
 }
 
 enum DiagnosisStatus {
@@ -406,29 +935,24 @@ enum DiagnosisStatus {
 }
 
 model FieldData {
-  id              String   @id @default(cuid())
-  tenantId        String
-  customerId      String? // nullable, FK -> User — same guest-identity XOR pattern as ChatSession/DiagnosisRequest (2.4)
-  anonymousId     String? // nullable — DISTINCT column, never overloaded onto customerId
-  name            String
-  boundary        Json // GeoJSON polygon
-  areaAcres       Decimal  @db.Decimal(10, 2)
-  perimeter       Decimal  @db.Decimal(10, 2)
-  simulatedHealth Json? // json snapshot: ndvi/moisture/risk
-  createdAt       DateTime @default(now())
+  id                String   @id @default(cuid())
+  tenantId          String
+  customerId        String // FK -> User. Module 10.4: saving a field always requires auth (SRS 4.11), so there is NO anonymousId.
+  name              String
+  boundary          Json // GeoJSON Polygon
+  areaAcres         Decimal  @db.Decimal(10, 2)
+  perimeter         Decimal  @db.Decimal(10, 2) // metres
+  simulatedAnalysis Json // ONE snapshot { health, ndvi, moisture, risk }, computed once at save time
+  createdAt         DateTime @default(now())
 
   tenant   Tenant @relation(fields: [tenantId], references: [id])
-  customer User?  @relation(fields: [customerId], references: [id])
+  customer User   @relation(fields: [customerId], references: [id], onDelete: Cascade)
 
-  // customerId XOR anonymousId enforced via field_data_identity_xor CHECK constraint, added in
-  // prisma/manual-migrations/ — not just an application convention, same discipline as 2.4.
-  @@index([tenantId])
-  @@index([customerId])
-  @@index([anonymousId])
+  @@index([tenantId, customerId, createdAt])
 }
 
 model ProductReview {
-  id             String   @id @default(cuid())
+  id             String    @id @default(cuid())
   tenantId       String
   productId      String
   customerId     String
@@ -436,7 +960,21 @@ model ProductReview {
   rating         Int
   body           String
   tenantResponse String? // nullable — a seller reply, see SRS 3.3.3
-  createdAt      DateTime @default(now())
+  // Module 6.4 moderation state — did NOT exist before this sub-module. hiddenAt: nullable,
+  // set when staff hides a review from the storefront (Hide action), cleared back to null on
+  // Restore. Distinct from a hard DELETE, which removes the row entirely.
+  hiddenAt       DateTime?
+  // isFlagged: a simple, HONEST computed-at-write heuristic, not a real velocity-detection
+  // system (SRS 3.3.3's "unusual rating velocity" background job is NOT built by this
+  // sub-module — no submission-side rate-limiting/anomaly pipeline exists yet to feed it).
+  // Set true only at review-hide-time by staff judgment. The "Flagged for review" badge shown
+  // in the moderation tab is this field OR'd (read-side, no background job) with a check of
+  // whether the review's linked Order.status is currently "disputed"/"refunded" — see
+  // app/api/dashboard/products/[id]/reviews/route.ts and the moderation tab component for
+  // where that OR is actually computed. Do not extend this into a real anomaly-detection
+  // claim without building the real thing.
+  isFlagged      Boolean   @default(false)
+  createdAt      DateTime  @default(now())
 
   tenant   Tenant  @relation(fields: [tenantId], references: [id])
   product  Product @relation(fields: [productId], references: [id])
@@ -511,7 +1049,12 @@ model AuditLog {
   tenantId          String?
   action            String
   targetType        String
-  targetId          String
+  // Nullable as of Module 5.3: a PLATFORM_ANALYTICS_QUERY entry covers many tenants at once (the
+  // BYPASSRLS order-volume aggregate), so no single-entity FK-shaped targetId applies — the full
+  // covered-tenant set is recorded in metadata.tenantIds instead. Every OTHER action type in this
+  // project still writes a real targetId; this column stays required-in-practice everywhere else,
+  // nullable only to accommodate this one legitimate exception.
+  targetId          String?
   // Arbitrary action-specific details. NOT yet written to by any real code path (that starts in
   // later modules) — flagged here as a future code-review concern: AuditLog has INDEFINITE
   // retention per SRS 0.6, with NO purge/archive schedule ever (not a 7-year window — that figure
@@ -549,8 +1092,9 @@ model ImpersonationSession {
   endedAt     DateTime?
   expiresAt   DateTime // startedAt + 30 minutes, computed at creation — see SRS 2.2.2a
 
-  admin  User   @relation(fields: [adminUserId], references: [id])
-  tenant Tenant @relation(fields: [tenantId], references: [id])
+  admin    User      @relation(fields: [adminUserId], references: [id])
+  tenant   Tenant    @relation(fields: [tenantId], references: [id])
+  sessions Session[]
 
   @@index([adminUserId])
   @@index([tenantId])
@@ -565,12 +1109,15 @@ model StripeWebhookEvent {
   tenantId    String? // nullable — most webhook events are tenant-scoped, but platform-level
   // Stripe Connect events (e.g. a Connect-account-level event not tied to any single checkout)
   // may have no tenant. Uses the nullable-tenantId-with-platform-context-escape RLS template.
-  processedAt DateTime?
-  createdAt   DateTime  @default(now())
+  type        String // Stripe event type string (Module 8.3)
+  receivedAt  DateTime  @default(now()) // set when the webhook route accepts it; purge key (30 days)
+  processedAt DateTime? // set only after the Inngest job finishes routing
+  payload     Json? // full event body, kept for debugging/replay
 
   tenant Tenant? @relation(fields: [tenantId], references: [id])
 
   @@index([tenantId])
+  @@index([receivedAt])
 }
 
 // Part of SRS 0.6's authoritative data model but not yet added by 2.2-2.5 — added here (2.6) for
@@ -649,9 +1196,28 @@ model Session {
   // onward always sets it.
   sessionVersionAtCreation Int?
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Module 5.4 — an impersonation "token" IS a Session row, not a separate parallel JWT/token
+  // system. Issuing impersonation means inserting a Session row with userId = the ADMIN's own
+  // User.id (so Module 3.3's existing sessionVersion-revocation check already covers deactivating
+  // an admin mid-impersonation, with zero impersonation-specific code), isImpersonation = true,
+  // and impersonationTenantId = the TARGET tenant's id. Every downstream guard/route handler
+  // therefore receives these fields via the SAME getServerSession/requireSession path every other
+  // session already goes through — never a second, parallel verification path.
+  isImpersonation        Boolean @default(false)
+  // FK to ImpersonationSession (Module 2.6's schema) — the append-only audit/history record this
+  // Session row's lifecycle corresponds to. Nullable: only set on impersonation Session rows.
+  impersonationSessionId String?
+  // Denormalized copy of the target tenant's id, stored directly on this row for zero-join access
+  // during RLS scoping (lib/auth-db.ts's withTenantContext call sites branch on this field when
+  // isImpersonation is true, instead of the admin's own — always null — tenantId). Nullable: only
+  // set on impersonation Session rows.
+  impersonationTenantId  String?
+
+  user                 User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  impersonationSession ImpersonationSession? @relation(fields: [impersonationSessionId], references: [id])
 
   @@index([userId])
+  @@index([impersonationSessionId])
 }
 
 model VerificationToken {
@@ -682,4 +1248,518 @@ model PasswordResetToken {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+// Module 7.5 (SRS 4.1) — email-verification tokens. A genuinely SEPARATE table from
+// PasswordResetToken (never a shared table with a "kind" column): a token minted by one flow can
+// structurally never be found by the other flow's lookup. Only the token-generation/hashing
+// FUNCTION is shared (lib/password-reset.ts's generateHashedToken/hashToken) — `token` stores the
+// SHA-256 hash, never the raw value.
+//
+// Unlike PasswordResetToken this carries a DIRECT, non-null tenantId (only tenant-scoped customer
+// accounts ever verify an email here), so it gets the standard direct-tenantId RLS template and the
+// confirm endpoint looks tokens up INSIDE withTenantContext(subdomain's tenant) — no SECURITY
+// DEFINER lookup function is needed, and a link from tenant A opened on tenant B is simply not found.
+//
+// `purpose` discriminator: "signup_verification" is the only value Module 7.5 writes/consumes.
+// "email_change" is RESERVED for Module 10.5 (SRS 4.10.1), which must use THIS SAME table (never a
+// second token table) and fill `newEmail` (null for signup_verification). Every consumer MUST
+// filter by its own purpose — the 7.5 confirm path only ever matches purpose = signup_verification.
+model EmailVerificationToken {
+  id        String                   @id @default(cuid())
+  tenantId  String
+  userId    String
+  purpose   EmailVerificationPurpose
+  token     String                   @unique // SHA-256 hash of the emailed raw token
+  newEmail  String? // email_change only (Module 10.5); always null for signup_verification
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime                 @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+  @@index([tenantId])
+}
+
+enum EmailVerificationPurpose {
+  signup_verification
+  email_change // reserved for Module 10.5 (SRS 4.10.1) — not written by Module 7.5
+}
+
+// Platform-owned (tenantId NULL) and tenant-owned CMS content, per SRS 0.6/0.7's documented
+// nullable-tenantId exception. Module 4.2 uses only the tenantId:null case for the Marketing
+// Site; Module 9 extends this same model for tenant storefront CMS.
+model SectionContent {
+  id           String    @id @default(cuid())
+  tenantId     String?
+  pageKey      String
+  sectionKey   String
+  locale       String    @default("en")
+  headline     String?
+  subheadline  String?
+  body         String?
+  imageUrl     String?
+  order        Int       @default(0)
+  isVisible    Boolean   @default(true)
+  publishedAt  DateTime?
+  revisionOf   String?
+  // Module 9.6: set when a newer revision is published. The ONE live row per section is
+  // `publishedAt IS NOT NULL AND supersededAt IS NULL`; superseded rows are the version history
+  // (they must stay published-dated but cannot stay "live" under the partial unique index).
+  supersededAt DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  tenant Tenant? @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+  @@index([pageKey, sectionKey, locale])
+}
+
+// Module 9.6 (SRS 3.10.3 / 3.10.4): ONE row per (tenant, pageKey) holding BOTH the page-visibility
+// flag and the SEO metadata. A missing row means "enabled, no overrides" (lazily upserted on first
+// edit), so existing and newly-approved tenants need no seed.
+model PageConfig {
+  id              String   @id @default(cuid())
+  tenantId        String
+  pageKey         String
+  isEnabled       Boolean  @default(true)
+  metaTitle       String?
+  metaDescription String?
+  ogImage         String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, pageKey])
+}
+
+// Pre-tenant application data — SRS 1.5's draft persistence/resume requirement. Genuinely
+// unscoped (no tenantId: a draft application, by definition, doesn't have a tenant yet) and does
+// NOT need an RLS policy under SRS 0.7's exception framework — it isn't tenant data being
+// isolated, it's pre-tenant data with its own token-based access control (the hashed
+// draftToken), the same security model Module 3.4's PasswordResetToken already uses.
+// SRS 0.6's TenantTheme entity (tenantId, primaryColor, secondaryColor, accentColor, fontFamily,
+// logoUrl, faviconUrl) + Module 6.2's `customizedAt`. Added by Module 7.1 — the FIRST reader of
+// this model (the Storefront layout's brand-token wiring); Module 9.6's theme editor is its
+// writer. One row per tenant at most (tenantId @unique). A tenant with NO row (every freshly
+// approved tenant, since Module 2.7 deferred the theme half of the default seed to Module 9)
+// renders with the platform-default AgroSphere palette — see lib/storefront/tenant-theme.ts's
+// DEFAULT_STOREFRONT_THEME, which mirrors these column defaults exactly.
+//
+// Colors are stored as plain hex strings (`#RRGGBB`), never OKLCH, per Module 9.6 step 2a.
+// Readers MUST still validate each value before emitting it into CSS (see
+// lib/storefront/tenant-theme.ts) — the column is free-text at the DB layer.
+// Module 9.7: the Dashboard's OWN theme overrides. A NULL color = inherit the Storefront (TenantTheme)
+// value. Deliberately a separate table from TenantTheme.
+model DashboardTheme {
+  id             String   @id @default(cuid())
+  tenantId       String   @unique
+  primaryColor   String?
+  secondaryColor String?
+  accentColor    String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+}
+
+model TenantTheme {
+  id             String    @id @default(cuid())
+  tenantId       String    @unique
+  primaryColor   String    @default("#1B5E20")
+  secondaryColor String    @default("#4CAF50")
+  accentColor    String    @default("#C9A227")
+  fontFamily     String    @default("geist-sans")
+  logoUrl        String?
+  faviconUrl     String?
+  // Module 6.2 — set whenever any theme field is changed away from its seeded default (Module
+  // 9.6's save route sets it). Null = still on platform defaults.
+  customizedAt   DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+}
+
+model TenantApplicationDraft {
+  id                         String    @id @default(cuid())
+  draftToken                 String    @unique // hashed before storage — see lib/draft-token.ts
+  companyName                String?
+  desiredSubdomain           String?
+  ownerName                  String?
+  ownerEmail                 String?
+  businessCategory           String?
+  businessRegistrationNumber String?
+  regulatoryDeclaration      Boolean?
+  selectedPlan               PlanTier?
+  lastActivityAt             DateTime  @default(now())
+  createdAt                  DateTime  @default(now())
+
+  @@index([draftToken])
+  @@index([lastActivityAt])
+  @@index([ownerEmail])
+}
+
+// Infrastructure for Module 4.9 (Legal Pages) — versioned, publishable legal documents. Platform-
+// owned, unscoped data (no tenantId): unlike SectionContent's platform-owned rows, this never has
+// a tenant-scoped variant at all, so it doesn't need the OR-null RLS pattern — there's no RLS
+// predicate to satisfy in the first place. `content` is Markdown text authored by platform_owner
+// (via publishLegalDocument, see lib/legal-documents.ts) — real legal text must come from actual
+// counsel, never AI-generated; see docs/master-guide/04-marketing-site/4.9-legal-pages.md.
+model LegalDocument {
+  id               String            @id @default(cuid())
+  type             LegalDocumentType
+  version          Int
+  content          String // Markdown — never raw HTML, see lib/legal-documents.ts
+  effectiveDate    DateTime
+  isMaterialChange Boolean           @default(false)
+  publishedAt      DateTime? // null = draft, not yet published
+
+  createdAt DateTime @default(now())
+
+  @@unique([type, version])
+  @@index([type, publishedAt])
+}
+
+enum LegalDocumentType {
+  terms
+  privacy
+  dpa
+}
+
+// ---------------------------------------------------------------------------------------------
+// Module 9.1 — Field Officers (SRS 3.6). Two layers: a PLATFORM-level identity and a per-tenant
+// listing.
+// ---------------------------------------------------------------------------------------------
+
+// Officer — the platform-level identity of a real person. DELIBERATELY has NO tenantId column
+// (the project's second documented exception to tenant scoping): one row per real person, shared
+// by every tenant that lists them. Fuzzy search (ILIKE on name / digits of phone) is NOT a
+// uniqueness constraint, so a duplicate identity is possible and is resolved manually by
+// platform_staff (SRS 3.6.2) — nothing in this app auto-merges.
+//
+// RLS SHAPE (differs from SectionContent's exception on purpose):
+//   * SectionContent is a TENANT-SCOPED table with a NULLABLE tenantId; its policy is an OR-clause
+//     `tenant_id = current_setting(...) OR tenant_id IS NULL` (read platform rows alongside own).
+//   * Officer has NO tenantId at all, so there is nothing to compare — its policy is read-all and
+//     write-nothing:
+//         ALTER TABLE "Officer" ENABLE ROW LEVEL SECURITY; ALTER TABLE "Officer" FORCE ROW LEVEL SECURITY;
+//         CREATE POLICY officer_read_all ON "Officer" FOR SELECT USING (true);
+//         GRANT SELECT ON "Officer" TO app_user;      -- and NOTHING else: no INSERT/UPDATE/DELETE
+//     No INSERT/UPDATE/DELETE policy exists and app_user holds no write privilege, so the ordinary
+//     tenant-scoped connection cannot write Officer at the database level (permission denied),
+//     regardless of any UI. The only two tenant-initiated writes SRS 3.6 requires go through narrow
+//     SECURITY DEFINER functions (same precedent as get_user_tenant_context): create_officer() can
+//     ONLY insert a brand-new row (never touch an existing one), flag_officer_correction() can ONLY
+//     set correctionRequestedAt/correctionNote on a row whose flag is currently clear. Identity
+//     corrections themselves belong to platform_staff's later Super Admin tooling.
+model Officer {
+  id                    String    @id @default(cuid())
+  name                  String
+  image                 String?
+  phone                 String
+  whatsapp              String?
+  experience            String? // free text, e.g. "15 years" (matches the legacy data/experts.ts shape)
+  specializations       String[]  @default([])
+  // Platform-level identity check; distinct from OfficerTenantListing.isVerified (per-tenant badge).
+  platformVerified      Boolean   @default(false)
+  // Any tenant staff can flag the identity for review (SRS 3.6.2a). Visible to EVERY tenant that
+  // lists this officer, by design. Cleared by platform_staff once resolved.
+  correctionRequestedAt DateTime?
+  correctionNote        String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  listings OfficerTenantListing[]
+
+  @@index([name])
+}
+
+// OfficerTenantListing — the tenant's own listing of an Officer. Standard tenantId RLS. Stores ONLY
+// officerId as its link to the identity (no copied name/photo/phone), so platform_staff's future
+// merge is the single statement
+//   UPDATE "OfficerTenantListing" SET "officerId" = :canonical WHERE "officerId" = :duplicate
+// (the (tenantId, officerId) unique key is the one thing a merge must pre-check: two tenants never
+// collide, but a tenant that listed BOTH duplicates would).
+model OfficerTenantListing {
+  id                String              @id @default(cuid())
+  officerId         String
+  tenantId          String
+  role              String // free text, per tenant ("Senior Agronomist" here, "Consultant" there)
+  lat               Float
+  lng               Float
+  availability      OfficerAvailability @default(available)
+  isVerified        Boolean             @default(false) // tenant-controlled trust badge
+  // Per-tenant service rating (a review reflects service THROUGH this tenant). Kept on the listing,
+  // so deactivating never resets it. Nothing writes these yet: the farmer review flow is a later module.
+  rating            Decimal             @default(0) @db.Decimal(3, 2)
+  reviewsCount      Int                 @default(0)
+  consentRecordedAt DateTime // NOT NULL: a listing cannot exist without recorded consent
+  isActive          Boolean             @default(true)
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime            @updatedAt
+
+  officer Officer @relation(fields: [officerId], references: [id], onDelete: Restrict)
+  tenant  Tenant  @relation(fields: [tenantId], references: [id])
+
+  @@unique([tenantId, officerId])
+  @@index([officerId])
+}
+
+enum OfficerAvailability {
+  available
+  busy
+  offline
+}
+
+// Module 9.2 (SRS 3.7) — Case Studies. Tenant-owned CMS content, standard direct-tenantId RLS.
+// `publishedAt` is the PERMANENT "ever published" marker: set exactly once by the first publish
+// and never cleared (a BEFORE UPDATE trigger enforces that at the database level); hard-delete is
+// blocked whenever it is non-null, regardless of the current `isPublished`. The public page's
+// legal disclaimer is deliberately NOT a field here (fixed copy rendered by the Storefront).
+// DB backstops (raw SQL in migration 20261029120000_case_studies_9_2): timeline <= 60 entries,
+// successRate 0-100, isPublished => publishedAt + yieldIncrease + both images present.
+// `tags` is a plain lower-cased text[] (GIN-indexed) so the later public filter can query it
+// with `tags @> ARRAY[...]` without a schema change.
+model CaseStudy {
+  id              String    @id @default(cuid())
+  tenantId        String
+  problem         String    @default("")
+  solution        String    @default("")
+  result          String    @default("")
+  yieldIncrease   String? // free-text headline stat, e.g. "+34%"
+  crop            String
+  location        String
+  duration        String    @default("")
+  beforeImageUrl  String?
+  afterImageUrl   String?
+  productId       String? // nullable FK to the tenant's OWN Product; SET NULL if that product is hard-deleted
+  tags            String[]  @default([])
+  farmerName      String    @default("")
+  farmerAvatarUrl String?
+  timeline        Json      @default("[]") // ordered {day, title, description}[], max 60
+  successRate     Int       @default(0)
+  isPublished     Boolean   @default(false)
+  publishedAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  tenant          Tenant           @relation(fields: [tenantId], references: [id])
+  product         Product?         @relation(fields: [productId], references: [id], onDelete: SetNull)
+  moderationItems ModerationItem[]
+
+  @@index([tenantId, isPublished])
+  @@index([tenantId, createdAt])
+  @@index([productId])
+}
+
+// Module 9.3 (SRS 3.8.1): a crop and its dose multiplier (e.g. Rice x1.2). CHECK (multiplier BETWEEN
+// 0.1 AND 5.0), a case-insensitive unique name per tenant and non-blank name/icon are raw SQL in
+// migration 20261029130000_dosage_calculator_9_3.
+model CropOption {
+  id         String   @id @default(cuid())
+  tenantId   String
+  name       String
+  icon       String
+  multiplier Decimal  @db.Decimal(3, 2)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId])
+}
+
+enum DosageUnit {
+  liters
+  milliliters
+  kilograms
+  grams
+}
+
+// Module 9.3 (SRS 3.8.2): at most ONE dosage config per product (unique productId), linked
+// directly to the tenant's own Product. ON DELETE CASCADE is the DB-level backstop for the
+// application-level cleanup on archive/hard-delete (a config row can never point at a missing
+// product). baseDoseValue > 0 is a raw-SQL CHECK. Also the reference data the AI safety-anomaly
+// check (SRS 2.6.2) compares generated dosage advice against.
+model ProductDosageConfig {
+  id            String     @id @default(cuid())
+  tenantId      String
+  productId     String     @unique
+  baseDoseValue Decimal    @db.Decimal(10, 3)
+  baseDoseUnit  DosageUnit
+  description   String     @default("")
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id])
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+}
+
+// Module 11.4 - the human moderation queue (SRS 2.6.2). ONE row per flag event, read by two surfaces:
+// the platform queue (/super-admin/moderation) and, for chat_response rows, the tenant Chat Log Viewer
+// (ChatMessage.id -> chatMessageId, unique). Documents: the row mirrors the TenantDocument's pending_review
+// / flagged state; resolving it drives TenantDocument ready / rejected. Chat + case-study rows only
+// acknowledge/dismiss. RLS (raw SQL in the migration): tenant OR platform may read/insert; ONLY platform
+// context may update/delete, so a tenant can never self-approve.
+enum ModerationContentType {
+  document
+  chat_response
+  case_study
+}
+
+enum ModerationItemStatus {
+  pending_review
+  flagged
+  approved
+  rejected
+  acknowledged
+  dismissed
+}
+
+model ModerationItem {
+  id              String                @id @default(cuid())
+  tenantId        String
+  contentType     ModerationContentType
+  status          ModerationItemStatus
+  reason          String                @default("")
+  score           Decimal               @default(0) @db.Decimal(4, 3)
+  documentId      String?
+  chatMessageId   String?               @unique
+  caseStudyId     String?
+  contentSnapshot String?
+  resolutionNote  String?
+  resolvedBy      String?
+  resolvedAt      DateTime?
+  createdAt       DateTime              @default(now())
+
+  tenant      Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  document    TenantDocument? @relation(fields: [documentId], references: [id], onDelete: Cascade)
+  chatMessage ChatMessage?    @relation(fields: [chatMessageId], references: [id], onDelete: Cascade)
+  caseStudy   CaseStudy?      @relation(fields: [caseStudyId], references: [id], onDelete: Cascade)
+
+  @@unique([documentId])
+  @@index([tenantId])
+  @@index([status, createdAt])
+  @@index([caseStudyId])
+}
+
+// Module 11.4 - end-of-hour snapshots of the Redis ratelimit:ai-cost counters (which expire at UTC midnight)
+// so the hourly anomaly job has a trailing-7-day history. Platform-context only (RLS in the migration).
+model AiSpendDaily {
+  id        String    @id @default(cuid())
+  tenantId  String
+  vendor    String
+  day       DateTime  @db.Date
+  amount    Decimal   @db.Decimal(14, 6)
+  alertedAt DateTime?
+  updatedAt DateTime  @updatedAt
+
+  @@unique([tenantId, vendor, day])
+  @@index([day])
+}
+
+// Module 12.1 (SRS 3.14.1) - bulk product CSV import. One job per uploaded file; one row record per
+// CSV data row (raw cells kept verbatim so the rejected-rows CSV can echo the original columns).
+// At most ONE queued/processing job per tenant (partial unique index in the migration). A row's
+// Product insert and its status flip happen in ONE transaction, so a crash can never leave a
+// product without its row marked imported (and a retry can never create it twice).
+enum ProductImportStatus {
+  uploaded
+  queued
+  processing
+  completed
+  failed
+}
+
+enum ProductImportRowStatus {
+  pending
+  imported
+  failed
+}
+
+model ProductImportJob {
+  id             String              @id @default(cuid())
+  tenantId       String
+  createdById    String?
+  fileName       String
+  fileSizeBytes  Int
+  fileHash       String
+  headers        Json
+  mapping        Json?
+  status         ProductImportStatus @default(uploaded)
+  totalRows      Int
+  processedCount Int                 @default(0)
+  importedCount  Int                 @default(0)
+  failedCount    Int                 @default(0)
+  failureCode    String?
+  failureMessage String?
+  attempt        Int                 @default(0)
+  heartbeatAt    DateTime            @default(now())
+  queuedAt       DateTime?
+  startedAt      DateTime?
+  completedAt    DateTime?
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  tenant Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  rows   ProductImportRow[]
+
+  @@index([tenantId, createdAt])
+  @@index([status, heartbeatAt])
+}
+
+model ProductImportRow {
+  id            String                 @id @default(cuid())
+  jobId         String
+  tenantId      String
+  rowNumber     Int
+  cells         Json
+  rowHash       String
+  status        ProductImportRowStatus @default(pending)
+  failureCode   String?
+  failureReason String?
+  productId     String?
+  processedAt   DateTime?
+
+  job     ProductImportJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  tenant  Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  product Product?         @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@unique([jobId, rowNumber])
+  @@index([jobId, status, rowNumber])
+  @@index([tenantId])
+}
+
+// Module 12.2 - per-tenant gap-free invoice sequence (allocated under the row lock of the upsert).
+model TenantInvoiceCounter {
+  tenantId   String   @id
+  lastNumber Int      @default(0)
+  updatedAt  DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+}
+
+// Module 12.2 - a low-stock crossing; the open-per-product partial unique index lives in the migration.
+model LowStockEvent {
+  id              String    @id @default(cuid())
+  tenantId        String
+  productId       String
+  stockAtCrossing Int
+  threshold       Int
+  source          String
+  createdAt       DateTime  @default(now())
+  resolvedAt      DateTime?
+  digestedAt      DateTime?
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, createdAt])
 }

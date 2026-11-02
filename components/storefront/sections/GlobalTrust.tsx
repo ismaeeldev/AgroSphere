@@ -40,7 +40,7 @@ export function GlobalTrust() {
   }, [isInView, controls]);
 
   return (
-    <section className="bg-[#1B5E20] text-white py-24 relative overflow-hidden">
+    <section className="bg-primary text-primary-foreground py-24 relative overflow-hidden">
       {/* Texture overlay */}
       <div className="absolute inset-0 opacity-10 bg-[radial-gradient(circle_at_center,_white_1px,_transparent_1px)] bg-[size:24px_24px]" />
 
@@ -52,10 +52,10 @@ export function GlobalTrust() {
             variants={{ visible: { opacity: 1, y: 0, transition: { duration: 0.6, delay: 0.1 } } } as any}
             className="flex flex-col items-center justify-center pt-8 md:pt-0"
           >
-            <div className="text-5xl font-extrabold text-[#4CAF50] mb-2 tracking-tighter">
+            <div className="text-5xl font-extrabold text-secondary mb-2 tracking-tighter">
               <AnimatedCounter from={0} to={50000} duration={2000} suffix="+" />
             </div>
-            <div className="text-lg font-medium text-white/80 uppercase tracking-widest">Farmers</div>
+            <div className="text-lg font-medium text-primary-foreground/80 uppercase tracking-widest">Farmers</div>
           </motion.div>
 
           <motion.div
@@ -64,10 +64,10 @@ export function GlobalTrust() {
             variants={{ visible: { opacity: 1, y: 0, transition: { duration: 0.6, delay: 0.3 } } } as any}
             className="flex flex-col items-center justify-center pt-8 md:pt-0"
           >
-            <div className="text-5xl font-extrabold text-[#C9A227] mb-2 tracking-tighter">
+            <div className="text-5xl font-extrabold text-accent mb-2 tracking-tighter">
               <AnimatedCounter from={0} to={20} duration={1500} suffix="+" />
             </div>
-            <div className="text-lg font-medium text-white/80 uppercase tracking-widest">Countries</div>
+            <div className="text-lg font-medium text-primary-foreground/80 uppercase tracking-widest">Countries</div>
           </motion.div>
 
           <motion.div
@@ -76,10 +76,10 @@ export function GlobalTrust() {
             variants={{ visible: { opacity: 1, y: 0, transition: { duration: 0.6, delay: 0.5 } } } as any}
             className="flex flex-col items-center justify-center pt-8 md:pt-0"
           >
-            <div className="text-5xl font-extrabold text-[#4CAF50] mb-2 tracking-tighter">
+            <div className="text-5xl font-extrabold text-secondary mb-2 tracking-tighter">
               <AnimatedCounter from={0} to={500} duration={2000} suffix="+" />
             </div>
-            <div className="text-lg font-medium text-white/80 uppercase tracking-widest">Products</div>
+            <div className="text-lg font-medium text-primary-foreground/80 uppercase tracking-widest">Products</div>
           </motion.div>
 
           <motion.div
@@ -88,10 +88,10 @@ export function GlobalTrust() {
             variants={{ visible: { opacity: 1, y: 0, transition: { duration: 0.6, delay: 0.7 } } } as any}
             className="flex flex-col items-center justify-center pt-8 md:pt-0"
           >
-            <div className="text-5xl font-extrabold text-[#C9A227] mb-2 tracking-tighter">
+            <div className="text-5xl font-extrabold text-accent mb-2 tracking-tighter">
               <AnimatedCounter from={0} to={15} duration={1000} suffix="+" />
             </div>
-            <div className="text-lg font-medium text-white/80 uppercase tracking-widest">Years Exp</div>
+            <div className="text-lg font-medium text-primary-foreground/80 uppercase tracking-widest">Years Exp</div>
           </motion.div>
         </div>
       </Container>

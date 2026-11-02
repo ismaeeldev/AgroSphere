@@ -1,4 +1,5 @@
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { cn } from "@/lib/utils";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,6 +14,8 @@ interface UserMenuProps {
   userEmail: string;
   avatarUrl?: string;
   children: React.ReactNode;
+  /** Extra classes for the avatar trigger (e.g. a stronger focus ring on a dark chrome surface). */
+  triggerClassName?: string;
 }
 
 function getInitials(name: string) {
@@ -22,10 +25,13 @@ function getInitials(name: string) {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-export function UserMenu({ userName, userEmail, avatarUrl, children }: UserMenuProps) {
+export function UserMenu({ userName, userEmail, avatarUrl, children, triggerClassName }: UserMenuProps) {
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className="outline-none focus-visible:ring-2 focus-visible:ring-ring/50 rounded-full">
+      <DropdownMenuTrigger
+        aria-label={`Account menu for ${userName}`}
+        className={cn("outline-none focus-visible:ring-2 focus-visible:ring-ring/50 rounded-full", triggerClassName)}
+      >
         <Avatar>
           {avatarUrl && <AvatarImage src={avatarUrl} alt={userName} />}
           <AvatarFallback>{getInitials(userName)}</AvatarFallback>

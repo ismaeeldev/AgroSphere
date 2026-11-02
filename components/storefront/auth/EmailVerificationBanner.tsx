@@ -1,0 +1,92 @@
+"use client";
+
+import { useState } from "react";
+import { MailWarning, X, Loader2 } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Container } from "@/components/shared/Container";
+import { VERIFY_BANNER_DISMISS_COOKIE } from "@/lib/storefront/verify-banner";
+
+// Module 7.5 (SRS 4.1) — the persistent, dismissible "verify your email" banner. Rendered by the
+// Storefront layout (via ClientLayoutWrapper's `banner` slot, at the top of <main>, below the
+// fixed navbar) for a signed-in customer whose User.emailVerified is null.
+//
+// Persistence: it is server-rendered on EVERY Storefront page until either (a) the account becomes
+// verified (the layout stops rendering it) or (b) it is dismissed. Dismissal writes a SESSION
+// cookie (no Expires/Max-Age → the browser drops it when it closes) whose value carries the user id
+// and a timestamp; the layout additionally ignores it after 24h (lib/storefront/verify-banner.ts) —
+// so a dismissal lasts for the current browser session only and the reminder returns next session
+// while the account is still unverified. A cookie (not sessionStorage) so all tabs share it and the
+// server can omit the banner with no flash on the next navigation.
+
+const FOCUS_RING = "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-sm";
+
+export function EmailVerificationBanner({ userId }: { userId: string }) {
+  const [hidden, setHidden] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [status, setStatus] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
+
+  if (hidden) return null;
+
+  function dismiss() {
+    document.cookie = `${VERIFY_BANNER_DISMISS_COOKIE}=${encodeURIComponent(`${userId}:${Date.now()}`)}; path=/; samesite=lax`;
+    setHidden(true);
+  }
+
+  async function resend() {
+    setSending(true);
+    setStatus(null);
+    try {
+      const res = await fetch("/api/customer/verify-email/resend", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      });
+      const body = await res.json().catch(() => null);
+      if (res.ok) {
+        setStatus({ tone: "ok", text: body?.message ?? "We've sent you a new verification link." });
+        if (body?.alreadyVerified) window.location.reload();
+      } else {
+        setStatus({ tone: "error", text: body?.message ?? "We couldn't send the email. Please try again." });
+      }
+    } catch {
+      setStatus({ tone: "error", text: "We couldn't send the email. Check your connection and try again." });
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <div className="pt-[calc(var(--offline-banner-offset,0px)+4.75rem)] -mb-[4.75rem] relative z-40">
+      <Container>
+        <Alert variant="warning" role="status" className="pr-12">
+          <MailWarning aria-hidden="true" />
+          <AlertDescription className="text-amber-900 dark:text-amber-100">
+            <p>Verify your email to receive order updates and enable password recovery.</p>
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <button
+                type="button"
+                onClick={resend}
+                disabled={sending}
+                className={`inline-flex items-center gap-1.5 font-semibold underline underline-offset-4 hover:no-underline disabled:opacity-60 ${FOCUS_RING}`}
+              >
+                {sending && <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />}
+                {sending ? "Sending…" : "Resend verification email"}
+              </button>
+              <span aria-live="polite" className={status?.tone === "error" ? "text-destructive" : undefined}>
+                {status?.text}
+              </span>
+            </div>
+          </AlertDescription>
+          <button
+            type="button"
+            onClick={dismiss}
+            aria-label="Dismiss email verification reminder"
+            className={`absolute right-2.5 top-2.5 inline-flex size-8 max-md:min-h-11 max-md:min-w-11 items-center justify-center text-amber-800 hover:bg-amber-100 dark:text-amber-200 dark:hover:bg-amber-900/40 ${FOCUS_RING}`}
+          >
+            <X className="size-4" aria-hidden="true" />
+          </button>
+        </Alert>
+      </Container>
+    </div>
+  );
+}

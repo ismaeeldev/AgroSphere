@@ -141,7 +141,7 @@ function ScrollStackItem({ children, index, total, progress }: ScrollStackItemPr
     >
       <motion.div
         ref={contentRef}
-        className="w-full h-auto will-change-transform rounded-t-[3rem] shadow-[0_-40px_100px_rgba(0,0,0,0.12)] bg-white border-t border-white/40 relative overflow-hidden"
+        className="w-full h-auto will-change-transform rounded-t-[3rem] shadow-[0_-40px_100px_rgba(0,0,0,0.12)] bg-card border-t border-white/40 relative overflow-hidden"
         style={{ y: innerY }}
       >
         {/* Performance Overlay: Fades in to darken the card when it goes behind the stack */}

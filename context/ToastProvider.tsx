@@ -1,24 +1,23 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Toaster } from "sonner";
 import { Loader2, CheckCircle2, AlertTriangle, Info } from "lucide-react";
 
+// useSyncExternalStore (not setState-in-effect, which react-hooks/set-state-in-effect rejects):
+// the <html> class list is an external store; the server snapshot is light (light-only at MVP).
+function subscribeHtmlClass(onChange: () => void): () => void {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+  return () => observer.disconnect();
+}
+
 function useHtmlDarkMode(): boolean {
-  const [isDark, setIsDark] = useState(false);
-
-  useEffect(() => {
-    const root = document.documentElement;
-    setIsDark(root.classList.contains("dark"));
-
-    const observer = new MutationObserver(() => {
-      setIsDark(root.classList.contains("dark"));
-    });
-    observer.observe(root, { attributes: true, attributeFilter: ["class"] });
-    return () => observer.disconnect();
-  }, []);
-
-  return isDark;
+  return useSyncExternalStore(
+    subscribeHtmlClass,
+    () => document.documentElement.classList.contains("dark"),
+    () => false
+  );
 }
 
 // Toasts render top-right, same corner every interface's fixed-top nav (see
@@ -65,7 +64,10 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           duration: 4000,
           classNames: {
             toast: "bg-card border text-foreground",
-            success: "!bg-success/10 !border-success/30 !text-success-foreground",
+            // text-foreground, not text-success-foreground: --success-foreground is white (it's the
+            // text color FOR a solid bg-success fill), which is unreadable on this 10% success tint.
+            // The checkmark icon carries the success color instead.
+            success: "!bg-success/10 !border-success/30 !text-foreground",
             error: "!bg-destructive/10 !border-destructive/30 !text-destructive",
             info: "!bg-muted !text-foreground",
             loading: "!bg-card !border !text-foreground",

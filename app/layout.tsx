@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono, Inter } from "next/font/google";
+import { Geist, Geist_Mono, Inter, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -17,6 +17,12 @@ const inter = Inter({
   subsets: ["latin"],
 });
 
+const plusJakartaSans = Plus_Jakarta_Sans({
+  variable: "--font-heading",
+  subsets: ["latin"],
+  weight: ["500", "600", "700", "800"],
+});
+
 export const metadata: Metadata = {
   title: "AgroSphere | Smart Crop Protection",
   description: "Premium pesticide and crop protection solutions for modern farmers.",
@@ -26,6 +32,7 @@ import { ToastProvider } from "@/context/ToastProvider";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryProvider } from "@/components/shared/QueryProvider";
 import { OfflineBanner } from "@/components/shared/OfflineBanner";
+import { MotionProvider } from "@/components/shared/MotionProvider";
 
 export default function RootLayout({
   children,
@@ -33,17 +40,19 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} ${inter.variable}`}>
+    <html lang="en" className={`${geistSans.variable} ${geistMono.variable} ${inter.variable} ${plusJakartaSans.variable}`}>
       <body className="antialiased">
-        <QueryProvider>
-          <TooltipProvider>
-            <ToastProvider>
-              <OfflineBanner />
-              {/* Module 15.1 renders a staging-only banner here, gated behind NEXT_PUBLIC_IS_STAGING — fixed-positioned, outside the normal layout flow */}
-              {children}
-            </ToastProvider>
-          </TooltipProvider>
-        </QueryProvider>
+        <MotionProvider>
+          <QueryProvider>
+            <TooltipProvider>
+              <ToastProvider>
+                <OfflineBanner />
+                {/* Module 15.1 renders a staging-only banner here, gated behind NEXT_PUBLIC_IS_STAGING — fixed-positioned, outside the normal layout flow */}
+                {children}
+              </ToastProvider>
+            </TooltipProvider>
+          </QueryProvider>
+        </MotionProvider>
       </body>
     </html>
   );

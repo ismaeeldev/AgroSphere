@@ -1,20 +1,72 @@
 "use client";
 
-import { usePathname } from "next/navigation";
-import { StorefrontNavbar } from "@/components/storefront/layout/StorefrontNavbar";
-import { StorefrontFooter } from "@/components/storefront/layout/StorefrontFooter";
+import { useEffect, type CSSProperties, type ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
 
-export function ClientLayoutWrapper({ children }: { children: React.ReactNode }) {
+const POPSTATE_REMOUNT_WINDOW_MS = 2000;
+let lastPopStateAt = 0;
+let activeRefresh: (() => void) | null = null;
+if (typeof window !== "undefined") {
+  window.addEventListener("popstate", () => {
+    lastPopStateAt = Date.now();
+    activeRefresh?.();
+  });
+}
+
+// Module 7.1 — the navbar/footer are now passed in as already-built elements by the server
+// layout (app/(storefront)/layout.tsx), which owns the tenant/theme/session/cart reads. This
+// wrapper keeps ONLY its original job: hiding the chrome on the full-page routes. `style` carries
+// the --tenant-* CSS custom properties, set on this root so every descendant (chrome, page
+// content AND the `floating` ChatbotFAB) can reference them.
+export function ClientLayoutWrapper({
+  children,
+  navbar,
+  footer,
+  floating,
+  banner,
+  style,
+}: {
+  children: ReactNode;
+  navbar: ReactNode;
+  footer: ReactNode;
+  floating?: ReactNode;
+  /** Module 7.5 — the email-verification banner (top of <main>, below the navbar). */
+  banner?: ReactNode;
+  style?: CSSProperties;
+}) {
   const pathname = usePathname();
+  const router = useRouter();
   const isFullPage = pathname === "/login" || pathname === "/signup" || pathname === "/chatbot";
+  // The verify-email landing page is where the banner's job gets done — never nag on it.
+  const showBanner = !isFullPage && !pathname.startsWith("/verify-email");
+
+  // Back/Forward is served from the client router cache with NO server round-trip, so a page
+  // rendered while the tenant was active (branded chrome, session state) would resurface after
+  // the store is suspended / soft-deleted, or after logout. Re-validating the restored entry
+  // against the server lets the layout's access check swap in the block page (Pass III item 11).
+  // The cached render still paints instantly; this only corrects it if the server disagrees.
+  //
+  // The listener lives at MODULE level, not in this component: when the previous entry rendered
+  // outside this layout (e.g. the /tenant-suspended block page), Back REMOUNTS this wrapper only
+  // after popstate has already fired — a component-scoped listener never saw it (found live).
+  useEffect(() => {
+    const refresh = () => setTimeout(() => router.refresh(), 0);
+    activeRefresh = refresh;
+    if (Date.now() - lastPopStateAt < POPSTATE_REMOUNT_WINDOW_MS) refresh();
+    return () => {
+      if (activeRefresh === refresh) activeRefresh = null;
+    };
+  }, [router]);
 
   return (
-    <div className="min-h-screen flex flex-col bg-background text-foreground scroll-smooth">
-      {!isFullPage && <StorefrontNavbar />}
+    <div className="min-h-screen flex flex-col bg-background text-foreground scroll-smooth" style={style}>
+      {!isFullPage && navbar}
       <main className="flex-1">
+        {showBanner && banner}
         {children}
       </main>
-      {!isFullPage && <StorefrontFooter />}
+      {!isFullPage && footer}
+      {floating}
     </div>
   );
 }

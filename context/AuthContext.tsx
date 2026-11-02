@@ -1,86 +1,42 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, ReactNode } from "react";
-import Cookies from "js-cookie";
+import { createContext, useCallback, useContext, type ReactNode } from "react";
+import { customerLogout } from "@/app/(storefront)/actions";
 
-interface User {
+// Module 7.5 (SRS 4.1) — the legacy cookie/JWT AuthContext (js-cookie `auth_token`/`auth_user`,
+// logout via the deleted NestJS backend's env-configured base URL) is gone. The single source
+// of truth is now the tenant-auth.ts DATABASE session, read server-side by the Storefront layout
+// (lib/storefront/customer-session.ts → getStorefrontCustomer) and handed down as `user`. This
+// provider only re-exposes it to client pages still calling useAuth() (the legacy profile page);
+// login/signup no longer use it at all (they POST to /api/customer/* and hard-navigate, which
+// re-renders the layout with the new session).
+
+export interface User {
   id: string;
   name: string;
   email: string;
-  createdAt: string;
-  updatedAt: string;
+  emailVerified: boolean;
+  createdAt?: string;
 }
 
 interface AuthContextType {
   user: User | null;
-  token: string | null;
-  login: (token: string, user: User) => void;
-  logout: () => void;
+  /** Always false — the session is resolved on the server before the first paint. Kept for callers. */
   isLoading: boolean;
+  logout: () => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [token, setToken] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-
-  useEffect(() => {
-    // Check for saved auth in cookies on mount
-    const savedToken = Cookies.get("auth_token");
-    const savedUser = Cookies.get("auth_user");
-
-    if (savedToken && savedUser) {
-      try {
-        setToken(savedToken);
-        setUser(JSON.parse(savedUser));
-      } catch (error) {
-        console.error("Error parsing saved user:", error);
-        Cookies.remove("auth_token");
-        Cookies.remove("auth_user");
-      }
-    }
-    setIsLoading(false);
+export function AuthProvider({ children, user }: { children: ReactNode; user: User | null }) {
+  const logout = useCallback(async () => {
+    await customerLogout();
+    // Hard navigation, never router.push — discards the client router cache so no cached
+    // signed-in render can resurface (same reasoning as StorefrontNavbar's logout).
+    window.location.href = "/";
   }, []);
 
-  const login = (newToken: string, newUser: User) => {
-    setToken(newToken);
-    setUser(newUser);
-    
-    // Save to cookies
-    Cookies.set("auth_token", newToken, { expires: 7 }); // 7 days
-    Cookies.set("auth_user", JSON.stringify(newUser), { expires: 7 });
-  };
-
-  const logout = async () => {
-    try {
-      // Optional: call backend logout
-      const baseUrl = process.env.NEXT_PUBLIC_BASE_BACKEND_URL;
-      if (baseUrl && token) {
-        await fetch(`${baseUrl}/auth/logout`, {
-          method: "POST",
-          headers: {
-            "Authorization": `Bearer ${token}`
-          }
-        });
-      }
-    } catch (error) {
-      console.error("Backend logout failed:", error);
-    } finally {
-      // Always clear local state
-      setToken(null);
-      setUser(null);
-      Cookies.remove("auth_token");
-      Cookies.remove("auth_user");
-    }
-  };
-
-  return (
-    <AuthContext.Provider value={{ user, token, login, logout, isLoading }}>
-      {children}
-    </AuthContext.Provider>
-  );
+  return <AuthContext.Provider value={{ user, isLoading: false, logout }}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

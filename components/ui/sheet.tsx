@@ -40,13 +40,14 @@ function SheetOverlay({ className, ...props }: SheetPrimitive.Backdrop.Props) {
 
 function SheetContent({
   className,
+  overlayClassName,
   side = "right",
   children,
   ...props
-}: SheetPrimitive.Popup.Props & { side?: "right" | "left" }) {
+}: SheetPrimitive.Popup.Props & { side?: "right" | "left" | "bottom"; overlayClassName?: string }) {
   return (
     <SheetPortal>
-      <SheetOverlay />
+      <SheetOverlay className={overlayClassName} />
       <SheetPrimitive.Popup
         data-slot="sheet-content"
         className={cn(
@@ -55,6 +56,8 @@ function SheetContent({
             "right-0 border-l data-open:animate-in data-open:slide-in-from-right data-closed:animate-out data-closed:slide-out-to-right",
           side === "left" &&
             "left-0 border-r data-open:animate-in data-open:slide-in-from-left data-closed:animate-out data-closed:slide-out-to-left",
+          side === "bottom" &&
+            "inset-x-0 bottom-0 top-auto h-auto max-h-[70vh] rounded-t-2xl border-t p-0 sm:max-w-none data-open:slide-in-from-bottom data-closed:slide-out-to-bottom",
           className
         )}
         {...props}
@@ -62,7 +65,7 @@ function SheetContent({
         {children}
         <SheetPrimitive.Close
           data-slot="sheet-close-icon"
-          className="absolute top-4 right-4 rounded-sm opacity-70 outline-none ring-offset-background transition-opacity hover:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none"
+          className={cn("absolute top-4 right-4 rounded-sm opacity-70 outline-none ring-offset-background transition-opacity hover:opacity-100 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none", side === "bottom" && "top-2 right-2 flex size-11 items-center justify-center rounded-full bg-muted opacity-100")}
         >
           <XIcon className="size-4" />
           <span className="sr-only">Close</span>

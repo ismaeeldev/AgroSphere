@@ -1,7 +1,8 @@
 import NextAuth from "next-auth";
 import { PrismaAdapter } from "@auth/prisma-adapter";
+import { cookies } from "next/headers";
 import { prisma } from "../prisma";
-import { withTenantContext, resolveUserTenantId } from "../auth-db";
+import { withTenantContext, withPlatformContext, resolveUserTenantId } from "../auth-db";
 
 // NextAuth config for the tenant-scoped system (storefront + dashboard) — all tenant-scoped
 // roles and customers. A genuinely SEPARATE config from platform-auth.ts, per SRS 5.1.4's
@@ -31,7 +32,14 @@ export const tenantSessionCookie = {
   options: {
     httpOnly: true,
     sameSite: "lax" as const,
-    secure: true,
+    // Same pattern as every other cookie in this project (platform-auth.ts, draft-cookie.ts,
+    // mfa-pending-cookie.ts): `secure: true` unconditionally breaks the ENTIRE tenant dashboard
+    // login flow in local dev, since dev always serves over plain HTTP and Chromium silently
+    // refuses to store/send a Secure cookie over HTTP — confirmed directly while testing Module
+    // 6.2 (login returned 200 and set the cookie, but every subsequent /dashboard request saw no
+    // session and bounced back to /dashboard/login). Still `true` in any real
+    // NODE_ENV=production deployment.
+    secure: process.env.NODE_ENV === "production",
     // NEVER set a `domain` here — see SRS 5.1.4, this is the exact misconfiguration that causes
     // cross-subdomain cookie leakage. Defaults to host-only scoping, per SRS 5.1.4's explicit
     // prohibition on a shared `.agrosphere.com` cookie domain. Re-confirmed during Module 3.4's
@@ -41,6 +49,7 @@ export const tenantSessionCookie = {
 };
 
 export const { handlers, auth, signOut } = NextAuth({
+  trustHost: true, // tenant hosts are <sub>.<root-domain>; without this a production build rejects them (UntrustedHost)
   session: { strategy: "database" },
   adapter,
   cookies: {
@@ -60,10 +69,40 @@ export const { handlers, auth, signOut } = NextAuth({
       // SECURITY DEFINER lookup (resolveUserTenantId), THEN re-read the live User row under that
       // now-known-correct context.
       const userId = (session as unknown as { userId: string }).userId;
-      const tenantId = await resolveUserTenantId(userId);
-      const liveUser = tenantId
-        ? await withTenantContext(tenantId, (tx) => tx.user.findUnique({ where: { id: userId } }))
+
+      // Module 5.4 — Session has no RLS (plain infra table), so this raw read is always safe,
+      // including for an impersonation row whose userId belongs to a PLATFORM admin (an
+      // impersonation "token" is itself a Session row with userId = the admin's own User.id, per
+      // lib/auth/tenant-auth.ts's model-level comment). isImpersonation/impersonationTenantId
+      // drive two branches below that the pre-5.4 version of this callback didn't need: which
+      // context to read the live User row under, and which tenantId to expose on session.user.
+      const cookieStore = await cookies();
+      const sessionToken = cookieStore.get(tenantSessionCookie.name)?.value;
+      const sessionRow = sessionToken
+        ? await prisma.session.findUnique({
+            where: { sessionToken },
+            select: { isImpersonation: true, impersonationSessionId: true, impersonationTenantId: true },
+          })
         : null;
+      const isImpersonation = sessionRow?.isImpersonation ?? false;
+      const impersonationTenantId = sessionRow?.impersonationTenantId ?? null;
+
+      // An impersonating admin's OWN User.tenantId is null (platform roles are never
+      // tenant-scoped) — resolveUserTenantId would correctly return null for them, which is why
+      // this branches BEFORE calling it rather than feeding an impersonation session through the
+      // normal tenant-resolution path and getting a false "no tenant" result.
+      const tenantId = isImpersonation ? impersonationTenantId : await resolveUserTenantId(userId);
+
+      // The admin's own User row has tenantId: null, so it must be read via withPlatformContext
+      // (the same context platform-auth.ts's own session callback uses), never withTenantContext
+      // — User's RLS policy only admits (tenantId = app.tenant_id) OR
+      // (tenantId IS NULL AND platform context), and an impersonating admin's row satisfies only
+      // the second branch.
+      const liveUser = isImpersonation
+        ? await withPlatformContext((tx) => tx.user.findUnique({ where: { id: userId } }))
+        : tenantId
+          ? await withTenantContext(tenantId, (tx) => tx.user.findUnique({ where: { id: userId } }))
+          : null;
       // session.user is null here (not just the destructured `user` argument) because NextAuth's
       // internal session-shape builder merges the adapter-joined `user` onto session.user, and
       // that join is always null for the reason documented above — so session.user never gets
@@ -74,11 +113,20 @@ export const { handlers, auth, signOut } = NextAuth({
           id: liveUser.id,
           name: liveUser.name,
           email: liveUser.email,
-          tenantId: liveUser.tenantId,
+          // Exposed as the EFFECTIVE tenant for this session — impersonationTenantId when
+          // impersonating (the admin's own liveUser.tenantId is null and would be wrong here),
+          // liveUser.tenantId otherwise. lib/guards/require-tenant-match.ts's mismatch check and
+          // every withTenantContext call site that reads session.user.tenantId depend on this
+          // being the tenant actually being acted on, not the admin's own (nonexistent) one.
+          tenantId: isImpersonation ? impersonationTenantId : liveUser.tenantId,
           roles: liveUser.roles,
           mfaEnabled: liveUser.mfaEnabled,
           sessionVersion: liveUser.sessionVersion,
           emailVerified: liveUser.emailVerified,
+          createdAt: liveUser.createdAt,
+          isImpersonation,
+          impersonationSessionId: sessionRow?.impersonationSessionId ?? null,
+          impersonationTenantId,
         };
       }
       return session;

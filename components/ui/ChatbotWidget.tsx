@@ -78,15 +78,15 @@ export function ChatbotWidget() {
               w-[360px] max-w-[calc(100vw-2rem)]
               h-[550px]
               rounded-[2rem] overflow-hidden
-              border border-zinc-200/60
+              border border-border/60
               shadow-[0_24px_64px_rgba(27,94,32,0.18)]
-              flex flex-col bg-white
+              flex flex-col bg-card
             "
           >
             {/* Header */}
             <div
               className="flex items-center justify-between px-5 pt-5 pb-4 relative overflow-hidden"
-              style={{ background: "linear-gradient(135deg, #1B5E20, #4CAF50)" }}
+              style={{ background: "linear-gradient(135deg, var(--primary), var(--secondary))" }}
             >
               <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full blur-2xl -translate-y-1/2 translate-x-1/4 pointer-events-none" />
 
@@ -97,21 +97,22 @@ export function ChatbotWidget() {
                 <div>
                   <p className="text-white font-extrabold text-[15px] leading-none tracking-wide text-shadow-sm">AgroSphere AI</p>
                   <div className="flex items-center gap-1.5 mt-1">
-                    <span className="w-1.5 h-1.5 rounded-full bg-green-300 animate-pulse shadow-[0_0_8px_#86efac]" />
-                    <span className="text-green-100 text-[10px] font-bold uppercase tracking-widest">Active System</span>
+                    <span className="w-1.5 h-1.5 rounded-full bg-secondary/30 animate-pulse shadow-[0_0_8px_var(--secondary)]" />
+                    <span className="text-secondary text-[10px] font-bold uppercase tracking-widest">Active System</span>
                   </div>
                 </div>
               </div>
               <button
                 onClick={() => setOpen(false)}
-                className="w-8 h-8 rounded-full bg-black/10 hover:bg-black/20 transition-colors flex items-center justify-center relative z-10 backdrop-blur-sm"
+                aria-label="Close chat"
+                className="w-8 h-8 max-md:min-h-11 rounded-full bg-black/10 hover:bg-black/20 transition-colors flex items-center justify-center relative z-10 backdrop-blur-sm"
               >
                 <X className="w-4 h-4 text-white" />
               </button>
             </div>
 
             {/* Mode Switcher */}
-            <div className="bg-gradient-to-b from-[#4CAF50]/5 to-white pb-2 flex-shrink-0">
+            <div className="bg-gradient-to-b from-secondary/5 to-card pb-2 flex-shrink-0">
               <ModeSwitcher mode={mode} setMode={setMode} />
             </div>
 
@@ -158,9 +159,9 @@ export function ChatbotWidget() {
               animate={{ rotate: 0, opacity: 1, scale: 1 }}
               exit={{ rotate: 90, opacity: 0, scale: 0.5 }}
               transition={{ duration: 0.2 }}
-              className="w-14 h-14 rounded-full bg-white shadow-xl flex items-center justify-center border border-zinc-100 hover:shadow-2xl hover:bg-zinc-50 transition-all"
+              className="w-14 h-14 rounded-full bg-card shadow-xl flex items-center justify-center border border-border hover:shadow-2xl hover:bg-muted transition-all"
             >
-              <X className="w-6 h-6 text-[#1B5E20]" />
+              <X className="w-6 h-6 text-primary" />
             </motion.div>
           ) : (
             /* Smart Hint State - Pill Expansion */
@@ -173,12 +174,12 @@ export function ChatbotWidget() {
                 duration: 0.4,
                 y: { repeat: Infinity, duration: 4, ease: "easeInOut" }
               }}
-              className="relative flex items-center bg-white rounded-full p-2 pr-4 cursor-pointer shadow-[0_12px_30px_rgba(27,94,32,0.25)] border border-green-100 hover:shadow-[0_16px_40px_rgba(27,94,32,0.35)] transition-all group-hover:scale-105"
+              className="relative flex items-center bg-card rounded-full p-2 pr-4 cursor-pointer shadow-[0_12px_30px_rgba(27,94,32,0.25)] border border-secondary/30 hover:shadow-[0_16px_40px_rgba(27,94,32,0.35)] transition-all group-hover:scale-105"
             >
               {/* Dynamic pulse behind icon */}
-              <div className="absolute left-2 w-12 h-12 bg-[#4CAF50]/30 rounded-full blur-[16px] animate-pulse pointer-events-none" />
+              <div className="absolute left-2 w-12 h-12 bg-secondary/30 rounded-full blur-[16px] animate-pulse pointer-events-none" />
 
-              <div className="relative w-12 h-12 flex-shrink-0 bg-gradient-to-br from-[#1B5E20] to-[#4CAF50] rounded-full flex items-center justify-center shadow-inner">
+              <div className="relative w-12 h-12 flex-shrink-0 bg-gradient-to-br from-primary to-secondary rounded-full flex items-center justify-center shadow-inner">
                 <AnimatePresence mode="wait">
                   {hint === "chat" ? (
                     <motion.div key="icon-chat" initial={{ rotate: -90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: 90, opacity: 0 }}>
@@ -195,16 +196,16 @@ export function ChatbotWidget() {
               <div className="ml-3 overflow-hidden min-w-[75px]">
                 <AnimatePresence mode="wait">
                   {hint === "chat" ? (
-                    <motion.p key="text-chat" initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -20, opacity: 0 }} className="text-sm font-bold text-[#1B5E20]">
+                    <motion.p key="text-chat" initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -20, opacity: 0 }} className="text-sm font-bold text-primary">
                       Ask AI
                     </motion.p>
                   ) : (
-                    <motion.p key="text-scan" initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -20, opacity: 0 }} className="text-sm font-bold text-[#1B5E20]">
+                    <motion.p key="text-scan" initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -20, opacity: 0 }} className="text-sm font-bold text-primary">
                       Scan Crop
                     </motion.p>
                   )}
                 </AnimatePresence>
-                <p className="text-[10px] font-bold text-zinc-400 uppercase tracking-widest leading-none mt-0.5">AgroSphere</p>
+                <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest leading-none mt-0.5">AgroSphere</p>
               </div>
             </motion.div>
           )}

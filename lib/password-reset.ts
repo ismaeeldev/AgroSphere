@@ -7,8 +7,18 @@ const TOKEN_EXPIRY_MS = 60 * 60 * 1000; // 1 hour, per SRS 5.1.9 point 2
 // The raw token is only ever emailed to the user, never persisted — hashed (SHA-256, a fast,
 // deterministic hash suitable for a lookup-by-value use case, unlike bcrypt's intentionally slow
 // password hashing) before storage, so a database leak doesn't expose usable reset tokens.
-function hashToken(rawToken: string): string {
+//
+// Exported (Module 7.5): this token-generation/hashing primitive is THE single implementation for
+// every emailed single-use token in the project. lib/email-verification.ts reuses these two
+// FUNCTIONS against its own, separate EmailVerificationToken table — never a second generator.
+export function hashToken(rawToken: string): string {
   return createHash("sha256").update(rawToken).digest("hex");
+}
+
+/** 32 random bytes (hex) + its SHA-256 hash. Email the raw value; persist only the hash. */
+export function generateHashedToken(): { rawToken: string; hashed: string } {
+  const rawToken = randomBytes(32).toString("hex");
+  return { rawToken, hashed: hashToken(rawToken) };
 }
 
 export type CreateResetTokenResult = { rawToken: string; userId: string } | null;
@@ -17,8 +27,7 @@ export type CreateResetTokenResult = { rawToken: string; userId: string } | null
 // (not an error) if no matching user exists, so the caller can respond identically whether or
 // not the account exists (SRS 5.1.9's account-enumeration protection).
 export async function createTenantResetToken(email: string, tenantId: string): Promise<CreateResetTokenResult> {
-  const rawToken = randomBytes(32).toString("hex");
-  const hashed = hashToken(rawToken);
+  const { rawToken, hashed } = generateHashedToken();
   const expiresAt = new Date(Date.now() + TOKEN_EXPIRY_MS);
 
   const userId = await withTenantContext(tenantId, async (tx) => {
@@ -37,8 +46,7 @@ export async function createTenantResetToken(email: string, tenantId: string): P
 // sharing that email on some other tenant, since SRS 0.6's (email, tenantId) uniqueness is
 // per-tenant, not global, for tenant-scoped accounts.
 export async function createPlatformResetToken(email: string): Promise<CreateResetTokenResult> {
-  const rawToken = randomBytes(32).toString("hex");
-  const hashed = hashToken(rawToken);
+  const { rawToken, hashed } = generateHashedToken();
   const expiresAt = new Date(Date.now() + TOKEN_EXPIRY_MS);
 
   const userId = await withPlatformContext(async (tx) => {

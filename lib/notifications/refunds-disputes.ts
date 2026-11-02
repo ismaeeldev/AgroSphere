@@ -1,0 +1,92 @@
+import { sendEmailOrThrow, escapeHtml } from "@/lib/resend";
+import { formatOrderNumber } from "@/lib/orders/transitions";
+import { sendIndividually } from "@/lib/notifications/send-individually";
+
+// Module 8.5 — refund (customer) and dispute (tenant staff) emails. Plain functions over
+// sendEmailOrThrow, same shape as lib/notifications/order-confirmation.ts. Callers send strictly
+// AFTER the database commit, each in its own try/catch.
+
+function money(n: number, currency: string): string {
+  try {
+    return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(n);
+  } catch {
+    return `${n.toFixed(2)} ${currency}`;
+  }
+}
+
+const dateFmt = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeStyle: "short", timeZone: "UTC" });
+
+export interface RefundEmailParams {
+  orderId: string;
+  customerEmail: string;
+  customerName: string;
+  tenantName: string;
+  currency: string;
+  refundAmount: number; // this refund (major units)
+  totalRefunded: number; // cumulative
+  orderTotal: number;
+  fullRefund: boolean;
+  initiatedBy: "staff" | "customer" | "system" | "external";
+}
+
+export function buildRefundEmail(p: RefundEmailParams): { subject: string; html: string } {
+  const num = formatOrderNumber(p.orderId);
+  const subject = `${p.tenantName}: ${p.fullRefund ? "full" : "partial"} refund for order ${num}`;
+  const html =
+    `<p>Hi ${escapeHtml(p.customerName)},</p>` +
+    `<p>${escapeHtml(p.initiatedBy === "customer" ? "As requested, your order was cancelled and refunded." : p.initiatedBy === "system" ? "Your payment reached us after this order was no longer open, so it has been refunded automatically in full." : `${p.tenantName} has issued you a ${p.fullRefund ? "full" : "partial"} refund.`)}</p>` +
+    `<p>Order: <strong>${escapeHtml(num)}</strong><br/>` +
+    `Refund amount: <strong>${escapeHtml(money(p.refundAmount, p.currency))}</strong><br/>` +
+    (p.fullRefund
+      ? `Order total: ${escapeHtml(money(p.orderTotal, p.currency))} (fully refunded)</p>`
+      : `Refunded so far: ${escapeHtml(money(p.totalRefunded, p.currency))} of ${escapeHtml(money(p.orderTotal, p.currency))}</p>`) +
+    `<p>The money returns to your original payment method; your bank may take 5-10 business days to show it.</p>` +
+    `<p>- ${escapeHtml(p.tenantName)}</p>`;
+  return { subject, html };
+}
+
+export async function sendRefundEmail(p: RefundEmailParams): Promise<void> {
+  const { subject, html } = buildRefundEmail(p);
+  await sendEmailOrThrow({ to: p.customerEmail, subject, html });
+}
+
+export interface DisputeEmailParams {
+  staffEmails: string[];
+  tenantName: string;
+  orderId: string;
+  kind: "opened" | "won" | "lost";
+  amount: number | null;
+  currency: string;
+  reason: string | null;
+  evidenceDueBy: Date | null;
+}
+
+export function buildDisputeEmail(p: DisputeEmailParams): { subject: string; html: string } {
+  const num = formatOrderNumber(p.orderId);
+  const amt = p.amount === null ? "" : ` (${money(p.amount, p.currency)})`;
+  if (p.kind === "opened") {
+    return {
+      subject: `${p.tenantName}: payment dispute opened on order ${num}${p.evidenceDueBy ? " - response needed" : ""}`,
+      html:
+        `<p>A customer's bank has opened a dispute (chargeback) on order <strong>${escapeHtml(num)}</strong>${escapeHtml(amt)}.</p>` +
+        (p.reason ? `<p>Reason: ${escapeHtml(p.reason.replace(/_/g, " "))}</p>` : "") +
+        (p.evidenceDueBy
+          ? `<p><strong>Respond in your Stripe dashboard by ${escapeHtml(dateFmt.format(p.evidenceDueBy))} UTC.</strong> A missed deadline is lost automatically.</p>`
+          : "") +
+        `<p>You can see it under Finance &gt; Disputes &amp; chargebacks. AgroSphere cannot respond on your behalf.</p>`,
+    };
+  }
+  return {
+    subject: `${p.tenantName}: dispute on order ${num} ${p.kind === "won" ? "resolved in your favour" : "lost"}`,
+    html:
+      p.kind === "won"
+        ? `<p>The dispute on order <strong>${escapeHtml(num)}</strong>${escapeHtml(amt)} was <strong>won</strong>. The disputed funds are returned to your balance.</p>`
+        : `<p>The dispute on order <strong>${escapeHtml(num)}</strong>${escapeHtml(amt)} was <strong>lost</strong>. The disputed amount (plus any dispute fee) is deducted from your Stripe balance.</p>`,
+  };
+}
+
+export async function sendDisputeEmail(p: DisputeEmailParams): Promise<void> {
+  if (p.staffEmails.length === 0) return;
+  const { subject, html } = buildDisputeEmail(p);
+  await sendIndividually(p.staffEmails, subject, html);
+}

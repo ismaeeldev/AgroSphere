@@ -1,0 +1,29 @@
+import { parseApiError, type ApiError } from "@/lib/api-error";
+
+export type CmsResult<T> = { ok: true; data: T } | { ok: false; error: ApiError & { fields?: Record<string, string> } };
+
+// Module 9.6 - tiny fetch wrapper for the /api/dashboard/settings/* routes. Network failures resolve to a
+// retryable error instead of throwing, so every caller shows feedback and never leaves a frozen button.
+export async function cmsRequest<T>(url: string, method: "GET" | "PUT" | "POST" | "PATCH", body?: unknown): Promise<CmsResult<T>> {
+  try {
+    const res = await fetch(url, {
+      method,
+      headers: body === undefined ? undefined : { "Content-Type": "application/json" },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    const json = await res.json().catch(() => null);
+    if (!res.ok) return { ok: false, error: { ...parseApiError(json), ...(json?.fields ? { fields: json.fields } : {}) } };
+    return { ok: true, data: json as T };
+  } catch {
+    return { ok: false, error: { error: "network_error", message: "Network problem — check your connection and try again.", retryable: true } };
+  }
+}
+
+export function formatPublished(iso: string): string {
+  const d = new Date(iso);
+  const date = d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  const time = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  return `${date} at ${time}`;
+}
+
+export const FOCUS_RING = "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";

@@ -24,6 +24,15 @@ type PrismaTransactionClient = Prisma.TransactionClient;
 // these two wrappers, so a too-tight default here would intermittently fail ordinary logins.
 const TRANSACTION_OPTIONS = { maxWait: 15_000, timeout: 15_000 };
 
+// Module 5.4 note: SRS 0.7 describes impersonation as working "entirely within the normal RLS
+// boundary by setting app.tenant_id to the impersonated tenant" — this function needs NO
+// impersonation-specific branch to satisfy that, because lib/auth/tenant-auth.ts's session
+// callback already resolves session.user.tenantId to the IMPERSONATED tenant's id (not the
+// admin's own, always-null, tenantId) whenever session.user.isImpersonation is true. Every future
+// Dashboard route calling withTenantContext(session.user.tenantId, ...) is therefore already
+// correctly scoped to the impersonated tenant with zero special-casing at this call site — the
+// branching happens once, upstream, at session-construction time, not scattered across every
+// query site that happens to read session.user.tenantId.
 export async function withTenantContext<T>(
   tenantId: string,
   fn: (tx: PrismaTransactionClient) => Promise<T>

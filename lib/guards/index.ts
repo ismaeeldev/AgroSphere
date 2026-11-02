@@ -5,10 +5,14 @@ import { requireRole } from "./require-role";
 import { requireMfa } from "./require-mfa";
 import { requireEmailVerified } from "./require-email-verified";
 import { requirePlan } from "./require-plan";
+import { rejectIfImpersonating } from "./reject-if-impersonating";
+import { rejectIfTenantSuspended } from "./reject-if-tenant-suspended";
+import { rejectIfTenantDeleted } from "./reject-if-tenant-deleted";
 import { GuardError, type GuardContext, type GuardStep, type MfaContext } from "./types";
 
 export { GuardError };
 export type { GuardContext, GuardStep, MfaContext };
+export { rejectIfImpersonating, rejectIfTenantSuspended, rejectIfTenantDeleted };
 
 // Normalization note: requireSession/requireTenantMatch/requireRole/requireMfa all throw a
 // GuardError on failure, but the underlying requirePlan() function (lib/guards/require-plan.ts)
@@ -37,7 +41,42 @@ const requireTenantMatchStep: GuardStep = async (ctx) => {
 
 const requireRoleStep: GuardStep = async (ctx) => {
   if (!ctx.session || !ctx.allowedRoles) return;
+  // Module 5.4: an impersonation session's roles are the ADMIN's own (platform_owner/
+  // platform_staff), never a tenant role like tenant_owner — checking allowedRoles (always
+  // tenant roles for a Dashboard route) against them would incorrectly 403 every impersonating
+  // admin. The admin already passed a role check ONCE, at impersonation LAUNCH time
+  // (guardSuperAdminRoute(["platform_owner","platform_staff"]) on the impersonate route) —
+  // re-checking a different role dimension here would be a category error, not a second,
+  // stronger check. rejectIfImpersonatingStep (below, later in this same pipeline) is what
+  // actually bounds what an impersonation session may do; this step simply doesn't apply to it.
+  if (ctx.session.user.isImpersonation) return;
   await requireRole(ctx.session, ctx.allowedRoles);
+};
+
+// Module 5.4 — inserted immediately after requireRoleStep and before requireMfaStep, per SRS
+// 2.2.2a's exact specified position. Only actually enforces anything for mutating HTTP methods
+// (see reject-if-impersonating.ts); GET/HEAD requests, and every non-impersonation session, pass
+// through as a no-op.
+const rejectIfImpersonatingStep: GuardStep = (ctx) => {
+  if (!ctx.session) return Promise.resolve();
+  rejectIfImpersonating(ctx.session, ctx.method ?? "GET");
+  return Promise.resolve();
+};
+
+// Module 5.5 — inserted immediately AFTER rejectIfImpersonatingStep, per that sub-module's own
+// explicit ordering requirement: a MUTATING impersonation request must already be rejected by
+// rejectIfImpersonatingStep (with the correct read_only_impersonation error) before it would ever
+// reach these two steps' own impersonation bypass — ordering here is load-bearing, not
+// incidental. Both steps internally no-op for an impersonation session on every method including
+// GET, per SRS 2.2.2a edge case (b).
+const rejectIfTenantSuspendedStep: GuardStep = async (ctx) => {
+  if (!ctx.session) return;
+  await rejectIfTenantSuspended(ctx.session, ctx.path);
+};
+
+const rejectIfTenantDeletedStep: GuardStep = async (ctx) => {
+  if (!ctx.session) return;
+  await rejectIfTenantDeleted(ctx.session, ctx.path);
 };
 
 const requireMfaStep: GuardStep = async (ctx) => {
@@ -78,10 +117,21 @@ const requirePlanStep: GuardStep = async (ctx) => {
 // array's existence AND its literal, editable structure (not a hardcoded function body) is the
 // mechanism that makes those later insertions possible. Do not refactor this into a sequential
 // `await` chain.
+//
+// Module 5.4 inserted rejectIfImpersonatingStep HERE, immediately after requireRoleStep and
+// before requireMfaStep, per SRS 2.2.2a's exact specified pipeline position. A future reader of
+// Module 3.3 in isolation should know this array grew after 3.3 considered itself "complete" —
+// Module 5.5 then inserted its own suspended/deleted-tenant rejection steps immediately after
+// rejectIfImpersonatingStep, per that sub-module's explicit ordering requirement (a mutating
+// impersonation request must be rejected by rejectIfImpersonatingStep's read_only_impersonation
+// error FIRST, before these two steps' own impersonation bypass would otherwise let it through).
 export const DASHBOARD_GUARD_PIPELINE: GuardStep[] = [
   requireSessionStep,
   requireTenantMatchStep,
   requireRoleStep,
+  rejectIfImpersonatingStep,
+  rejectIfTenantSuspendedStep,
+  rejectIfTenantDeletedStep,
   requireMfaStep,
   requireEmailVerifiedStep,
   requirePlanStep,
@@ -134,7 +184,9 @@ export async function guardDashboardRoute(
   allowedRoles: Role[],
   resolvedTenantId: string,
   minimumPlan?: PlanTier,
-  mfaContext?: MfaContext
+  mfaContext?: MfaContext,
+  method?: string,
+  path?: string
 ): Promise<GuardContext> {
   // mfaContext is OPTIONAL and defaults to undefined — most /dashboard/* routes pass nothing
   // here, and requireMfaStep's own no-op-by-default behavior (requireMfa's context-undefined
@@ -145,7 +197,18 @@ export async function guardDashboardRoute(
   // non-billing ones; passing a context at the shell level would incorrectly hard-block every
   // tenant_owner session from the entire Dashboard shell, not just the one route that's supposed
   // to be gated.
-  const ctx: GuardContext = { authConfig: "tenant", resolvedTenantId, allowedRoles, minimumPlan, mfaContext };
+  //
+  // method is likewise OPTIONAL — defaults to "GET" inside GuardContext/rejectIfImpersonatingStep
+  // (see types.ts's doc comment) when the caller is a Server Component render with no real HTTP
+  // verb. Every mutating Route Handler under /dashboard/* MUST pass its own req.method here to
+  // get rejectIfImpersonating's actual enforcement — this is a standing rule for every future
+  // Dashboard-mutating-route sub-module, documented in PROJECT-STATE.md.
+  //
+  // path is OPTIONAL — every Route Handler under /dashboard/* MUST pass its own resolved pathname
+  // here to get rejectIfTenantSuspended/rejectIfTenantDeleted's exact-path allowlist check
+  // (/dashboard/login, /dashboard/billing, and Module 6's eventual order-fulfillment route) — a
+  // second standing rule alongside method, documented in PROJECT-STATE.md.
+  const ctx: GuardContext = { authConfig: "tenant", resolvedTenantId, allowedRoles, minimumPlan, mfaContext, method, path };
   await runPipeline(DASHBOARD_GUARD_PIPELINE, ctx);
   return ctx;
 }

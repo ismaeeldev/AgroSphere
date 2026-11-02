@@ -19,6 +19,12 @@ import { GuardError } from "./types";
 // immediately after their next, correct login. Module 3.5's redirect logic only ever consumes a
 // FRESH ?redirect= param from the login page's own current request, never one propagated through
 // this mismatch-handling redirect.
+// Module 5.4 note: this function needed NO changes to correctly handle impersonation sessions.
+// tenant-auth.ts's session callback already exposes session.user.tenantId as the IMPERSONATED
+// tenant's id (not the admin's own, always-null, tenantId) when session.user.isImpersonation is
+// true — so the comparison below is already comparing the right value. An admin impersonating
+// tenant A who somehow ends up on tenant B's subdomain correctly mismatches and has their
+// (single) impersonation Session row deleted, exactly like a real tenant user would.
 export async function requireTenantMatch(session: Session, resolvedTenantId: string): Promise<void> {
   if (session.user.tenantId === resolvedTenantId) return;
 

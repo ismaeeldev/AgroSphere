@@ -8,7 +8,10 @@ export type GuardErrorType =
   | "forbidden"
   | "tenant_mismatch"
   | "mfa_required"
-  | "plan_required";
+  | "plan_required"
+  | "read_only_impersonation"
+  | "tenant_suspended"
+  | "tenant_deleted";
 
 export class GuardError extends Error {
   type: GuardErrorType;
@@ -42,6 +45,24 @@ export type GuardContext = {
   // can reuse mfaEnabled without a second database round-trip.
   session?: Session;
   freshMfaEnabled?: boolean;
+  // Module 5.4 — the current request's HTTP method. guardDashboardRoute defaults this to "GET"
+  // when the caller omits it (e.g. a Server Component layout/page render, which has no real HTTP
+  // verb the way a Route Handler's `req.method` does) — a fail-SAFE default, never fail-open:
+  // "GET" is non-mutating, so an omitted method under an active impersonation session still
+  // correctly lets a read-only page render proceed, while any caller that DOES have a real
+  // method (every mutating Route Handler) must pass it explicitly to get rejectIfImpersonating's
+  // actual enforcement. A Server Action has no HTTP method at all, which is exactly why
+  // rejectIfImpersonating must ALSO be called explicitly as that Server Action's own first line
+  // — see lib/guards/reject-if-impersonating.ts's doc comment; this field only covers the Route
+  // Handler case.
+  method?: string;
+  // Module 5.5 — the current request's pathname, used by rejectIfTenantSuspended/
+  // rejectIfTenantDeleted to check the exact allowlist (/dashboard/login, /dashboard/billing, and
+  // (for suspended only) an exact-match order-fulfillment status-transition route Module 6 must
+  // register here — see lib/guards/reject-if-tenant-suspended.ts's doc comment). Optional and
+  // undefined-safe like `method`: a caller that omits it is treated as "no path to allowlist
+  // against," which correctly blocks by default rather than fail-open.
+  path?: string;
 };
 
 export type GuardStep = (ctx: GuardContext) => Promise<void>;

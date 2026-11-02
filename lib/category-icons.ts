@@ -1,0 +1,63 @@
+// Module 6.3 — curated list of ~50 agri/commerce-relevant lucide icon names for the category
+// icon picker. A deliberate curation, not the full ~1,500-icon lucide set (which would make
+// selection unusable per the spec). The STRING name (not the component) is what's persisted on
+// Category.icon — components/dashboard/categories/CategoryIconPicker.tsx maps name -> component
+// for rendering, both in the picker grid and wherever a category's icon is displayed elsewhere
+// (the card grid's fallback tile).
+export const CATEGORY_ICON_NAMES = [
+  "Sprout",
+  "Leaf",
+  "Wheat",
+  "Trees",
+  "Flower2",
+  "Bug",
+  "Droplets",
+  "CloudRain",
+  "Sun",
+  "Tractor",
+  "FlaskConical",
+  "ShieldAlert",
+  "ShieldCheck",
+  "Shovel",
+  "Scissors",
+  "Package",
+  "PackageOpen",
+  "Boxes",
+  "Warehouse",
+  "ShoppingBasket",
+  "ShoppingCart",
+  "Tag",
+  "Tags",
+  "Wrench",
+  "Hammer",
+  "Axe",
+  "Carrot",
+  "Apple",
+  "Cherry",
+  "Grape",
+  "Citrus",
+  "Nut",
+  "Milk",
+  "Egg",
+  "Fish",
+  "Beef",
+  "Wind",
+  "Thermometer",
+  "Gauge",
+  "Recycle",
+  "Beaker",
+  "TestTube",
+  "Pipette",
+  "Syringe",
+  "Hand",
+  "Weight",
+  "Ruler",
+  "Scale",
+  "Truck",
+  "Fence",
+  "Mountain",
+  "Sprout",
+] as const;
+
+// De-duplicated, exported as a plain readonly array of strings for validation/lookup use.
+export const CATEGORY_ICON_NAME_LIST: string[] = Array.from(new Set(CATEGORY_ICON_NAMES));

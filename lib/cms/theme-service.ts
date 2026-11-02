@@ -1,0 +1,174 @@
+import { withTenantContext } from "@/lib/auth-db";
+import { invalidateTenantThemeCache, DEFAULT_STOREFRONT_THEME } from "@/lib/storefront/tenant-theme";
+import { invalidateHomeContentCache } from "@/lib/storefront/home-content";
+import { isFontValue } from "@/lib/theme/font-options";
+import {
+  META_DESCRIPTION_MAX,
+  META_TITLE_MAX,
+  TOGGLEABLE_PAGE_KEYS,
+  isHexColor,
+  isSafeImageUrl,
+  isToggleablePageKey,
+  PAGE_KEYS,
+  type PageConfigDTO,
+  type PageKey,
+} from "./shared";
+
+// Module 9.6 - TenantTheme (SRS 3.10.1) and PageConfig (SRS 3.10.3 + 3.10.4) writers.
+
+export interface ThemeDTO {
+  primaryColor: string;
+  secondaryColor: string;
+  accentColor: string;
+  fontFamily: string;
+  logoUrl: string | null;
+  faviconUrl: string | null;
+}
+
+const DEFAULTS: ThemeDTO = {
+  primaryColor: DEFAULT_STOREFRONT_THEME.primaryColor,
+  secondaryColor: DEFAULT_STOREFRONT_THEME.secondaryColor,
+  accentColor: DEFAULT_STOREFRONT_THEME.accentColor,
+  fontFamily: DEFAULT_STOREFRONT_THEME.fontFamily,
+  logoUrl: null,
+  faviconUrl: null,
+};
+
+export async function readTheme(tenantId: string): Promise<{ theme: ThemeDTO; hasRow: boolean }> {
+  const row = await withTenantContext(tenantId, (tx) => tx.tenantTheme.findUnique({ where: { tenantId } }));
+  if (!row) return { theme: DEFAULTS, hasRow: false };
+  return {
+    hasRow: true,
+    theme: {
+      primaryColor: row.primaryColor,
+      secondaryColor: row.secondaryColor,
+      accentColor: row.accentColor,
+      fontFamily: row.fontFamily,
+      logoUrl: row.logoUrl,
+      faviconUrl: row.faviconUrl,
+    },
+  };
+}
+
+export type ThemeParse = { ok: true; theme: ThemeDTO } | { ok: false; errors: Record<string, string> };
+
+export function parseThemeInput(input: unknown): ThemeParse {
+  const errors: Record<string, string> = {};
+  const raw = (typeof input === "object" && input !== null ? input : {}) as Record<string, unknown>;
+  const colors = ["primaryColor", "secondaryColor", "accentColor"] as const;
+  const out: Partial<ThemeDTO> = {};
+  for (const k of colors) {
+    if (!isHexColor(raw[k])) errors[k] = "Invalid hex code";
+    else out[k] = (raw[k] as string).toUpperCase();
+  }
+  if (!isFontValue(raw.fontFamily)) errors.fontFamily = "Pick one of the listed fonts.";
+  else out.fontFamily = raw.fontFamily;
+  for (const k of ["logoUrl", "faviconUrl"] as const) {
+    const v = raw[k];
+    if (v === null || v === undefined || v === "") out[k] = null;
+    else if (!isSafeImageUrl(v) || v.startsWith("/")) errors[k] = "Upload an image to use here.";
+    else out[k] = v as string;
+  }
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+  return { ok: true, theme: out as ThemeDTO };
+}
+
+export async function saveTheme(tenantId: string, theme: ThemeDTO): Promise<ThemeDTO> {
+  const customized =
+    theme.primaryColor.toUpperCase() !== DEFAULTS.primaryColor ||
+    theme.secondaryColor.toUpperCase() !== DEFAULTS.secondaryColor ||
+    theme.accentColor.toUpperCase() !== DEFAULTS.accentColor ||
+    theme.fontFamily !== DEFAULTS.fontFamily ||
+    theme.logoUrl !== null ||
+    theme.faviconUrl !== null;
+  await withTenantContext(tenantId, (tx) =>
+    tx.tenantTheme.upsert({
+      where: { tenantId },
+      create: { tenantId, ...theme, customizedAt: customized ? new Date() : null },
+      update: { ...theme, customizedAt: customized ? new Date() : null },
+    })
+  );
+  // BINDING (PROJECT-STATE, Module 7.2): every TenantTheme write invalidates the theme cache.
+  invalidateTenantThemeCache(tenantId);
+  return theme;
+}
+
+// ---------------------------------------------------------------------------------------------
+// PageConfig: ONE row per (tenant, pageKey) for BOTH isEnabled and the SEO fields.
+
+function toDTO(pageKey: PageKey, row: { isEnabled: boolean; metaTitle: string | null; metaDescription: string | null; ogImage: string | null } | undefined): PageConfigDTO {
+  return {
+    pageKey,
+    isEnabled: row?.isEnabled ?? true,
+    metaTitle: row?.metaTitle ?? "",
+    metaDescription: row?.metaDescription ?? "",
+    ogImage: row?.ogImage ?? null,
+  };
+}
+
+export async function listPageConfigs(tenantId: string): Promise<PageConfigDTO[]> {
+  const rows = await withTenantContext(tenantId, (tx) => tx.pageConfig.findMany({ where: { tenantId } }));
+  return PAGE_KEYS.map((k) => toDTO(k, rows.find((r) => r.pageKey === k)));
+}
+
+export async function setPageEnabled(tenantId: string, pageKey: string, isEnabled: boolean): Promise<PageConfigDTO | null> {
+  // Structurally mandatory pages can never be toggled - rejected here AND by a DB CHECK constraint.
+  if (!isToggleablePageKey(pageKey)) return null;
+  const row = await withTenantContext(tenantId, (tx) =>
+    tx.pageConfig.upsert({
+      where: { tenantId_pageKey: { tenantId, pageKey } },
+      create: { tenantId, pageKey, isEnabled },
+      update: { isEnabled },
+    })
+  );
+  invalidateHomeContentCache(tenantId); // PageConfig shares the section-content cache tag
+  return toDTO(pageKey, row);
+}
+
+export type SeoParse =
+  | { ok: true; metaTitle: string | null; metaDescription: string | null; ogImage: string | null }
+  | { ok: false; errors: Record<string, string> };
+
+export function parseSeoInput(input: unknown): SeoParse {
+  const errors: Record<string, string> = {};
+  const raw = (typeof input === "object" && input !== null ? input : {}) as Record<string, unknown>;
+  const str = (v: unknown, max: number, key: string) => {
+    if (v === undefined || v === null) return null;
+    if (typeof v !== "string") {
+      errors[key] = "Invalid value.";
+      return null;
+    }
+    if (v.length > max) {
+      errors[key] = `Keep this under ${max} characters.`;
+      return null;
+    }
+    return v.trim() === "" ? null : v;
+  };
+  const metaTitle = str(raw.metaTitle, META_TITLE_MAX, "metaTitle");
+  const metaDescription = str(raw.metaDescription, META_DESCRIPTION_MAX, "metaDescription");
+  let ogImage: string | null = null;
+  if (raw.ogImage !== null && raw.ogImage !== undefined && raw.ogImage !== "") {
+    if (!isSafeImageUrl(raw.ogImage)) errors.ogImage = "Upload an image to use here.";
+    else ogImage = raw.ogImage as string;
+  }
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+  return { ok: true, metaTitle, metaDescription, ogImage };
+}
+
+export async function saveSeo(
+  tenantId: string,
+  pageKey: PageKey,
+  seo: { metaTitle: string | null; metaDescription: string | null; ogImage: string | null }
+): Promise<PageConfigDTO> {
+  const row = await withTenantContext(tenantId, (tx) =>
+    tx.pageConfig.upsert({
+      where: { tenantId_pageKey: { tenantId, pageKey } },
+      create: { tenantId, pageKey, ...seo },
+      update: seo,
+    })
+  );
+  invalidateHomeContentCache(tenantId);
+  return toDTO(pageKey, row);
+}
+
+export { TOGGLEABLE_PAGE_KEYS };

@@ -41,7 +41,17 @@ function isLocalDevOrigin(origin: string): boolean {
   if (process.env.NODE_ENV === "production") return false;
   try {
     const url = new URL(origin);
-    return url.hostname === "localhost" || url.hostname === "127.0.0.1";
+    // `*.localhost` (e.g. `test-tenant.localhost:3000`) is this project's OWN documented local
+    // tenant-subdomain dev convention (see proxy.ts's extractSubdomain/ROOT_DOMAIN handling,
+    // which resolves exactly these hosts) — a bare `=== "localhost"` check rejected every
+    // tenant-scoped dashboard route's CSRF check in local dev, since a real tenant_owner session
+    // always has Origin: http://<subdomain>.localhost:3000. Confirmed directly while testing
+    // Module 6.2: the real "Skip setup guide" action 403'd end-to-end for this exact reason.
+    return (
+      url.hostname === "localhost" ||
+      url.hostname === "127.0.0.1" ||
+      url.hostname.endsWith(".localhost")
+    );
   } catch {
     return false;
   }
@@ -68,7 +78,30 @@ export function verifyOriginMatchesTenant(request: Request, resolvedSubdomain: s
   return expected.some((e) => origin === e || origin.startsWith(`${e}/`));
 }
 
-export type CsrfHandler = (req: NextRequest, ...args: unknown[]) => Promise<NextResponse> | NextResponse;
+// Marketing Site CSRF variant — Module 4.5 (signup/get-started wizard) is the FIRST Module 4
+// sub-module to need this; Module 4.6 (Contact/Sales) reuses this exact helper rather than
+// building its own, per 4.5's Master Prompt. Functionally this is identical to calling
+// verifyOriginMatchesTenant(request, null) directly — expectedOrigins(null) already checks
+// against ROOT_DOMAIN/PLATFORM_HOST, the correct target for a request with no tenant subdomain —
+// but this named wrapper exists so call sites in Module 4's marketing routes read as an explicit
+// "this is a marketing-root route, not a tenant-scoped one" intent signal, rather than every
+// marketing route having to pass a bare `null` with no comment explaining why.
+export function verifyOriginMatchesMarketingRoot(request: Request): boolean {
+  return verifyOriginMatchesTenant(request, null);
+}
+
+// Resolver for TENANT-scoped (/api/dashboard/*) mutation routes: the tenant subdomain proxy.ts
+// attaches as x-tenant-subdomain (proxy.ts always overwrites it on tenant hosts and strips it on
+// the root/platform hosts, so a client can't inject it). Passing `null` instead — as Module 6.1's
+// staff/account/MFA routes originally did — makes the check expect the MARKETING ROOT/platform
+// origin, which rejects every legitimate tenant-subdomain request with 403 invalid_origin the
+// moment NODE_ENV=production disables the local-dev bypass (Module 6.5 identified the same issue
+// for its own routes: lib/orders/route-guard.ts's identical helper).
+export function tenantSubdomainFromRequest(req: NextRequest): string | null {
+  return req.headers.get("x-tenant-subdomain");
+}
+
+export type CsrfHandler =(req: NextRequest, ...args: unknown[]) => Promise<NextResponse> | NextResponse;
 
 // resolvedSubdomain: either a static value (null for Marketing Site/Super Admin routes, which
 // have no per-request tenant context) or a function reading it off the current request (e.g.
@@ -83,8 +116,21 @@ export function withCsrfCheck(
 ): CsrfHandler {
   return async (req, ...args) => {
     const subdomain = typeof resolvedSubdomain === "function" ? resolvedSubdomain(req) : resolvedSubdomain;
-    if (!verifyOriginMatchesTenant(req, subdomain)) {
-      return NextResponse.json({ error: "Invalid origin" }, { status: 403 });
+    // subdomain === null routes through verifyOriginMatchesMarketingRoot rather than calling
+    // verifyOriginMatchesTenant(req, null) directly — this is the actual, enforced equivalence
+    // the two functions' doc comments assert, not just a claim; every Marketing Site route
+    // passing `null` here (Module 4.5, 4.6) genuinely exercises the named marketing-root helper.
+    const originOk =
+      subdomain === null ? verifyOriginMatchesMarketingRoot(req) : verifyOriginMatchesTenant(req, subdomain);
+    if (!originOk) {
+      // Standard {error, message, retryable} ApiError shape (lib/api-error.ts) — every route
+      // wrapped by withCsrfCheck must emit this shape per SRS 5.22a; a bare {error} (this
+      // function's shape prior to Module 4.5's audit) failed that contract for every route using
+      // this wrapper project-wide, not just Module 4's routes.
+      return NextResponse.json(
+        { error: "invalid_origin", message: "Invalid request origin.", retryable: false },
+        { status: 403 }
+      );
     }
     return handler(req, ...args);
   };
