@@ -1,205 +1,299 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
-import { Menu, X, Search, ShoppingCart, Leaf, Sparkles } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { usePathname } from "next/navigation";
+import { Menu, X, ShoppingCart, Leaf, Sparkles, LogOut, Package, User as UserIcon } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button-variants";
 import { NAV_LINKS } from "@/constants";
 import { Container } from "@/components/shared/Container";
+import { UserMenu } from "@/components/shared/UserMenu";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
-import { toast } from "sonner";
-import { useCart } from "@/context/CartContext";
-import { useAuth } from "@/context/AuthContext";
-import { User as UserIcon, LogOut, ChevronDown } from "lucide-react";
-import { 
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { splitWordmark } from "@/lib/storefront/wordmark";
+import { customerLogout } from "@/app/(storefront)/actions";
 
-export function StorefrontNavbar() {
-  const [isScrolled, setIsScrolled] = useState(false);
+// Module 7.1 — the EXISTING single-tenant navbar (relocated by Module 1.4), wired to tenant data.
+// Structure, layout, motion and the mobile drawer are preserved; what changed:
+//  1. Logo/wordmark come from the tenant (`brand`), not a hardcoded "AgroSphere" + Leaf.
+//  2. Every hardcoded brand hex (dark-glass, secondary, mid and primary greens) now reads the
+//     --tenant-* CSS custom properties app/(storefront)/layout.tsx sets on the chrome root
+//     (lib/storefront/tenant-theme.ts → storefrontThemeCssVars).
+//  3. Session state comes from the server-classified `customer` prop (tenant-auth.ts session
+//     with NO staff role — see lib/storefront/customer-session.ts), rendered through Module 1.5's
+//     shared UserMenu. The old cookie-based AuthContext is no longer read here. A staff member's
+//     session arrives as customer = null and therefore sees Log in / Sign Up.
+//  4. The cart badge shows `cartCount` from getCartItemCount (Module 7.4 contract, stubbed to 0),
+//     not the old CartContext's client-only demo state.
+//  5. a11y: Link-wrapping-<Button> (two tab stops per control, invalid <a><button> nesting)
+//     replaced by Links styled with buttonVariants; visible focus rings on every control;
+//     the mobile toggle carries aria-label/aria-expanded/aria-controls.
+
+export type StorefrontNavbarProps = {
+  brand: { name: string; logoUrl: string | null };
+  customer: { name: string; email: string } | null;
+  cartCount: number;
+  /** Module 9.6: optional pages the tenant disabled (PageConfig.isEnabled=false) - their links are omitted. */
+  hiddenPageKeys?: string[];
+};
+
+const FOCUS_RING = "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";
+
+export function StorefrontNavbar({ brand, customer, cartCount, hiddenPageKeys = [] }: StorefrontNavbarProps) {
+  // Module 9.6: NAV_LINKS entries carry a pageKey; the 4 toggleable pages drop out when disabled.
+  const navLinks = NAV_LINKS.filter((l) => !("pageKey" in l && l.pageKey && hiddenPageKeys.includes(l.pageKey)));
+  // (The original's `isScrolled` scroll listener was removed: its state was never read by any
+  // className — the header has always rendered the same solid treatment at every scroll offset.)
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-  const { totalItems } = useCart();
-  const { user, logout } = useAuth();
+  const pathname = usePathname();
+  const [wordmarkHead, wordmarkTail] = splitWordmark(brand.name);
 
+  const linkActive = (href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
+
+  const headerRef = useRef<HTMLElement>(null);
+
+  // While the mobile drawer is open: Escape closes it (focus returns to the toggle), and Tab /
+  // Shift+Tab are trapped inside the header (logo, cart, toggle, drawer) so keyboard focus can
+  // never land on page content hidden behind the drawer (Pass IV item 14 — previously the 10th
+  // Tab stop escaped into the page's category filter buttons under the open drawer).
   useEffect(() => {
-    const handleScroll = () => {
-      setIsScrolled(window.scrollY > 20);
+    if (!isMobileMenuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setIsMobileMenuOpen(false);
+        document.getElementById("storefront-mobile-menu-toggle")?.focus();
+        return;
+      }
+      if (e.key !== "Tab" || !headerRef.current) return;
+      const focusables = Array.from(
+        headerRef.current.querySelectorAll<HTMLElement>("a[href], button:not([disabled]), [tabindex]:not([tabindex='-1'])")
+      ).filter((el) => el.getClientRects().length > 0);
+      if (focusables.length === 0) return;
+      const first = focusables[0];
+      const last = focusables[focusables.length - 1];
+      const active = document.activeElement as HTMLElement | null;
+      const inside = !!active && headerRef.current.contains(active);
+      if (e.shiftKey && (active === first || !inside)) {
+        e.preventDefault();
+        last.focus();
+      } else if (!e.shiftKey && (active === last || !inside)) {
+        e.preventDefault();
+        first.focus();
+      }
     };
-    window.addEventListener("scroll", handleScroll);
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isMobileMenuOpen]);
+
+  // Logout: the server action only signs out; the HARD navigation to this storefront's home is
+  // done here (see app/(storefront)/actions.ts for why a server-side redirect lands on the wrong
+  // host), which also drops the client router cache of logged-in renders.
+  const handleLogout = async () => {
+    await customerLogout();
+    window.location.assign("/");
+  };
+
+  const cartLabel = cartCount > 0 ? `Cart, ${cartCount} item${cartCount === 1 ? "" : "s"}` : "Cart";
 
   return (
     <header
+      ref={headerRef}
       className={cn(
-        "site-fixed-top-chrome fixed left-0 right-0 z-50 transition-all duration-300",
-        "bg-[#113B13]/95 backdrop-blur-lg border-b border-white/10 shadow-sm py-3"
+        "site-fixed-top-chrome fixed left-0 right-0 z-50 h-16",
+        "border-b border-white/10 bg-primary-glass/95 shadow-sm backdrop-blur-lg"
       )}
     >
-      <Container className="flex items-center justify-between">
+      <Container className="flex h-full items-center justify-between gap-4">
         {/* Logo */}
-        <Link href="/" className="flex items-center gap-2 group">
-          <Leaf className="h-8 w-8 text-[#4CAF50] transition-transform group-hover:scale-110" />
-          <span className="text-2xl font-bold tracking-tight text-white">
-            Agro<span className="text-[#4CAF50]">Sphere</span>
-          </span>
+        {/* min-w-0 + truncate: a long tenant name ("Green Valley Agro") must shrink, never push
+            the mobile cart/menu controls off-screen (Pass IV: at 390px the toggle sat at x=415). */}
+        <Link href="/" className={cn("group flex shrink-0 items-center gap-2 rounded-md", FOCUS_RING)}>
+          {brand.logoUrl ? (
+            // Plain <img>: tenant logos are arbitrary Cloudinary URLs (Module 9.6), which
+            // next/image would need a remotePatterns entry per host for.
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={brand.logoUrl} alt={brand.name} className="h-9 w-auto max-w-[140px] sm:max-w-[180px] object-contain" />
+          ) : (
+            <>
+              <Leaf className="h-7 w-7 sm:h-8 sm:w-8 shrink-0 text-[color:var(--secondary)] transition-transform group-hover:scale-110" aria-hidden="true" />
+              <span className="max-w-[9.5rem] truncate text-lg font-bold tracking-tight text-white sm:max-w-[14rem] sm:text-xl xl:max-w-[18rem]" title={brand.name}>
+                {wordmarkHead}
+                {wordmarkTail && <span className="text-[color:var(--secondary)]">{wordmarkTail}</span>}
+              </span>
+            </>
+          )}
         </Link>
 
-        {/* Desktop Navigation */}
-        <nav className="hidden md:flex flex-1 items-center justify-center gap-8">
-          {NAV_LINKS.map((link) => (
-            <Link
-              key={link.name}
-              href={link.href}
-              className="text-sm font-medium text-white/80 relative after:absolute after:bottom-0 after:left-0 after:h-[2px] after:w-full after:origin-bottom-right after:scale-x-0 after:bg-[#4CAF50] after:transition-transform hover:after:origin-bottom-left hover:after:scale-x-100"
-            >
-              {link.name}
-            </Link>
-          ))}
+        {/* Desktop Navigation — xl+ only. At md/lg (768-1279px) the original md breakpoint crammed a
+            tenant wordmark + 5 links + 4 actions into one row: links wrapped to two lines, the logo
+            was overlapped at 768px and Sign Up clipped off-screen (Pass IV width sweep). Below xl
+            the compact bar + drawer is used instead. */}
+        <nav aria-label="Main" className="hidden min-w-0 flex-1 items-center justify-center gap-5 xl:flex">
+          {navLinks.map((link) => {
+            const active = linkActive(link.href);
+            return (
+              <Link
+                key={link.name}
+                href={link.href}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "relative whitespace-nowrap rounded-sm pb-0.5 text-sm font-medium transition-colors after:absolute after:bottom-0 after:left-0 after:h-0.5 after:w-full after:origin-left after:bg-[color:var(--secondary)] after:transition-transform",
+                  active ? "text-white after:scale-x-100" : "text-white/80 after:scale-x-0 hover:text-white hover:after:scale-x-100",
+                  FOCUS_RING
+                )}
+              >
+                {link.name}
+              </Link>
+            );
+          })}
         </nav>
 
         {/* Desktop Actions */}
-        <div className="hidden md:flex items-center gap-4">
-          <Link href="/cart" className="relative group transition-colors hover:text-[#4CAF50] text-white/80">
-            <ShoppingCart className="h-5 w-5 transition-transform group-hover:scale-110" />
+        <div className="hidden shrink-0 items-center gap-3 xl:flex">
+          <Link
+            href="/cart"
+            aria-label={cartLabel}
+            className={cn(
+              "relative group rounded-md transition-colors hover:text-[color:var(--secondary)] text-white/80",
+              FOCUS_RING
+            )}
+          >
+            <ShoppingCart className="h-5 w-5 transition-transform group-hover:scale-110" aria-hidden="true" />
             <AnimatePresence>
-              {totalItems > 0 && (
+              {cartCount > 0 && (
                 <motion.span
                   initial={{ scale: 0, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
                   exit={{ scale: 0, opacity: 0 }}
-                  key={totalItems} // Forces re-animation on change
-                  className="absolute -top-2 -right-2 flex h-4 w-4 items-center justify-center rounded-full bg-[#4CAF50] text-[10px] font-bold text-white shadow-lg shadow-[#4CAF50]/30"
+                  key={cartCount} // Forces re-animation on change
+                  aria-hidden="true"
+                  className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-[color:var(--secondary)] px-1 text-[10px] font-bold text-secondary-foreground"
                 >
-                  {totalItems}
+                  {cartCount}
                 </motion.span>
               )}
             </AnimatePresence>
           </Link>
-          <Link href="/chatbot">
-            <Button
-              className="relative overflow-hidden text-white font-bold
-                bg-white/10 hover:bg-white/20 border border-white/20 backdrop-blur-sm
-                shadow-lg hover:shadow-xl hover:scale-[1.04] transition-all duration-300 gap-2"
-            >
-              <Sparkles className="h-4 w-4 text-[#4CAF50]" />
-              Consult AI
-            </Button>
+          <Link
+            href="/chatbot"
+            className={cn(
+              buttonVariants(),
+              "gap-2 border border-white/20 bg-white/10 font-semibold text-white shadow-sm transition-colors hover:bg-white/20 active:scale-[0.98]",
+              FOCUS_RING
+            )}
+          >
+            <Sparkles className="h-4 w-4 text-[color:var(--secondary)]" aria-hidden="true" />
+            Consult AI
           </Link>
-          <div className="h-6 w-px mx-4 bg-white/20" />
-          
-          {user ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger 
-                className="group/trigger text-white hover:bg-white/10 flex items-center gap-2 px-2.5 h-10 rounded-xl transition-all duration-300 cursor-pointer outline-none border border-transparent hover:border-white/10 bg-transparent active:scale-95"
-              >
-                <div className="relative">
-                  <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#4CAF50] to-[#2E7D32] flex items-center justify-center text-white font-bold border-2 border-white/20 shrink-0 group-hover/trigger:scale-110 transition-transform duration-300 z-10 relative">
-                    {user.name.charAt(0).toUpperCase()}
-                  </div>
-                  <div className="absolute inset-0 bg-[#4CAF50]/40 rounded-full blur-md opacity-0 group-hover/trigger:opacity-100 transition-opacity duration-300" />
-                </div>
-                <div className="flex flex-col items-start leading-tight">
-                  <span className="max-w-[100px] truncate hidden lg:inline font-bold text-sm">{user.name}</span>
-                  <span className="text-[10px] text-white/50 hidden lg:inline">Active Farmer</span>
-                </div>
-                <ChevronDown className="h-4 w-4 opacity-50 group-hover/trigger:translate-y-0.5 group-hover/trigger:opacity-100 transition-all" />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent 
-                align="end" 
-                className="w-64 bg-white/95 backdrop-blur-xl border-green-100 text-zinc-800 p-2 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.1)] ring-1 ring-black/5"
-              >
-                <DropdownMenuGroup>
-                  <DropdownMenuLabel className="text-[10px] font-black uppercase tracking-[0.2em] text-green-700/50 px-3 py-3">
-                    Farmer Dashboard
-                  </DropdownMenuLabel>
-                  <DropdownMenuSeparator className="bg-green-50 mx-2" />
-                  
-                  <Link href="/profile">
-                    <DropdownMenuItem className="relative focus:bg-green-50 hover:bg-green-50 cursor-pointer rounded-xl px-3 py-3 transition-all duration-300 gap-3 group outline-none overflow-hidden">
-                      {/* Left accent indicator */}
-                      <div className="absolute left-0 top-0 bottom-0 w-1 bg-[#4CAF50] scale-y-0 group-hover:scale-y-100 group-focus:scale-y-100 transition-transform duration-300 origin-center" />
-                      
-                      <div className="w-10 h-10 rounded-full bg-green-50 flex items-center justify-center group-hover:bg-[#4CAF50] transition-all duration-300">
-                        <UserIcon className="h-5 w-5 text-[#4CAF50] group-hover:text-white transition-colors" />
-                      </div>
-                      
-                      <div className="flex flex-col">
-                        <span className="font-bold text-sm text-zinc-800 tracking-tight">My Profile</span>
-                        <span className="text-[11px] text-zinc-500 font-medium">Manage your crop profile</span>
-                      </div>
-                    </DropdownMenuItem>
-                  </Link>
+          <div className="mx-1 h-5 w-px bg-white/20" aria-hidden="true" />
 
-                  <DropdownMenuItem 
-                    className="focus:bg-red-50 hover:bg-red-50 cursor-pointer rounded-xl px-3 py-3 gap-3 mt-1 group/logout transition-all duration-300 outline-none"
-                    onClick={() => {
-                      logout();
-                      toast.success("Successfully logged out!");
-                    }}
-                  >
-                    <div className="w-10 h-10 rounded-full bg-red-50 flex items-center justify-center group-hover/logout:bg-red-500 transition-all duration-300">
-                      <LogOut className="h-5 w-5 text-red-500 group-hover/logout:text-white transition-colors" />
-                    </div>
-                    <div className="flex flex-col text-left">
-                      <span className="font-bold text-sm text-red-600 tracking-tight">Log out</span>
-                      <span className="text-[11px] text-red-400 font-medium">End your session</span>
-                    </div>
+          {customer ? (
+            <div className="flex items-center gap-3">
+              <span className="hidden lg:inline max-w-[140px] truncate text-sm font-bold text-white" title={customer.name}>
+                {customer.name}
+              </span>
+              <UserMenu
+                userName={customer.name}
+                userEmail={customer.email}
+                triggerClassName="focus-visible:ring-[color:var(--ring)] focus-visible:ring-offset-2"
+              >
+                <DropdownMenuItem render={<Link href="/profile" />}>
+                  <UserIcon className="size-4" />
+                  My Profile
+                </DropdownMenuItem>
+                <DropdownMenuItem render={<Link href="/profile/orders" />}>
+                  <Package className="size-4" />
+                  My Orders
+                </DropdownMenuItem>
+                <form action={handleLogout}>
+                  <DropdownMenuItem render={<button type="submit" className="w-full" />}>
+                    <LogOut className="size-4" />
+                    Log out
                   </DropdownMenuItem>
-                </DropdownMenuGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
+                </form>
+              </UserMenu>
+            </div>
           ) : (
             <>
-              <Link href="/login">
-                <Button variant="ghost" className="text-white/90 hover:text-white hover:bg-white/10 font-semibold transition-all duration-200">Log in</Button>
+              <Link
+                href="/login"
+                className={cn(
+                  buttonVariants({ variant: "ghost" }),
+                  "text-white/90 hover:text-white hover:bg-white/10 font-semibold transition-all duration-200",
+                  FOCUS_RING
+                )}
+              >
+                Log in
               </Link>
-              <Link href="/signup">
-                <Button
-                  className="relative overflow-hidden text-white font-bold
-                    bg-gradient-to-r from-[#2E7D32] to-[#4CAF50]
-                    shadow-[0_3px_16px_rgba(76,175,80,0.4)]
-                    hover:shadow-[0_5px_22px_rgba(76,175,80,0.6)]
-                    hover:scale-[1.04] transition-all duration-300"
-                >
-                  Sign Up
-                </Button>
+              <Link
+                href="/signup"
+                className={cn(
+                  buttonVariants(),
+                  "bg-[color:var(--secondary)] font-semibold text-secondary-foreground shadow-sm transition-transform hover:bg-[color:var(--secondary)]/90 active:scale-[0.98]",
+                  FOCUS_RING
+                )}
+              >
+                Sign Up
               </Link>
             </>
           )}
         </div>
 
-        {/* Mobile Menu Toggle */}
-        <button
-          className="md:hidden transition-colors hover:text-[#4CAF50] text-white"
-          onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-        >
-          {isMobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
-        </button>
+        {/* Mobile bar: cart (always reachable with its badge, not only inside the drawer) + menu
+            toggle. Both are 44px touch targets and never shrink. */}
+        <div className="xl:hidden flex shrink-0 items-center gap-1 -mr-2.5">
+          <Link
+            href="/cart"
+            aria-label={cartLabel}
+            className={cn("relative flex h-11 w-11 items-center justify-center rounded-md text-white transition-colors hover:text-[color:var(--secondary)]", FOCUS_RING)}
+            onClick={() => setIsMobileMenuOpen(false)}
+          >
+            <ShoppingCart className="h-5 w-5" aria-hidden="true" />
+            {cartCount > 0 && (
+              <span
+                aria-hidden="true"
+                className="absolute top-1 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[color:var(--secondary)] px-1 text-[10px] font-bold text-secondary-foreground"
+              >
+                {cartCount}
+              </span>
+            )}
+          </Link>
+          <button
+            id="storefront-mobile-menu-toggle"
+            type="button"
+            aria-label={isMobileMenuOpen ? "Close menu" : "Open menu"}
+            aria-expanded={isMobileMenuOpen}
+            aria-controls="storefront-mobile-menu"
+            className={cn("flex h-11 w-11 items-center justify-center rounded-md transition-colors hover:text-[color:var(--secondary)] text-white", FOCUS_RING)}
+            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+          >
+            {isMobileMenuOpen ? <X className="h-6 w-6" aria-hidden="true" /> : <Menu className="h-6 w-6" aria-hidden="true" />}
+          </button>
+        </div>
       </Container>
 
       {/* Mobile Menu */}
       <AnimatePresence>
         {isMobileMenuOpen && (
           <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            className="md:hidden bg-white border-b overflow-hidden shadow-lg"
+            id="storefront-mobile-menu"
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
+            className="xl:hidden max-h-[calc(100dvh-4rem)] overflow-y-auto border-b bg-card shadow-lg"
           >
             <Container className="py-4 flex flex-col gap-4">
-              {NAV_LINKS.map((link) => (
+              {navLinks.map((link) => (
                 <Link
                   key={link.name}
                   href={link.href}
-                  className="text-base font-medium text-foreground py-2 border-b border-border/50 transition-colors"
+                  className={cn(
+                    "rounded-sm border-b border-border/50 py-2.5 text-base font-medium transition-colors",
+                    linkActive(link.href) ? "text-primary" : "text-foreground",
+                    FOCUS_RING
+                  )}
                   onClick={() => setIsMobileMenuOpen(false)}
                 >
                   {link.name}
@@ -207,57 +301,93 @@ export function StorefrontNavbar() {
               ))}
               <Link
                 href="/cart"
-                className="flex items-center justify-between text-base font-medium text-foreground py-2 border-b border-border/50 transition-colors"
+                aria-label={cartLabel}
+                className={cn("flex items-center justify-between text-base font-medium text-foreground py-2 border-b border-border/50 transition-colors rounded-sm", FOCUS_RING)}
                 onClick={() => setIsMobileMenuOpen(false)}
               >
                 <span>Protection Plan (Cart)</span>
-                {totalItems > 0 && (
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#4CAF50] text-xs font-bold text-white shadow-lg shadow-[#4CAF50]/30">
-                    {totalItems}
+                {cartCount > 0 && (
+                  <span
+                    aria-hidden="true"
+                    className="flex h-5 w-5 items-center justify-center rounded-full bg-[color:var(--secondary)] text-xs font-bold text-secondary-foreground shadow-lg shadow-[color:var(--secondary)]/30"
+                  >
+                    {cartCount}
                   </span>
                 )}
               </Link>
-                <div className="flex flex-col gap-2 py-2">
-                  <Link href="/chatbot" onClick={() => setIsMobileMenuOpen(false)}>
-                    <Button className="w-full bg-[#1B5E20] hover:bg-[#1B5E20]/90 text-white font-bold gap-2">
-                      <Sparkles className="h-4 w-4 text-[#4CAF50]" />
-                      Consult AI Assistant
-                    </Button>
-                  </Link>
-                  {user ? (
-                    <div className="flex flex-col gap-2 mt-2">
-                      <div className="flex items-center gap-3 p-3 bg-zinc-50 rounded-xl border border-zinc-200">
-                        <div className="w-10 h-10 rounded-full bg-[#4CAF50] flex items-center justify-center text-white font-bold">
-                          {user.name.charAt(0).toUpperCase()}
-                        </div>
-                        <div className="flex flex-col">
-                          <span className="text-sm font-bold text-zinc-800">{user.name}</span>
-                          <span className="text-xs text-zinc-500">{user.email}</span>
-                        </div>
+              <div className="flex flex-col gap-2 py-2">
+                <Link
+                  href="/chatbot"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                  className={cn(
+                    buttonVariants(),
+                    "w-full bg-[color:var(--primary)] hover:bg-[color:var(--primary)]/90 text-primary-foreground font-bold gap-2",
+                    FOCUS_RING
+                  )}
+                >
+                  <Sparkles className="h-4 w-4 text-[color:var(--secondary)]" aria-hidden="true" />
+                  Consult AI Assistant
+                </Link>
+                {customer ? (
+                  <div className="flex flex-col gap-2 mt-2">
+                    <div className="flex items-center gap-3 p-3 bg-muted rounded-xl border border-border">
+                      <div
+                        aria-hidden="true"
+                        className="w-10 h-10 shrink-0 rounded-full bg-[color:var(--secondary)] flex items-center justify-center text-secondary-foreground font-bold"
+                      >
+                        {customer.name.charAt(0).toUpperCase()}
                       </div>
-                      <Button 
-                        variant="outline" 
-                        className="w-full border-red-200 text-red-600 hover:bg-red-50" 
-                        onClick={() => {
-                          logout();
-                          toast.success("Successfully logged out!");
-                          setIsMobileMenuOpen(false);
-                        }}
+                      <div className="flex min-w-0 flex-col">
+                        <span className="truncate text-sm font-bold text-foreground">{customer.name}</span>
+                        <span className="truncate text-xs text-muted-foreground">{customer.email}</span>
+                      </div>
+                    </div>
+                    <Link
+                      href="/profile"
+                      onClick={() => setIsMobileMenuOpen(false)}
+                      className={cn(buttonVariants({ variant: "outline" }), "w-full", FOCUS_RING)}
+                    >
+                      My Profile
+                    </Link>
+                    <Link
+                      href="/profile/orders"
+                      onClick={() => setIsMobileMenuOpen(false)}
+                      className={cn(buttonVariants({ variant: "outline" }), "w-full", FOCUS_RING)}
+                    >
+                      My Orders
+                    </Link>
+                    <form action={handleLogout}>
+                      <button
+                        type="submit"
+                        className={cn(buttonVariants({ variant: "outline" }), "w-full border-destructive/30 text-destructive hover:bg-destructive/10", FOCUS_RING)}
                       >
                         Log out
-                      </Button>
-                    </div>
-                  ) : (
-                    <div className="flex items-center gap-4 mt-2">
-                      <Link href="/login" className="flex-1" onClick={() => setIsMobileMenuOpen(false)}>
-                        <Button variant="ghost" className="w-full">Log in</Button>
-                      </Link>
-                      <Link href="/signup" className="flex-1" onClick={() => setIsMobileMenuOpen(false)}>
-                        <Button className="w-full bg-[#4CAF50] hover:bg-[#4CAF50]/90 text-white">Sign Up</Button>
-                      </Link>
-                    </div>
-                  )}
-                </div>
+                      </button>
+                    </form>
+                  </div>
+                ) : (
+                  <div className="flex items-center gap-4 mt-2">
+                    <Link
+                      href="/login"
+                      className={cn(buttonVariants({ variant: "ghost" }), "flex-1", FOCUS_RING)}
+                      onClick={() => setIsMobileMenuOpen(false)}
+                    >
+                      Log in
+                    </Link>
+                    <Link
+                      href="/signup"
+                      className={cn(
+                        buttonVariants(),
+                        "flex-1 bg-[color:var(--secondary)] hover:bg-[color:var(--secondary)]/90 text-secondary-foreground",
+                        FOCUS_RING
+                      )}
+                      onClick={() => setIsMobileMenuOpen(false)}
+                    >
+                      Sign Up
+                    </Link>
+                  </div>
+                )}
+              </div>
             </Container>
           </motion.div>
         )}

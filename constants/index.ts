@@ -1,10 +1,12 @@
-export const NAV_LINKS = [
+// Module 9.6: each entry may carry a `pageKey` (lib/cms/shared.ts PageKey). Entries whose pageKey is one
+// of the 4 toggleable pages are filtered out of the navbar when the tenant disables that page.
+export const NAV_LINKS: { name: string; href: string; pageKey?: string }[] = [
   { name: "Home", href: "/" },
   { name: "Products", href: "/products" },
-  { name: "Nearby Help", href: "/nearby-help" },
-  { name: "🌱 Farm Results", href: "/case-studies" },
-  { name: "🧪 Precision Dose", href: "/precision-dose" },
-  // { name: "🌾 Smart Fields", href: "/field-mapping" },
+  { name: "Nearby Help", href: "/nearby-help", pageKey: "nearby-help" },
+  { name: "Farm Results", href: "/case-studies", pageKey: "case-studies" },
+  { name: "Precision Dose", href: "/precision-dose", pageKey: "precision-dose" },
+  { name: "Smart Fields", href: "/field-mapping", pageKey: "field-mapping" },
   // { name: "Contact", href: "#contact" },
 ];
 

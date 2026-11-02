@@ -1,16 +1,32 @@
 "use client";
 
+import { createElement } from "react";
+import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { Container } from "@/components/shared/Container";
 import { Button } from "@/components/ui/button";
 import { useScrollReveal } from "@/hooks/useScrollReveal";
-import { Bug, Droplet, Sprout, Search } from "lucide-react";
+import { Search } from "lucide-react";
+import type { ResolvedSection } from "@/lib/storefront/home-content";
+import { Highlighted } from "./Highlighted";
+import { getSectionIcon } from "./section-icons";
 
-export function CropSolutions() {
+// The original buttons' per-position icon colors (presentational, not CMS content).
+const ICON_COLORS = ["text-destructive", "text-amber-500", "text-blue-500", "text-primary", "text-primary", "text-accent"];
+
+// Module 7.2 — headline, intro and the problem buttons' icon/label come from the tenant's
+// `home/crop-solutions` SectionContent row. Button behavior is the original's (scroll to the
+// Products section), except when the tenant has no products: that section is omitted, so the
+// button goes to the full catalog instead of doing nothing.
+export function CropSolutions({ content }: { content: ResolvedSection<"crop-solutions"> }) {
   const { ref, controls, variants } = useScrollReveal();
+  const router = useRouter();
+  const { headline, subheadline, body } = content;
 
   const handleScrollToProducts = () => {
-    document.getElementById("products")?.scrollIntoView({ behavior: "smooth" });
+    const products = document.getElementById("products");
+    if (products) products.scrollIntoView({ behavior: "smooth" });
+    else router.push("/products");
   };
 
   return (
@@ -25,16 +41,10 @@ export function CropSolutions() {
             variants={variants}
             className="w-full md:w-1/2 space-y-6 text-center md:text-left"
           >
-            <h2 
-              className="text-3xl md:text-4xl text-black"
-              style={{ fontFamily: '"Segoe UI", sans-serif', fontWeight: 800 }}
-            >
-              Find the Right Solution <br className="hidden md:block" />
-              for Your Crop <span className="text-[#4CAF50]">Disease</span>
+            <h2 className="text-3xl font-extrabold text-foreground md:text-4xl">
+              <Highlighted text={headline} highlight={body.highlight} />
             </h2>
-            <p className="text-lg text-foreground/70">
-              Select your specific agricultural challenge, and we'll guide you to the tested solutions farmers trust worldwide.
-            </p>
+            {subheadline && <p className="text-lg text-foreground/70">{subheadline}</p>}
           </motion.div>
 
           {/* Right Action cards */}
@@ -47,23 +57,20 @@ export function CropSolutions() {
             } as any}
             className="w-full md:w-1/2 grid grid-cols-1 sm:grid-cols-2 gap-4"
           >
-            {[
-              { label: "Insect Control", icon: <Bug size={24} className="text-red-500" /> },
-              { label: "Weed Control", icon: <Sprout size={24} className="text-amber-500" /> },
-              { label: "Fungal Diseases", icon: <Droplet size={24} className="text-blue-500" /> },
-              { label: "Browse All", icon: <Search size={24} className="text-primary" /> },
-            ].map((problem) => (
-              <motion.div key={problem.label} variants={variants} className="h-full">
+            {body.items.map((problem, i) => (
+              <motion.div key={`${i}-${problem.label}`} variants={variants} className="h-full">
                 <Button
                   onClick={handleScrollToProducts}
                   variant="outline"
-                  className="relative overflow-hidden group/btn w-full h-full min-h-[5rem] flex items-center justify-center gap-4 text-base font-semibold bg-white border-border/50 hover:border-primary/50 text-foreground transition-all duration-500 hover:-translate-y-1 shadow-sm hover:shadow-xl cursor-pointer"
+                  className="group/btn relative flex h-full min-h-16 w-full items-center justify-center gap-3 border-border/50 bg-card px-4 text-base font-semibold text-foreground shadow-sm transition-colors hover:border-primary/40 hover:bg-muted active:scale-[0.98]"
                 >
                   {/* Animated Top Border */}
-                  <div className="absolute top-0 left-0 w-full h-1 bg-[#4CAF50] origin-left scale-x-0 group-hover/btn:scale-x-100 transition-transform duration-500 ease-out" />
-                  
-                  <div className="bg-foreground/5 p-2 rounded-full relative z-10 transition-all duration-500 group-hover/btn:scale-110 group-hover/btn:bg-primary/10 group-hover/btn:rotate-3">
-                    {problem.icon}
+                  <div className="relative z-10 rounded-full bg-foreground/5 p-2">
+                    {createElement(getSectionIcon(problem.icon, Search), {
+                      size: 24,
+                      className: ICON_COLORS[i % ICON_COLORS.length],
+                      "aria-hidden": true,
+                    })}
                   </div>
                   <span className="relative z-10 transition-colors duration-500 group-hover/btn:text-primary">{problem.label}</span>
                 </Button>

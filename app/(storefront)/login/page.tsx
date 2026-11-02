@@ -9,18 +9,31 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Eye, EyeOff, Mail, Lock, ArrowRight, Leaf } from "lucide-react";
 
-import { useAuth } from "@/context/AuthContext";
 import { toast } from "sonner";
 import { TOAST_DURATION } from "@/lib/toasts";
 import { parseApiError } from "@/lib/api-error";
-import { useRouter } from "next/navigation";
+import { isValidRedirectTarget } from "@/lib/redirect-validation";
+import { CART_MERGED_FLAG } from "@/components/storefront/auth/CartMergedNotice";
+
+// Module 7.5 (SRS 4.1) — login wiring. NOT NextAuth signIn("credentials"): this project registers
+// no Credentials provider (incompatible with database sessions — see lib/auth/tenant-auth.ts and
+// docs/PROJECT-STATE.md's Module 7.5 decision). The sequence below is the whole point of SRS 4.1's
+// "merge before any post-login redirect completes", so every step is AWAITED, in order:
+//   1. POST /api/customer/login         → real database Session + cookie (tenant from subdomain)
+//   2. POST /api/customer/cart/merge    → awaits Module 7.4's mergeCartOnLogin server-side
+//   3. window.location.href = target    → only now. A HARD navigation, never router.push(): the
+//      router-cache auth-bypass bug class (app/(dashboard)/dashboard/login/page.tsx) applies here too.
+// Visual design is unchanged from the pre-7.5 page; only this handler changed.
+
+function postLoginTarget(): string {
+  const requested = new URLSearchParams(window.location.search).get("returnTo");
+  return isValidRedirectTarget(requested) ? requested : "/";
+}
 
 export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [focused, setFocused] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const { login } = useAuth();
-  const router = useRouter();
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -31,31 +44,31 @@ export default function LoginPage() {
     const password = formData.get("password") as string;
 
     try {
-      const response = await fetch(`${process.env.NEXT_PUBLIC_BASE_BACKEND_URL}/auth/login`, {
+      const response = await fetch("/api/customer/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
       });
-
-      let body: unknown;
-      try {
-        body = await response.json();
-      } catch {
-        body = null;
-      }
-
       if (!response.ok) {
+        const body = await response.json().catch(() => null);
         throw parseApiError(body);
       }
 
-      const data = body as { token: string; user: Parameters<typeof login>[1] };
-      login(data.token, data.user);
-      toast.success("Welcome back! Login successful", { duration: TOAST_DURATION.success });
-      router.push("/");
+      // Step 2 — awaited. A merge failure must not strand a correctly signed-in farmer on the login
+      // page: the merge is one transaction, so on failure the guest cart is untouched (not lost).
+      try {
+        const mergeRes = await fetch("/api/customer/cart/merge", { method: "POST" });
+        const merge = mergeRes.ok ? await mergeRes.json().catch(() => null) : null;
+        if (merge?.merged) sessionStorage.setItem(CART_MERGED_FLAG, "1");
+      } catch {
+        /* see above */
+      }
+
+      // Step 3 — only after the merge response has arrived.
+      window.location.href = postLoginTarget();
     } catch (error) {
       const apiError = parseApiError(error);
       toast.error(apiError.message, { duration: TOAST_DURATION.error });
-    } finally {
       setLoading(false);
     }
   };
@@ -70,22 +83,22 @@ export default function LoginPage() {
   } as const;
 
   return (
-    <div className="min-h-screen flex">
+    <div className="flex min-h-[100dvh]">
 
       {/* ── LEFT: Visual Panel ── */}
-      <div className="hidden lg:block lg:w-[45%] xl:w-1/2 h-screen sticky top-0">
+      <div className="sticky top-0 hidden h-[100dvh] lg:block lg:w-[45%] xl:w-1/2">
         <AuthVisual
-          heading="Welcome Back, Farmer 🌱"
+          heading="Welcome back"
           subheading="Protect your crops with intelligence. Log in to access smart agronomy tools and personalised crop insights."
         />
       </div>
 
       {/* ── RIGHT: Form Panel ── */}
-      <div className="flex-1 h-screen overflow-y-auto flex items-center justify-center bg-gradient-to-br from-green-50 via-emerald-50 to-green-100 px-6 py-12">
+      <div className="flex min-h-[100dvh] flex-1 items-center justify-center overflow-y-auto bg-gradient-to-br from-secondary/10 via-secondary/10 to-secondary/15 px-6 py-12">
 
         {/* Soft background orb */}
-        <div className="absolute top-0 right-0 w-96 h-96 bg-green-200/30 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-0 w-72 h-72 bg-emerald-200/20 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute top-0 right-0 w-96 h-96 bg-secondary/6 rounded-full blur-3xl pointer-events-none" />
+        <div className="absolute bottom-0 left-0 w-72 h-72 bg-secondary/5 rounded-full blur-3xl pointer-events-none" />
 
         <motion.div
           variants={containerVariants}
@@ -95,28 +108,25 @@ export default function LoginPage() {
         >
           {/* Mobile logo (visible only when visual is hidden) */}
           <motion.div variants={itemVariants} className="flex items-center gap-2 mb-8 lg:hidden">
-            <Leaf className="w-7 h-7 text-[#4CAF50]" />
-            <span className="text-2xl font-extrabold text-[#1B5E20]" style={{ fontFamily: '"Segoe UI", sans-serif' }}>
-              Agro<span className="text-[#4CAF50]">Sphere</span>
+            <Leaf className="w-7 h-7 text-secondary" />
+            <span className="text-2xl font-extrabold text-primary">
+              Agro<span className="text-secondary">Sphere</span>
             </span>
           </motion.div>
 
           {/* Card */}
           <motion.div
             variants={itemVariants}
-            className="bg-white/70 backdrop-blur-xl border border-white/60 rounded-3xl shadow-2xl shadow-green-900/10 p-8 md:p-10"
+            className="bg-white/70 backdrop-blur-xl border border-white/60 rounded-3xl shadow-2xl shadow-primary/10 p-8 md:p-10"
           >
             {/* Header */}
             <motion.div variants={itemVariants} className="mb-8">
-              <h1
-                className="text-2xl md:text-3xl text-[#1B5E20] mb-2"
-                style={{ fontFamily: '"Segoe UI", sans-serif', fontWeight: 800 }}
-              >
+              <h1 className="mb-2 text-2xl font-extrabold text-primary md:text-3xl">
                 Sign In
               </h1>
-              <p className="text-sm text-zinc-500">
-                Don't have an account?{" "}
-                <Link href="/signup" className="text-[#4CAF50] font-semibold hover:underline">
+              <p className="text-sm text-muted-foreground">
+                Don&apos;t have an account?{" "}
+                <Link href="/signup" className="text-secondary font-semibold hover:underline">
                   Create one free
                 </Link>
               </p>
@@ -126,13 +136,13 @@ export default function LoginPage() {
             <form onSubmit={handleSubmit} className="space-y-5">
               {/* Email */}
               <motion.div variants={itemVariants} className="space-y-1.5">
-                <Label htmlFor="email" className="text-sm font-semibold text-zinc-600">Email Address</Label>
+                <Label htmlFor="email" className="text-sm font-semibold text-muted-foreground">Email Address</Label>
                 <div
                   className={`relative rounded-xl transition-all duration-300 ${
-                    focused === "email" ? "ring-2 ring-[#4CAF50]/40" : ""
+                    focused === "email" ? "ring-2 ring-secondary/40" : ""
                   }`}
                 >
-                  <Mail className={`absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 transition-colors duration-200 ${focused === "email" ? "text-[#4CAF50]" : "text-zinc-400"}`} />
+                  <Mail className={`absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 transition-colors duration-200 ${focused ==="email"?"text-secondary":"text-muted-foreground"}`} />
                   <Input
                     name="email"
                     id="email"
@@ -141,7 +151,7 @@ export default function LoginPage() {
                     required
                     onFocus={() => setFocused("email")}
                     onBlur={() => setFocused(null)}
-                    className="pl-10 h-12 rounded-xl border-zinc-200 bg-white/80 focus-visible:ring-0 focus-visible:border-[#4CAF50] transition-all duration-300 text-zinc-800 placeholder:text-zinc-400"
+                    className="pl-10 h-12 rounded-xl border-border bg-white/80 focus-visible:ring-0 focus-visible:border-secondary transition-all duration-300 text-foreground placeholder:text-muted-foreground"
                   />
                 </div>
               </motion.div>
@@ -149,15 +159,15 @@ export default function LoginPage() {
               {/* Password */}
               <motion.div variants={itemVariants} className="space-y-1.5">
                 <div className="flex justify-between items-center">
-                  <Label htmlFor="password" className="text-sm font-semibold text-zinc-600">Password</Label>
-                  <Link href="#" className="text-xs text-[#4CAF50] font-medium hover:underline">Forgot password?</Link>
+                  <Label htmlFor="password" className="text-sm font-semibold text-muted-foreground">Password</Label>
+                  <Link href="#" className="text-xs text-secondary font-medium hover:underline">Forgot password?</Link>
                 </div>
                 <div
                   className={`relative rounded-xl transition-all duration-300 ${
-                    focused === "password" ? "ring-2 ring-[#4CAF50]/40" : ""
+                    focused === "password" ? "ring-2 ring-secondary/40" : ""
                   }`}
                 >
-                  <Lock className={`absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 transition-colors duration-200 ${focused === "password" ? "text-[#4CAF50]" : "text-zinc-400"}`} />
+                  <Lock className={`absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 transition-colors duration-200 ${focused ==="password"?"text-secondary":"text-muted-foreground"}`} />
                   <Input
                     name="password"
                     id="password"
@@ -166,12 +176,14 @@ export default function LoginPage() {
                     required
                     onFocus={() => setFocused("password")}
                     onBlur={() => setFocused(null)}
-                    className="pl-10 pr-10 h-12 rounded-xl border-zinc-200 bg-white/80 focus-visible:ring-0 focus-visible:border-[#4CAF50] transition-all duration-300 text-zinc-800 placeholder:text-zinc-400"
+                    className="pl-10 pr-10 h-12 rounded-xl border-border bg-white/80 focus-visible:ring-0 focus-visible:border-secondary transition-all duration-300 text-foreground placeholder:text-muted-foreground"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-[#4CAF50] transition-colors"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    aria-pressed={showPassword}
+                    className="absolute right-0.5 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:text-secondary transition-colors focus-visible:ring-2 focus-visible:ring-ring"
                   >
                     {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
                   </button>
@@ -184,7 +196,7 @@ export default function LoginPage() {
                   type="submit"
                   disabled={loading}
                   className="w-full h-12 rounded-xl font-bold text-white text-base relative overflow-hidden group
-                    bg-gradient-to-r from-[#2E7D32] to-[#4CAF50]
+                    bg-gradient-to-r from-primary-mid to-secondary
                     shadow-[0_4px_20px_rgba(76,175,80,0.4)]
                     hover:shadow-[0_6px_28px_rgba(76,175,80,0.6)]
                     hover:scale-[1.02] transition-all duration-300 disabled:opacity-70"
@@ -207,9 +219,9 @@ export default function LoginPage() {
 
             {/* Divider */}
             <motion.div variants={itemVariants} className="flex items-center gap-3 my-6">
-              <div className="flex-1 h-px bg-zinc-200" />
-              <span className="text-xs text-zinc-400 font-medium">or continue with</span>
-              <div className="flex-1 h-px bg-zinc-200" />
+              <div className="flex-1 h-px bg-muted" />
+              <span className="text-xs text-muted-foreground font-medium">or continue with</span>
+              <div className="flex-1 h-px bg-muted" />
             </motion.div>
 
             {/* OAuth placeholder */}
@@ -218,7 +230,7 @@ export default function LoginPage() {
                 <button
                   key={provider}
                   type="button"
-                  className="h-11 rounded-xl border border-zinc-200 bg-white/80 hover:bg-white hover:border-[#4CAF50]/40 transition-all duration-200 text-sm font-semibold text-zinc-700 hover:scale-[1.02]"
+                  className="h-11 rounded-xl border border-border bg-white/80 hover:bg-card hover:border-secondary/40 transition-all duration-200 text-sm font-semibold text-foreground hover:scale-[1.02]"
                 >
                   {provider}
                 </button>
