@@ -55,9 +55,9 @@ export function ReorderButton({
 
   return (
     <>
-      <Button type="button" variant="outline" size="sm" className="min-h-11 md:min-h-0" onClick={run} disabled={!enabled || loading} aria-busy={loading} aria-label="Reorder">
+      <Button type="button" variant="outline" size="sm" className="min-h-11 md:min-h-0" onClick={run} disabled={!enabled || loading} aria-busy={loading} aria-label="Reorder" title={enabled ? undefined : "This order can't be reordered"}>
         {loading ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <RotateCcw aria-hidden="true" />}
-        {loading ? "Adding..." : "Reorder"}
+        {loading ? "Adding…" : "Reorder"}
       </Button>
       <span className="sr-only" aria-live="polite">
         {status}

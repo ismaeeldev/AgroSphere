@@ -1,44 +1,62 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Heart } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { TOAST_DURATION } from "@/lib/toasts";
+import { toggleWishlistAction } from "@/app/(storefront)/products/actions";
 import { WISHLIST_REMOVED, WISHLIST_SAVED } from "@/lib/storefront/catalog-copy";
 
-// Module 7.3 — wishlist / save-for-later STUB (SRS 3.14.5).
-//
-// DELIBERATELY NOT PLAN-GATED: SRS 3.14.5 is explicitly "every plan, storefront". This component
-// takes no plan prop and calls no requirePlan()/plan check of any kind — every tenant's farmers get
-// the same toggle. (Contrast BackInStockButton, which IS gated to Standard+ and re-verified
-// server-side, because it writes real data.)
-//
-// Stub scope: an optimistic, client-only toggle. Nothing is persisted yet, so there is nothing
-// server-side to protect here — the toggle resets on reload, by design, until SRS 3.14.5's module.
-export function WishlistButton({ productId, productName, className }: { productId: string; productName: string; className?: string }) {
-  const [saved, setSaved] = useState(false);
+// Module 12.5 (SRS 3.14.5): REAL persistence. Every plan tier (no plan prop). Optimistic update, rolled
+// back on failure; a guest is sent to /login with a return path. `desired` is sent explicitly so the
+// final persisted state equals the last click even if requests resolve out of order.
+export function WishlistButton({ productId, productName, className, initialSaved = false }: { productId: string; productName: string; className?: string; initialSaved?: boolean }) {
+  const router = useRouter();
+  const [saved, setSaved] = useState(initialSaved);
+  const [pending, setPending] = useState(false);
 
-  function toggle(e: React.MouseEvent) {
+  async function toggle(e: React.MouseEvent) {
     e.preventDefault();
     e.stopPropagation();
-    const next = !saved;
-    setSaved(next); // optimistic
-    // SRS 3.14.5 (wishlist module): the real per-customer persistence call plugs in HERE —
-    // e.g. `await toggleWishlistAction(productId)`, reverting `saved` on failure. productId is
-    // already threaded through for it.
-    void productId;
-    toast.info(next ? WISHLIST_SAVED : WISHLIST_REMOVED, { duration: TOAST_DURATION.info });
+    if (pending) return;
+    const prev = saved;
+    const next = !prev;
+    setSaved(next);
+    setPending(true);
+    try {
+      const r = await toggleWishlistAction({ productId, desired: next });
+      if (r.ok) {
+        setSaved(r.wishlisted);
+        toast.info(r.wishlisted ? WISHLIST_SAVED : WISHLIST_REMOVED, { duration: TOAST_DURATION.info });
+      } else {
+        setSaved(prev);
+        if (r.error === "sign_in_required") {
+          toast.info(r.message, { duration: TOAST_DURATION.info });
+          router.push(`/login?returnTo=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+        } else {
+          toast.error(r.message, { duration: TOAST_DURATION.error });
+        }
+      }
+    } catch {
+      setSaved(prev);
+      toast.error("Couldn't update your wishlist - try again.", { duration: TOAST_DURATION.error });
+    } finally {
+      setPending(false);
+    }
   }
 
   return (
     <button
       type="button"
       onClick={toggle}
+      disabled={pending}
       aria-pressed={saved}
+      aria-busy={pending}
       aria-label={saved ? `Remove ${productName} from wishlist` : `Save ${productName} to wishlist`}
       className={cn(
-        "relative z-20 inline-flex h-11 w-11 items-center justify-center rounded-full border bg-white/90 backdrop-blur shadow-sm transition-colors",
+        "relative z-20 inline-flex h-11 w-11 disabled:opacity-70 motion-reduce:transition-none items-center justify-center rounded-full border bg-card/90 backdrop-blur shadow-sm transition-colors",
         "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
         saved ? "border-destructive/30 text-destructive" : "border-border text-muted-foreground hover:text-destructive hover:border-destructive/30",
         className

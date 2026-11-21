@@ -1,6 +1,9 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { notFoundMetadata } from "@/lib/storefront/not-found-metadata";
 import Link from "next/link";
 import { ArrowLeft, Clock, MapPin, ShieldCheck, Star } from "lucide-react";
+import Image from "next/image";
 import { Container } from "@/components/shared/Container";
 import { withTenantContext } from "@/lib/auth-db";
 import { resolveNearbyHelpGate } from "@/lib/nearby-help/gate";
@@ -12,6 +15,18 @@ import { RevealContact } from "@/components/storefront/nearby-help/RevealContact
 // lookup is (id, THIS request's tenantId, isActive): another tenant's listing id, an unknown id and a
 // deactivated listing are all the same 404. Rating / badge / role are THIS tenant's own; the phone and
 // WhatsApp values are NOT in this page's HTML (RevealContact fetches them on click).
+async function listingExists(id: string): Promise<boolean> {
+  const gate = await resolveNearbyHelpGate();
+  if (gate.state !== "open" || !/^[A-Za-z0-9_-]{1,64}$/.test(id)) return false;
+  const found = await withTenantContext(gate.tenantId, (tx) => tx.officerTenantListing.findFirst({ where: { id, tenantId: gate.tenantId, isActive: true }, select: { id: true } }));
+  return !!found;
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  return (await listingExists(id)) ? {} : notFoundMetadata("Field officer");
+}
+
 export default async function FieldOfficerProfile({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const gate = await resolveNearbyHelpGate();
@@ -31,19 +46,21 @@ export default async function FieldOfficerProfile({ params }: { params: Promise<
   const rating = Number(listing.rating);
 
   return (
-    <div className="relative min-h-screen overflow-hidden bg-muted/30 pb-32 pt-28">
+    <div className="relative min-h-svh overflow-hidden bg-muted/30 pb-32 pt-28">
       <div className="pointer-events-none absolute left-0 right-0 top-0 h-96 bg-gradient-to-b from-secondary/10 to-transparent" />
       <Container>
         <div className="relative z-10 mx-auto mb-6 w-full max-w-3xl">
-          <Link href="/nearby-help" className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-bold text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-primary focus-visible:ring-2 focus-visible:ring-ring">
+          <Link href="/nearby-help" className="inline-flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-bold text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-primary-ink focus-visible:ring-2 focus-visible:ring-ring">
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             Back to Map
           </Link>
         </div>
 
         <div className="relative z-10 mx-auto max-w-3xl overflow-hidden rounded-[2rem] border border-border bg-card shadow-xl">
-          <div className="relative h-28 bg-primary sm:h-40">
-            <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/40 to-transparent" />
+          <div className="relative h-28 overflow-hidden bg-primary-glass sm:h-40">
+            <Image src="/images/storefront/hero-sprayers.webp" alt="" aria-hidden="true" fill priority sizes="100vw" quality={60} className="object-cover object-center opacity-60" />
+            <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-primary-glass/90 via-primary-glass/50 to-primary/30" />
+            <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/30 to-transparent" />
           </div>
 
           <div className="relative px-6 pb-10 sm:px-12">
@@ -65,7 +82,7 @@ export default async function FieldOfficerProfile({ params }: { params: Promise<
 
             <div className="mb-10 grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div className="flex flex-col items-center rounded-3xl border border-border bg-muted/40 p-4">
-                <Star className="mb-2 h-6 w-6 text-yellow-500" aria-hidden="true" />
+                <Star className="mb-2 h-6 w-6 fill-accent text-accent" aria-hidden="true" />
                 {listing.reviewsCount > 0 ? (
                   <>
                     <span data-testid="rating" className="text-xl font-bold text-foreground">{rating.toFixed(1)}/5</span>
@@ -76,7 +93,7 @@ export default async function FieldOfficerProfile({ params }: { params: Promise<
                 )}
               </div>
               <div className="flex flex-col items-center rounded-3xl border border-border bg-muted/40 p-4">
-                <Clock className="mb-2 h-6 w-6 text-blue-500" aria-hidden="true" />
+                <Clock className="mb-2 h-6 w-6 text-primary-ink" aria-hidden="true" />
                 <span className="text-xl font-bold text-foreground">{o.experience || "Not listed"}</span>
                 <span className="mt-1 text-xs font-bold uppercase tracking-wider text-muted-foreground">Experience</span>
               </div>

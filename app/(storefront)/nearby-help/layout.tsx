@@ -12,7 +12,7 @@ export async function generateMetadata() {
 
 export default async function Layout({ children }: { children: ReactNode }) {
   const gate = await resolveNearbyHelpGate();
-  if (gate.state === "hidden") notFound();
+  if (gate.state === "hidden" || gate.state === "no_tenant") notFound();
   if (gate.state === "locked") return <FarmerLockedPage />;
   return children;
 }

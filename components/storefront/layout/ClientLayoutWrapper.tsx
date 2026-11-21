@@ -2,6 +2,9 @@
 
 import { useEffect, type CSSProperties, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
+import { SkipLink } from "@/components/shared/SkipLink";
+import { BackToTop } from "@/components/shared/BackToTop";
+import { ServiceWorkerRegister } from "./PwaClient";
 
 const POPSTATE_REMOUNT_WINDOW_MS = 2000;
 let lastPopStateAt = 0;
@@ -24,6 +27,7 @@ export function ClientLayoutWrapper({
   footer,
   floating,
   banner,
+  announcement,
   style,
 }: {
   children: ReactNode;
@@ -32,11 +36,13 @@ export function ClientLayoutWrapper({
   floating?: ReactNode;
   /** Module 7.5 — the email-verification banner (top of <main>, below the navbar). */
   banner?: ReactNode;
+  /** SF-C: the already-built announcement / closed bar (constant 2.25rem), or null. */
+  announcement?: ReactNode;
   style?: CSSProperties;
 }) {
   const pathname = usePathname();
   const router = useRouter();
-  const isFullPage = pathname === "/login" || pathname === "/signup" || pathname === "/chatbot";
+  const isFullPage = pathname === "/login" || pathname === "/signup" || pathname === "/chatbot" || pathname === "/forgot-password" || pathname === "/reset-password" || pathname.startsWith("/verify-email/confirm");
   // The verify-email landing page is where the banner's job gets done — never nag on it.
   const showBanner = !isFullPage && !pathname.startsWith("/verify-email");
 
@@ -59,14 +65,18 @@ export function ClientLayoutWrapper({
   }, [router]);
 
   return (
-    <div className="min-h-screen flex flex-col bg-background text-foreground scroll-smooth" style={style}>
+    <div data-storefront className="min-h-svh flex flex-col bg-background text-foreground" style={announcement && !isFullPage ? { ...style, ['--sf-bar-h' as string]: '2.25rem', paddingTop: '2.25rem' } : style}>
+      <SkipLink />
+      <ServiceWorkerRegister />
+      {!isFullPage && announcement}
       {!isFullPage && navbar}
-      <main className="flex-1">
+      <main id="main-content" tabIndex={-1} className={`flex-1 outline-none${!isFullPage && floating ? " max-md:pb-[calc(4rem+env(safe-area-inset-bottom,0px))]" : ""}`}>
         {showBanner && banner}
         {children}
       </main>
       {!isFullPage && footer}
-      {floating}
+      {!isFullPage && floating}
+      {!isFullPage && <BackToTop />}
     </div>
   );
 }

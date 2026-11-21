@@ -116,16 +116,14 @@ export const HOME_SECTION_DEFAULTS: HomeSectionDefaults = {
       "{{storeName}} provides trusted pesticide and crop protection solutions that help farmers grow healthier, stronger yields.",
     imageUrl: "/hero_image.png",
     body: {
-      eyebrow: "Certified Crop Protection",
+      // SF-C: no unverifiable certification or lab claims in defaults; the hero shows facts computed from the tenant's real data.
+      eyebrow: "",
       highlight: "Agriculture",
       primaryCtaLabel: "Explore Products",
       secondaryCtaLabel: "View Categories",
-      badgeTitle: "100% Certified",
-      badgeSubtitle: "Quality Assured",
-      stats: [
-        { value: "Lab-tested", label: "Certified formulas" },
-        { value: "Expert help", label: "Agronomy support" },
-      ],
+      badgeTitle: "",
+      badgeSubtitle: "",
+      stats: [],
     },
   },
   "why-choose": {
@@ -138,26 +136,10 @@ export const HOME_SECTION_DEFAULTS: HomeSectionDefaults = {
       eyebrow: "Our Guarantee",
       highlight: "{{storeName}}",
       items: [
-        {
-          icon: "ShieldCheck",
-          title: "Certified Crop Protection",
-          description: "Genuine, lab-tested agriculture chemicals that protect your long-term soil health.",
-        },
-        {
-          icon: "Truck",
-          title: "Fast Delivery",
-          description: "Reliable delivery straight to farming districts, so treatments arrive when you need them.",
-        },
-        {
-          icon: "Headphones",
-          title: "Expert Agriculture Support",
-          description: "Agronomists on hand to help you choose the right product and mixture for your crop.",
-        },
-        {
-          icon: "Users",
-          title: "Trusted by Farmers",
-          description: "Built around the crop protection standards working farmers rely on every season.",
-        },
+        { icon: "ShieldCheck", title: "Clear product information", description: "Labels, usage guidance and safety details on every product page." },
+        { icon: "Truck", title: "Delivery you can plan around", description: "See the store's delivery time and minimum order before you check out." },
+        { icon: "Headphones", title: "Help when you need it", description: "Contact the store, or use the dose calculator, to choose and measure the right amount." },
+        { icon: "Users", title: "Made for growers", description: "Browse by crop need and compare products side by side." },
       ],
     },
   },
@@ -244,27 +226,23 @@ export const HOME_SECTION_DEFAULTS: HomeSectionDefaults = {
         {
           question: "Is it safe for my crops?",
           answer:
-            "Yes. Our products are certified and tested. Used according to the dosage on the label, they are safe and highly effective.",
+            "Always follow the label of the product you buy. Use the dose calculator to work out the amount, and contact the store if you are unsure.",
         },
         {
           question: "How fast is delivery?",
-          answer: "Most orders are processed within 24 hours and delivered directly to your farm within 2-3 business days.",
+          answer: "The store sets its own delivery time and minimum order. See the Shipping & returns page for this store's details.",
         },
         {
           question: "Do you provide agronomy support?",
-          answer: "Absolutely. Our agronomists can help you pick the right product, and you can also use our AI assistant for instant guidance.",
-        },
-        {
-          question: "Do you offer bulk discounts?",
-          answer: "Yes, we offer special pricing for large-scale farmers and cooperatives. Contact us for a custom quote.",
+          answer: "Browse by crop need, use the dose calculator, or contact the store with your crop question.",
         },
         {
           question: "Is it safe for organic farming?",
-          answer: "Our Organic Crop Care range is made for organic farming. Check each product's label for its certification.",
+          answer: "Check the label and regulatory information on each product page before you buy.",
         },
         {
           question: "What if it rains after application?",
-          answer: "Many of our products are rainfast once dry. Allow at least 2 hours of drying time before rainfall for full effect.",
+          answer: "Rain-fastness differs by product. Check the label of the product you use for drying time before rain.",
         },
         {
           question: "Can I mix it with fertilizers?",
@@ -302,7 +280,7 @@ export const HOME_SECTION_DEFAULTS: HomeSectionDefaults = {
       eyebrow: "Get In Touch",
       highlight: "Support",
       formTitle: "Send us a message",
-      details: [{ icon: "Clock", title: "Support Hours", value: "Mon-Fri: 8AM - 6PM, Sat: 9AM - 2PM" }],
+      details: [], // SF-C: hours/phone/email come from the tenant's own support settings, never invented here
     },
   },
 };

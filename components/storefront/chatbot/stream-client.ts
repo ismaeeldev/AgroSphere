@@ -3,7 +3,8 @@
 export type ClientChatEvent =
   | { t: "delta"; v: string }
   | { t: "sources"; v: Array<{ documentId: string; name: string }> }
-  | { t: "done" }
+  | { t: "products"; v: Array<{ productId: string; name: string }> }
+  | { t: "done"; messageId?: string }
   | { t: "error"; code: string; message: string };
 
 /** Splits a streamed NDJSON text buffer into complete events and the unfinished remainder. */
@@ -40,7 +41,15 @@ function parseLine(line: string): ClientChatEvent | null {
       );
       return { t: "sources", v };
     }
-    if (ev.t === "done") return { t: "done" };
+    if (ev.t === "products") {
+      if (!Array.isArray(ev.v)) return null;
+      const v = (ev.v as unknown[]).filter(
+        (s): s is { productId: string; name: string } =>
+          !!s && typeof (s as { productId?: unknown }).productId === "string" && typeof (s as { name?: unknown }).name === "string",
+      );
+      return { t: "products", v };
+    }
+    if (ev.t === "done") return typeof ev.messageId === "string" && /^[A-Za-z0-9_-]{8,40}$/.test(ev.messageId) ? { t: "done", messageId: ev.messageId } : { t: "done" };
     if (ev.t === "error") return { t: "error", code: String(ev.code ?? "llm_error"), message: String(ev.message ?? "") };
     return null;
   } catch {
@@ -48,12 +57,14 @@ function parseLine(line: string): ClientChatEvent | null {
   }
 }
 
-export type FailureKind = "throttled" | "daily_cap" | "disclaimer" | "llm_error";
+export type FailureKind = "throttled" | "daily_cap" | "monthly_cap" | "disclaimer" | "llm_error";
 
 /** Maps a non-2xx chat response to exactly one UI state - the two rate limits are never conflated. */
 export function classifyFailure(status: number, body: { error?: string } | null): FailureKind {
   if (body?.error === "session_throttled") return "throttled";
   if (body?.error === "daily_cap") return "daily_cap";
+  // Audit C-008 / V-001: the plan's monthly allowance is used up (429 monthly_cap). Not a transient failure: no Retry button.
+  if (body?.error === "monthly_cap") return "monthly_cap";
   if (body?.error === "disclaimer_required" || status === 409) return "disclaimer";
   return "llm_error";
 }
@@ -61,6 +72,11 @@ export function classifyFailure(status: number, body: { error?: string } | null)
 /** Local calendar day key used to keep the input disabled for the rest of the day after a daily-cap response. */
 export function localDayKey(d = new Date()): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** UTC calendar day key: the tenant daily AI cap resets at UTC midnight, so the client-side lock must too. */
+export function utcDayKey(d = new Date()): string {
+  return d.toISOString().slice(0, 10);
 }
 
 /**

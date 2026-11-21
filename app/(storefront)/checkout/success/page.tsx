@@ -28,7 +28,7 @@ export default async function CheckoutSuccessPage({ searchParams }: { searchPara
   }
 
   return (
-    <main className="mx-auto w-full max-w-6xl px-4 pb-16 pt-28 sm:px-6 lg:pt-32">
+    <div className="mx-auto w-full max-w-6xl px-4 pb-16 pt-28 sm:px-6 lg:pt-32">
       {orderId ? (
         <CheckoutSuccessStatus orderId={orderId} />
       ) : (
@@ -43,6 +43,6 @@ export default async function CheckoutSuccessPage({ searchParams }: { searchPara
           </Link>
         </div>
       )}
-    </main>
+    </div>
   );
 }

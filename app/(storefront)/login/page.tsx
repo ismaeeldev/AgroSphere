@@ -1,18 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
-import { AuthVisual } from "@/components/storefront/auth/AuthVisual";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Eye, EyeOff, Mail, Lock, ArrowRight, Leaf } from "lucide-react";
-
-import { toast } from "sonner";
-import { TOAST_DURATION } from "@/lib/toasts";
+import { useAuth } from "@/context/AuthContext";
+import { AuthField } from "@/components/auth/AuthField";
+import { AuthHeader } from "@/components/auth/AuthCard";
+import { AuthNotice } from "@/components/auth/AuthNotice";
+import { CountdownButton } from "@/components/auth/CountdownButton";
+import { PasswordInput } from "@/components/auth/PasswordInput";
+import { useShake } from "@/components/auth/useShake";
+import { RateLimitNotice, retrySecondsFrom, useRetryCountdown } from "@/components/shared/RateLimitNotice";
+import { useStoreBrand } from "@/components/storefront/layout/BrandContext";
+import { mapApiErrorToFields } from "@/lib/form-errors";
 import { parseApiError } from "@/lib/api-error";
-import { isValidRedirectTarget } from "@/lib/redirect-validation";
+import { rateLimitMessage } from "@/lib/toasts";
+import { isValidRedirectTarget, readRequestedRedirect, withReturnTo } from "@/lib/redirect-validation";
 import { CART_MERGED_FLAG } from "@/components/storefront/auth/CartMergedNotice";
 
 // Module 7.5 (SRS 4.1) — login wiring. NOT NextAuth signIn("credentials"): this project registers
@@ -23,35 +25,84 @@ import { CART_MERGED_FLAG } from "@/components/storefront/auth/CartMergedNotice"
 //   2. POST /api/customer/cart/merge    → awaits Module 7.4's mergeCartOnLogin server-side
 //   3. window.location.href = target    → only now. A HARD navigation, never router.push(): the
 //      router-cache auth-bypass bug class (app/(dashboard)/dashboard/login/page.tsx) applies here too.
-// Visual design is unchanged from the pre-7.5 page; only this handler changed.
+// SF2: the visual frame (split screen, floating-label fields, countdown button) is the shared auth
+// design system (docs/AUTH-DESIGN-SYSTEM.md); behaviour is unchanged apart from inline errors and a 30 s timeout.
 
-function postLoginTarget(): string {
-  const requested = new URLSearchParams(window.location.search).get("returnTo");
-  return isValidRedirectTarget(requested) ? requested : "/";
+const REQUEST_TIMEOUT_MS = 30_000;
+
+function postLoginTarget(fallback = "/"): string {
+  const requested = readRequestedRedirect(window.location.search);
+  return isValidRedirectTarget(requested) ? requested : fallback;
 }
 
 export default function LoginPage() {
-  const [showPassword, setShowPassword] = useState(false);
-  const [focused, setFocused] = useState<string | null>(null);
+  const brand = useStoreBrand();
+  const passwordRef = useRef<HTMLInputElement>(null);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [done, setDone] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [signupHref, setSignupHref] = useState("/signup");
+  const [forCheckout, setForCheckout] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  useEffect(() => {
+    /* eslint-disable react-hooks/set-state-in-effect -- reads window.location after mount (hydration-safe) */
+    setSignupHref(withReturnTo("/signup", window.location.search));
+    const requested = readRequestedRedirect(window.location.search);
+    setForCheckout(typeof requested === "string" && requested.startsWith("/checkout"));
+    if (new URLSearchParams(window.location.search).get("notice") === "password_reset") {
+      setNotice("Your password was changed. Sign in with your new password.");
+    }
+    /* eslint-enable react-hooks/set-state-in-effect */
+  }, []);
+  // Synchronous guard: state updates are async, so two fast Enter presses could both pass `loading`.
+  const submittingRef = useRef(false);
+  const { user } = useAuth();
+  const retry = useRetryCountdown();
+  const { ref: formRef, shake } = useShake<HTMLFormElement>();
+
+  // A signed-in customer has no business on /login: send them on (hard navigation, like the submit path).
+  useEffect(() => {
+    if (user) window.location.replace(postLoginTarget("/profile"));
+  }, [user]);
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (submittingRef.current || loading || retry.locked || done) return;
+    submittingRef.current = true;
     setLoading(true);
+    setError(null);
+    setFieldErrors({});
 
-    const formData = new FormData(e.currentTarget);
-    const email = formData.get("email") as string;
-    const password = formData.get("password") as string;
-
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    let succeeded = false;
     try {
       const response = await fetch("/api/customer/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
+        signal: controller.signal,
       });
       if (!response.ok) {
         const body = await response.json().catch(() => null);
-        throw parseApiError(body);
+        if (response.status === 429) {
+          retry.start(retrySecondsFrom(body, response.headers.get("Retry-After")));
+          setError(rateLimitMessage(body, "Too many attempts. Please wait and try again.", response.headers.get("Retry-After")));
+          return;
+        }
+        const mapped = mapApiErrorToFields(body);
+        if (Object.keys(mapped.fields).length > 0) {
+          setFieldErrors(mapped.fields);
+        } else {
+          setError(parseApiError(body).message);
+        }
+        setPassword("");
+        passwordRef.current?.focus();
+        shake();
+        return;
       }
 
       // Step 2 — awaited. A merge failure must not strand a correctly signed-in farmer on the login
@@ -64,181 +115,62 @@ export default function LoginPage() {
         /* see above */
       }
 
-      // Step 3 — only after the merge response has arrived.
+      // Step 3 — only after the merge response has arrived. Keep the button busy while the browser navigates.
+      succeeded = true;
+      setDone(true);
       window.location.href = postLoginTarget();
-    } catch (error) {
-      const apiError = parseApiError(error);
-      toast.error(apiError.message, { duration: TOAST_DURATION.error });
-      setLoading(false);
+    } catch (err) {
+      setError(
+        err instanceof DOMException && err.name === "AbortError"
+          ? "This is taking longer than expected. Check your connection and try again."
+          : navigator.onLine === false
+            ? "You appear to be offline. Reconnect and try again."
+            : "We couldn't reach the store. Check your connection and try again."
+      );
+      shake();
+    } finally {
+      window.clearTimeout(timer);
+      if (!succeeded) {
+        submittingRef.current = false;
+        setLoading(false);
+      }
     }
   };
 
-  const containerVariants = {
-    hidden: { opacity: 0 },
-    visible: { opacity: 1, transition: { staggerChildren: 0.1 } },
-  } as const;
-  const itemVariants = {
-    hidden: { opacity: 0, y: 20 },
-    visible: { opacity: 1, y: 0, transition: { duration: 0.5, ease: "easeOut" as const } },
-  } as const;
-
   return (
-    <div className="flex min-h-[100dvh]">
-
-      {/* ── LEFT: Visual Panel ── */}
-      <div className="sticky top-0 hidden h-[100dvh] lg:block lg:w-[45%] xl:w-1/2">
-        <AuthVisual
-          heading="Welcome back"
-          subheading="Protect your crops with intelligence. Log in to access smart agronomy tools and personalised crop insights."
-        />
-      </div>
-
-      {/* ── RIGHT: Form Panel ── */}
-      <div className="flex min-h-[100dvh] flex-1 items-center justify-center overflow-y-auto bg-gradient-to-br from-secondary/10 via-secondary/10 to-secondary/15 px-6 py-12">
-
-        {/* Soft background orb */}
-        <div className="absolute top-0 right-0 w-96 h-96 bg-secondary/6 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-0 w-72 h-72 bg-secondary/5 rounded-full blur-3xl pointer-events-none" />
-
-        <motion.div
-          variants={containerVariants}
-          initial="hidden"
-          animate="visible"
-          className="relative w-full max-w-md z-10"
-        >
-          {/* Mobile logo (visible only when visual is hidden) */}
-          <motion.div variants={itemVariants} className="flex items-center gap-2 mb-8 lg:hidden">
-            <Leaf className="w-7 h-7 text-secondary" />
-            <span className="text-2xl font-extrabold text-primary">
-              Agro<span className="text-secondary">Sphere</span>
-            </span>
-          </motion.div>
-
-          {/* Card */}
-          <motion.div
-            variants={itemVariants}
-            className="bg-white/70 backdrop-blur-xl border border-white/60 rounded-3xl shadow-2xl shadow-primary/10 p-8 md:p-10"
-          >
-            {/* Header */}
-            <motion.div variants={itemVariants} className="mb-8">
-              <h1 className="mb-2 text-2xl font-extrabold text-primary md:text-3xl">
-                Sign In
-              </h1>
-              <p className="text-sm text-muted-foreground">
-                Don&apos;t have an account?{" "}
-                <Link href="/signup" className="text-secondary font-semibold hover:underline">
-                  Create one free
-                </Link>
-              </p>
-            </motion.div>
-
-            {/* Form */}
-            <form onSubmit={handleSubmit} className="space-y-5">
-              {/* Email */}
-              <motion.div variants={itemVariants} className="space-y-1.5">
-                <Label htmlFor="email" className="text-sm font-semibold text-muted-foreground">Email Address</Label>
-                <div
-                  className={`relative rounded-xl transition-all duration-300 ${
-                    focused === "email" ? "ring-2 ring-secondary/40" : ""
-                  }`}
-                >
-                  <Mail className={`absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 transition-colors duration-200 ${focused ==="email"?"text-secondary":"text-muted-foreground"}`} />
-                  <Input
-                    name="email"
-                    id="email"
-                    type="email"
-                    placeholder="you@example.com"
-                    required
-                    onFocus={() => setFocused("email")}
-                    onBlur={() => setFocused(null)}
-                    className="pl-10 h-12 rounded-xl border-border bg-white/80 focus-visible:ring-0 focus-visible:border-secondary transition-all duration-300 text-foreground placeholder:text-muted-foreground"
-                  />
-                </div>
-              </motion.div>
-
-              {/* Password */}
-              <motion.div variants={itemVariants} className="space-y-1.5">
-                <div className="flex justify-between items-center">
-                  <Label htmlFor="password" className="text-sm font-semibold text-muted-foreground">Password</Label>
-                  <Link href="#" className="text-xs text-secondary font-medium hover:underline">Forgot password?</Link>
-                </div>
-                <div
-                  className={`relative rounded-xl transition-all duration-300 ${
-                    focused === "password" ? "ring-2 ring-secondary/40" : ""
-                  }`}
-                >
-                  <Lock className={`absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 transition-colors duration-200 ${focused ==="password"?"text-secondary":"text-muted-foreground"}`} />
-                  <Input
-                    name="password"
-                    id="password"
-                    type={showPassword ? "text" : "password"}
-                    placeholder="••••••••"
-                    required
-                    onFocus={() => setFocused("password")}
-                    onBlur={() => setFocused(null)}
-                    className="pl-10 pr-10 h-12 rounded-xl border-border bg-white/80 focus-visible:ring-0 focus-visible:border-secondary transition-all duration-300 text-foreground placeholder:text-muted-foreground"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    aria-label={showPassword ? "Hide password" : "Show password"}
-                    aria-pressed={showPassword}
-                    className="absolute right-0.5 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-full text-muted-foreground hover:text-secondary transition-colors focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-                  </button>
-                </div>
-              </motion.div>
-
-              {/* Submit */}
-              <motion.div variants={itemVariants} className="pt-2">
-                <Button
-                  type="submit"
-                  disabled={loading}
-                  className="w-full h-12 rounded-xl font-bold text-white text-base relative overflow-hidden group
-                    bg-gradient-to-r from-primary-mid to-secondary
-                    shadow-[0_4px_20px_rgba(76,175,80,0.4)]
-                    hover:shadow-[0_6px_28px_rgba(76,175,80,0.6)]
-                    hover:scale-[1.02] transition-all duration-300 disabled:opacity-70"
-                >
-                  <span className="absolute inset-0 bg-white/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-                  {loading ? (
-                    <span className="flex items-center gap-2 justify-center">
-                      <span className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
-                      Signing in...
-                    </span>
-                  ) : (
-                    <span className="flex items-center gap-2 justify-center">
-                      Sign In
-                      <ArrowRight className="w-4 h-4 group-hover:translate-x-1 transition-transform duration-300" />
-                    </span>
-                  )}
-                </Button>
-              </motion.div>
-            </form>
-
-            {/* Divider */}
-            <motion.div variants={itemVariants} className="flex items-center gap-3 my-6">
-              <div className="flex-1 h-px bg-muted" />
-              <span className="text-xs text-muted-foreground font-medium">or continue with</span>
-              <div className="flex-1 h-px bg-muted" />
-            </motion.div>
-
-            {/* OAuth placeholder */}
-            <motion.div variants={itemVariants} className="grid grid-cols-2 gap-3">
-              {["Google", "GitHub"].map((provider) => (
-                <button
-                  key={provider}
-                  type="button"
-                  className="h-11 rounded-xl border border-border bg-white/80 hover:bg-card hover:border-secondary/40 transition-all duration-200 text-sm font-semibold text-foreground hover:scale-[1.02]"
-                >
-                  {provider}
-                </button>
-              ))}
-            </motion.div>
-          </motion.div>
-        </motion.div>
-      </div>
+    <div className="au-rise">
+      <AuthHeader
+        eyebrow="Welcome back"
+        title={`Sign in to ${brand.name}`}
+        description={forCheckout ? "Sign in to finish checking out. Your cart is saved." : "Use the email and password you registered with."}
+      />
+      {notice && (
+        <div className="mt-6">
+          <AuthNotice tone="success">{notice}</AuthNotice>
+        </div>
+      )}
+      <form ref={formRef} onSubmit={handleSubmit} className="mt-7 flex flex-col gap-4">
+        <AuthField label="Email" id="email" name="email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus required disabled={done} error={fieldErrors.email} />
+        <PasswordInput label="Password" id="password" name="password" ref={passwordRef} value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" disabled={done} error={fieldErrors.password} />
+        <div className="-mt-1 flex justify-end">
+          <Link href="/forgot-password" className="auth-link">
+            Forgot password?
+          </Link>
+        </div>
+        <RateLimitNotice secondsLeft={retry.secondsLeft} announce="Too many sign-in attempts. Sign in is temporarily disabled." />
+        <div className="auth-slot" data-open={error && !retry.locked ? "true" : "false"}>
+          <div>{error && !retry.locked && <AuthNotice tone="error">{error}</AuthNotice>}</div>
+        </div>
+        <CountdownButton pending={loading && !done} done={done} doneLabel="Signed in" pendingLabel="Signing in…" lockedSeconds={retry.secondsLeft} arrow>
+          Sign in
+        </CountdownButton>
+      </form>
+      <p className="mt-6 text-center text-sm text-muted-foreground">
+        New here?{" "}
+        <Link href={signupHref} className="auth-link inline-flex">
+          Create a free account
+        </Link>
+      </p>
     </div>
   );
 }

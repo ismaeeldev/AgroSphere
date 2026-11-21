@@ -17,14 +17,22 @@ import { Card } from "@/components/ui/card";
 //
 // Card is `flex flex-col gap-4` by default; `gap-0` lets the spec's `space-y-4` be the single
 // source of vertical rhythm instead of doubling it.
-export function SuspendedStoreBlock() {
+// Platform contact page (absolute: the tenant host's own /contact is blocked while suspended). Server-evaluated env, no tenant data.
+const ROOT = process.env.ROOT_DOMAIN || "localhost:3000";
+const PLATFORM_CONTACT_HREF = `${/^(localhost|127[.])/.test(ROOT) ? "http" : "https"}://${ROOT}/contact`;
+
+export function SuspendedStoreBlock({ footer }: { footer?: React.ReactNode } = {}) {
   return (
-    <div className="min-h-screen flex items-center justify-center p-4 bg-background">
+    <main className="min-h-screen flex items-center justify-center p-4 bg-background">
       <Card className="max-w-md w-full p-8 text-center space-y-4 gap-0">
         <Store className="h-12 w-12 mx-auto text-muted-foreground" aria-hidden="true" />
-        <h1 className="text-xl font-semibold text-foreground">This store is temporarily unavailable</h1>
+        <h1 className="text-xl font-semibold text-foreground [overflow-wrap:anywhere]">This store is temporarily unavailable</h1>
         <p className="text-sm text-muted-foreground">Please check back later.</p>
+        <p className="text-sm text-muted-foreground" data-testid="suspended-order-data-note">
+          Already placed an order? Use your order confirmation email, or <a href={PLATFORM_CONTACT_HREF} className="font-medium text-primary-ink underline underline-offset-4">contact the store or the platform</a> to request your order data.
+        </p>
+        {footer}
       </Card>
-    </div>
+    </main>
   );
 }

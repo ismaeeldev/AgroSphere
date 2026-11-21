@@ -1,321 +1,348 @@
 "use client";
 
-import { motion, useScroll, useSpring } from "framer-motion";
 import Link from "next/link";
+import { useState } from "react";
 import { Container } from "@/components/shared/Container";
-import { ChevronLeft, Star, ShieldCheck, ShieldAlert, TrendingUp, CheckCircle, Leaf, ExternalLink, FileText } from "lucide-react";
+import { ArrowRight, Calculator, ChevronDown, ExternalLink, FileText, Headset, Minus, Plus, ShieldAlert, ShieldCheck, Star, Store } from "lucide-react";
 import type { CatalogProduct, StorefrontProductDetail } from "@/lib/storefront/catalog";
 import { AddToCartButton } from "@/components/storefront/catalog/AddToCartButton";
 import { BackInStockButton } from "@/components/storefront/catalog/BackInStockButton";
 import { WishlistButton } from "@/components/storefront/catalog/WishlistButton";
+import { VolumePriceStepper } from "@/components/storefront/catalog/VolumePriceStepper";
 import { VolumePricingTable, type VolumeTierRow } from "@/components/storefront/catalog/VolumePricingTable";
 import { ProductCard } from "@/components/storefront/catalog/ProductCard";
+import { ProductGallery } from "@/components/storefront/catalog/ProductGallery";
+import { Breadcrumbs, RecentlyViewed, ShareAndPrint } from "@/components/storefront/catalog/ProductExtras";
 
-// Module 7.3 (SRS 4.3.2) — product detail presentation. Receives everything as props from the
-// Server Component (app/(storefront)/products/[id]/page.tsx); it fetches NOTHING itself. Visual
-// sections are the pre-migration page's (hero, problem→solution, benefits, usage timeline), now
-// bound to the live Product. Changes vs. the original:
-//  - Restricted-use products show the approved label document link directly under the marketing
-//    description, at the same visual weight (SRS 4.3.2 / 5.14 — never collapsed or tabbed away).
-//  - The "Protect My Crops" CTAs (previously inert) are the real Add to Cart, or — at stock 0 —
-//    the Standard+ "Notify when back in stock" opt-in.
-//  - The hardcoded demo reviews ("Ali Khan", "Ahmed Raza" on EVERY product) and the local-only
-//    review form were removed: fabricated reviews must not appear on a real tenant's store. Real
-//    reviews are SRS 3.3.3a's module (see the marker below).
-//  - A related-products row (same category, this tenant only) was added.
+// Module 7.3 (SRS 4.3.2) + SF1 premium pass - product detail presentation. Receives everything as props from the
+// Server Component (app/(storefront)/products/[id]/page.tsx); it fetches NOTHING itself.
+//  - Restricted-use products keep the approved-label callout directly under the description, at full weight
+//    (SRS 4.3.2 / 5.14: never collapsed or tabbed away).
+//  - Safety, handling and dose guidance live in accordions (native <details>: keyboard + no-JS accessible, and
+//    all panels open when printed so the "Print safety sheet" output is complete).
+//  - No fabricated reviews, ratings or delivery promises: only data the tenant actually has is shown.
 
 const FOCUS_RING = "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";
+
+function QuantityStepper({ value, max, onChange }: { value: number; max: number; onChange: (n: number) => void }) {
+  const btn = `flex size-11 items-center justify-center rounded-full text-foreground transition-colors hover:bg-muted disabled:opacity-40 ${FOCUS_RING}`;
+  return (
+    <div className="inline-flex items-center rounded-full border border-border bg-card" role="group" aria-label="Quantity">
+      <button type="button" aria-label="Decrease quantity" disabled={value <= 1} onClick={() => onChange(Math.max(1, value - 1))} className={btn}>
+        <Minus className="size-4" aria-hidden="true" />
+      </button>
+      <span className="min-w-10 text-center text-base font-semibold tabular-nums" aria-live="polite">{value}</span>
+      <button type="button" aria-label="Increase quantity" disabled={value >= max} onClick={() => onChange(Math.min(max, value + 1))} className={btn}>
+        <Plus className="size-4" aria-hidden="true" />
+      </button>
+    </div>
+  );
+}
+
+function Accordion({ title, defaultOpen, children }: { title: string; defaultOpen?: boolean; children: React.ReactNode }) {
+  return (
+    <details open={defaultOpen} className="group border-b border-border [&[open]>summary_svg]:rotate-180">
+      <summary className={`flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-4 text-lg font-semibold text-foreground [&::-webkit-details-marker]:hidden ${FOCUS_RING} rounded-md`}>
+        {title}
+        <ChevronDown className="size-5 shrink-0 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none" aria-hidden="true" />
+      </summary>
+      <div className="pb-5 text-base leading-relaxed text-muted-foreground">{children}</div>
+    </details>
+  );
+}
 
 export default function ProductDetailsClient({
   product,
   related,
   backInStockEnabled,
   isCustomer,
+  accountEmail,
+  initialSaved = false,
+  relatedSavedIds = [],
+  initialWatching = false,
   volumeTiers = [],
+  kits = [],
   basePrice = 0,
+  currency = "USD",
+  doseHref = null,
+  reviewCount = 0,
+  deliveryNote = null,
+  minimumOrder = null,
 }: {
   product: StorefrontProductDetail;
   related: CatalogProduct[];
   backInStockEnabled: boolean;
   isCustomer: boolean;
+  accountEmail?: string;
+  initialSaved?: boolean;
+  relatedSavedIds?: string[];
+  initialWatching?: boolean;
   volumeTiers?: VolumeTierRow[];
+  kits?: { id: string; name: string }[];
   basePrice?: number;
+  currency?: string;
+  /** /precision-dose?product=<id> when the store's calculator is enabled AND this product is configured for it. */
+  doseHref?: string | null;
+  reviewCount?: number;
+  /** SF2: the store's delivery lead time and minimum order (Dashboard > Settings). */
+  deliveryNote?: string | null;
+  minimumOrder?: number | null;
 }) {
-  const { scrollYProgress } = useScroll();
-  const scaleX = useSpring(scrollYProgress, {
-    stiffness: 100,
-    damping: 30,
-    restDelta: 0.001,
-  });
-
+  const [qty, setQty] = useState(1);
   const outOfStock = product.stock <= 0;
   const isRestricted = product.regulatoryClass === "restricted_use";
-  const heroImage = product.images[0] ?? null;
-  // A restricted_use product with no usable label on file is not sellable (the add-to-cart action
-  // refuses it too) — show the notice in the label callout, no purchase CTA.
   const purchasable = product.purchasable;
+  const canBuy = !outOfStock && purchasable;
+  const maxQty = Math.max(1, Math.min(product.stock, 999));
+  const hasTiers = volumeTiers.length > 0;
 
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0 }}
-      className={`min-h-screen bg-muted relative ${outOfStock || !purchasable ?"pb-12":"pb-24 md:pb-12"}`}
-    >
-      {/* Scroll Progress Indicator */}
-      <motion.div style={{ scaleX }} className="fixed top-0 left-0 right-0 h-1 bg-[color:var(--secondary)] origin-left z-50" aria-hidden="true" />
+    <div className={`min-h-svh bg-background ${canBuy ? "pb-24 md:pb-0" : ""}`}>
+      <section className="pb-12 pt-28 sm:pb-16">
+        <Container>
+          <Breadcrumbs category={product.categoryName} categoryId={product.categoryId} name={product.name} />
 
-      {/* 1. HERO SECTION */}
-      <section className="relative pt-28 pb-20 overflow-hidden bg-card">
-        {/* Radial background effect */}
-        <div className="absolute inset-0 pointer-events-none" style={{ background: "radial-gradient(circle at 30% 40%, color-mix(in srgb, var(--secondary) 15%, transparent), transparent 60%)" }} />
+          <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-14">
+            {/* Gallery (sticky on desktop so the buy box and the photos stay in view together) */}
+            <div className="mx-auto w-full max-w-xl lg:sticky lg:top-28 lg:max-w-none">
+              <ProductGallery images={product.images} name={product.name} />
+            </div>
 
-        <Container className="relative z-10">
-          <Link href="/products" className={`inline-flex items-center gap-2 text-muted-foreground hover:text-[color:var(--primary)] font-medium transition-colors mb-8 group rounded ${FOCUS_RING}`}>
-            <ChevronLeft className="w-5 h-5 group-hover:-translate-x-1 transition-transform" aria-hidden="true" />
-            Back to Products
-          </Link>
-
-          <div className="grid lg:grid-cols-2 gap-12 lg:gap-20 items-center">
-            {/* Left Content */}
-            <motion.div initial={{ opacity: 0, x: -30 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.2 }}>
-              <div className="flex flex-wrap items-center gap-2 mb-6">
-                <div className="inline-block px-4 py-1.5 rounded-full bg-[color:var(--secondary)]/10 text-[color:var(--primary)] text-sm font-bold tracking-wider uppercase border border-[color:var(--secondary)]/30 shadow-sm">
+            {/* Buy box */}
+            <div className="min-w-0">
+              <div className="mb-4 flex flex-wrap items-center gap-2">
+                <Link href={`/products?category=${encodeURIComponent(product.categoryId)}`} className={`inline-flex min-h-11 items-center rounded-full border border-border bg-card px-4 text-xs font-bold uppercase tracking-wider text-primary-ink hover:bg-muted ${FOCUS_RING}`}>
                   {product.categoryName}
-                </div>
+                </Link>
                 {isRestricted && (
-                  <div className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-amber-50 text-amber-900 text-sm font-bold tracking-wider uppercase border border-amber-300">
-                    <ShieldAlert className="h-4 w-4" aria-hidden="true" />
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-warning/40 bg-warning/10 px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-warning-ink">
+                    <ShieldAlert className="size-4" aria-hidden="true" />
                     Restricted use
-                  </div>
+                  </span>
                 )}
               </div>
-              <div className="flex items-start justify-between gap-4 mb-4">
-                <h1 className="text-4xl md:text-6xl font-extrabold text-[color:var(--primary)] tracking-tight leading-tight">{product.name}</h1>
-                {/* SRS 3.14.5 wishlist stub — every plan tier, no gate. */}
-                <WishlistButton productId={product.id} productName={product.name} className="mt-2 flex-shrink-0" />
-              </div>
-              <p className="text-xl md:text-2xl text-muted-foreground mb-6 font-light">{product.description}</p>
 
-              {/* RESTRICTED-USE LABEL (SRS 4.3.2 / 5.14) — directly adjacent to the description and
-                  at the same visual weight; never collapsed, tabbed or below the fold of the hero. */}
+              <div className="flex items-start justify-between gap-4">
+                <h1 className="break-words text-3xl font-extrabold leading-tight tracking-tight text-foreground sm:text-4xl lg:text-5xl">{product.name}</h1>
+                <WishlistButton productId={product.id} productName={product.name} initialSaved={initialSaved} className="mt-1 shrink-0" />
+              </div>
+
+              {product.rating && (
+                <a href="#reviews-heading" className={`mt-3 inline-flex min-h-11 items-center gap-2 rounded-md ${FOCUS_RING}`}>
+                  <Star fill="currentColor" className="size-5 text-accent" aria-hidden="true" />
+                  <span className="text-base font-bold text-foreground">{product.rating}</span>
+                  <span className="text-sm text-muted-foreground underline underline-offset-4">{reviewCount > 0 ? `${reviewCount} review${reviewCount === 1 ? "" : "s"}` : "Rating"}</span>
+                </a>
+              )}
+
+              <div className="mt-4 flex flex-wrap items-end gap-x-4 gap-y-2">
+                <span className="text-4xl font-extrabold tabular-nums text-foreground sm:text-5xl" data-testid="pdp-price">{product.priceLabel}</span>
+                {hasTiers && <span className="pb-1 text-sm font-medium text-primary-ink">Buy more, pay less per unit</span>}
+              </div>
+
+              {/* Stock state */}
+              <p className="mt-3 flex items-center gap-2 text-sm font-semibold" data-testid="pdp-stock">
+                <span aria-hidden="true" className={`size-2.5 rounded-full ${outOfStock ? "bg-destructive" : product.lowStock ? "bg-warning" : "bg-success"}`} />
+                <span className={outOfStock ? "text-muted-foreground" : product.lowStock ? "text-warning-ink" : "text-foreground"}>
+                  {outOfStock ? "Out of stock" : product.lowStock ? `Only ${product.stock} left` : "In stock"}
+                </span>
+              </p>
+
+              <p className="mt-5 text-lg leading-relaxed text-muted-foreground">{product.description}</p>
+
+              {/* RESTRICTED-USE LABEL (SRS 4.3.2 / 5.14) */}
               {isRestricted && (
-                <div className="mb-8 rounded-2xl border-2 border-amber-300 bg-amber-50 p-5">
-                  <p className="flex items-center gap-2 text-lg font-bold text-amber-950">
-                    <ShieldAlert className="h-5 w-5 flex-shrink-0" aria-hidden="true" />
+                <div className="mt-6 rounded-2xl border-2 border-warning/40 bg-warning/10 p-5">
+                  <p className="flex items-center gap-2 text-lg font-bold text-warning-ink">
+                    <ShieldAlert className="size-5 shrink-0" aria-hidden="true" />
                     Restricted-use product
                   </p>
-                  <p className="mt-1 text-base text-amber-950/80">
-                    Read the approved label for dosage, safety and handling instructions before you buy or apply this product.
-                  </p>
+                  <p className="mt-1 text-base text-warning-ink/80">Read the approved label for dosage, safety and handling instructions before you buy or apply this product.</p>
                   {product.approvedLabelUrl ? (
-                    <a
-                      href={product.approvedLabelUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className={`mt-4 inline-flex items-center gap-2 h-12 px-5 rounded-full bg-amber-900 text-white text-base font-bold hover:bg-amber-800 transition-colors ${FOCUS_RING}`}
-                    >
-                      <FileText className="h-5 w-5" aria-hidden="true" />
+                    <a href={product.approvedLabelUrl} target="_blank" rel="noopener noreferrer" className={`mt-4 inline-flex h-12 items-center gap-2 rounded-full bg-warning-ink px-5 text-base font-bold text-card transition-colors hover:bg-warning-ink/90 ${FOCUS_RING}`}>
+                      <FileText className="size-5" aria-hidden="true" />
                       View Approved Label Document
-                      <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                      <ExternalLink className="size-4" aria-hidden="true" />
                       <span className="sr-only">(opens in a new tab)</span>
                     </a>
                   ) : (
-                    <p className="mt-3 text-base font-semibold text-amber-950">
-                      The approved label document is temporarily unavailable — please contact the store before purchasing.
-                    </p>
+                    <p className="mt-3 text-base font-semibold text-warning-ink">The approved label document is temporarily unavailable - please contact the store before purchasing.</p>
                   )}
                 </div>
               )}
 
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-3 mb-10">
-                <span className="text-4xl font-extrabold text-foreground">{product.priceLabel}</span>
-                {/* Module 12.4 (SRS 3.14.10, Standard+): "Buy more, save more" - server-gated tiers. */}
-                <VolumePricingTable basePrice={basePrice} basePriceLabel={product.priceLabel} tiers={volumeTiers} />
-                {product.rating && (
-                  <div className="flex items-center gap-2 bg-yellow-50 px-3 py-1.5 rounded-lg border border-yellow-100">
-                    <Star fill="currentColor" className="w-5 h-5 text-[color:var(--accent)]" aria-hidden="true" />
-                    <span className="text-lg font-bold text-yellow-800">{product.rating} Rating</span>
+              {/* Regulatory / documents (real tenant data only): applicator licence requirement and the uploaded product label */}
+              {product.requiresApplicatorCredential && (
+                <p data-testid="pdp-credential-notice" className="mt-4 flex items-start gap-2 rounded-xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm font-medium text-warning-ink">
+                  <ShieldAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                  <span>Sold to licensed applicators only. You will be asked for your applicator credential reference at checkout.</span>
+                </p>
+              )}
+              {!isRestricted && product.approvedLabelUrl && (
+                <div data-testid="pdp-documents" className="mt-4 print:hidden">
+                  <h2 className="sr-only">Product documents</h2>
+                  <a href={product.approvedLabelUrl} target="_blank" rel="noopener noreferrer" className={`inline-flex min-h-11 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors hover:bg-muted ${FOCUS_RING}`}>
+                    <FileText className="size-4" aria-hidden="true" />
+                    Product label and safety document
+                    <ExternalLink className="size-3.5" aria-hidden="true" />
+                    <span className="sr-only">(opens in a new tab)</span>
+                  </a>
+                </div>
+              )}
+
+              {/* Volume pricing + quantity + CTA */}
+              <div className="mt-6 space-y-4">
+                {hasTiers && canBuy && (
+                  <VolumePriceStepper productId={product.id} basePrice={basePrice} currency={currency} tiers={volumeTiers} stock={product.stock} quantity={qty} onQuantityChange={setQty} />
+                )}
+                {hasTiers && <VolumePricingTable basePrice={basePrice} basePriceLabel={product.priceLabel} tiers={volumeTiers} />}
+                {canBuy && !hasTiers && (
+                  <div className="flex items-center gap-3">
+                    <span className="text-sm font-medium text-muted-foreground">Quantity</span>
+                    <QuantityStepper value={qty} max={maxQty} onChange={setQty} />
                   </div>
                 )}
-                {/* Low-stock scarcity cue — farmer-facing; same threshold rule as the Dashboard (lib/low-stock.ts). */}
-                {product.lowStock && <span className="text-base font-semibold text-amber-700">Only {product.stock} left</span>}
-                {outOfStock && <span className="text-base font-semibold text-muted-foreground">Out of stock</span>}
+                {outOfStock ? (
+                  backInStockEnabled ? <BackInStockButton productId={product.id} enabled={backInStockEnabled} isCustomer={isCustomer} accountEmail={accountEmail} initialWatching={initialWatching} /> : null
+                ) : purchasable ? (
+                  <AddToCartButton productId={product.id} quantity={qty} variant="hero" showViewCart className="hidden w-full md:flex" />
+                ) : null}
               </div>
 
-              {/* BUNDLES (SRS 3.14.9, Standard+) — NOTHING TO SHOW YET, by design. "Also available in
-                  the {bundle} kit" call-outs go HERE, above the CTA, once the Bundle module exists. */}
-
-              {/* CTA: Add to Cart (desktop here; mobile uses the sticky bar below), or — out of stock —
-                  the back-in-stock opt-in at every width (an inline email form doesn't fit a sticky bar). */}
-              {outOfStock ? (
-                <BackInStockButton productId={product.id} enabled={backInStockEnabled} isCustomer={isCustomer} />
-              ) : purchasable ? (
-                <AddToCartButton productId={product.id} variant="hero" className="hidden md:flex w-auto" />
-              ) : null}
-            </motion.div>
-
-            {/* Right Image */}
-            <motion.div
-              initial={{ opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: 0.4 }}
-              className="relative aspect-square max-w-lg mx-auto w-full"
-            >
-              <div className="relative flex h-full w-full items-center justify-center overflow-hidden rounded-[2rem] border border-white/60 bg-gradient-to-br from-secondary/5 to-primary/5 p-8 shadow-[0_24px_50px_color-mix(in_srgb,var(--primary)_12%,transparent)]">
-                <div className="absolute inset-0 bg-[color:var(--secondary)]/5 rounded-full blur-[80px]" />
-                <motion.div whileHover={{ scale: 1.05 }} className="relative w-full h-full transition-transform duration-500 flex items-center justify-center">
-                  {heroImage ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- tenant product images are remote (Cloudinary) and next.config has no remotePatterns
-                    <img
-                      src={heroImage}
-                      alt={`${product.name} product photo`}
-                      className="absolute inset-0 h-full w-full object-contain drop-shadow-[0_20px_30px_color-mix(in_srgb,var(--primary)_30%,transparent)] rounded-[22px]"
-                    />
-                  ) : (
-                    <Leaf className="w-32 h-32 text-[color:var(--secondary)]/30" aria-hidden="true" />
+              {(deliveryNote || minimumOrder) && (
+                <ul data-testid="store-delivery-notes" className="mt-4 space-y-1 text-sm text-muted-foreground">
+                  {deliveryNote && (
+                    <li>
+                      <span className="font-semibold text-foreground">Delivery:</span> {deliveryNote}
+                    </li>
                   )}
-                </motion.div>
+                  {minimumOrder ? (
+                    <li>
+                      <span className="font-semibold text-foreground">Minimum order:</span> {new Intl.NumberFormat("en-US", { style: "currency", currency: (product as { currency?: string }).currency ?? currency }).format(minimumOrder)}
+                    </li>
+                  ) : null}
+                </ul>
+              )}
+
+              {/* Dose calculator deep link: a real call-to-action, right under the buy button */}
+              {doseHref && (
+                <Link href={doseHref} className={`group mt-4 flex min-h-14 items-center gap-4 rounded-2xl border border-primary/25 bg-primary/5 p-4 transition-colors hover:bg-primary/10 print:hidden ${FOCUS_RING}`}>
+                  <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                    <Calculator className="size-5" aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-base font-semibold text-foreground">Calculate my dose</span>
+                    <span className="block text-sm text-muted-foreground">Enter your field size and get the amount of {product.name} you need.</span>
+                  </span>
+                  <ArrowRight className="size-5 shrink-0 text-primary-ink transition-transform group-hover:translate-x-1 motion-reduce:transition-none" aria-hidden="true" />
+                </Link>
+              )}
+
+              {kits.length > 0 && (
+                <p data-testid="also-in-kit" className="mt-5 rounded-xl border border-primary/20 bg-primary/10 px-4 py-3 text-sm text-foreground">
+                  Also in this kit:{" "}
+                  {kits.map((k, i) => (
+                    <span key={k.id}>
+                      {i > 0 && ", "}
+                      <Link href={"/bundles/" + k.id} className={`font-medium underline underline-offset-4 ${FOCUS_RING}`}>{k.name}</Link>
+                    </span>
+                  ))}
+                </p>
+              )}
+
+              {/* Trust row: only statements that are true for every tenant product */}
+              <ul className="mt-6 grid gap-3 sm:grid-cols-3" aria-label="Why buy here">
+                {[
+                  { icon: Store, title: "Sold by this store", desc: "Supplied and supported directly by the store." },
+                  { icon: ShieldCheck, title: "Label and safety info", desc: "Read the guidance below before you apply." },
+                  { icon: Headset, title: "Ask before you buy", desc: "Questions? Ask the store assistant." },
+                ].map((t) => (
+                  <li key={t.title} className="rounded-2xl border border-border bg-card p-4">
+                    <t.icon className="mb-2 size-5 text-primary-ink" aria-hidden="true" />
+                    <p className="text-sm font-semibold text-foreground">{t.title}</p>
+                    <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">{t.desc}</p>
+                  </li>
+                ))}
+              </ul>
+
+              <div className="mt-6 flex flex-wrap items-center gap-2 print:hidden">
+                <Link href="/chatbot" className={`inline-flex min-h-11 items-center gap-2 rounded-full border border-border bg-card px-4 text-sm font-semibold text-foreground transition-colors hover:bg-muted ${FOCUS_RING}`}>
+                  <Headset className="size-4" aria-hidden="true" />
+                  Ask about this product
+                </Link>
               </div>
-            </motion.div>
-          </div>
-        </Container>
-      </section>
-
-      {/* 2. PROBLEM -> SOLUTION STORYTELLING */}
-      <section className="py-24 bg-muted relative overflow-hidden">
-        <Container>
-          <div className="max-w-3xl mx-auto text-center">
-            <motion.div initial={{ opacity: 0, y: 40 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-100px" }} className="mb-16">
-              <h2 className="text-3xl md:text-5xl font-bold text-muted-foreground mb-6">Are pests damaging your crops?</h2>
-              <div className="w-1 h-16 bg-gradient-to-b from-muted-foreground/30 to-[color:var(--secondary)] mx-auto rounded-full" />
-            </motion.div>
-
-            <motion.div
-              initial={{ opacity: 0, y: 40 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, margin: "-100px" }}
-              className="px-8 py-12 rounded-3xl bg-card border border-[color:var(--secondary)]/20 shadow-[0_20px_40px_color-mix(in_srgb,var(--secondary)_10%,transparent)] relative"
-            >
-              <div className="absolute -top-6 left-1/2 -translate-x-1/2 w-12 h-12 bg-gradient-to-br from-[color:var(--primary)] to-[color:var(--secondary)] rounded-full flex items-center justify-center shadow-lg shadow-[color:var(--primary)]/20">
-                <CheckCircle className="text-white w-6 h-6" aria-hidden="true" />
+              <div className="mt-3">
+                <ShareAndPrint name={product.name} />
               </div>
-              <h3 className="text-2xl md:text-4xl font-extrabold text-[color:var(--primary)] mb-4">{product.name} protects instantly.</h3>
-              <p className="text-lg text-muted-foreground">
-                A scientifically proven formula designed to restore the health of your farm and ensure maximum yield. Say goodbye to crop damage.
-              </p>
-            </motion.div>
-          </div>
-        </Container>
-      </section>
-
-      {/* 3. KEY BENEFITS (GLASS CARDS) */}
-      <section className="py-20 bg-card relative">
-        <Container>
-          <div className="grid md:grid-cols-3 gap-6">
-            {[
-              { icon: ShieldCheck, title: "Fast Elimination", desc: "Stops active threats within 24 hours of application." },
-              { icon: TrendingUp, title: "Improves Yield", desc: "Healthier crops directly translate to higher profitability." },
-              { icon: Leaf, title: "Reliable Protection", desc: "Long-lasting residual shield preventing future outbreaks." },
-            ].map((benefit, i) => (
-              <motion.div
-                key={i}
-                initial={{ opacity: 0, y: 30 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: i * 0.15 }}
-                className="group p-8 rounded-3xl bg-muted border border-border hover:bg-card hover:shadow-[0_20px_40px_color-mix(in_srgb,var(--secondary)_10%,transparent)] hover:border-[color:var(--secondary)]/20 transition-all duration-300"
-              >
-                <div className="w-14 h-14 rounded-full bg-[color:var(--secondary)]/15 flex items-center justify-center mb-6 group-hover:scale-110 group-hover:bg-[color:var(--secondary)] transition-all duration-300">
-                  <benefit.icon className="w-7 h-7 text-[color:var(--primary)] group-hover:text-white transition-colors" aria-hidden="true" />
-                </div>
-                <h4 className="text-xl font-bold text-foreground mb-2">{benefit.title}</h4>
-                <p className="text-muted-foreground">{benefit.desc}</p>
-              </motion.div>
-            ))}
-          </div>
-        </Container>
-      </section>
-
-      {/* 4. USAGE TIMELINE */}
-      <section className="py-24 bg-primary-glass text-white relative overflow-hidden">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,color-mix(in_srgb,var(--secondary)_10%,transparent),transparent)] pointer-events-none" />
-        <Container>
-          <div className="text-center mb-16 relative z-10">
-            <h2 className="text-3xl font-bold mb-4">The path to recovery</h2>
-            <p className="text-muted-foreground">Watch your crops transform in just one week.</p>
-          </div>
-
-          <div className="max-w-4xl mx-auto relative z-10">
-            {/* Background line */}
-            <div className="absolute left-[39px] md:left-1/2 md:-translate-x-1/2 top-4 bottom-4 w-1 bg-white/10 rounded-full" />
-
-            {/* Animated fill line */}
-            <motion.div
-              style={{ scaleY: scaleX }}
-              className="absolute left-[39px] md:left-1/2 md:-translate-x-1/2 top-4 bottom-4 w-1 bg-[color:var(--secondary)] rounded-full origin-top shadow-[0_0_20px_var(--secondary)]"
-            />
-
-            <div className="space-y-16">
-              {[
-                { day: "Day 1", title: "Apply Solution", desc: "Spray evenly across affected areas.", pos: "right" },
-                { day: "Day 3", title: "Visible Reduction", desc: "Noticeable stop in pest activity.", pos: "left" },
-                { day: "Day 7", title: "Full Protection", desc: "Crops resume healthy growth.", pos: "right" },
-              ].map((step, i) => (
-                <motion.div
-                  key={i}
-                  initial={{ opacity: 0, x: step.pos === "left" ? -30 : 30 }}
-                  whileInView={{ opacity: 1, x: 0 }}
-                  viewport={{ once: true, margin: "-100px" }}
-                  className={`relative flex items-center gap-8 ${step.pos === "left" ? "md:flex-row-reverse" : "md:flex-row"} pl-16 md:pl-0`}
-                >
-                  {/* Node */}
-                  <motion.div
-                    whileInView={{ scale: [1, 1.2, 1], boxShadow: ["0 0 0px var(--secondary)", "0 0 20px var(--secondary)", "0 0 0px var(--secondary)"] }}
-                    transition={{ delay: 0.2 }}
-                    className="absolute left-[27px] md:left-1/2 -translate-x-1/2 w-7 h-7 rounded-full bg-primary-glass border-4 border-[color:var(--secondary)] z-10"
-                  />
-
-                  {/* Content Card */}
-                  <div className={`w-full md:w-1/2 ${step.pos === "left" ? "md:pr-16 md:text-right" : "md:pl-16"}`}>
-                    <div className="p-6 rounded-2xl bg-white/5 border border-white/15 backdrop-blur-sm hover:border-[color:var(--secondary)]/50 transition-colors shadow-xl">
-                      <span className="text-[color:var(--secondary)] font-bold text-sm uppercase tracking-wider mb-2 block">{step.day}</span>
-                      <h4 className="text-xl font-bold mb-2">{step.title}</h4>
-                      <p className="text-muted-foreground">{step.desc}</p>
-                    </div>
-                  </div>
-                </motion.div>
-              ))}
             </div>
           </div>
         </Container>
       </section>
 
-      {/* REVIEWS (SRS 3.3.3a) — the real, verified-purchase ProductReview list + form plug in HERE
-          in that module. The pre-migration hardcoded demo reviews were removed (see header note). */}
+      {/* Details accordions: description, safe use, handling. Open when printed. */}
+      <section className="border-t border-border bg-card py-12" aria-labelledby="details-heading">
+        <Container>
+          <div className="mx-auto max-w-3xl">
+            <h2 id="details-heading" className="mb-2 text-2xl font-bold text-foreground">Product information</h2>
+            <div className="border-t border-border">
+              <Accordion title={`About ${product.name}`} defaultOpen>
+                <p>{product.description}</p>
+                <dl data-testid="pdp-specs" className="mt-5 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 rounded-xl border border-border bg-background p-4 text-sm">
+                  <dt className="text-muted-foreground">Category</dt>
+                  <dd className="font-medium text-foreground">{product.categoryName}</dd>
+                  {product.sku && (<><dt className="text-muted-foreground">SKU</dt><dd className="font-mono text-foreground">{product.sku}</dd></>)}
+                  <dt className="text-muted-foreground">Regulatory class</dt>
+                  <dd className="font-medium text-foreground">{isRestricted ? "Restricted use" : "General use"}{product.requiresApplicatorCredential ? ", applicator credential required" : ""}</dd>
+                  <dt className="text-muted-foreground">Availability</dt>
+                  <dd className="font-medium text-foreground">{outOfStock ? "Out of stock" : product.lowStock ? `Only ${product.stock} left` : "In stock"}</dd>
+                </dl>
+              </Accordion>
+              <Accordion title="Using it safely">
+                <ol className="list-decimal space-y-2 pl-5">
+                  <li>Read the label first: crop, dose, timing and safety notes are printed on the pack.</li>
+                  <li>Wear gloves, long sleeves, and eye and face protection as the label directs.</li>
+                  <li>Measure the dose for your field area{doseHref ? " with the Precision Dose calculator" : ""}.</li>
+                  <li>Apply in calm, dry weather, keep spray away from water sources, and store the product safely afterwards.</li>
+                </ol>
+                <p className="mt-3 text-sm">These are general good-practice steps. The product label always comes first.</p>
+              </Accordion>
+              <Accordion title="Storage and handling">
+                <p>Keep the product in its original, closed container, out of reach of children and animals, away from food and feed, and out of direct sun and heat. Never reuse empty containers.</p>
+              </Accordion>
+            </div>
+          </div>
+        </Container>
+      </section>
 
-      {/* 5. RELATED PRODUCTS — same category, this tenant only, ONE query (getRelatedProducts). */}
       {related.length > 0 && (
-        <section className="py-20 bg-muted" aria-labelledby="related-heading">
+        <section className="bg-muted py-14" aria-labelledby="related-heading">
           <Container>
-            <h2 id="related-heading" className="text-3xl font-bold text-foreground mb-8">
+            <h2 id="related-heading" className="mb-8 text-2xl font-bold text-foreground sm:text-3xl">
               More in {product.categoryName}
             </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
               {related.map((p) => (
-                <ProductCard key={p.id} product={p} />
+                <ProductCard key={p.id} product={p} initialSaved={relatedSavedIds.includes(p.id)} />
               ))}
             </div>
           </Container>
         </section>
       )}
 
-      {/* STICKY CTA (Mobile Only) — in-stock products only; out-of-stock uses the inline opt-in above. */}
-      {!outOfStock && purchasable && (
-        <div className="md:hidden fixed bottom-6 left-4 right-4 z-40 pb-safe">
-          <AddToCartButton productId={product.id} variant="hero" className="w-full shadow-[0_10px_30px_color-mix(in_srgb,var(--primary)_40%,transparent)]" />
+      <RecentlyViewed currentId={product.id} currentName={product.name} />
+
+      {/* Sticky mobile bar: price + add to cart */}
+      {canBuy && (
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur md:hidden print:hidden">
+          <div className="mx-auto flex max-w-xl items-center gap-3 pr-[4.25rem]">
+            <div className="min-w-0 shrink-0">
+              <p className="text-xs text-muted-foreground">Price</p>
+              <p className="text-lg font-extrabold tabular-nums text-foreground">{product.priceLabel}</p>
+            </div>
+            <AddToCartButton productId={product.id} quantity={qty} variant="hero" className="h-12 min-w-0 flex-1 px-4 text-base" />
+          </div>
         </div>
       )}
-    </motion.div>
+    </div>
   );
 }

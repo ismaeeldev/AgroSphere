@@ -1,6 +1,9 @@
 "use client";
 
 import { motion } from "framer-motion";
+import { BrandMark } from "@/components/storefront/layout/BrandMark";
+import { useStoreBrand } from "@/components/storefront/layout/BrandContext";
+import { splitWordmark } from "@/lib/storefront/wordmark";
 import { Leaf, Sprout, ShieldCheck, TrendingUp } from "lucide-react";
 
 const floaters = [
@@ -17,6 +20,9 @@ interface AuthVisualProps {
 }
 
 export function AuthVisual({ heading, subheading }: AuthVisualProps) {
+  const brand = useStoreBrand();
+  const chatLive = !!brand.chatLive;
+  const [head, tail] = splitWordmark(brand.name);
   return (
     <div className="relative h-full w-full overflow-hidden bg-gradient-to-br from-primary via-primary-mid to-primary-mid flex flex-col items-center justify-center p-12">
 
@@ -68,31 +74,39 @@ export function AuthVisual({ heading, subheading }: AuthVisualProps) {
       >
         {/* Logo */}
         <div className="flex items-center justify-center gap-2 mb-10">
-          <Leaf className="w-9 h-9 text-secondary" />
-          <span className="text-3xl font-extrabold tracking-tight text-white">
-            Agro<span className="text-secondary">Sphere</span>
-          </span>
+          {brand.logoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element -- tenant logos are remote
+            <img src={brand.logoUrl} alt={brand.name} className="h-12 w-auto max-w-[220px] object-contain" />
+          ) : (
+            <>
+              <BrandMark tone="glass" className="h-12 w-12" />
+              <span className="text-left text-3xl font-extrabold leading-tight tracking-tight text-white">
+                {head}
+                {tail && <span className="text-white">{tail}</span>}
+              </span>
+            </>
+          )}
         </div>
 
         <h2 className="mb-4 text-3xl font-extrabold leading-tight text-white md:text-4xl">
           {heading}
         </h2>
-        <p className="text-white/70 text-base leading-relaxed">{subheading}</p>
+        <p className="text-white text-base leading-relaxed">{subheading}</p>
 
         {/* Stats row */}
         <div className="mt-10 grid grid-cols-2 gap-4">
           {[
-            { val: "50K+", label: "Farmers Served" },
-            { val: "+32%", label: "Avg Yield Boost" },
-            { val: "15+", label: "Countries" },
-            { val: "98%", label: "Satisfaction" },
+            { val: "Lab-tested", label: "Certified formulas" },
+            chatLive ? { val: "AI help", label: "Crop assistant" } : { val: "Dose tool", label: "Precision dosing" },
+            { val: "Expert", label: "Agronomy support" },
+            { val: "Secure", label: "Safe checkout" },
           ].map(({ val, label }) => (
             <div
               key={label}
               className="bg-white/10 backdrop-blur-sm border border-white/15 rounded-2xl px-4 py-3"
             >
-              <p className="text-secondary font-extrabold text-xl">{val}</p>
-              <p className="text-white/70 text-xs mt-0.5">{label}</p>
+              <p className="text-white font-extrabold text-xl">{val}</p>
+              <p className="text-white text-xs mt-0.5">{label}</p>
             </div>
           ))}
         </div>

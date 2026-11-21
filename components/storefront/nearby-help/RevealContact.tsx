@@ -1,8 +1,10 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { toast } from "sonner";
+import { TOAST_DURATION } from "@/lib/toasts";
 import { Loader2, MessageCircle, PhoneCall } from "lucide-react";
-import { MASKED_PHONE, telHref, whatsappHref, type RevealedContact } from "@/lib/nearby-help/shared";
+import { MASKED_PHONE, REVEAL_RATE_LIMIT_MESSAGE, telHref, whatsappHref, type RevealedContact } from "@/lib/nearby-help/shared";
 
 // Module 10.3 - masked, click-to-reveal contact. Before reveal the DOM holds only the literal placeholder
 // (no real digits, never a blurred real value) and no tel:/wa.me href. The real values come only from the
@@ -14,8 +16,11 @@ export function useRevealContact(listingId: string) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const inflight = useRef(false);
+
   const reveal = useCallback(async () => {
-    if (loading) return;
+    if (inflight.current) return;
+    inflight.current = true;
     setLoading(true);
     setError(null);
     try {
@@ -26,16 +31,18 @@ export function useRevealContact(listingId: string) {
         cache.set(listingId, value);
         setContact(value);
       } else if (res.status === 429) {
-        setError("Too many requests — please try again in a moment");
+        const msg = REVEAL_RATE_LIMIT_MESSAGE;
+        setError(msg); toast.error(msg, { duration: TOAST_DURATION.error });
       } else {
-        setError("Couldn't reveal contact details. Please try again.");
+        setError("Couldn't reveal contact details. Please try again."); toast.error("Couldn't reveal contact details. Please try again.", { duration: TOAST_DURATION.error });
       }
     } catch {
-      setError("Couldn't reveal contact details. Check your connection and try again.");
+      setError("Couldn't reveal contact details. Check your connection and try again."); toast.error("Couldn't reveal contact details. Check your connection and try again.", { duration: TOAST_DURATION.error });
     } finally {
+      inflight.current = false;
       setLoading(false);
     }
-  }, [listingId, loading]);
+  }, [listingId]);
 
   return { contact, loading, error, reveal };
 }
@@ -80,7 +87,7 @@ export function RevealContact({
             type="button"
             onClick={reveal}
             disabled={loading}
-            className="mt-1 inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-background px-4 py-2.5 text-sm font-bold text-primary outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-70"
+            className="mt-1 inline-flex items-center justify-center gap-2 rounded-xl border border-border bg-background px-4 py-2.5 text-sm font-bold text-primary-ink outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:opacity-70"
           >
             {loading ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
             {loading ? "Revealing..." : "Tap to reveal"}
@@ -94,7 +101,7 @@ export function RevealContact({
       {contact ? (
         <div className="flex flex-col gap-3 sm:flex-row">
           {waNumber && (
-            <a href={whatsappHref(waNumber, officerName)} target="_blank" rel="noreferrer" className={`${actionBase} bg-[#25D366] text-white hover:bg-[#20BE5A]`}>
+            <a href={whatsappHref(waNumber, officerName)} target="_blank" rel="noreferrer" className={`${actionBase} bg-primary text-primary-foreground hover:bg-primary-mid`}>
               <MessageCircle className="h-5 w-5" aria-hidden="true" />
               {ctaLabel ?? "WhatsApp"}
             </a>
@@ -112,9 +119,11 @@ export function RevealContact({
             type="button"
             onClick={reveal}
             disabled={loading}
+            aria-busy={loading}
             className={`${actionBase} bg-primary text-primary-foreground hover:bg-primary-mid disabled:opacity-70`}
           >
-            {ctaLabel}
+            {loading && <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
+            {loading ? "Revealing..." : ctaLabel}
           </button>
         )
       )}

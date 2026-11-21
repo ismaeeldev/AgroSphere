@@ -9,7 +9,7 @@ export function OfficerAvatar({ name, image, className }: { name: string; image:
     return <img src={image} alt={name} className={cn("shrink-0 rounded-full border-2 border-background object-cover shadow-sm", className)} />;
   }
   return (
-    <span aria-hidden="true" className={cn("flex shrink-0 items-center justify-center rounded-full bg-primary/10 font-black text-primary", className)}>
+    <span aria-hidden="true" className={cn("flex shrink-0 items-center justify-center rounded-full bg-primary/10 font-black text-foreground", className)}>
       {initials || "?"}
     </span>
   );

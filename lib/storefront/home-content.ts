@@ -142,11 +142,16 @@ function str(v: unknown, fallback: string): string {
 
 /** Only root-relative paths or http(s) URLs — never `javascript:`/`data:`/protocol-relative. */
 export function safeImageUrl(v: unknown): string | null {
-  if (typeof v !== "string" || v.length === 0 || v.length > 2048) return null;
-  if (v.startsWith("/") && !v.startsWith("//")) return v;
+  if (typeof v !== "string" || v.length > 2048) return null;
+  const s = v.trim();
+  if (s.length === 0) return null;
+  // Browsers strip tab/CR/LF anywhere in a URL and treat "\" as "/": "/\evil.com" and "/<tab>/evil.com"
+  // would otherwise become protocol-relative (off-site) URLs. Reject control chars and backslashes.
+  if (/[\u0000-\u001f\u007f\\]/.test(s)) return null;
+  if (s.startsWith("/") && !s.startsWith("//")) return s;
   try {
-    const u = new URL(v);
-    return u.protocol === "https:" || u.protocol === "http:" ? v : null;
+    const u = new URL(s);
+    return u.protocol === "https:" || u.protocol === "http:" ? s : null;
   } catch {
     return null;
   }

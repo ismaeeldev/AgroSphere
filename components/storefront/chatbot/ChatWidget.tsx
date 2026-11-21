@@ -24,9 +24,12 @@ export function ChatWidget({ assistantName }: { assistantName?: string | null })
   const mounted = everOpened || open;
   const fabRef = useRef<HTMLButtonElement>(null);
   const wasOpen = useRef(open);
+  const panelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!open && wasOpen.current) fabRef.current?.focus();
+    // D-009: the panel is before the launcher in DOM order, so without moving focus in, Tab from the launcher walks away from the chat.
+    if (open && !wasOpen.current) panelRef.current?.focus();
     wasOpen.current = open;
   }, [open]);
 
@@ -47,11 +50,13 @@ export function ChatWidget({ assistantName }: { assistantName?: string | null })
       {/* Panel stays mounted once opened so the conversation survives close/re-open. */}
       {mounted && (
         <div
+          ref={panelRef}
+          tabIndex={-1}
           role="dialog"
           aria-label={`${label} chat`}
           hidden={!open}
           className={cn(
-            "fixed z-[60] inset-0 overflow-hidden bg-card shadow-2xl",
+            "fixed z-[60] outline-none inset-0 overflow-hidden bg-card shadow-2xl",
             "md:inset-auto md:bottom-24 md:right-6 md:h-[32rem] md:w-96 md:rounded-2xl md:border md:border-border",
           )}
         >
@@ -68,11 +73,10 @@ export function ChatWidget({ assistantName }: { assistantName?: string | null })
         aria-label={open ? "Close chat" : `Open ${label} chat`}
         aria-expanded={open}
         className={cn(
-          "fixed bottom-6 right-6 z-50 flex h-14 w-14 items-center justify-center rounded-full bg-card shadow-lg ring-1 ring-border outline-none transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none motion-reduce:hover:scale-100",
+          "fixed bottom-[calc(env(safe-area-inset-bottom,0px)+1rem)] right-4 z-50 flex size-12 md:bottom-6 md:right-6 md:size-14 items-center justify-center rounded-full bg-card shadow-lg ring-1 ring-border outline-none transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none motion-reduce:hover:scale-100",
           open && "max-md:hidden",
         )}
       >
-        <span aria-hidden="true" className="absolute inset-0 rounded-full bg-secondary/30 motion-safe:animate-ping [animation-duration:3s]" />
         <Image src="/images/chatbot_icon.png" alt="" width={56} height={56} className="relative size-full rounded-full object-contain" />
       </button>
     </>

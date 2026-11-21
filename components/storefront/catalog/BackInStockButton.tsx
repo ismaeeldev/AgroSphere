@@ -1,149 +1,126 @@
 "use client";
 
-import { useId, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { BellRing, Check, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { TOAST_DURATION } from "@/lib/toasts";
-import { BACK_IN_STOCK_CONFIRMATION, BACK_IN_STOCK_UPGRADE_MESSAGE } from "@/lib/storefront/catalog-copy";
-import { requestBackInStockAction } from "@/app/(storefront)/products/actions";
+import { BACK_IN_STOCK_UPGRADE_MESSAGE } from "@/lib/storefront/catalog-copy";
+import { cancelBackInStockAction, requestBackInStockAction } from "@/app/(storefront)/products/actions";
 
-// Module 7.3 — "Notify when back in stock" STUB (SRS 3.14.8, Standard+). Replaces Add to Cart when
-// `stock === 0`.
-//
-// PLAN-GATED, unlike WishlistButton: `enabled` is the page's server-side
-// `requirePlan(tenantId, "standard")` result. On a Startup-tier store the button stays visible and
-// clickable but only shows the upgrade-prompt toast. On Standard+ it captures the opt-in for real
-// (a BackInStockRequest row). The client-side gate is only UX — requestBackInStockAction
-// re-verifies the plan server-side, so bypassing this component writes nothing on a Startup store.
-//
-// Sending the actual "back in stock" email is SRS 3.14.8's own later module (stock-watch trigger).
+// Module 12.5 (SRS 3.14.8, Standard+): account-only stock watch (supersedes 7.3's guest email form).
+// Guest -> /login with a return path. Opted-in -> disabled "You'll be notified" + "Cancel notification".
+// Double opt-in is a server-side no-op success. Failure shows an inline text-destructive message and
+// leaves the button in its pre-click state. The plan gate is re-verified server-side.
 
 const FOCUS_RING = "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";
 const BUTTON =
-  "inline-flex items-center justify-center gap-3 px-8 h-14 rounded-full bg-primary-glass text-white text-lg font-bold shadow-lg hover:bg-primary-glass/90 transition-colors disabled:opacity-70";
+  "inline-flex max-w-full items-center justify-center gap-3 px-6 sm:px-8 min-h-14 py-2 rounded-full bg-primary-glass text-white text-base sm:text-lg font-bold text-center shadow-lg hover:bg-primary-glass/90 transition-colors motion-reduce:transition-none disabled:opacity-70";
 
 export function BackInStockButton({
   productId,
   enabled,
   isCustomer,
+  initialWatching = false,
+  accountEmail,
   className,
 }: {
   productId: string;
-  /** Server-side plan check result (Standard+). */
   enabled: boolean;
-  /** Logged-in storefront customer — recorded by account, no email needed. */
   isCustomer: boolean;
+  initialWatching?: boolean;
+  /** The signed-in customer's account email: shown in the lightweight confirmation step (12.5). */
+  accountEmail?: string;
   className?: string;
 }) {
   const router = useRouter();
-  const emailId = useId();
-  const errorId = useId();
-  const [open, setOpen] = useState(false);
-  const [email, setEmail] = useState("");
+  const [watching, setWatching] = useState(initialWatching);
   const [error, setError] = useState<string | null>(null);
-  const [done, setDone] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [pending, startTransition] = useTransition();
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  // Focus follows the flow: the trigger unmounts when the confirm step opens, so move focus to its primary action.
+  useEffect(() => {
+    if (confirming) confirmRef.current?.focus();
+  }, [confirming]);
 
-  function submit(emailValue?: string) {
+  function signIn() {
+    toast.info("Sign in to get back-in-stock alerts.", { duration: TOAST_DURATION.info });
+    router.push(`/login?returnTo=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+  }
+
+  function run(kind: "request" | "cancel") {
+    if (pending) return;
     setError(null);
     startTransition(async () => {
       try {
-        const result = await requestBackInStockAction({ productId, email: emailValue });
-        if (result.ok) {
-          setDone(true);
-          setOpen(false);
-          toast.success(BACK_IN_STOCK_CONFIRMATION, { duration: TOAST_DURATION.success });
+        const r = kind === "request" ? await requestBackInStockAction({ productId }) : await cancelBackInStockAction({ productId });
+        if (r.ok) {
+          setConfirming(false);
+          setWatching(kind === "request");
+          if (kind === "request") toast.success("You'll be emailed when this is back in stock.", { duration: TOAST_DURATION.success });
+          else toast.info("Back-in-stock notification cancelled.", { duration: TOAST_DURATION.info });
           return;
         }
-        if (result.error === "invalid_email") {
-          setError(result.message);
-          return;
-        }
-        if (result.error === "plan_upgrade_required") {
-          toast.info(result.message, { duration: TOAST_DURATION.info });
-          return;
-        }
-        toast.error(result.message, { duration: TOAST_DURATION.error });
-        if (result.error === "in_stock" || result.error === "not_available") router.refresh();
+        if ("error" in r && r.error === "sign_in_required") return signIn();
+        if ("error" in r && r.error === "plan_upgrade_required") return void toast.info(r.message, { duration: TOAST_DURATION.info });
+        if ("error" in r && (r.error === "in_stock" || r.error === "not_available")) router.refresh();
+        setError("error" in r && (r.error === "rate_limited" || r.error === "cap_reached") && r.message ? r.message : "Couldn't save your request - try again");
       } catch {
-        toast.error("Couldn't save your request — check your connection and try again.", { duration: TOAST_DURATION.error });
+        setError("Couldn't save your request - try again");
       }
     });
   }
 
-  function onButtonClick() {
-    if (!enabled) {
-      toast.info(BACK_IN_STOCK_UPGRADE_MESSAGE, { duration: TOAST_DURATION.info });
-      return;
-    }
-    if (isCustomer) submit();
-    else setOpen(true);
-  }
-
-  if (done) {
-    return (
-      <p role="status" className={cn("inline-flex items-center gap-2 h-14 px-6 rounded-full bg-[color:var(--secondary)]/10 border border-[color:var(--secondary)]/30 text-[color:var(--primary)] font-semibold", className)}>
-        <Check className="w-5 h-5" aria-hidden="true" />
-        You&apos;re on the list — we&apos;ll email you when it&apos;s back.
-      </p>
-    );
-  }
-
-  if (open) {
-    return (
-      <form
-        className={cn("w-full max-w-md space-y-2", className)}
-        onSubmit={(e) => {
-          e.preventDefault();
-          submit(email);
-        }}
-        noValidate
-      >
-        <label htmlFor={emailId} className="block text-sm font-semibold text-foreground">
-          Email me when this is back in stock
-        </label>
-        <div className="flex flex-col sm:flex-row gap-2">
-          <input
-            id={emailId}
-            type="email"
-            inputMode="email"
-            autoComplete="email"
-            autoFocus
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@example.com"
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error ? errorId : undefined}
-            className="h-12 flex-1 rounded-xl border border-border bg-card px-4 text-base text-foreground outline-none focus-visible:border-[color:var(--secondary)] focus-visible:ring-2 focus-visible:ring-[color:var(--secondary)]/30"
-          />
-          <button type="submit" disabled={pending} aria-busy={pending} className={cn(BUTTON, "h-12 px-6 text-base", FOCUS_RING)}>
-            {pending ? <Loader2 className="w-5 h-5 animate-spin" aria-hidden="true" /> : <BellRing className="w-5 h-5" aria-hidden="true" />}
-            Notify me
-          </button>
-        </div>
-        {error && (
-          <p id={errorId} role="alert" className="text-sm font-medium text-destructive">
-            {error}
-          </p>
-        )}
-        <button
-          type="button"
-          onClick={() => setOpen(false)}
-          className={cn("text-sm text-muted-foreground underline-offset-4 hover:underline rounded", FOCUS_RING)}
-        >
-          Cancel
-        </button>
-      </form>
-    );
+  function onClick() {
+    if (!enabled) return void toast.info(BACK_IN_STOCK_UPGRADE_MESSAGE, { duration: TOAST_DURATION.info });
+    if (!isCustomer) return signIn();
+    if (accountEmail && !confirming) return setConfirming(true);
+    run("request");
   }
 
   return (
-    <button type="button" onClick={onButtonClick} disabled={pending} aria-busy={pending} className={cn(BUTTON, FOCUS_RING, className)}>
-      {pending ? <Loader2 className="w-6 h-6 animate-spin" aria-hidden="true" /> : <BellRing className="w-6 h-6" aria-hidden="true" />}
-      Notify when back in stock
-    </button>
+    <div className={cn("flex flex-col items-start gap-2", className)}>
+      {watching ? (
+        <>
+          <button type="button" disabled aria-disabled="true" className={cn(BUTTON, FOCUS_RING)}>
+            <Check className="size-6 shrink-0" aria-hidden="true" />
+            You&apos;ll be notified
+          </button>
+          <button
+            type="button"
+            onClick={() => run("cancel")}
+            disabled={pending}
+            aria-busy={pending}
+            className={cn("inline-flex min-h-11 items-center gap-2 rounded px-2 text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground", FOCUS_RING)}
+          >
+            {pending && <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
+            Cancel notification
+          </button>
+        </>
+      ) : confirming ? (
+        <div className="flex flex-col items-start gap-2" role="group" aria-label="Confirm back-in-stock notification">
+          <p className="text-sm text-foreground">We&apos;ll email you at <strong>{accountEmail}</strong> when this is back in stock.</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <button ref={confirmRef} type="button" onClick={() => run("request")} disabled={pending} aria-busy={pending} className={cn(BUTTON, FOCUS_RING)}>
+              {pending ? <Loader2 className="w-6 h-6 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <BellRing className="w-6 h-6" aria-hidden="true" />}
+              Confirm
+            </button>
+            <button type="button" onClick={() => setConfirming(false)} disabled={pending} className={cn("inline-flex min-h-11 items-center rounded px-2 text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground", FOCUS_RING)}>
+              Not now
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button type="button" onClick={onClick} disabled={pending} aria-busy={pending} className={cn(BUTTON, FOCUS_RING)}>
+          {pending ? <Loader2 className="w-6 h-6 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <BellRing className="w-6 h-6" aria-hidden="true" />}
+          Notify me when back in stock
+        </button>
+      )}
+      <p role="status" aria-live="polite" className={error ? "text-sm font-medium text-destructive" : "sr-only"}>
+        {error ?? (watching ? "You will be emailed when this is back in stock." : "")}
+      </p>
+    </div>
   );
 }

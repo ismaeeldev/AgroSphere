@@ -1,3 +1,4 @@
+import { clientIp as sharedClientIp } from "@/lib/rate-limit/ip";
 import { NextResponse, type NextRequest } from "next/server";
 import { getCachedTenant } from "@/lib/tenant-cache";
 import { classifyStorefrontTenant } from "@/lib/storefront/resolve-tenant";
@@ -29,14 +30,28 @@ export async function resolveCustomerApiTenant(req: NextRequest): Promise<Custom
 }
 
 export function clientIp(req: NextRequest): string {
-  return req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  return sharedClientIp(req.headers);
 }
+
+// Control (C0/C1), zero-width, bidi and invisible-format code points, built from numeric ranges so no
+// raw U+2028/2029 ever sits inside a regex literal (that is a syntax error).
+const UNSAFE_EMAIL_CHARS = new RegExp(
+  "[" +
+    [[0x0, 0x1f], [0x7f, 0x9f], [0x200b, 0x200f], [0x2028, 0x202e], [0x2060, 0x2064], [0xfeff, 0xfeff]]
+      .map(([a, b]) => String.fromCharCode(a) + "-" + String.fromCharCode(b))
+      .join("") +
+    "]"
+);
 
 /** Customer emails are stored and matched trimmed + lower-cased (signup and login both apply this). */
 export function normalizeEmail(raw: unknown): string | null {
   if (typeof raw !== "string") return null;
-  const email = raw.trim().toLowerCase();
+  // NFKC first so composed/decomposed and fullwidth forms of one address are ONE account everywhere
+  // (signup, login, resend, reset). Control / zero-width / bidi characters are refused: a NUL byte
+  // otherwise reaches Postgres and turns a validation error into a 500.
+  const email = raw.normalize("NFKC").trim().toLowerCase();
   if (email.length < 3 || email.length > 254) return null;
+  if (UNSAFE_EMAIL_CHARS.test(email)) return null;
   // Deliberately simple (local@domain.tld, no spaces) — the real proof of an address is the
   // verification email, not a regex.
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null;

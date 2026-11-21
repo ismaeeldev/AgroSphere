@@ -7,8 +7,8 @@ import { useState } from "react";
 // keyboard (arrow keys / Home / End) all work; the focus ring is drawn on the wrapper.
 export function BeforeAfterSlider({ before, after, label }: { before: string | null; after: string | null; label: string }) {
   const [pos, setPos] = useState(50);
-  // Only one image available: show it plainly, there is nothing to compare.
-  if (!before || !after) {
+  // Only one distinct image available (or both URLs identical): show it plainly, there is nothing to compare.
+  if (!before || !after || before === after) {
     const only = before ?? after;
     return only ? (
       <div className="aspect-[16/10] overflow-hidden rounded-3xl border bg-muted">

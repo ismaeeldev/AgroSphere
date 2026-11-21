@@ -1,6 +1,11 @@
 import { revalidateTag, unstable_cache } from "next/cache";
 import { withTenantContext } from "@/lib/auth-db";
-import { readableForeground } from "@/lib/theme/contrast";
+import { glassSurface, readableForeground, readableInkOnTint } from "@/lib/theme/contrast";
+
+// NOTE (dark mode): the tenant override emitted from this theme is a light-palette :root block with NO `.dark`
+// counterpart. That is deliberate for now because nothing in the app ever sets the `.dark` class on <html> (only
+// ToastProvider reads it). If a dark-mode toggle is added, derive and emit a matching `.dark { ... }` block here
+// (readableForeground / readableInkOnTint from lib/theme/contrast against a dark surface) or tenant colors will stay light.
 
 // Module 7.1 — the Storefront's READ side of TenantTheme (Module 9.6 builds the writer). Cached
 // per SRS 5.10.2 ("TenantTheme ... read on every storefront page render but change only when a
@@ -122,7 +127,7 @@ export async function getStorefrontTheme(tenantId: string): Promise<StorefrontTh
  */
 export function storefrontThemeCssVars(_theme: StorefrontTheme): Record<string, string> {
   void _theme;
-  return { "--ring": "var(--secondary)" };
+  return { "--ring": "var(--primary-ink)" };
 }
 
 /**
@@ -139,7 +144,7 @@ export function storefrontThemeCssVars(_theme: StorefrontTheme): Record<string, 
 export function buildThemeOverrideCss(theme: StorefrontTheme, fontCss: string | null): string | null {
   if (!theme.hasRow) return null;
   const fg = readableForeground;
-  let css = `:root{--primary:${theme.primaryColor};--primary-foreground:${fg(theme.primaryColor)};--secondary:${theme.secondaryColor};--secondary-foreground:${fg(theme.secondaryColor)};--accent:${theme.accentColor};--accent-foreground:${fg(theme.accentColor)};}`;
+  let css = `:root{--primary:${theme.primaryColor};--primary-foreground:${fg(theme.primaryColor)};--primary-ink:${readableInkOnTint(theme.primaryColor)};--primary-glass:${glassSurface(theme.primaryColor)};--secondary:${theme.secondaryColor};--secondary-foreground:${fg(theme.secondaryColor)};--accent:${theme.accentColor};--accent-foreground:${fg(theme.accentColor)};}`;
   if (fontCss) {
     css += `html,body,h1,h2,h3,h4,.font-heading{font-family:${fontCss};}`;
   }

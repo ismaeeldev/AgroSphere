@@ -7,13 +7,17 @@ import { Progress } from "@/components/ui/progress";
 import { BeforeAfterSlider } from "@/components/storefront/case-studies/BeforeAfterSlider";
 import { CaseCard } from "@/components/storefront/case-studies/CaseCard";
 import { resolveStorefrontTenant } from "@/lib/storefront/resolve-tenant";
+import { notFoundMetadata } from "@/lib/storefront/not-found-metadata";
 import { getPublishedCase, getSimilarCases } from "@/lib/storefront/case-studies";
+import { safeSlice } from "@/lib/safe-slice";
 
 // Module 10.2 (SRS 4.5) - server-rendered case-study detail. Everything is fetched HERE (no client
 // useEffect). A nonexistent id, a draft, a later-unpublished case study and another tenant's id all
 // call the same notFound(), so a visitor cannot tell "doesn't exist" from "not published".
 
 const FOCUS_RING = "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";
+// Static stat tile: tokens only, no hover lift (it is not interactive).
+const STAT_CARD = "min-w-0 rounded-3xl border border-border/60 bg-card p-6 shadow-sm";
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -35,8 +39,19 @@ async function load(params: Props["params"]) {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const loaded = await load(params);
-  if (!loaded) return { title: "Page not found", robots: { index: false, follow: false } };
-  return { title: loaded.study.title, description: loaded.study.problem.slice(0, 160) || undefined };
+  // Neutral: the segment layout would otherwise lend this 404 the case-studies list page SEO (description / og tags).
+  if (!loaded) return notFoundMetadata("Case study");
+  const { study } = loaded;
+  const description = safeSlice(study.problem, 160) || undefined;
+  const image = study.afterImage || study.beforeImage || undefined;
+  // SF-A: the segment layout contributes the case-studies LIST page's SEO (og:title / og:description); without an own openGraph the
+  // detail page would share that list-level preview. Canonical is the study's own path (absolute via the layout's metadataBase).
+  return {
+    title: study.title,
+    description,
+    alternates: { canonical: `/case-studies/${study.id}` },
+    openGraph: { title: study.title, description, type: "article", ...(image ? { images: [{ url: image }] } : {}) },
+  };
 }
 
 export default async function CaseStudyDetailPage({ params }: Props) {
@@ -55,7 +70,7 @@ export default async function CaseStudyDetailPage({ params }: Props) {
   ].filter((b) => b.text.trim());
 
   return (
-    <div className="min-h-screen bg-background pt-28 pb-20">
+    <div className="min-h-svh bg-background pt-28 pb-20">
       <Container>
         <Link
           href="/case-studies"
@@ -79,30 +94,30 @@ export default async function CaseStudyDetailPage({ params }: Props) {
               ))}
             </div>
           )}
-          <h1 className="text-3xl font-extrabold tracking-tight md:text-5xl">{study.title}</h1>
+          <h1 className="break-words text-3xl font-extrabold tracking-tight md:text-5xl">{study.title}</h1>
         </header>
 
         <BeforeAfterSlider before={study.beforeImage} after={study.afterImage} label={study.title} />
 
         <dl className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-4">
           {study.yieldIncrease && (
-            <div className="rounded-2xl border bg-card p-5">
+            <div className={STAT_CARD}>
               <dt className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Yield</dt>
-              <dd className="mt-1 text-2xl font-bold text-success">{study.yieldIncrease}</dd>
+              <dd className="mt-1 break-words text-3xl font-black tracking-tight text-primary-ink">{study.yieldIncrease}</dd>
             </div>
           )}
-          <div className="rounded-2xl border bg-card p-5">
+          <div className={STAT_CARD}>
             <dt className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Crop</dt>
-            <dd className="mt-1 text-lg font-semibold">{study.crop}</dd>
+            <dd className="mt-1 break-words text-lg font-semibold">{study.crop}</dd>
           </div>
-          <div className="rounded-2xl border bg-card p-5">
+          <div className={STAT_CARD}>
             <dt className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Location</dt>
-            <dd className="mt-1 text-lg font-semibold">{study.location}</dd>
+            <dd className="mt-1 break-words text-lg font-semibold">{study.location}</dd>
           </div>
           {study.duration && (
-            <div className="rounded-2xl border bg-card p-5">
+            <div className={STAT_CARD}>
               <dt className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Duration</dt>
-              <dd className="mt-1 text-lg font-semibold">{study.duration}</dd>
+              <dd className="mt-1 break-words text-lg font-semibold">{study.duration}</dd>
             </div>
           )}
         </dl>
@@ -114,7 +129,7 @@ export default async function CaseStudyDetailPage({ params }: Props) {
                 {narrative.map((b) => (
                   <div key={b.label}>
                     <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">{b.label}</h2>
-                    <p className="mt-2 whitespace-pre-line text-base leading-relaxed">{b.text}</p>
+                    <p className="mt-2 whitespace-pre-line break-words text-base leading-relaxed">{b.text}</p>
                   </div>
                 ))}
               </section>
@@ -131,9 +146,9 @@ export default async function CaseStudyDetailPage({ params }: Props) {
                       <span className="absolute -left-[2.1rem] top-0.5 flex h-6 w-6 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground ring-4 ring-background">
                         {e.day}
                       </span>
-                      <p className="text-xs font-semibold uppercase tracking-wider text-secondary">Day {e.day}</p>
-                      <h3 className="mt-0.5 font-semibold">{e.title}</h3>
-                      {e.description && <p className="mt-1 text-sm text-muted-foreground">{e.description}</p>}
+                      <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Day {e.day}</p>
+                      <h3 className="mt-0.5 break-words font-semibold">{e.title}</h3>
+                      {e.description && <p className="mt-1 break-words text-sm text-muted-foreground">{e.description}</p>}
                     </li>
                   ))}
                 </ol>
@@ -142,30 +157,33 @@ export default async function CaseStudyDetailPage({ params }: Props) {
           </div>
 
           <aside className="space-y-6">
-            <section className="rounded-2xl border bg-card p-5" aria-labelledby="confidence-heading">
-              <h2 id="confidence-heading" className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-                Confidence
-              </h2>
-              <div className="mt-3 flex items-center gap-3">
-                <Progress value={study.successRate} aria-label="Success rate" className="h-2 rounded-full flex-1" />
-                <span className="text-sm font-mono" data-testid="success-rate">
-                  {study.successRate}%
-                </span>
-              </div>
-              <p className="mt-2 text-xs text-muted-foreground">Success rate reported for this case.</p>
-            </section>
+            {/* Spec 10.2 item 6: 0 and 100 both render (0 = empty bar, "0%"). */}
+            {(
+              <section className="rounded-2xl border bg-card p-5" aria-labelledby="confidence-heading">
+                <h2 id="confidence-heading" className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+                  Confidence
+                </h2>
+                <div className="mt-3 flex items-center gap-3">
+                  <Progress value={study.successRate} aria-label="Success rate" className="h-2 rounded-full flex-1" />
+                  <span className="text-sm font-mono" data-testid="success-rate">
+                    {study.successRate}%
+                  </span>
+                </div>
+                <p className="mt-2 text-xs text-muted-foreground">Success rate reported for this case.</p>
+              </section>
+            )}
 
             {study.product && (
               <section className="rounded-2xl border bg-card p-5" aria-labelledby="product-heading" data-testid="product-used">
                 <h2 id="product-heading" className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-                  Product used
+                  Product Used
                 </h2>
                 <div className="mt-3 flex items-center gap-3">
                   {study.product.image && (
                     // eslint-disable-next-line @next/next/no-img-element -- remote tenant image
                     <img src={study.product.image} alt="" className="h-16 w-16 rounded-xl border object-cover" />
                   )}
-                  <p className="font-semibold">{study.product.name}</p>
+                  <p className="min-w-0 break-words font-semibold">{study.product.name}</p>
                 </div>
                 {study.product.live ? (
                   <Link
@@ -177,7 +195,7 @@ export default async function CaseStudyDetailPage({ params }: Props) {
                 ) : (
                   <div className="mt-3 space-y-2">
                     <p className="text-sm italic text-muted-foreground">This product is no longer available</p>
-                    <Link href="/products" className={`inline-block rounded text-sm text-primary underline underline-offset-4 ${FOCUS_RING}`}>
+                    <Link href="/products" className={`inline-flex min-h-11 items-center rounded text-sm text-primary-ink underline underline-offset-4 ${FOCUS_RING}`}>
                       Browse our current products
                     </Link>
                   </div>
@@ -190,7 +208,7 @@ export default async function CaseStudyDetailPage({ params }: Props) {
         {similar.length > 0 && (
           <section className="mt-14" aria-labelledby="similar-heading">
             <h2 id="similar-heading" className="mb-5 text-2xl font-bold">
-              Similar cases
+              Similar Cases
             </h2>
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
               {similar.map((c) => (

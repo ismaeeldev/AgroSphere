@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { CheckCircle2, Clock, Loader2, PackageSearch, XCircle } from "lucide-react";
 import { orderReference } from "@/lib/checkout/shared";
+import { clearAttemptKey } from "@/lib/checkout/attempt-key";
 
 // ============================================================================================
 // Module 7.6 — /checkout/success's status shell. The order is only "confirmed" once Module 8's
@@ -45,6 +46,12 @@ function phaseFor(status: string): Phase | null {
 
 export function CheckoutSuccessStatus({ orderId }: { orderId: string }) {
   const [phase, setPhase] = useState<Phase>("confirming");
+
+  // F-2400: the attempt key now survives the redirect to Stripe (so Back + Pay again reuses it and cannot create a second order).
+  // It is cleared here, once the customer has actually come back from a payment.
+  useEffect(() => {
+    clearAttemptKey();
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -113,7 +120,7 @@ export function CheckoutSuccessStatus({ orderId }: { orderId: string }) {
       body: "This usually takes just a few seconds. Please keep this page open.",
     },
     confirmed: {
-      icon: <CheckCircle2 className="size-10 text-success" aria-hidden="true" />,
+      icon: <CheckCircle2 className="size-10 text-success-ink" aria-hidden="true" />,
       title: "Thank you — your order is confirmed",
       body: "We've received your payment. You'll get an email when your order ships.",
     },
@@ -128,7 +135,7 @@ export function CheckoutSuccessStatus({ orderId }: { orderId: string }) {
       body: "No order was placed. Your cart is still saved — you can try checking out again.",
     },
     attention: {
-      icon: <PackageSearch className="size-10 text-warning" aria-hidden="true" />,
+      icon: <PackageSearch className="size-10 text-warning-ink" aria-hidden="true" />,
       title: "We've received your order",
       body: "The store needs to review something about this order and will contact you by email shortly.",
     },
@@ -170,10 +177,10 @@ export function CheckoutSuccessStatus({ orderId }: { orderId: string }) {
             </Link>
           )}
           <Link
-            href="/profile"
+            href={phase === "not_found" ? "/profile" : `/profile/orders/${encodeURIComponent(orderId)}`}
             className="inline-flex min-h-11 items-center rounded-lg border px-5 text-sm font-semibold outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
-            My account
+            {phase === "not_found" ? "My account" : "View order and track"}
           </Link>
         </div>
       )}

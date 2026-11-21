@@ -1,111 +1,84 @@
-"use client";
-
 import { createElement } from "react";
-import { motion, Variants } from "framer-motion";
 import Link from "next/link";
-import { Leaf } from "lucide-react";
+import { ArrowRight, Leaf } from "lucide-react";
 import { Container } from "@/components/shared/Container";
-import { useScrollReveal } from "@/hooks/useScrollReveal";
+import { Reveal, Stagger, StaggerItem } from "@/components/shared/Reveal";
 import type { HomeCategory } from "@/lib/storefront/home-catalog";
 import { getSectionIcon } from "./section-icons";
 
-// Module 7.2 — the tenant's LIVE Category rows (Module 6.3), not SectionContent and no longer
-// data/categories.ts. The page omits this whole section when the tenant has zero categories, so
-// this component always receives at least one. Card design is the original's; a category with no
-// image gets the original's hero-style green gradient tile behind the glass panel instead of a
-// broken background image.
+// Local fallback photography when a tenant has not uploaded a category image (matched by name).
+function fallbackCategoryImage(name: string): string {
+  const n = name.toLowerCase();
+  const f =
+    n.includes("insect") || n.includes("pest") ? "insect"
+    : n.includes("fung") || n.includes("disease") ? "fungus"
+    : n.includes("herb") || n.includes("weed") ? "weed"
+    : n.includes("organic") ? "organic"
+    : n.includes("fert") || n.includes("growth") || n.includes("nutri") ? "growth"
+    : "crop";
+  return `/images/storefront/cat-${f}.webp`;
+}
+
+// The tenant's LIVE Category rows. The page omits this section when the tenant has none.
 export function Categories({ categories }: { categories: HomeCategory[] }) {
-  const { ref, controls, variants } = useScrollReveal();
-
-  const containerVariants: Variants = {
-    hidden: { opacity: 0 },
-    visible: {
-      opacity: 1,
-      transition: {
-        staggerChildren: 0.12,
-      },
-    },
-  };
-
   return (
-    <section
-      id="categories"
-      className="section-padding scroll-mt-24 bg-gradient-to-l from-primary/5 to-transparent"
-    >
+    <section id="categories" className="section-padding bg-white pt-28 lg:pt-32">
       <Container>
-        {/* Heading */}
-        <motion.div
-          ref={ref}
-          initial="hidden"
-          animate={controls}
-          variants={variants}
-          className="text-center max-w-3xl mx-auto mb-16"
-        >
-          <h2 className="mb-4 text-3xl font-extrabold text-foreground md:text-4xl">
-            Explore Crop <span className="text-secondary">Solutions</span>
-          </h2>
-          <p className="text-lg text-muted-foreground">
-            Discover smart protection solutions tailored for modern agriculture
-            and healthier crop yields.
-          </p>
-        </motion.div>
+        <Reveal className="mb-12 flex flex-col items-center gap-5 text-center md:flex-row md:items-end md:justify-between md:text-left">
+          <div>
+            <span className="mb-3 inline-flex items-center gap-3 text-sm font-semibold text-primary-ink">
+              <span className="h-px w-8 bg-primary/40" aria-hidden="true" />
+              Our Product Range
+              <span className="h-px w-8 bg-primary/40 md:hidden" aria-hidden="true" />
+            </span>
+            <h2 className="text-3xl font-extrabold tracking-tight text-foreground md:text-4xl lg:text-[2.6rem]">
+              Complete Protection for Every <span className="text-primary-ink">Crop</span>
+            </h2>
+          </div>
+          <Link
+            href="/products"
+            className="group inline-flex h-11 shrink-0 items-center gap-2 rounded-full border border-primary/20 bg-white px-6 text-sm font-semibold text-primary-ink shadow-sm transition-all duration-300 hover:scale-[1.03] hover:bg-primary hover:text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            View All Products
+            <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1" aria-hidden="true" />
+          </Link>
+        </Reveal>
 
-        {/* Categories Grid */}
-        <motion.div
-          variants={containerVariants}
-          initial="hidden"
-          animate={controls}
-          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"
-        >
+        <Stagger className="flex flex-wrap justify-center gap-4">
           {categories.map((category) => (
-            <motion.div key={category.id} variants={variants}>
+            <StaggerItem key={category.id} className="w-[calc(50%-0.5rem)] lg:w-[calc(20%-0.8rem)]">
               <Link
                 href={`/products?category=${encodeURIComponent(category.id)}`}
-                className="group relative block h-[280px] rounded-2xl overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                className="group relative block aspect-[3/4] overflow-hidden rounded-3xl bg-primary-glass shadow-[0_18px_40px_-24px_rgba(17,59,19,0.6)] outline-none ring-1 ring-black/5 transition-all duration-500 hover:-translate-y-2 hover:shadow-[0_34px_60px_-26px_rgba(17,59,19,0.7)] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
               >
-                {/* Background Image (or the gradient tile when the category has none) */}
-                {category.image ? (
-                  <div
-                    className="absolute inset-0 bg-cover bg-center brightness-75 transition-transform duration-500 group-hover:scale-110"
-                    style={{ backgroundImage: `url(${JSON.stringify(category.image)})` }}
-                  />
-                ) : (
-                  <div className="absolute inset-0 bg-gradient-to-tr from-primary to-secondary transition-transform duration-500 group-hover:scale-110" />
-                )}
-
-                {/* Dark Gradient Overlay */}
-                <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent" />
-
-                {/* Glass Content */}
-                <div className="relative z-10 h-full flex flex-col justify-end p-6">
-                  <div className="backdrop-blur-md bg-white/10 border border-white/20 rounded-xl p-4 transition-all duration-300 group-hover:bg-white/20">
-
-                    {/* Icon */}
-                    <div className="w-12 h-12 rounded-lg bg-secondary/20 flex items-center justify-center text-secondary mb-3">
-                      {createElement(getSectionIcon(category.icon, Leaf), { size: 24, "aria-hidden": true })}
-                    </div>
-
-                    {/* Title + product count */}
-                    <div className="flex items-baseline justify-between gap-3 mb-1">
-                      <h3 className="text-lg font-semibold text-white">{category.name}</h3>
-                      <span className="shrink-0 text-xs font-medium text-white/80">
-                        {category.productCount} {category.productCount === 1 ? "product" : "products"}
-                      </span>
-                    </div>
-
-                    {/* Description */}
-                    {category.description && (
-                      <p className="text-white/70 text-sm leading-relaxed line-clamp-2">{category.description}</p>
-                    )}
+                <div
+                  className="absolute inset-0 bg-cover bg-center transition-transform duration-[900ms] ease-out group-hover:scale-110"
+                  style={{ backgroundImage: `url(${JSON.stringify(category.image ?? fallbackCategoryImage(category.name))})` }}
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-primary-glass via-primary-glass/40 to-transparent" />
+                <div className="pointer-events-none absolute inset-y-0 -left-1/2 w-1/2 -skew-x-12 bg-gradient-to-r from-transparent via-white/25 to-transparent opacity-0 transition-all duration-[900ms] ease-out group-hover:left-[130%] group-hover:opacity-100" />
+                <span className="absolute left-4 top-4 flex h-10 w-10 items-center justify-center rounded-2xl bg-white/90 text-primary-ink shadow-md backdrop-blur">
+                  {createElement(getSectionIcon(category.icon, Leaf), { size: 19, "aria-hidden": true })}
+                </span>
+                <span className="absolute right-4 top-4 rounded-full bg-white/90 px-2.5 py-1 text-[11px] font-semibold text-primary-ink shadow-sm backdrop-blur">
+                  {category.productCount} {category.productCount === 1 ? "product" : "products"}
+                </span>
+                <div className="absolute inset-x-0 bottom-0 p-5 text-white">
+                  <h3 className="text-xl font-extrabold tracking-tight">{category.name}</h3>
+                  <div className="grid grid-rows-[0fr] transition-[grid-template-rows] duration-500 ease-out group-hover:grid-rows-[1fr] group-focus-visible:grid-rows-[1fr]">
+                    <p className="overflow-hidden text-sm leading-relaxed text-white/80">
+                      <span className="mt-1.5 line-clamp-3 block">{category.description ?? "Browse the full range"}</span>
+                    </p>
                   </div>
+                  <span className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-secondary">
+                    Shop now
+                    <ArrowRight className="h-4 w-4 transition-transform duration-300 group-hover:translate-x-1.5" aria-hidden="true" />
+                  </span>
                 </div>
-
-                {/* Hover Glow */}
-                <div className="absolute inset-0 rounded-2xl ring-1 ring-transparent group-hover:ring-secondary/40 transition-all duration-300" />
               </Link>
-            </motion.div>
+            </StaggerItem>
           ))}
-        </motion.div>
+        </Stagger>
       </Container>
     </section>
   );

@@ -25,6 +25,14 @@ function MapController({ center, activeExpert }: { center: [number, number]; act
   const map = useMap();
   const first = useRef(true);
 
+  // Module 14.7: Leaflet's container is focusable (keyboard: arrows pan, +/- zoom) but unnamed; give it a role and name.
+  useEffect(() => {
+    const c = map.getContainer();
+    c.setAttribute("role", "group");
+    c.setAttribute("aria-roledescription", "map");
+    c.setAttribute("aria-label", "Map of field officers. Arrow keys pan, plus and minus zoom, Tab moves between officer markers. A List view button above the map shows the same officers as a list with distances.");
+  }, [map]);
+
   useEffect(() => {
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     // First run: place the view instantly (no fly-in over a half-loaded tile grid).
@@ -57,7 +65,7 @@ export default function MapUI({ userLocation, fallbackCenter, experts, activeExp
     const htmlString = '<div class="relative w-12 h-12 flex items-center justify-center transition-transform duration-300 ' + activeClass + '">' +
       badgeHtml +
       '<div class="absolute inset-0 bg-secondary rounded-full opacity-30 animate-ping" style="animation-duration: 3s;"></div>' +
-      '<div class="relative w-10 h-10 rounded-full border-2 ' + borderClass + ' bg-muted overflow-hidden flex items-center justify-center text-primary font-black pointer-events-auto">' +
+      '<div class="relative w-10 h-10 rounded-full border-2 ' + borderClass + ' bg-muted overflow-hidden flex items-center justify-center text-primary-ink font-black pointer-events-auto">' +
       escapeHtml(expert.name.charAt(0)) +
       '<div class="absolute bottom-1 right-1 w-2 h-2.5 rounded-full border border-background ' + dotClass + '"></div>' +
       '</div>' +
@@ -151,18 +159,7 @@ export default function MapUI({ userLocation, fallbackCenter, experts, activeExp
 
       </MapContainer>
 
-      {/* Embedded CSS for custom styling of the map to blend it into AgroSphere Theme */}
-      <style dangerouslySetInnerHTML={{
-        __html: `
-        .leaflet-container { background: var(--muted); }
-        .leaflet-tile-pane { opacity: 0.95; }
-        .leaflet-tile { background: var(--muted); }
-        .leaflet-bottom.leaflet-right { margin-bottom: 5.5rem; }
-        @media (prefers-reduced-motion: reduce) { .custom-leaflet-icon *, .user-leaflet-icon * { animation: none !important; transition: none !important; } }
-        .custom-leaflet-icon { background: transparent; border: none; }
-        .custom-leaflet-icon:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; border-radius: 9999px; }
-        .user-leaflet-icon { background: transparent; border: none; }
-      `}} />
+      {/* Map theming CSS lives in app/globals.css (Module 14.4: an inline <style> here could not carry the CSP nonce) */}
     </div>
   );
 }

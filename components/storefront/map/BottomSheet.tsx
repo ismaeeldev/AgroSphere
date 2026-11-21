@@ -2,7 +2,7 @@
 
 import React, { useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { Clock, MapPin, ShieldCheck, User, X } from "lucide-react";
+import { Clock, MapPin, ShieldCheck, Star, User, X } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { formatDistanceAndTime } from "@/lib/locationUtils";
 import { AVAILABILITY_DOT, AVAILABILITY_LABEL, type NearbyOfficer } from "@/lib/nearby-help/shared";
@@ -49,7 +49,7 @@ function OfficerDetails({ officer, distanceKm }: { officer: NearbyOfficer; dista
           <div className="mt-1 flex items-center gap-1 text-sm">
             {officer.reviewsCount > 0 ? (
               <>
-                <span className="text-warning">★</span>
+                <Star className="h-3.5 w-3.5 fill-accent text-accent" aria-hidden="true" />
                 <span className="font-bold">{officer.rating.toFixed(1)}</span>
                 <span className="text-xs text-muted-foreground">({officer.reviewsCount} reviews)</span>
               </>

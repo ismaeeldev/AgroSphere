@@ -2,7 +2,9 @@
 
 import { useState } from "react";
 import { MailWarning, X, Loader2 } from "lucide-react";
-import { Alert, AlertDescription } from "@/components/ui/alert";
+import { toast } from "sonner";
+import { TOAST_DURATION } from "@/lib/toasts";
+import { Alert,AlertDescription } from "@/components/ui/alert";
 import { Container } from "@/components/shared/Container";
 import { VERIFY_BANNER_DISMISS_COOKIE } from "@/lib/storefront/verify-banner";
 
@@ -43,13 +45,19 @@ export function EmailVerificationBanner({ userId }: { userId: string }) {
       });
       const body = await res.json().catch(() => null);
       if (res.ok) {
-        setStatus({ tone: "ok", text: body?.message ?? "We've sent you a new verification link." });
+        const text = body?.message ?? "We've sent you a new verification link.";
+        setStatus({ tone: "ok", text });
+        toast.success(text, { duration: TOAST_DURATION.success });
         if (body?.alreadyVerified) window.location.reload();
       } else {
-        setStatus({ tone: "error", text: body?.message ?? "We couldn't send the email. Please try again." });
+        const text = body?.message ?? "We couldn't send the email. Please try again.";
+        setStatus({ tone: "error", text });
+        toast.error(text, { duration: TOAST_DURATION.error });
       }
     } catch {
-      setStatus({ tone: "error", text: "We couldn't send the email. Check your connection and try again." });
+      const text = "We couldn't send the email. Check your connection and try again.";
+      setStatus({ tone: "error", text });
+      toast.error(text, { duration: TOAST_DURATION.error });
     } finally {
       setSending(false);
     }
@@ -60,7 +68,7 @@ export function EmailVerificationBanner({ userId }: { userId: string }) {
       <Container>
         <Alert variant="warning" role="status" className="pr-12">
           <MailWarning aria-hidden="true" />
-          <AlertDescription className="text-amber-900 dark:text-amber-100">
+          <AlertDescription className="text-foreground">
             <p>Verify your email to receive order updates and enable password recovery.</p>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <button
@@ -81,7 +89,7 @@ export function EmailVerificationBanner({ userId }: { userId: string }) {
             type="button"
             onClick={dismiss}
             aria-label="Dismiss email verification reminder"
-            className={`absolute right-2.5 top-2.5 inline-flex size-8 max-md:min-h-11 max-md:min-w-11 items-center justify-center text-amber-800 hover:bg-amber-100 dark:text-amber-200 dark:hover:bg-amber-900/40 ${FOCUS_RING}`}
+            className={`absolute right-2.5 top-2.5 inline-flex size-8 max-md:min-h-11 max-md:min-w-11 items-center justify-center text-foreground hover:bg-warning/20 ${FOCUS_RING}`}
           >
             <X className="size-4" aria-hidden="true" />
           </button>

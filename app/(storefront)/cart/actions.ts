@@ -2,6 +2,7 @@
 
 import { removeCartItem, updateCartItemQuantity, type UpdateQuantityOutcome } from "@/lib/cart/cart";
 import { resolveStorefrontCartContext } from "@/lib/cart/cart-owner";
+import { removeBundleFromCartTouching, updateBundleCartQuantity, type UpdateBundleQtyOutcome } from "@/lib/bundles/server";
 
 // Module 7.4 — the /cart page's mutations. Thin "use server" layer only: tenant from the request's
 // subdomain, owner from the customer session / guest cookie (lib/cart/cart-owner.ts); all checks
@@ -21,4 +22,17 @@ export async function removeCartItemAction(productId: string): Promise<{ removed
   const ctx = await resolveStorefrontCartContext("action");
   if (!ctx?.owner) return { removed: false };
   return removeCartItem(ctx.tenantId, ctx.owner, productId);
+}
+
+// Module 12.3 - bundle lines. Same trust model: the bundle is looked up inside the caller's own cart.
+export async function updateBundleCartQuantityAction(bundleId: string, quantity: number): Promise<UpdateBundleQtyOutcome> {
+  const ctx = await resolveStorefrontCartContext("action");
+  if (!ctx?.owner) return UNAVAILABLE;
+  return updateBundleCartQuantity(ctx.tenantId, ctx.owner, bundleId, quantity);
+}
+
+export async function removeBundleCartItemAction(bundleId: string): Promise<{ removed: boolean }> {
+  const ctx = await resolveStorefrontCartContext("action");
+  if (!ctx?.owner) return { removed: false };
+  return removeBundleFromCartTouching(ctx.tenantId, ctx.owner, bundleId);
 }

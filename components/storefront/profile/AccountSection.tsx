@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { Loader2, Mail, Pencil } from "lucide-react";
+import { toast } from "sonner";
+import { TOAST_DURATION } from "@/lib/toasts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -33,7 +35,8 @@ export function AccountSection({ name, email, memberSince }: { name: string; ema
             <dd className="mt-1 font-medium" data-testid="profile-member-since">{memberSince}</dd>
           </div>
         </dl>
-        <div className="mt-6 border-t pt-4">
+        <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-1 border-t pt-4">
+          <ExportData />
           <DeleteAccount email={email} />
         </div>
       </div>
@@ -44,14 +47,17 @@ export function AccountSection({ name, email, memberSince }: { name: string; ema
 function EmailChange() {
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState("");
+  const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
 
   function onOpenChange(next: boolean) {
+    if (busy) return;
     setOpen(next);
     if (!next) {
       setValue("");
+      setPassword("");
       setError(null);
       setSentTo(null);
     }
@@ -66,13 +72,24 @@ function EmailChange() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         signal: AbortSignal.timeout(45000),
-        body: JSON.stringify({ email: value }),
+        body: JSON.stringify({ email: value, currentPassword: password }),
       });
       const body = await res.json().catch(() => null);
-      if (res.ok) setSentTo(body?.newEmail ?? value.trim());
-      else setError(body?.message ?? "Something went wrong. Please try again.");
+      if (res.ok) {
+        setSentTo(body?.newEmail ?? value.trim());
+        toast.success("Verification link sent — check your new inbox", { duration: TOAST_DURATION.success });
+      } else if (res.status === 401) {
+        toast.error("Your session has expired - please sign in again.", { duration: TOAST_DURATION.error });
+        window.location.assign("/login?returnTo=/profile");
+      } else {
+        const message = body?.message ?? "Something went wrong. Please try again.";
+        setError(message);
+        toast.error(message, { duration: TOAST_DURATION.error });
+      }
     } catch {
-      setError("We could not reach the store. Check your connection and try again.");
+      const message = "We could not reach the store. Check your connection and try again.";
+      setError(message);
+      toast.error(message, { duration: TOAST_DURATION.error });
     } finally {
       setBusy(false);
     }
@@ -108,8 +125,12 @@ function EmailChange() {
                 <Input id="new-email" type="email" required autoComplete="email" value={value} onChange={(e) => setValue(e.target.value)} aria-invalid={!!error} aria-describedby={error ? "new-email-error" : undefined} />
                 {error && <p id="new-email-error" role="alert" className="text-sm text-destructive">{error}</p>}
               </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="email-change-password">Current password</Label>
+                <Input id="email-change-password" type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+              </div>
               <DialogFooter>
-                <Button type="submit" className="min-h-11 md:min-h-0" disabled={busy || value.trim().length === 0}>
+                <Button type="submit" className="min-h-11 md:min-h-0" disabled={busy || value.trim().length === 0 || password.length === 0}>
                   {busy && <Loader2 className="animate-spin" aria-hidden="true" />}
                   Send Verification
                 </Button>
@@ -119,6 +140,46 @@ function EmailChange() {
         </DialogContent>
       </Dialog>
     </>
+  );
+}
+
+function ExportData() {
+  const [busy, setBusy] = useState(false);
+
+  async function download() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const res = await fetch("/api/storefront/profile/export", { method: "POST", signal: AbortSignal.timeout(45000) });
+      if (res.status === 401) {
+        toast.error("Your session has expired - please sign in again.", { duration: TOAST_DURATION.error });
+        window.location.assign("/login?returnTo=/profile");
+        return;
+      }
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        toast.error(body?.message ?? "We could not prepare your data. Please try again.", { duration: TOAST_DURATION.error });
+        return;
+      }
+      const url = URL.createObjectURL(await res.blob());
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "my-data.json";
+      a.click();
+      URL.revokeObjectURL(url);
+      toast.success("Your data was downloaded.", { duration: TOAST_DURATION.success });
+    } catch {
+      toast.error("We could not reach the store. Check your connection and try again.", { duration: TOAST_DURATION.error });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <button type="button" onClick={download} disabled={busy} className={`inline-flex min-h-11 items-center gap-2 rounded-sm text-sm underline-offset-4 hover:underline disabled:opacity-60 md:min-h-0 ${FOCUS}`}>
+      {busy && <Loader2 className="size-4 animate-spin" aria-hidden="true" />}
+      Download my data
+    </button>
   );
 }
 
@@ -147,10 +208,19 @@ function DeleteAccount({ email }: { email: string }) {
         window.location.href = "/";
         return;
       }
+      if (res.status === 401) {
+        toast.error("Your session has expired - please sign in again.", { duration: TOAST_DURATION.error });
+        window.location.assign("/login?returnTo=/profile");
+        return;
+      }
       const body = await res.json().catch(() => null);
-      setError(body?.message ?? "We could not delete your account. Please try again.");
+      const message = body?.message ?? "We could not delete your account. Please try again.";
+      setError(message);
+      toast.error(message, { duration: TOAST_DURATION.error });
     } catch {
-      setError("We could not reach the store. Check your connection and try again.");
+      const message = "We could not reach the store. Check your connection and try again.";
+      setError(message);
+      toast.error(message, { duration: TOAST_DURATION.error });
     }
     setBusy(false);
   }
@@ -163,6 +233,7 @@ function DeleteAccount({ email }: { email: string }) {
       <Dialog
         open={open}
         onOpenChange={(n) => {
+          if (busy) return;
           setOpen(n);
           if (!n) {
             setTyped("");

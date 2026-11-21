@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import Link from "next/link";
+import { useMemo, useRef, useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Loader2, Package } from "lucide-react";
 import { toast } from "sonner";
@@ -20,12 +21,14 @@ import {
 } from "@/components/ui/alert-dialog";
 import { InvoiceDownloadButton } from "./InvoiceDownloadButton";
 import { ReorderButton } from "./ReorderButton";
-import { canCancel, type ProfileOrderRow } from "@/lib/profile/orders";
+import { canCancel, type ProfileOrderRow } from "@/lib/profile/orders-shared";
 
 export const ALREADY_PROCESSING_TOAST = "This order has already begun processing — contact support to request cancellation";
+export const SESSION_EXPIRED_TOAST = "Your session has expired - please sign in again.";
 export const REFUND_FAILED_TOAST = "Cancellation couldn't be completed — please contact support.";
 
 function money(amount: number, currency: string) {
+  if (!Number.isFinite(amount)) amount = 0;
   try {
     return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(amount);
   } catch {
@@ -33,15 +36,33 @@ function money(amount: number, currency: string) {
   }
 }
 
-export function OrderHistorySection({ initialOrders }: { initialOrders: ProfileOrderRow[] }) {
+function orderDate(iso: string, timeZone: string) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  try {
+    return d.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric", timeZone });
+  } catch {
+    return d.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
+  }
+}
+
+export function OrderHistorySection({ initialOrders, timeZone = "UTC" }: { initialOrders: ProfileOrderRow[]; timeZone?: string }) {
   const [orders, setOrders] = useState(initialOrders);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const cancelling = useRef(false);
 
   async function cancel(id: string) {
+    if (cancelling.current) return; // double click: one request
+    cancelling.current = true;
     setBusyId(id);
     try {
       const res = await fetch(`/api/storefront/profile/orders/${encodeURIComponent(id)}/cancel`, { method: "POST", signal: AbortSignal.timeout(45000) });
+      if (res.status === 401) {
+        toast.error(SESSION_EXPIRED_TOAST);
+        window.location.assign("/login?returnTo=/profile");
+        return;
+      }
       const body = await res.json().catch(() => null);
       if (body?.status) {
         setOrders((cur) =>
@@ -51,10 +72,12 @@ export function OrderHistorySection({ initialOrders }: { initialOrders: ProfileO
       if (body?.success) toast.success("Order cancelled");
       else if (body?.error === "already_processing") toast.error(ALREADY_PROCESSING_TOAST);
       else if (body?.error === "already_cancelled") toast.error(body.message ?? "This order has already been cancelled.");
+      else if (!res.ok && typeof body?.message === "string") toast.error(body.message); // 429 / 404 / 403: say what happened
       else toast.error(REFUND_FAILED_TOAST);
     } catch {
       toast.error(REFUND_FAILED_TOAST);
     } finally {
+      cancelling.current = false;
       setBusyId(null);
       setConfirmId(null);
     }
@@ -63,12 +86,17 @@ export function OrderHistorySection({ initialOrders }: { initialOrders: ProfileO
   const [shown, setShown] = useState(10);
   const actionsFor = (o: ProfileOrderRow) => (
     <div className="flex flex-wrap items-center gap-2">
-      <InvoiceDownloadButton orderId={o.id} />
-      <ReorderButton orderId={o.id} />
+      <InvoiceDownloadButton orderId={o.id} enabled={o.status !== "pending" && o.status !== "payment_failed"} />
+      <ReorderButton orderId={o.id} enabled={o.status !== "cancelled"} />
+      {o.reviewProductId && (
+        <Link href={`/products/${o.reviewProductId}#reviews-heading`} className="inline-flex min-h-11 items-center rounded-md px-2 text-sm font-medium text-primary-ink underline-offset-4 hover:underline md:min-h-0">
+          Review this product
+        </Link>
+      )}
       {canCancel(o.status) && (
-        <Button type="button" variant="ghost" size="sm" className="min-h-11 text-destructive md:min-h-0" disabled={busyId === o.id} onClick={() => setConfirmId(o.id)}>
-          {busyId === o.id && <Loader2 className="animate-spin" aria-hidden="true" />}
-          Cancel Order
+        <Button type="button" variant="ghost" size="sm" className="min-h-11 text-destructive md:min-h-0" disabled={busyId === o.id} aria-busy={busyId === o.id} aria-label={`Cancel order ${o.orderNumber}`} onClick={() => setConfirmId(o.id)}>
+          {busyId === o.id && <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}
+          Cancel order
         </Button>
       )}
     </div>
@@ -76,11 +104,11 @@ export function OrderHistorySection({ initialOrders }: { initialOrders: ProfileO
 
   const columns = useMemo<ColumnDef<ProfileOrderRow, unknown>[]>(
     () => [
-      { id: "orderNumber", header: "Order", cell: ({ row }) => <span className="font-mono text-sm font-medium">{row.original.orderNumber}</span> },
+      { id: "orderNumber", header: "Order", cell: ({ row }) => <Link href={`/profile/orders/${row.original.id}`} className="inline-flex min-h-11 items-center font-mono text-sm font-semibold text-primary-ink underline-offset-4 hover:underline md:min-h-0" aria-label={`View order ${row.original.orderNumber}`}>{row.original.orderNumber}</Link> },
       {
         id: "date",
         header: "Date",
-        cell: ({ row }) => new Date(row.original.createdAt).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" }),
+        cell: ({ row }) => orderDate(row.original.createdAt, timeZone),
       },
       { id: "items", header: "Items", meta: { numeric: true }, cell: ({ row }) => row.original.itemCount },
       { id: "total", header: "Total", meta: { numeric: true }, cell: ({ row }) => money(row.original.total, row.original.currency) },
@@ -105,7 +133,7 @@ export function OrderHistorySection({ initialOrders }: { initialOrders: ProfileO
       },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [busyId]
+    [busyId, timeZone]
   );
 
   return (
@@ -117,11 +145,11 @@ export function OrderHistorySection({ initialOrders }: { initialOrders: ProfileO
             {orders.slice(0, shown).map((o) => (
               <div key={o.id} className="rounded-lg border bg-card p-4">
                 <div className="flex items-start justify-between gap-2">
-                  <span className="font-mono text-sm font-medium">{o.orderNumber}</span>
+                  <Link href={`/profile/orders/${o.id}`} className="inline-flex min-h-11 items-center font-mono text-sm font-semibold text-primary-ink underline-offset-4 hover:underline" aria-label={`View order ${o.orderNumber}`}>{o.orderNumber}</Link>
                   <span className="text-sm font-medium tabular-nums">{money(o.total, o.currency)}</span>
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {new Date(o.createdAt).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" })} · {o.itemCount} {o.itemCount === 1 ? "item" : "items"}
+                  {orderDate(o.createdAt, timeZone)} ·{o.itemCount} {o.itemCount === 1 ? "item" : "items"}
                 </p>
                 <div className="mt-2 flex flex-wrap items-center gap-1">
                   <OrderStatusBadge status={o.status} refundedAmount={o.refundedAmount} total={o.total} currency={o.currency} />
@@ -141,7 +169,7 @@ export function OrderHistorySection({ initialOrders }: { initialOrders: ProfileO
           columns={columns}
           data={orders}
           getRowId={(r) => r.id}
-          emptyState={{ icon: Package, title: "No orders yet", description: "Your order history will appear here after your first purchase", action: { label: "Browse Products", onClick: () => { window.location.href = "/products"; } } }}
+          emptyState={{ icon: Package, title: "No orders yet", description: "Your order history will appear here after your first purchase.", action: { label: "Browse products", href: "/products" } }}
         />
         </div>
       </TooltipProvider>
@@ -154,13 +182,13 @@ export function OrderHistorySection({ initialOrders }: { initialOrders: ProfileO
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Cancel this order?</AlertDialogTitle>
-            <AlertDialogDescription>Cancel this order? If you already paid, you&apos;ll be refunded in full.</AlertDialogDescription>
+            <AlertDialogDescription>If you already paid, you&apos;ll be refunded in full.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel className="min-h-11 md:min-h-0" disabled={!!busyId}>Keep order</AlertDialogCancel>
             <Button type="button" variant="destructive" className="min-h-11 md:min-h-0" disabled={!!busyId} onClick={() => confirmId && cancel(confirmId)}>
-              {busyId && <Loader2 className="animate-spin" aria-hidden="true" />}
-              Cancel Order
+              {busyId && <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}
+              Cancel order
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>

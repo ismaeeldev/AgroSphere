@@ -1,15 +1,17 @@
 "use client";
 
-import { useCallback, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { PriceChangeNotice, type PriceNotice } from "@/components/storefront/PriceChangeNotice";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, BadgeCheck, Loader2, Lock, ShieldAlert, ShoppingCart } from "lucide-react";
 import { toast } from "sonner";
-import { TOAST_DURATION } from "@/lib/toasts";
+import { cartToasts, TOAST_DURATION } from "@/lib/toasts";
 import { removeCartItemAction, updateCartItemQuantityAction } from "@/app/(storefront)/cart/actions";
-import { attemptKeyFor, checkoutFingerprint, clearAttemptKey } from "@/lib/checkout/attempt-key";
+import { attemptKeyFor, checkoutFingerprint } from "@/lib/checkout/attempt-key";
 import {
   APPLICATOR_LICENSE_MAX_LENGTH,
+  EMPTY_SHIPPING_ADDRESS,
   IDEMPOTENCY_HEADER,
   parseShippingAddress,
   type ShippingAddress,
@@ -17,7 +19,16 @@ import {
   type ShippingFieldErrors,
   type StockConflictItem,
 } from "@/lib/checkout/shared";
-import { CheckoutSummary, FOCUS_RING, type DiscountState, type SummaryLine } from "./CheckoutSummary";
+import { groupOrderPayload, readGroupOrder } from "@/lib/pricing/group-order-storage";
+import { volumeUnitPriceOrNull } from "@/lib/pricing/volume-pricing";
+import { mapApiErrorToFields } from "@/lib/form-errors";
+import { useStoreBrand } from "@/components/storefront/layout/BrandContext";
+import { PaymentsPausedNotice } from "./PaymentsPausedNotice";
+import { PaymentTrustCues } from "./PaymentTrustCues";
+import type { SupportContact } from "@/lib/checkout/readiness";
+import { MAX_ADDRESSES, type SavedAddress } from "@/lib/addresses/shared";
+import { belowMinimumOrder, minimumOrderMessage } from "@/lib/store-policies/shared";
+import { CheckoutSummary, FOCUS_RING, type DiscountState, type SummaryBundle, type SummaryLine } from "./CheckoutSummary";
 
 // ============================================================================================
 // Module 7.6 (SRS 4.3.4) — the /checkout page's client half.
@@ -40,10 +51,27 @@ import { CheckoutSummary, FOCUS_RING, type DiscountState, type SummaryLine } fro
 export type CheckoutLineProp = SummaryLine & { requiresApplicatorCredential: boolean };
 
 type Props = {
+  /** SD-318 */
+  priceNotices?: PriceNotice[];
+  /** SD-316: false blocks Pay (the server enforces it too). Undefined = unknown, treated as verified. */
+  emailVerified?: boolean;
   lines: CheckoutLineProp[];
+  /** Module 12.3 bundle lines (read-only here; edited in /cart). */
+  bundles?: SummaryBundle[];
+  /** Bundles whose live stock can't cover the cart quantity: Pay Now stays blocked until fixed in /cart. */
+  unavailableBundleNames?: string[];
+  /** F-2137: names of restricted products inside bundles in the cart (licence-gated like loose lines). */
+  bundleRestrictedNames?: string[];
   currency: string;
   initialAddress: ShippingAddress;
   removedProductNames: string[];
+  /** SF2: the pre-Stripe gate evaluated up front (lib/checkout/readiness.ts). */
+  payments?: { ready: boolean; storeName: string; support: SupportContact; nearbyHelp: boolean };
+  /** SF2: the customer came back from Stripe's hosted page without paying (cancel_url ?payment=cancelled). */
+  cancelled?: boolean;
+  /** SF2: the customer's address book (default first) and the tenant's shipping settings. */
+  savedAddresses?: SavedAddress[];
+  policies?: { minimumOrderAmount: number | null; deliveryLeadTime: string | null; shippingPolicy: string | null; hasReturnsPolicy?: boolean };
 };
 
 type Field = { name: ShippingAddressField; label: string; autoComplete: string; optional?: boolean; type?: string; inputMode?: "tel" | "text"; span?: 2 };
@@ -61,8 +89,12 @@ const ADDRESS_FIELDS: Field[] = [
 
 const INPUT_CLASS = `h-11 w-full rounded-lg border border-input bg-background px-3 text-base placeholder:text-muted-foreground aria-invalid:border-destructive disabled:opacity-50 sm:text-sm ${FOCUS_RING}`;
 
-export function CheckoutView({ lines: initialLines, currency, initialAddress, removedProductNames }: Props) {
+const PAY_REQUEST_TIMEOUT_MS = 25_000;
+const NO_SUPPORT: SupportContact = { email: null, phone: null, hours: null };
+
+export function CheckoutView({ lines: initialLines, bundles = [], unavailableBundleNames = [], bundleRestrictedNames = [], currency, initialAddress, removedProductNames, payments, cancelled = false, savedAddresses = [], policies, priceNotices = [], emailVerified = true }: Props) {
   const router = useRouter();
+  const { name: storeName, legalBaseUrl } = useStoreBrand();
   const [lines, setLines] = useState(initialLines);
   const [address, setAddress] = useState<ShippingAddress>(initialAddress);
   const [fieldErrors, setFieldErrors] = useState<ShippingFieldErrors>({});
@@ -74,22 +106,57 @@ export function CheckoutView({ lines: initialLines, currency, initialAddress, re
   const [discountInput, setDiscountInput] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  // SF2: the store cannot take payments yet (gate), known up front or learned from the create-session response.
+  const [paused, setPaused] = useState(payments ? !payments.ready : false);
+  // SF2: address book selection, optional tax ID, "save this address".
+  const sameAs = (a: SavedAddress) => ADDRESS_FIELDS.every((f) => (a[f.name] ?? "") === (initialAddress[f.name] ?? ""));
+  const [selectedId, setSelectedId] = useState<string>(() => savedAddresses.find(sameAs)?.id ?? "new");
+  const [taxId, setTaxId] = useState("");
+  const [saveAddress, setSaveAddress] = useState(false);
+  // SF2: offline guard: Pay Now explains itself instead of failing after a long spinner.
+  const [online, setOnline] = useState(true);
+  const [showCancelled, setShowCancelled] = useState(cancelled);
+  useEffect(() => {
+    const sync = () => setOnline(navigator.onLine !== false);
+    sync();
+    window.addEventListener("online", sync);
+    window.addEventListener("offline", sync);
+    return () => {
+      window.removeEventListener("online", sync);
+      window.removeEventListener("offline", sync);
+    };
+  }, []);
 
   const inFlightRef = useRef(false);
   const payButtonRef = useRef<HTMLButtonElement>(null);
   const summaryRef = useRef<HTMLElement>(null);
 
-  const needsLicense = lines.some((l) => l.requiresApplicatorCredential);
+  // F-2137: a restricted product inside a bundle needs the applicator license too (the server enforces the same rule).
+  const needsLicense = lines.some((l) => l.requiresApplicatorCredential) || bundleRestrictedNames.length > 0;
   const hasConflicts = Object.keys(conflicts).length > 0;
+  // SF2: client pre-check of the tenant's minimum order (the server enforces it again on the priced net).
+  const clientNet =
+    (lines.reduce((s, l) => s + Math.round((discount.kind === "applied" && discount.reductions?.[l.productId] === "coupon" ? l.price : (l.volumeUnitPrice ?? l.price)) * 100) * l.quantity, 0) +
+      bundles.reduce((s, b) => s + Math.round(b.unitPrice * 100) * b.quantity, 0)) /
+      100 -
+    (discount.kind === "applied" ? discount.amountOff : 0);
+  const minCheck = belowMinimumOrder(clientNet, policies?.minimumOrderAmount);
+  const fmtMoney = (n: number) => new Intl.NumberFormat("en-US", { style: "currency", currency }).format(n);
   const licenseMissing = needsLicense && license.trim() === "";
-  const blocked = lines.length === 0 || hasConflicts || licenseMissing || busyLineId !== null || discount.kind === "applying";
+  const bundleBlocked = unavailableBundleNames.length > 0;
+  const blocked = !emailVerified || paused || !online || minCheck.below || (lines.length === 0 && bundles.length === 0) || hasConflicts || bundleBlocked || licenseMissing || busyLineId !== null || discount.kind === "applying";
   const appliedCode = discount.kind === "applied" ? discount.code : null;
 
   const blockedReason = useMemo(() => {
+    if (!emailVerified) return "Verify your email address to check out. We sent you a verification link when you signed up.";
+    if (paused) return "Online payment is not available for this store yet. Your cart is saved.";
+    if (!online) return "You're offline. Reconnect to continue. Your cart is saved.";
+    if (minCheck.below && policies?.minimumOrderAmount) return minimumOrderMessage(policies.minimumOrderAmount, minCheck.shortBy, fmtMoney);
     if (hasConflicts) return "Update the highlighted items in your order summary to continue.";
+    if (bundleBlocked) return `${unavailableBundleNames.join(", ")} can't be fulfilled right now. Adjust or remove it in your cart to continue.`;
     if (licenseMissing) return "Enter your applicator license reference to continue.";
     return null;
-  }, [hasConflicts, licenseMissing]);
+  }, [emailVerified, paused, online, minCheck.below, minCheck.shortBy, policies?.minimumOrderAmount, currency, hasConflicts, bundleBlocked, unavailableBundleNames, licenseMissing]);
 
   // ---- Discount (validate only) ---------------------------------------------------------
   const validateCode = useCallback(async (code: string): Promise<DiscountState> => {
@@ -100,7 +167,12 @@ export function CheckoutView({ lines: initialLines, currency, initialAddress, re
         body: JSON.stringify({ code }),
       });
       const body = await res.json().catch(() => null);
-      if (body?.valid === true) return { kind: "applied", code: body.code, amountOff: Number(body.amountOff) };
+      if (body?.valid === true) return {
+          kind: "applied",
+          code: body.code,
+          amountOff: Number(body.amountOff),
+          reductions: Object.fromEntries(((body.lines ?? []) as { productId: string; reduction: "coupon" | "volume" | "none" }[]).map((x) => [x.productId, x.reduction])),
+        };
       return { kind: "idle", error: typeof body?.message === "string" ? body.message : "We couldn't check that code. Please try again." };
     } catch {
       return { kind: "idle", error: "We couldn't check that code — check your connection and try again." };
@@ -111,7 +183,10 @@ export function CheckoutView({ lines: initialLines, currency, initialAddress, re
     const code = discountInput.trim();
     if (!code || discount.kind === "applying") return;
     setDiscount({ kind: "applying" });
-    setDiscount(await validateCode(code));
+    const next = await validateCode(code);
+    setDiscount(next);
+    if (next.kind === "applied") toast.success(`Code ${next.code} applied.`, { duration: TOAST_DURATION.success });
+    else if (next.kind === "idle" && next.error) toast.error(next.error, { duration: TOAST_DURATION.error });
   };
 
   const removeDiscount = () => {
@@ -124,7 +199,10 @@ export function CheckoutView({ lines: initialLines, currency, initialAddress, re
       if (!code) return;
       const next = await validateCode(code);
       setDiscount(next);
-      if (next.kind === "idle") setDiscountInput(code);
+      if (next.kind === "idle") {
+        setDiscountInput(code);
+        toast.info("Your discount code no longer applies to this cart.", { duration: TOAST_DURATION.info });
+      }
     },
     [validateCode]
   );
@@ -145,7 +223,7 @@ export function CheckoutView({ lines: initialLines, currency, initialAddress, re
         toast.error(result.message, { duration: TOAST_DURATION.error });
         return;
       }
-      setLines((ls) => ls.map((l) => (l.productId === productId ? { ...l, quantity: result.quantity, stock: result.maxAvailable } : l)));
+      setLines((ls) => ls.map((l) => (l.productId === productId ? { ...l, quantity: result.quantity, stock: result.maxAvailable, volumeUnitPrice: volumeUnitPriceOrNull(l.price, l.tiers ?? [], result.quantity) } : l)));
       setConflicts((c) => {
         const next = { ...c };
         if (result.quantity <= result.maxAvailable) delete next[productId];
@@ -169,6 +247,8 @@ export function CheckoutView({ lines: initialLines, currency, initialAddress, re
         toast.error("We couldn't remove that item. Please try again.", { duration: TOAST_DURATION.error });
         return;
       }
+      const removedName = lines.find((l) => l.productId === productId)?.name;
+      if (removedName) toast.info(cartToasts.remove.success(removedName), { duration: TOAST_DURATION.info });
       setLines((ls) => ls.filter((l) => l.productId !== productId));
       setConflicts((c) => {
         const next = { ...c };
@@ -201,6 +281,17 @@ export function CheckoutView({ lines: initialLines, currency, initialAddress, re
     forceRender((n) => n + 1); // guarantees a render (and the layout-effect re-sync) even if no other state changed
   };
 
+  // Browser Back from the hosted payment page can restore this page from the back/forward cache with
+  // Pay Now still disabled + spinning (we deliberately never re-enable on success). Re-arm it then.
+  useEffect(() => {
+    const onPageShow = (ev: PageTransitionEvent) => {
+      if (ev.persisted && inFlightRef.current) reEnable();
+    };
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     // FIRST, synchronously, before anything else: claim the attempt and disable the button in the
@@ -225,30 +316,53 @@ export function CheckoutView({ lines: initialLines, currency, initialAddress, re
     }
     setFieldErrors({});
 
-    const idempotencyKey = attemptKeyFor(checkoutFingerprint(lines, appliedCode));
+    // SF2: "save this address" (best effort, never blocks the payment).
+    if (saveAddress && selectedId === "new" && savedAddresses.length < MAX_ADDRESSES) {
+      try {
+        await fetch("/api/storefront/profile/addresses", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...parsed.data, label: "", isDefault: savedAddresses.length === 0 }), signal: AbortSignal.timeout(8000) });
+      } catch {
+        /* the address book is a convenience */
+      }
+    }
+
+    const idempotencyKey = attemptKeyFor(checkoutFingerprint(lines, appliedCode, bundles));
     let res: Response;
     let body: Record<string, unknown> | null;
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), PAY_REQUEST_TIMEOUT_MS);
     try {
       res = await fetch("/api/storefront/checkout/create-session", {
+        signal: controller.signal,
         method: "POST",
         headers: { "Content-Type": "application/json", [IDEMPOTENCY_HEADER]: idempotencyKey },
         body: JSON.stringify({
           shippingAddress: parsed.data,
           applicatorLicenseRef: needsLicense ? license.trim() : undefined,
+          customerTaxId: taxId.trim() || undefined,
           discountCode: appliedCode ?? undefined,
+          groupOrderMembers: groupOrderPayload(readGroupOrder(window.sessionStorage))?.filter((m) => !m.productId || lines.some((l) => l.productId === m.productId)),
         }),
       });
       body = await res.json().catch(() => null);
-    } catch {
-      // Network failure: the request may or may not have reached the server. Retrying is safe — the
+    } catch (err) {
+      // Network failure / timeout: the request may or may not have reached the server. Retrying is safe — the
       // cart is unchanged, so the SAME Idempotency-Key is resent and a success can't be duplicated.
-      setFormError("We couldn't reach the store. Check your connection and press Pay Now again — you won't be charged twice.");
+      const timedOut = err instanceof DOMException && err.name === "AbortError";
+      const netMsg = timedOut
+        ? "This is taking longer than expected. Press Pay Now again when you are ready. You won't be charged twice."
+        : "We couldn't reach the store. Check your connection and press Pay Now again — you won't be charged twice.";
+      setFormError(netMsg);
+      toast.error(netMsg, { duration: TOAST_DURATION.error });
       reEnable();
       return;
+    } finally {
+      window.clearTimeout(timeout);
     }
 
     if (res.ok && body && typeof body.checkoutUrl === "string") {
-      clearAttemptKey();
+      // F-2400: do NOT clear the attempt key here. If the customer presses Back from Stripe and pays again, the SAME key
+      // must go to the server so it returns the existing session instead of creating a second pending order.
+      // The key is cleared on /checkout/success.
       // Leave the button disabled + spinning: we are navigating away.
       window.location.assign(body.checkoutUrl);
       return;
@@ -266,14 +380,30 @@ export function CheckoutView({ lines: initialLines, currency, initialAddress, re
     } else if (error === "applicator_credential_required") {
       setLicenseError(message);
       document.getElementById("applicator-license")?.focus();
+    } else if (error === "validation_error" && body?.fieldErrors && typeof body.fieldErrors === "object" && (body.fieldErrors as Record<string, unknown>).customerTaxId) {
+      setFormError("Check the tax ID. Use letters, digits, spaces and . - / only.");
+      document.getElementById("ship-taxId")?.focus();
     } else if (error === "validation_error" && body?.fieldErrors && typeof body.fieldErrors === "object") {
-      setFieldErrors(body.fieldErrors as ShippingFieldErrors);
+      // Module 14.2: shared mapping (server sends string[] per field; the form shows the first message).
+      const mapped = mapApiErrorToFields(body).fields;
+      const flat: Record<string, string> = {};
+      for (const [k, v] of Object.entries(mapped)) flat[k.split(".").pop() as string] = v;
+      setFieldErrors(flat as ShippingFieldErrors);
       setFormError(message);
     } else if (error === "discount_invalid") {
       setDiscount({ kind: "idle", error: message });
       if (appliedCode) setDiscountInput(appliedCode);
       setFormError(`${message}. Remove the code or try another to continue.`);
+    } else if (error === "below_minimum_order") {
+      setFormError(message);
+    } else if (error === "stripe_not_ready" || error === "demo_live_mode_blocked") {
+      // The gate closed (or was closed all along): a calm state with contact options, never a red error or a toast.
+      setPaused(true);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      reEnable();
+      return;
     } else if (error === "unauthorized") {
+      toast.info("Your session expired. Sign in again to finish checking out — your cart is saved.", { duration: TOAST_DURATION.info });
       window.location.assign("/login?returnTo=/checkout");
       return;
     } else if (error === "invalid_origin") {
@@ -281,10 +411,11 @@ export function CheckoutView({ lines: initialLines, currency, initialAddress, re
     } else {
       setFormError(message);
     }
+    toast.error(error === "insufficient_stock" ? "Some items are low on stock — update your order summary to continue." : message, { duration: TOAST_DURATION.error });
     reEnable();
   };
 
-  if (lines.length === 0) {
+  if (lines.length === 0 && bundles.length === 0) {
     return (
       <div className="mx-auto flex max-w-md flex-col items-center gap-4 rounded-xl border bg-card p-8 text-center shadow-sm">
         <ShoppingCart className="size-10 text-muted-foreground" aria-hidden="true" />
@@ -313,6 +444,7 @@ export function CheckoutView({ lines: initialLines, currency, initialAddress, re
           <CheckoutSummary
             ref={summaryRef}
             lines={lines}
+            bundles={bundles}
             currency={currency}
             conflicts={conflicts}
             busyLineId={busyLineId}
@@ -332,6 +464,23 @@ export function CheckoutView({ lines: initialLines, currency, initialAddress, re
       </aside>
 
       <form onSubmit={submit} noValidate className="flex flex-col gap-6 lg:col-span-2" aria-describedby={formError ? "checkout-form-error" : undefined}>
+        {!emailVerified && (
+          <p role="alert" data-testid="email-unverified" className="rounded-lg border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
+            Please verify your email address before checking out. Check your inbox for the verification link, then reload this page. Your cart is saved.
+          </p>
+        )}
+        <PriceChangeNotice notices={priceNotices} />
+        {paused && (
+          <PaymentsPausedNotice storeName={payments?.storeName ?? storeName} support={payments?.support ?? NO_SUPPORT} nearbyHelp={payments?.nearbyHelp ?? false} />
+        )}
+        {showCancelled && !paused && (
+          <p role="status" className="flex items-start justify-between gap-3 rounded-lg border bg-muted/50 px-4 py-3 text-sm">
+            <span>Payment was not completed and you have not been charged. Your cart is saved. Press Pay Now when you are ready.</span>
+            <button type="button" onClick={() => setShowCancelled(false)} className={`-my-1 min-h-11 shrink-0 rounded-md px-2 text-sm font-medium underline underline-offset-4 ${FOCUS_RING}`}>
+              Dismiss
+            </button>
+          </p>
+        )}
         {removedProductNames.length > 0 && (
           <p role="status" className="rounded-lg border bg-muted/50 px-4 py-3 text-sm">
             {removedProductNames.join(", ")} {removedProductNames.length === 1 ? "is" : "are"} no longer available and{" "}
@@ -344,6 +493,44 @@ export function CheckoutView({ lines: initialLines, currency, initialAddress, re
             Shipping details
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">Where should we deliver your order?</p>
+          {savedAddresses.length > 0 && (
+            <fieldset className="mt-5" disabled={submitting}>
+              <legend className="text-sm font-medium">Deliver to</legend>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2" role="radiogroup" aria-label="Saved addresses">
+                {savedAddresses.map((a) => (
+                  <button
+                    key={a.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={selectedId === a.id}
+                    onClick={() => {
+                      setSelectedId(a.id);
+                      setAddress({ fullName: a.fullName, phone: a.phone, line1: a.line1, line2: a.line2, city: a.city, region: a.region, postalCode: a.postalCode, country: a.country });
+                      setFieldErrors({});
+                    }}
+                    className={`min-h-11 rounded-xl border p-3 text-left text-sm transition-colors ${selectedId === a.id ? "border-primary bg-primary/5 ring-2 ring-primary/30" : "hover:bg-muted"} ${FOCUS_RING}`}
+                  >
+                    <span className="block font-semibold">{a.label || a.fullName}{a.isDefault ? " (default)" : ""}</span>
+                    <span className="mt-0.5 block text-muted-foreground">{[a.line1, a.city, a.country].filter(Boolean).join(", ")}</span>
+                  </button>
+                ))}
+                <button
+                  type="button"
+                  role="radio"
+                  aria-checked={selectedId === "new"}
+                  onClick={() => {
+                    setSelectedId("new");
+                    setAddress({ ...EMPTY_SHIPPING_ADDRESS, fullName: initialAddress.fullName });
+                    setFieldErrors({});
+                  }}
+                  className={`min-h-11 rounded-xl border p-3 text-left text-sm transition-colors ${selectedId === "new" ? "border-primary bg-primary/5 ring-2 ring-primary/30" : "hover:bg-muted"} ${FOCUS_RING}`}
+                >
+                  <span className="block font-semibold">Use a different address</span>
+                  <span className="mt-0.5 block text-muted-foreground">Type it in below</span>
+                </button>
+              </div>
+            </fieldset>
+          )}
           <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
             {ADDRESS_FIELDS.map((f) => {
               const err = fieldErrors[f.name];
@@ -376,12 +563,24 @@ export function CheckoutView({ lines: initialLines, currency, initialAddress, re
               );
             })}
           </div>
+          {selectedId === "new" && savedAddresses.length < MAX_ADDRESSES && (
+            <label htmlFor="save-address" className="mt-4 flex min-h-11 cursor-pointer items-center gap-3 text-sm">
+              <input id="save-address" type="checkbox" checked={saveAddress} onChange={(e) => setSaveAddress(e.target.checked)} disabled={submitting} className="size-5 accent-[color:var(--primary)]" />
+              Save this address for next time
+            </label>
+          )}
+          <div className="mt-4">
+            <label htmlFor="ship-taxId" className="text-sm font-medium">
+              Tax ID / GST number<span className="font-normal text-muted-foreground"> (optional, printed on your invoice)</span>
+            </label>
+            <input id="ship-taxId" name="taxId" value={taxId} onChange={(e) => setTaxId(e.target.value)} maxLength={40} autoComplete="off" disabled={submitting} className={`mt-1.5 ${INPUT_CLASS}`} />
+          </div>
         </section>
 
         {needsLicense && (
           <section aria-labelledby="license-heading" className="rounded-xl border bg-card p-4 text-card-foreground shadow-sm sm:p-6">
             <div className="flex items-start gap-3">
-              <ShieldAlert className="mt-0.5 size-5 shrink-0 text-warning" aria-hidden="true" />
+              <ShieldAlert className="mt-0.5 size-5 shrink-0 text-warning-ink" aria-hidden="true" />
               <div className="min-w-0 flex-1">
                 <h2 id="license-heading" className="text-base font-semibold">
                   Applicator license
@@ -399,6 +598,12 @@ export function CheckoutView({ lines: initialLines, currency, initialAddress, re
                         {l.name}
                       </li>
                     ))}
+                  {bundleRestrictedNames.map((n) => (
+                    <li key={`bundle-${n}`} className="flex items-center gap-1.5">
+                      <BadgeCheck className="size-3.5 shrink-0" aria-hidden="true" />
+                      {n} (in a bundle)
+                    </li>
+                  ))}
                 </ul>
                 <label htmlFor="applicator-license" className="mt-4 block text-sm font-medium">
                   License reference number
@@ -449,6 +654,8 @@ export function CheckoutView({ lines: initialLines, currency, initialAddress, re
                 <Loader2 className="size-5 animate-spin" aria-hidden="true" />
                 Setting up secure payment…
               </>
+            ) : paused ? (
+              "Online payment unavailable"
             ) : (
               <>
                 <Lock className="size-4" aria-hidden="true" />
@@ -465,6 +672,30 @@ export function CheckoutView({ lines: initialLines, currency, initialAddress, re
               You&apos;ll confirm payment on the next step. Tax is calculated there.
             </p>
           )}
+          <p className="text-center text-xs text-muted-foreground" data-testid="checkout-shipping-separate">Shipping and delivery are arranged and charged separately by the seller; they are not included in this total.</p>
+          {(policies?.deliveryLeadTime || policies?.shippingPolicy) && (
+            <div className="rounded-xl border bg-card px-4 py-3 text-sm" data-testid="checkout-shipping-info">
+              {policies.deliveryLeadTime && (
+                <p>
+                  <span className="font-semibold">Delivery:</span> {policies.deliveryLeadTime}
+                </p>
+              )}
+              {policies.shippingPolicy && (
+                <details className="mt-1">
+                  <summary className={`min-h-11 cursor-pointer py-2.5 font-medium text-primary-ink underline-offset-4 hover:underline ${FOCUS_RING}`}>Shipping policy</summary>
+                  <p className="whitespace-pre-line pb-2 text-muted-foreground">{policies.shippingPolicy}</p>
+                </details>
+              )}
+            </div>
+          )}
+          {!paused && <PaymentTrustCues storeName={payments?.storeName ?? storeName} support={payments?.support ?? NO_SUPPORT} legalBaseUrl={legalBaseUrl} hasReturnsPolicy={policies?.hasReturnsPolicy} />}
+          {/* Module 15.6: Stripe expects terms, privacy and who handles refunds to be visible at checkout. */}
+          <p className="text-center text-xs text-muted-foreground" data-testid="checkout-policy-notice">
+            By paying you agree to the{" "}
+            <a href={`${legalBaseUrl ?? ""}/terms`} className={`underline underline-offset-4 ${FOCUS_RING}`}>Terms of Service</a>{" "}and{" "}
+            <a href={`${legalBaseUrl ?? ""}/privacy`} className={`underline underline-offset-4 ${FOCUS_RING}`}>Privacy Policy</a>.{" "}
+            {storeName} is the seller and handles returns and refunds; payments are processed securely by Stripe.
+          </p>
         </div>
       </form>
     </div>

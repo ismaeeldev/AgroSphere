@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { unstable_cache } from "next/cache";
 import { withTenantContext } from "@/lib/auth-db";
 import { homeContentCacheTag } from "@/lib/storefront/home-content";
+import { getStorefrontTheme } from "@/lib/storefront/tenant-theme";
 import { resolveStorefrontTenant } from "@/lib/storefront/resolve-tenant";
 import { TOGGLEABLE_PAGE_KEYS, type PageKey } from "@/lib/cms/shared";
 
@@ -72,14 +73,16 @@ export async function buildPageMetadata(pageKey: PageKey): Promise<Metadata> {
   if (resolved.kind !== "active") return {};
   const cfg = (await getPageConfigMap(resolved.tenant.tenantId))[pageKey];
   if (!cfg) return {};
+  // SF-A: a page-level openGraph replaces the layout default, so without its own social image fall back to the tenant logo here.
+  const ogImage = cfg.ogImage ?? (cfg.metaTitle || cfg.metaDescription ? (await getStorefrontTheme(resolved.tenant.tenantId)).logoUrl : null);
   const md: Metadata = {};
   if (cfg.metaTitle) md.title = { absolute: cfg.metaTitle };
   if (cfg.metaDescription) md.description = cfg.metaDescription;
-  if (cfg.metaTitle || cfg.metaDescription || cfg.ogImage) {
+  if (cfg.metaTitle || cfg.metaDescription || ogImage) {
     md.openGraph = {
       ...(cfg.metaTitle ? { title: cfg.metaTitle } : {}),
       ...(cfg.metaDescription ? { description: cfg.metaDescription } : {}),
-      ...(cfg.ogImage ? { images: [{ url: cfg.ogImage }] } : {}),
+      ...(ogImage ? { images: [{ url: ogImage }] } : {}),
     };
   }
   return md;

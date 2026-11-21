@@ -43,7 +43,14 @@ export const VISIBLE_PRODUCT = { isActive: true, archivedAt: null } as const;
 
 export function formatPrice(amount: string, currency: string): string {
   try {
-    return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(Number(amount));
+    const n = Number(amount);
+    const base = new Intl.NumberFormat("en-US", { style: "currency", currency });
+    // Prices are stored with 2 decimals. Some currencies (PKR in current ICU, JPY...) format with 0, which
+    // would round 1234567.89 to 1,234,568 while the amount charged keeps its fraction: show it when present.
+    if (Number.isFinite(n) && Math.round(n * 100) % 100 !== 0 && (base.resolvedOptions().maximumFractionDigits ?? 2) < 2) {
+      return new Intl.NumberFormat("en-US", { style: "currency", currency, minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
+    }
+    return base.format(n);
   } catch {
     return `${currency} ${amount}`;
   }
@@ -53,7 +60,9 @@ async function readHomeCatalog(tenantId: string): Promise<HomeCatalog> {
   return withTenantContext(tenantId, async (tx) => {
     const [categories, counts, products] = await Promise.all([
       tx.category.findMany({
-        where: { tenantId },
+        // Only categories with at least one visible product: an empty card ("0 products") is a dead
+        // end, and would also eat one of the HOME_CATEGORY_LIMIT slots from a stocked category.
+        where: { tenantId, products: { some: { tenantId, ...VISIBLE_PRODUCT } } },
         select: { id: true, name: true, description: true, icon: true, image: true },
         orderBy: { name: "asc" },
         take: HOME_CATEGORY_LIMIT,
@@ -80,6 +89,7 @@ async function readHomeCatalog(tenantId: string): Promise<HomeCatalog> {
           images: true,
           rating: true,
           category: { select: { name: true } },
+          _count: { select: { reviews: { where: { hiddenAt: null } } } },
         },
         orderBy: { id: "asc" },
         take: HOME_PRODUCT_LIMIT,
@@ -102,7 +112,8 @@ async function readHomeCatalog(tenantId: string): Promise<HomeCatalog> {
         description: p.description,
         priceLabel: formatPrice(p.price.toString(), p.currency),
         image: safeImageUrl(p.images[0]),
-        rating: p.rating === null ? null : Number(p.rating).toFixed(1),
+        // HONESTY: shown only when real visible reviews back it (seeded values are not social proof).
+        rating: p.rating === null || p._count.reviews <= 0 ? null : Number(p.rating).toFixed(1),
         categoryName: p.category.name,
       })),
     };

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AlertTriangle, Leaf, Loader2, Minus, Plus, Tag, X } from "lucide-react";
 import { stockConflictMessage, type StockConflictItem } from "@/lib/checkout/shared";
 import { formatMoney } from "@/context/CartContext";
+import { deliveryImageUrl } from "@/lib/storefront/image-delivery";
 
 // Module 7.6 — the order-summary card (UI Reference: rounded-xl border bg-card p-4 shadow-sm).
 // Line items -> divider -> discount-code input / applied chip -> subtotal -> discount line (only
@@ -22,15 +23,22 @@ export type SummaryLine = {
   currency: string;
   quantity: number;
   stock: number;
+  /** Module 12.4 (display only): volume-tier unit price at this quantity, null when none. */
+  volumeUnitPrice?: number | null;
+  tiers?: { minQty: number; price: number }[];
 };
+
+export type SummaryBundle = { bundleId: string; name: string; unitPrice: number; currency: string; quantity: number };
 
 export type DiscountState =
   | { kind: "idle"; error: string | null }
   | { kind: "applying" }
-  | { kind: "applied"; code: string; amountOff: number };
+  | { kind: "applied"; code: string; amountOff: number; total?: number; reductions?: Record<string, "coupon" | "volume" | "none"> };
 
 type Props = {
   lines: SummaryLine[];
+  /** Module 12.3 bundle lines (read-only here; edited in /cart). Counted in the subtotal. */
+  bundles?: SummaryBundle[];
   currency: string;
   conflicts: Record<string, StockConflictItem>;
   busyLineId: string | null;
@@ -44,13 +52,29 @@ type Props = {
   onRemoveDiscount: () => void;
 };
 
-function lineTotal(l: SummaryLine): number {
-  return (Math.round(l.price * 100) * l.quantity) / 100;
+/** Unit price shown for a line: the volume price unless the server said the coupon won that line. */
+function unitFor(l: SummaryLine, discount: DiscountState): number {
+  const r = discount.kind === "applied" ? discount.reductions?.[l.productId] : undefined;
+  if (r === "coupon") return l.price;
+  return l.volumeUnitPrice ?? l.price;
+}
+
+function lineTotal(l: SummaryLine, discount: DiscountState): number {
+  return (Math.round(unitFor(l, discount) * 100) * l.quantity) / 100;
+}
+
+function noteFor(l: SummaryLine, discount: DiscountState): string | null {
+  if (discount.kind !== "applied" || l.volumeUnitPrice == null) return null;
+  const r = discount.reductions?.[l.productId];
+  if (r === "volume") return "Volume pricing applied (better than your discount code for this item)";
+  if (r === "coupon") return "Discount code applied (better than volume pricing for this item)";
+  return null;
 }
 
 export const CheckoutSummary = forwardRef<HTMLElement, Props>(function CheckoutSummary(
   {
     lines,
+    bundles = [],
     currency,
     conflicts,
     busyLineId,
@@ -65,7 +89,11 @@ export const CheckoutSummary = forwardRef<HTMLElement, Props>(function CheckoutS
   },
   ref
 ) {
-  const subtotal = lines.reduce((s, l) => s + Math.round(l.price * 100) * l.quantity, 0) / 100;
+  const baseSubtotal =
+    (lines.reduce((s, l) => s + Math.round(unitFor(l, discount) * 100) * l.quantity, 0) +
+      bundles.reduce((s, b) => s + Math.round(b.unitPrice * 100) * b.quantity, 0)) /
+    100;
+  const subtotal = baseSubtotal;
   const amountOff = discount.kind === "applied" ? Math.min(discount.amountOff, subtotal) : 0;
   const total = Math.max(0, Math.round((subtotal - amountOff) * 100) / 100);
   const conflictCount = Object.keys(conflicts).length;
@@ -112,7 +140,7 @@ export const CheckoutSummary = forwardRef<HTMLElement, Props>(function CheckoutS
                 <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-muted">
                   {l.image ? (
                     // eslint-disable-next-line @next/next/no-img-element -- remote tenant images (Cloudinary), same as the cart's CartItem
-                    <img src={l.image} alt="" width={56} height={56} loading="lazy" className="size-full object-contain p-1" />
+                    <img src={deliveryImageUrl(l.image, 56) ?? l.image} alt="" width={56} height={56} loading="lazy" className="size-full object-contain p-1" />
                   ) : (
                     <Leaf className="size-6 text-muted-foreground" aria-hidden="true" />
                   )}
@@ -120,11 +148,13 @@ export const CheckoutSummary = forwardRef<HTMLElement, Props>(function CheckoutS
                 <div className="min-w-0 flex-1">
                   <div className="flex items-start justify-between gap-2">
                     <p className="min-w-0 break-words text-sm font-medium leading-snug">{l.name}</p>
-                    <p className="shrink-0 text-sm font-semibold tabular-nums">{formatMoney(lineTotal(l), l.currency)}</p>
+                    <p className="shrink-0 text-sm font-semibold tabular-nums">{formatMoney(lineTotal(l, discount), l.currency)}</p>
                   </div>
                   <p className="mt-0.5 text-xs text-muted-foreground">
-                    Qty {l.quantity} × {formatMoney(l.price, l.currency)}
+                    Qty {l.quantity} × {formatMoney(unitFor(l, discount), l.currency)}
+                    {l.volumeUnitPrice != null && unitFor(l, discount) === l.volumeUnitPrice ? " (volume price)" : ""}
                   </p>
+                  {noteFor(l, discount) && <p className="mt-0.5 text-xs text-muted-foreground">{noteFor(l, discount)}</p>}
                 </div>
               </div>
 
@@ -192,6 +222,17 @@ export const CheckoutSummary = forwardRef<HTMLElement, Props>(function CheckoutS
             </li>
           );
         })}
+        {bundles.map((b) => (
+          <li key={`bundle-${b.bundleId}`} className="rounded-lg border border-transparent p-2.5">
+            <div className="flex items-start justify-between gap-2">
+              <p className="min-w-0 break-words text-sm font-medium leading-snug">{b.name} (bundle)</p>
+              <p className="shrink-0 text-sm font-semibold tabular-nums">{formatMoney((Math.round(b.unitPrice * 100) * b.quantity) / 100, b.currency)}</p>
+            </div>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Qty {b.quantity} × {formatMoney(b.unitPrice, b.currency)}
+            </p>
+          </li>
+        ))}
       </ul>
 
       <div className="my-4 h-px bg-border" />
@@ -200,7 +241,7 @@ export const CheckoutSummary = forwardRef<HTMLElement, Props>(function CheckoutS
       {discount.kind === "applied" ? (
         <div className="flex items-center justify-between gap-2">
           <span className="text-sm text-muted-foreground">Discount code</span>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-success/10 px-3 py-1 text-sm font-semibold text-success">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-success/10 px-3 py-1 text-sm font-semibold text-success-ink">
             <Tag className="size-3.5" aria-hidden="true" />
             {discount.code}
             <button
@@ -263,7 +304,7 @@ export const CheckoutSummary = forwardRef<HTMLElement, Props>(function CheckoutS
           <dd className="tabular-nums">{formatMoney(subtotal, currency)}</dd>
         </div>
         {discount.kind === "applied" && (
-          <div className="flex justify-between gap-3 text-success">
+          <div className="flex justify-between gap-3 font-medium text-foreground">
             <dt>Discount ({discount.code})</dt>
             <dd className="tabular-nums">−{formatMoney(amountOff, currency)}</dd>
           </div>

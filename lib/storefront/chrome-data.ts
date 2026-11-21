@@ -1,4 +1,5 @@
-import { unstable_cache } from "next/cache";
+import { revalidateTag, unstable_cache } from "next/cache";
+import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { withTenantContext } from "@/lib/auth-db";
 
@@ -15,7 +16,7 @@ export type StorefrontChromeData = {
 
 const NO_SUPPORT = { email: null, phone: null, hours: null };
 
-const FOOTER_CATEGORY_LIMIT = 4;
+const FOOTER_CATEGORY_LIMIT = 12; // navbar mega menu shows all; the footer slices the first 4
 
 async function readChromeData(tenantId: string): Promise<StorefrontChromeData> {
   // Tenant itself carries no RLS policy (it IS the tenancy root — see lib/tenant-cache.ts's own
@@ -25,7 +26,9 @@ async function readChromeData(tenantId: string): Promise<StorefrontChromeData> {
     prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true, supportEmail: true, supportPhone: true, supportHours: true } }),
     withTenantContext(tenantId, (tx) =>
       tx.category.findMany({
-        where: { tenantId },
+        // SF-B audit: only categories a farmer can actually shop (same rule as the catalog chips); an empty or all-inactive
+        // category must not be a footer link that lands on "no products".
+        where: { tenantId, products: { some: { tenantId, isActive: true, archivedAt: null } } },
         select: { id: true, name: true },
         orderBy: { name: "asc" },
         take: FOOTER_CATEGORY_LIMIT,
@@ -58,3 +61,27 @@ export async function getStorefrontChromeData(tenantId: string): Promise<Storefr
   }
 }
 
+
+/**
+ * SF-B audit: the footer category list used to lag a dashboard edit by up to the 60 s cache window ("I renamed / hid a category and the
+ * storefront still shows the old one"). Wrap a dashboard category/product write handler: after a successful (2xx) write the chrome cache
+ * of that tenant is expired so the very next storefront render is fresh. Never throws (revalidateTag needs the Next runtime).
+ */
+export function withStorefrontChromeRefresh<A extends unknown[], R extends Response>(
+  handler: (req: NextRequest, ...args: A) => Promise<R>
+): (req: NextRequest, ...args: A) => Promise<R> {
+  return async (req, ...args) => {
+    const res = await handler(req, ...args);
+    if (res.status < 300) {
+      const tenantId = req.headers.get("x-tenant-id");
+      if (tenantId) {
+        try {
+          revalidateTag(storefrontChromeCacheTag(tenantId), { expire: 0 });
+        } catch {
+          /* outside the Next runtime (tests / scripts): the 60 s revalidate still applies */
+        }
+      }
+    }
+    return res;
+  };
+}

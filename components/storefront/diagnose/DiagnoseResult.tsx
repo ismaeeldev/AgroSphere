@@ -2,38 +2,23 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ChevronRight, Leaf, LifeBuoy, PackageSearch, RefreshCcw, ShieldCheck } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ChevronRight, Clock, Leaf, PackageSearch, RefreshCcw, ShieldCheck } from "lucide-react";
 import { AddToCartButton } from "@/components/storefront/catalog/AddToCartButton";
+import { DEMO_AI_CAP_MESSAGE } from "@/lib/demo/constants";
 import { DIAGNOSIS_MESSAGES } from "@/lib/diagnosis/config";
 import type { FieldOfficerCta } from "@/lib/diagnosis/cta";
 import type { DiagnosisAboveResponse, DiagnosisBelowResponse, DiagnosisTreatmentDTO } from "@/lib/diagnosis/service";
 import type { DiagnosisProductDTO } from "@/lib/diagnosis/match";
+import { DIAGNOSE_LIMIT_TITLE, DIAGNOSE_NOT_PLANT_COPY, type DiagnoseErrorKind } from "@/lib/diagnosis/client-state";
 import { cn } from "@/lib/utils";
+import { FieldOfficerButton } from "./FieldOfficerButton";
+import { FollowUpCard } from "./FollowUpCard";
 
 // Module 11.3 - adapted from the chatbot's ScanResult card structure (Detected Issue card, Recommendation block,
 // mini product card, Retake action) and wired to the REAL response. THREE result states, chosen by
 // `belowConfidenceThreshold` BEFORE any product markup: the below-threshold component never receives product or
 // confidence props at all (the server response has neither), so it has nothing it could render.
 const FOCUS_RING = "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";
-
-function FieldOfficerButton({ cta, prominent }: { cta: FieldOfficerCta; prominent?: boolean }) {
-  if (!cta) return null; // no Nearby Help route and no support email: omit rather than render a broken link
-  const className = cn(
-    "inline-flex min-h-11 items-center justify-center gap-2 rounded-full px-6 text-sm font-semibold transition-colors motion-reduce:transition-none",
-    prominent ? "bg-primary text-primary-foreground hover:bg-primary/90" : "border border-border bg-background text-foreground hover:border-primary/50 hover:text-primary",
-    FOCUS_RING,
-  );
-  const label = (
-    <>
-      <LifeBuoy className="size-4" aria-hidden="true" /> Talk to a Field Officer
-    </>
-  );
-  return cta.kind === "nearby-help" ? (
-    <Link href={cta.href} className={className}>{label}</Link>
-  ) : (
-    <a href={cta.href} className={className}>{label}</a>
-  );
-}
 
 function Treatment({ t }: { t: DiagnosisTreatmentDTO }) {
   const groups: [string, string[]][] = [
@@ -66,7 +51,8 @@ function Treatment({ t }: { t: DiagnosisTreatmentDTO }) {
 function ProductCard({ p }: { p: DiagnosisProductDTO }) {
   let price = `${p.price} ${p.currency}`;
   try {
-    price = new Intl.NumberFormat(undefined, { style: "currency", currency: p.currency }).format(Number(p.price));
+    const n = Number(p.price);
+    if (Number.isFinite(n)) price = new Intl.NumberFormat(undefined, { style: "currency", currency: p.currency }).format(n);
   } catch {
     /* unknown currency code: keep the plain form */
   }
@@ -86,9 +72,9 @@ function ProductCard({ p }: { p: DiagnosisProductDTO }) {
           <p className="line-clamp-1 text-xs text-muted-foreground">{p.categoryName}</p>
           <p className="mt-1 text-sm font-extrabold tabular-nums text-foreground">{price}</p>
         </div>
-        <ChevronRight className="size-4 shrink-0 text-muted-foreground group-hover:text-primary" aria-hidden="true" />
+        <ChevronRight className="size-4 shrink-0 text-muted-foreground group-hover:text-foreground" aria-hidden="true" />
       </Link>
-      <AddToCartButton productId={p.id} variant="hero" className="mt-3 h-12 w-full text-base" />
+      <AddToCartButton productId={p.id} variant="hero" showViewCart className="mt-3 h-12 w-full text-base" />
     </div>
   );
 }
@@ -99,7 +85,7 @@ function Header({ name, children }: { name: string | null; children?: React.Reac
       <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
         <AlertTriangle className="size-3.5" aria-hidden="true" /> Detected issue
       </h3>
-      <p className="mt-2 text-xl font-extrabold text-foreground">{name ?? "No specific disease identified"}</p>
+      <p className="mt-2 break-words text-xl font-extrabold text-foreground">{name ?? "No specific disease identified"}</p>
       {children}
     </div>
   );
@@ -108,6 +94,19 @@ function Header({ name, children }: { name: string | null; children?: React.Reac
 export function DiagnoseResultAbove({ result, cta, onReset }: { result: DiagnosisAboveResponse; cta: FieldOfficerCta; onReset: () => void }) {
   const [showScore, setShowScore] = useState(false);
   const hasMatch = result.products.length > 0;
+  if (result.healthy) {
+    // Kindwise's "healthy" class: reassure, never present it as a detected issue or offer products / a field-officer fallback.
+    return (
+      <div className="space-y-4">
+        <div className="rounded-2xl border border-success/40 bg-success/10 p-5">
+          <h3 className="flex items-center gap-2 text-xl font-extrabold text-foreground"><CheckCircle2 className="size-6 text-success" aria-hidden="true" /> Your plant looks healthy</h3>
+          <p className="mt-2 text-sm leading-relaxed text-foreground">We could not see any disease or pest in this photo. Keep checking your crop often. If you still see a problem, scan a closer photo of the affected leaf, or talk to a field officer.</p>
+          <div className="mt-3"><FieldOfficerButton cta={cta} /></div>
+        </div>
+        <Actions onReset={onReset} />
+      </div>
+    );
+  }
   return (
     <div className="space-y-4">
       <Header name={result.disease.name}>
@@ -120,7 +119,7 @@ export function DiagnoseResultAbove({ result, cta, onReset }: { result: Diagnosi
             type="button"
             onClick={() => setShowScore((s) => !s)}
             aria-expanded={showScore}
-            className={cn("min-h-11 rounded-md px-2 text-xs text-muted-foreground underline-offset-2 hover:underline", FOCUS_RING)}
+            className={cn("min-h-11 min-w-11 rounded-md px-2 text-xs text-muted-foreground underline-offset-2 hover:underline", FOCUS_RING)}
           >
             {showScore ? "Hide score" : "Show score"}
           </button>
@@ -143,6 +142,7 @@ export function DiagnoseResultAbove({ result, cta, onReset }: { result: Diagnosi
           <div className="mt-3 flex justify-center"><FieldOfficerButton cta={cta} prominent /></div>
         </section>
       )}
+      {hasMatch && <FollowUpCard requestId={result.requestId} cta={cta} />}
       <Actions onReset={onReset} />
     </div>
   );
@@ -170,17 +170,41 @@ export function DiagnoseResultBelow({ result, cta, onReset }: { result: Diagnosi
   );
 }
 
-export function DiagnoseErrorCard({ message, cta, onReset }: { message: string; cta: FieldOfficerCta; onReset: () => void }) {
+/** 15.4: the demo cap copy ends with "sign up ..." - render that as a real link (other messages pass through). */
+export function DiagnoseMessage({ message }: { message: string }) {
+  if (message !== DEMO_AI_CAP_MESSAGE) return <>{message}</>;
+  const href = process.env.NEXT_PUBLIC_MARKETING_URL ? `${process.env.NEXT_PUBLIC_MARKETING_URL}/get-started` : "/get-started";
+  return (
+    <>
+      This demo has reached today&apos;s AI usage limit - check back tomorrow, or{" "}
+      <a className="underline underline-offset-4" href={href}>sign up</a> to get your own unlimited exploration.
+    </>
+  );
+}
+
+export function DiagnoseErrorCard({ message, cta, onReset, errorKind = "generic" }: { message: string; cta: FieldOfficerCta; onReset: () => void; errorKind?: DiagnoseErrorKind }) {
+  const notPlant = errorKind === "not_plant";
+  const limit = errorKind === "limit";
   return (
     <div className="space-y-4">
-      <div role="alert" className="rounded-2xl border border-destructive/40 bg-card p-5">
-        <p className="flex items-center gap-2 text-sm font-semibold text-destructive"><AlertTriangle className="size-4" aria-hidden="true" /> We could not complete the scan</p>
-        <p className="mt-2 text-sm text-foreground">{message}</p>
+      <div role="alert" className={cn("rounded-2xl border bg-card p-5", limit ? "border-warning/40" : "border-destructive/40")}>
+        <p className={cn("flex items-center gap-2 text-base font-semibold", limit ? "text-foreground" : "text-destructive")}>
+          {notPlant ? <Leaf className="size-5" aria-hidden="true" /> : limit ? <Clock className="size-5" aria-hidden="true" /> : <AlertTriangle className="size-5" aria-hidden="true" />}
+          {notPlant ? DIAGNOSE_NOT_PLANT_COPY.title : limit ? DIAGNOSE_LIMIT_TITLE : "We could not complete the scan"}
+        </p>
+        <p className="mt-2 text-sm leading-relaxed text-foreground">{notPlant ? DIAGNOSE_NOT_PLANT_COPY.body : <DiagnoseMessage message={message} />}</p>
         <div className="mt-4 flex flex-wrap gap-3">
-          <button type="button" onClick={onReset} className={cn("inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground hover:bg-primary/90", FOCUS_RING)}>
-            <RefreshCcw className="size-4" aria-hidden="true" /> Try again
-          </button>
-          <FieldOfficerButton cta={cta} />
+          {!limit && (
+            <button type="button" onClick={onReset} className={cn("inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground hover:bg-primary/90", FOCUS_RING)}>
+              <RefreshCcw className="size-4" aria-hidden="true" /> {notPlant ? "Take another photo" : "Try again"}
+            </button>
+          )}
+          <FieldOfficerButton cta={cta} prominent={limit} />
+          {limit && (
+            <button type="button" onClick={onReset} className={cn("inline-flex min-h-11 items-center gap-2 rounded-full border border-border bg-background px-6 text-sm font-semibold text-foreground hover:border-primary/50", FOCUS_RING)}>
+              Back
+            </button>
+          )}
         </div>
       </div>
     </div>
@@ -193,7 +217,7 @@ function Actions({ onReset }: { onReset: () => void }) {
       <button
         type="button"
         onClick={onReset}
-        className={cn("inline-flex min-h-11 items-center gap-2 rounded-full border border-border bg-background px-6 text-sm font-semibold text-foreground hover:border-primary/50 hover:text-primary", FOCUS_RING)}
+        className={cn("inline-flex min-h-11 items-center gap-2 rounded-full border border-border bg-background px-6 text-sm font-semibold text-foreground hover:border-primary/50", FOCUS_RING)}
       >
         <RefreshCcw className="size-4" aria-hidden="true" /> Scan another photo
       </button>

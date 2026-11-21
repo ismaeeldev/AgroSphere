@@ -1,11 +1,12 @@
 import type { CSSProperties } from "react";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { notFound } from "next/navigation";
 import { ClientLayoutWrapper } from "@/components/storefront/layout/ClientLayoutWrapper";
 import { StorefrontNavbar } from "@/components/storefront/layout/StorefrontNavbar";
 import { StorefrontFooter } from "@/components/storefront/layout/StorefrontFooter";
 import { SuspendedStoreBlock } from "@/components/storefront/SuspendedStoreBlock";
 import { CartProvider } from "@/context/CartContext";
+import { BrandProvider } from "@/components/storefront/layout/BrandContext";
 import { AuthProvider } from "@/context/AuthContext";
 import { Suspense } from "react";
 import { ChatWidget } from "@/components/storefront/chatbot/ChatWidget";
@@ -17,13 +18,18 @@ import { getDisabledPageKeys } from "@/lib/storefront/page-config";
 import { isPreviewActiveFor } from "@/lib/cms/preview-token";
 import { fontFamilyCss } from "@/lib/theme/fonts";
 import { getStorefrontChromeData } from "@/lib/storefront/chrome-data";
+import { isAboutAvailable } from "@/lib/storefront/about-content";
 import { getStorefrontCustomer } from "@/lib/storefront/customer-session";
+import { AnnouncementBar } from "@/components/storefront/layout/AnnouncementBar";
+import { getStorePolicies } from "@/lib/store-policies/server";
+import { resolveStoreNotice } from "@/lib/store-policies/shared";
 import { getCartItemCount } from "@/lib/cart/get-cart-item-count";
 import { readAnonymousId } from "@/lib/guest-identity";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { EmailVerificationBanner } from "@/components/storefront/auth/EmailVerificationBanner";
 import { AccountDeletedNotice } from "@/components/storefront/profile/AccountDeletedNotice";
 import { CartMergedNotice } from "@/components/storefront/auth/CartMergedNotice";
+import { CustomerSessionExpiryGuard } from "@/components/storefront/layout/CustomerSessionExpiryGuard";
 import { isVerifyBannerDismissed, VERIFY_BANNER_DISMISS_COOKIE } from "@/lib/storefront/verify-banner";
 
 // Module 7.1 — the Storefront's tenant-aware chrome. Order of operations is load-bearing:
@@ -66,8 +72,20 @@ export async function generateMetadata(): Promise<Metadata> {
   // Module 9.6: the tenant's uploaded favicon (SRS 3.10.1) replaces the platform one.
   const icons = theme.faviconUrl ? { icons: { icon: theme.faviconUrl } } : {};
   // Chrome-data read failed: a neutral title, never the root layout's platform "AgroSphere" one.
-  if (!tenantName) return { title: "Store", ...icons };
-  return { title: { default: tenantName, template: `%s | ${tenantName}` }, ...icons };
+  // SF-A: metadataBase makes every relative canonical / og:image absolute on THIS tenant's own host (a relative canonical
+  // is ignored by some crawlers); the default openGraph gives link previews the store name + logo when a page sets no own.
+  const protocol = process.env.NODE_ENV === "production" ? "https" : "http";
+  const metadataBase = new URL(`${protocol}://${resolved.subdomain}.${ROOT_DOMAIN}`);
+  const openGraph = { type: "website" as const, ...(tenantName ? { siteName: tenantName } : {}), ...(theme.logoUrl ? { images: [{ url: theme.logoUrl }] } : {}) };
+  if (!tenantName) return { title: "Store", metadataBase, openGraph, ...icons };
+  return { title: { default: tenantName, template: `%s | ${tenantName}` }, metadataBase, openGraph, ...icons };
+}
+
+// SF-C: <meta name="theme-color"> follows the tenant primary (same cached theme the manifest uses); nothing for a blocked / unknown host.
+export async function generateViewport(): Promise<Viewport> {
+  const resolved = await resolveStorefrontTenant();
+  if (resolved.kind !== "active") return {};
+  return { themeColor: (await getStorefrontTheme(resolved.tenant.tenantId)).primaryColor };
 }
 
 export default async function StorefrontLayout({
@@ -80,35 +98,44 @@ export default async function StorefrontLayout({
   if (resolved.kind === "blocked") return <SuspendedStoreBlock />;
 
   const { tenantId } = resolved.tenant;
-  const [theme, chrome, customer, disabledPages, preview, chatbot] = await Promise.all([
+  // SF1 perf: the cart badge (a ~2-round-trip tenant transaction) and the About check used to run AFTER this group, one after another;
+  // they now start with it. The cart read still waits only on the (cheap, React-cache()d) customer lookup.
+  const customerPromise = getStorefrontCustomer(tenantId);
+  const cartCountPromise = customerPromise.then(async (c) => getCartItemCount(tenantId, c?.id, c ? undefined : await readAnonymousId()));
+  const [theme, chrome, customer, disabledPages, preview, chatbot, cartCount, aboutLive, policies] = await Promise.all([
     getStorefrontTheme(tenantId),
     getStorefrontChromeData(tenantId),
-    getStorefrontCustomer(tenantId),
+    customerPromise,
     getDisabledPageKeys(tenantId),
     isPreviewActiveFor(tenantId),
     getStorefrontChatbot(resolved.tenant),
+    cartCountPromise,
+    isAboutAvailable(), // SF3: the About link exists only while the page is published and enabled
+    getStorePolicies(tenantId), // SF-C: announcement / closed notice (60 s tagged cache, shared with product/cart pages)
   ]);
+  const notice = resolveStoreNotice(policies, new Date());
   // Module 9.6 step 2a: server-rendered override of the REAL --primary/--secondary/--accent tokens
   // (plain hex), or nothing at all when this tenant has never saved a theme.
   const themeCss = buildThemeOverrideCss(theme, fontFamilyCss(theme.fontFamily));
   // Module 7.4: the badge reads the persisted cart — the customer's when logged in, otherwise the
   // guest's (keyed by lib/guest-identity.ts's signed anonymousId cookie, set by proxy.ts).
-  const anonymousId = customer ? undefined : await readAnonymousId();
-  const cartCount = await getCartItemCount(tenantId, customer?.id, anonymousId);
   const tenantName = chrome.tenantName || "Store";
+  // Flow audit 16.2: Nearby Help is Standard+ (its page shows the farmer-locked card below that), so a Startup store does not advertise it in the navbar/footer.
+  const navHiddenKeys = [...(resolved.tenant.plan === "startup" ? [...disabledPages, "nearby-help"] : disabledPages), ...(aboutLive ? [] : ["about"])];
   // Module 7.5 — unverified customer, not dismissed in this browser session (≤24h).
   const showVerifyBanner =
     !!customer &&
     !customer.emailVerified &&
     !isVerifyBannerDismissed((await cookies()).get(VERIFY_BANNER_DISMISS_COOKIE)?.value, customer.id);
 
+  const nonce = (await headers()).get("x-nonce") ?? undefined; // Module 14.4 CSP nonce for the inline <style> tags below
   return (
     <>
-      {themeCss && <style id="tenant-theme-override" dangerouslySetInnerHTML={{ __html: themeCss }} />}
+      {themeCss && <style id="tenant-theme-override" nonce={nonce} dangerouslySetInnerHTML={{ __html: themeCss }} />}
       {preview && (
         <>
           {/* Offsets the fixed navbar + page below the 36px bar (same --offline-banner-offset hook). */}
-          <style dangerouslySetInnerHTML={{ __html: "html{--offline-banner-offset:36px}body{padding-top:36px}" }} />
+          <style nonce={nonce} dangerouslySetInnerHTML={{ __html: "html{--offline-banner-offset:36px}body{padding-top:36px}" }} />
           <div role="status" className="fixed inset-x-0 top-0 z-[70] flex h-9 items-center justify-center gap-3 bg-warning px-3 text-sm font-medium text-foreground">
             <span>Preview mode — this content is not yet live</span>
             {/* Route handler (clears the cookie, redirects home), not a page: a plain anchor is correct. */}
@@ -119,6 +146,7 @@ export default async function StorefrontLayout({
           </div>
         </>
       )}
+    <BrandProvider brand={{ name: tenantName, logoUrl: theme.logoUrl, chatLive: chatbot.live, legalBaseUrl: PLATFORM_LEGAL_BASE_URL }}>
     <AuthProvider user={customer}>
       <CartProvider>
         <ClientLayoutWrapper
@@ -128,17 +156,22 @@ export default async function StorefrontLayout({
               brand={{ name: tenantName, logoUrl: theme.logoUrl }}
               customer={customer ? { name: customer.name, email: customer.email } : null}
               cartCount={cartCount}
-              hiddenPageKeys={disabledPages}
+              categories={chrome.categories}
+              chatLive={chatbot.live}
+              diagnoseLive={resolved.tenant.plan === "business"}
+              hiddenPageKeys={navHiddenKeys}
             />
           }
           footer={
             <StorefrontFooter
               tenantName={tenantName}
               logoUrl={theme.logoUrl}
-              categories={chrome.categories}
+              categories={chrome.categories.slice(0, 4)}
               support={chrome.support}
               platformLegalBaseUrl={PLATFORM_LEGAL_BASE_URL}
-              hiddenPageKeys={disabledPages}
+              chatLive={chatbot.live}
+              diagnoseLive={resolved.tenant.plan === "business"}
+              hiddenPageKeys={navHiddenKeys}
             />
           }
           floating={
@@ -148,14 +181,17 @@ export default async function StorefrontLayout({
               </Suspense>
             ) : null
           }
+          announcement={notice ? <AnnouncementBar notice={notice} /> : null}
           banner={showVerifyBanner && customer ? <EmailVerificationBanner userId={customer.id} /> : null}
         >
           <CartMergedNotice />
           <AccountDeletedNotice />
+          {customer ? <CustomerSessionExpiryGuard /> : null}
           <ErrorBoundary>{children}</ErrorBoundary>
         </ClientLayoutWrapper>
       </CartProvider>
     </AuthProvider>
+    </BrandProvider>
     </>
   );
 }

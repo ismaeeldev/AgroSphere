@@ -5,7 +5,7 @@
 export function Highlighted({
   text,
   highlight,
-  className = "text-secondary",
+  className = "text-primary-ink",
 }: {
   text: string;
   highlight: string;

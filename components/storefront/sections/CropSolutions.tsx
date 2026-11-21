@@ -1,83 +1,69 @@
-"use client";
-
 import { createElement } from "react";
-import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
+import Link from "next/link";
 import { Container } from "@/components/shared/Container";
-import { Button } from "@/components/ui/button";
-import { useScrollReveal } from "@/hooks/useScrollReveal";
-import { Search } from "lucide-react";
+import { Reveal, Stagger, StaggerItem } from "@/components/shared/Reveal";
+import { ArrowUpRight, Search } from "lucide-react";
 import type { ResolvedSection } from "@/lib/storefront/home-content";
 import { Highlighted } from "./Highlighted";
 import { getSectionIcon } from "./section-icons";
 
-// The original buttons' per-position icon colors (presentational, not CMS content).
-const ICON_COLORS = ["text-destructive", "text-amber-500", "text-blue-500", "text-primary", "text-primary", "text-accent"];
+// Map a problem label ("Insect Control", "Weed Control", "Fungal Diseases") to the store's own
+// category whose name matches, so the tile opens a useful filtered catalog. No match (e.g.
+// "Browse All") opens the full catalog. Nothing here is invented: it only picks among live categories.
+function hrefFor(label: string, categories: { id: string; name: string }[]): string {
+  const l = label.toLowerCase();
+  const keys = l.includes("insect") || l.includes("pest") ? ["insect", "pest"]
+    : l.includes("weed") || l.includes("herb") ? ["herb", "weed"]
+    : l.includes("fung") || l.includes("disease") || l.includes("blight") ? ["fung", "disease"]
+    : l.includes("organic") ? ["organic"]
+    : l.includes("nutri") || l.includes("fert") || l.includes("growth") ? ["fert", "growth", "nutri"]
+    : [];
+  const hit = keys.length ? categories.find((c) => keys.some((k) => c.name.toLowerCase().includes(k))) : undefined;
+  return hit ? `/products?category=${encodeURIComponent(hit.id)}` : "/products";
+}
 
-// Module 7.2 — headline, intro and the problem buttons' icon/label come from the tenant's
-// `home/crop-solutions` SectionContent row. Button behavior is the original's (scroll to the
-// Products section), except when the tenant has no products: that section is omitted, so the
-// button goes to the full catalog instead of doing nothing.
-export function CropSolutions({ content }: { content: ResolvedSection<"crop-solutions"> }) {
-  const { ref, controls, variants } = useScrollReveal();
-  const router = useRouter();
+// Headline, intro and each problem tile's icon/label come from the tenant's `home/crop-solutions` row.
+export function CropSolutions({ content, categories }: { content: ResolvedSection<"crop-solutions">; categories: { id: string; name: string }[] }) {
   const { headline, subheadline, body } = content;
 
-  const handleScrollToProducts = () => {
-    const products = document.getElementById("products");
-    if (products) products.scrollIntoView({ behavior: "smooth" });
-    else router.push("/products");
-  };
-
   return (
-    <section className="section-padding bg-gradient-to-r from-primary/5 to-secondary/5 border-y border-border/50">
-      <Container>
-        <div className="flex flex-col md:flex-row items-center justify-between gap-12">
-          {/* Left Text content */}
-          <motion.div
-            ref={ref}
-            initial="hidden"
-            animate={controls}
-            variants={variants}
-            className="w-full md:w-1/2 space-y-6 text-center md:text-left"
-          >
-            <h2 className="text-3xl font-extrabold text-foreground md:text-4xl">
-              <Highlighted text={headline} highlight={body.highlight} />
-            </h2>
-            {subheadline && <p className="text-lg text-foreground/70">{subheadline}</p>}
-          </motion.div>
+    <section className="section-padding relative overflow-hidden bg-gradient-to-b from-background to-muted">
+      <div aria-hidden="true" className="animate-float-slow pointer-events-none absolute -left-24 top-10 h-80 w-80 rounded-full bg-secondary/15 blur-3xl" />
+      <Container className="relative">
+        <Reveal className="mx-auto mb-12 max-w-3xl text-center">
+          <span className="mb-3 inline-flex items-center gap-3 text-sm font-semibold uppercase tracking-[0.16em] text-primary-ink">
+            <span className="h-px w-8 bg-primary/40" aria-hidden="true" />
+            Solution finder
+            <span className="h-px w-8 bg-primary/40" aria-hidden="true" />
+          </span>
+          <h2 className="mb-4 text-3xl font-extrabold tracking-tight text-foreground md:text-4xl lg:text-[2.6rem] lg:leading-[1.12]">
+            <Highlighted text={headline} highlight={body.highlight} />
+          </h2>
+          {subheadline && <p className="mx-auto max-w-xl text-base leading-relaxed text-muted-foreground md:text-lg">{subheadline}</p>}
+        </Reveal>
 
-          {/* Right Action cards */}
-          <motion.div
-            initial="hidden"
-            animate={controls}
-            variants={{
-              hidden: { opacity: 0 },
-              visible: { opacity: 1, transition: { staggerChildren: 0.1 } },
-            } as any}
-            className="w-full md:w-1/2 grid grid-cols-1 sm:grid-cols-2 gap-4"
-          >
-            {body.items.map((problem, i) => (
-              <motion.div key={`${i}-${problem.label}`} variants={variants} className="h-full">
-                <Button
-                  onClick={handleScrollToProducts}
-                  variant="outline"
-                  className="group/btn relative flex h-full min-h-16 w-full items-center justify-center gap-3 border-border/50 bg-card px-4 text-base font-semibold text-foreground shadow-sm transition-colors hover:border-primary/40 hover:bg-muted active:scale-[0.98]"
-                >
-                  {/* Animated Top Border */}
-                  <div className="relative z-10 rounded-full bg-foreground/5 p-2">
-                    {createElement(getSectionIcon(problem.icon, Search), {
-                      size: 24,
-                      className: ICON_COLORS[i % ICON_COLORS.length],
-                      "aria-hidden": true,
-                    })}
-                  </div>
-                  <span className="relative z-10 transition-colors duration-500 group-hover/btn:text-primary">{problem.label}</span>
-                </Button>
-              </motion.div>
-            ))}
-          </motion.div>
-        </div>
+        <Stagger className="mx-auto grid max-w-6xl grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {body.items.map((problem, i) => (
+            <StaggerItem key={`${i}-${problem.label}`} className="h-full">
+              <Link
+                href={hrefFor(problem.label, categories)}
+                className="group relative flex h-full min-h-[11rem] flex-col justify-between overflow-hidden rounded-3xl border border-border/70 bg-card p-6 shadow-[0_12px_32px_-26px_rgba(17,59,19,0.45)] outline-none transition-all duration-500 hover:-translate-y-2 hover:border-transparent hover:shadow-[0_32px_56px_-26px_rgba(17,59,19,0.6)] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              >
+                <span aria-hidden="true" className="absolute inset-0 -z-0 origin-bottom scale-y-0 bg-gradient-to-br from-primary-mid via-primary to-primary-glass transition-transform duration-500 ease-out group-hover:scale-y-100 group-focus-visible:scale-y-100" />
+                <span className="relative flex items-start justify-between">
+                  <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/10 text-primary-ink transition-all duration-500 group-hover:rotate-[-6deg] group-hover:scale-110 group-hover:bg-white/15 group-hover:text-white">
+                    {createElement(getSectionIcon(problem.icon, Search), { size: 28, "aria-hidden": true })}
+                  </span>
+                  <ArrowUpRight className="h-5 w-5 text-muted-foreground transition-all duration-500 group-hover:-translate-y-1 group-hover:translate-x-1 group-hover:text-white" aria-hidden="true" />
+                </span>
+                <span className="relative mt-8">
+                  <span className="block text-lg font-extrabold tracking-tight text-foreground transition-colors duration-500 group-hover:text-white">{problem.label}</span>
+                  <span className="mt-1 block text-sm text-muted-foreground transition-colors duration-500 group-hover:text-white/80">Show matching products</span>
+                </span>
+              </Link>
+            </StaggerItem>
+          ))}
+        </Stagger>
       </Container>
     </section>
   );

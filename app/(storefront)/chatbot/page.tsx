@@ -9,7 +9,8 @@ import { resolveStorefrontTenant } from "@/lib/storefront/resolve-tenant";
 export default async function ChatbotPage() {
   const resolved = await resolveStorefrontTenant();
   if (resolved.kind !== "active") redirect("/");
-  const chatbot = await getStorefrontChatbot(resolved.tenant, { freshPlanCheck: true });
+  // The fresh plan re-read already ran in ./layout.tsx (the real 307 gate); this is the defence-in-depth + name read.
+  const chatbot = await getStorefrontChatbot(resolved.tenant);
   if (!chatbot.live) redirect("/");
   return <ChatPanel fullPage assistantName={chatbot.assistantName} />;
 }

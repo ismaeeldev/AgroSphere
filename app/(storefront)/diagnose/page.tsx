@@ -3,6 +3,8 @@ import { resolveStorefrontTenant } from "@/lib/storefront/resolve-tenant";
 import { getPageConfigMap } from "@/lib/storefront/page-config";
 import { getStorefrontChromeData } from "@/lib/storefront/chrome-data";
 import { resolveFieldOfficerCta } from "@/lib/diagnosis/cta";
+import { getMonthlyDiagnosisState } from "@/lib/diagnosis/monthly-cap";
+import { DIAGNOSIS_MESSAGES } from "@/lib/diagnosis/config";
 import { DiagnoseClient } from "@/components/storefront/diagnose/DiagnoseClient";
 
 // Module 11.3 (SRS 4.9) - /diagnose. Server Component: tenant from the subdomain only; the "Talk to a Field
@@ -20,5 +22,8 @@ export default async function DiagnosePage() {
     plan,
     supportEmail: chrome.support.email,
   });
-  return <DiagnoseClient cta={cta} />;
+  // S111: when this month's diagnosis allowance is used up, the scan is disabled with the reset date (the API enforces it too).
+  const cap = await getMonthlyDiagnosisState(tenantId).catch(() => null);
+  const capMessage = cap?.exhausted ? DIAGNOSIS_MESSAGES.monthlyCapBanner(cap.resetDateLabel) : null;
+  return <DiagnoseClient cta={cta} capMessage={capMessage} />;
 }

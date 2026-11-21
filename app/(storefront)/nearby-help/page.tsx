@@ -14,7 +14,7 @@ export default async function NearbyHelpPage() {
     const rl = await checkNearbyRateLimit("page", gate.tenantId, ip);
     if (!rl.allowed) {
       return (
-        <div className="mx-auto flex min-h-screen max-w-md items-center justify-center p-6 pt-28">
+        <div className="mx-auto flex min-h-svh max-w-md items-center justify-center p-6 pt-28">
           <p role="alert" className="text-center font-medium text-foreground">{RATE_LIMIT_MESSAGES.page}</p>
         </div>
       );

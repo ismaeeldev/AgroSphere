@@ -5,13 +5,16 @@ import Link from "next/link";
 import { ArrowLeft, ChevronDown, Leaf, RotateCcw, Send, ShieldCheck, Sparkles, User, X } from "lucide-react";
 import {
   CHAT_DISCLAIMER_TEXT,
+  CHAT_MONTHLY_CAP_MESSAGE,
   DAILY_CAP_MESSAGE,
   LLM_ERROR_MESSAGE,
   MESSAGE_MAX_CHARS,
   SESSION_COOLDOWN_SECONDS,
   THROTTLE_MESSAGE,
 } from "@/lib/ai/chat/constants";
-import { classifyFailure, localDayKey, readChatStream } from "./stream-client";
+import { classifyFailure, readChatStream, utcDayKey } from "./stream-client";
+import { FeedbackControls } from "./FeedbackControls";
+import type { FeedbackRating } from "@/lib/ai/chat/feedback-shared";
 import { cn } from "@/lib/utils";
 
 // Module 11.2 - THE chat panel. One component serves the floating widget (fixed panel) and /chatbot
@@ -30,7 +33,11 @@ interface Msg {
   /** "notice" = rate-limit bubble, "error" = vendor failure (with Retry). */
   kind?: "notice" | "error";
   sources?: Source[];
+  products?: Array<{ productId: string; name: string }>;
   retryText?: string;
+  /** RAG-2: the saved assistant ChatMessage id (feedback target) and the visitor's existing vote. */
+  messageId?: string;
+  rating?: FeedbackRating | null;
 }
 type Phase = "loading" | "disclaimer" | "ready";
 type Status = "idle" | "typing" | "streaming";
@@ -55,6 +62,8 @@ export function ChatPanel({ fullPage = false, assistantName, onClose }: ChatPane
   const [input, setInput] = useState("");
   const [cooldown, setCooldown] = useState(0);
   const [capped, setCapped] = useState(false);
+  // Module 15.4: demo-tenant cap copy (distinct from the upgrade-framed real-tenant one).
+  const [capDemo, setCapDemo] = useState(false);
   const [ackBusy, setAckBusy] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -72,8 +81,11 @@ export function ChatPanel({ fullPage = false, assistantName, onClose }: ChatPane
   // Daily cap survives reloads for the rest of the local calendar day.
   useEffect(() => {
     try {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- reads external browser storage after mount (SSR-safe)
-      if (localStorage.getItem(CAP_STORAGE_KEY) === localDayKey()) setCapped(true);
+      if (localStorage.getItem(CAP_STORAGE_KEY) === utcDayKey()) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- reads external browser storage after mount (SSR-safe)
+        setCapped(true);
+        setCapDemo(localStorage.getItem(CAP_STORAGE_KEY + ".demo") === "1");
+      }
     } catch {
       /* storage unavailable */
     }
@@ -88,11 +100,19 @@ export function ChatPanel({ fullPage = false, assistantName, onClose }: ChatPane
       const data = (await res.json()) as {
         sessionId: string | null;
         acknowledged: boolean;
-        messages?: Array<{ role: "user" | "assistant"; content: string }>;
+        messages?: Array<{ id?: string; role: "user" | "assistant"; content: string }>;
+        feedback?: Record<string, FeedbackRating>;
       };
       if (data.acknowledged && data.sessionId) {
         setSessionId(data.sessionId);
-        setMessages((data.messages ?? []).map((m) => ({ id: nextId(), role: m.role, text: m.content })));
+        setMessages(
+          (data.messages ?? []).map((m) => ({
+            id: nextId(),
+            role: m.role,
+            text: m.content,
+            ...(m.role === "assistant" && m.id ? { messageId: m.id, rating: data.feedback?.[m.id] ?? null } : {}),
+          })),
+        );
         setPhase("ready");
       } else {
         setPhase("disclaimer");
@@ -176,7 +196,7 @@ export function ChatPanel({ fullPage = false, assistantName, onClose }: ChatPane
           signal: controller.signal,
         });
         if (!res.ok || !res.body) {
-          const body = (await res.json().catch(() => null)) as { error?: string } | null;
+          const body = (await res.json().catch(() => null)) as { error?: string; demo?: boolean; message?: string } | null;
           const kind = classifyFailure(res.status, body);
           if (kind === "throttled") {
             // Not processed: drop our optimistic bubble, hand the text back, show the inline notice + cooldown.
@@ -191,11 +211,25 @@ export function ChatPanel({ fullPage = false, assistantName, onClose }: ChatPane
           } else if (kind === "daily_cap") {
             setMessages((prev) => prev.filter((m, i) => !(i === prev.length - 1 && m.role === "user" && m.text === text)));
             try {
-              localStorage.setItem(CAP_STORAGE_KEY, localDayKey());
+              localStorage.setItem(CAP_STORAGE_KEY, utcDayKey());
+            } catch {
+              /* ignore */
+            }
+            setCapDemo(body?.demo === true);
+            try {
+              if (body?.demo === true) localStorage.setItem(CAP_STORAGE_KEY + ".demo", "1");
             } catch {
               /* ignore */
             }
             setCapped(true);
+            setStatus("idle");
+          } else if (kind === "monthly_cap") {
+            // V-001: show the server's plain explanation as an inline notice (never the generic "something went wrong" + Retry).
+            setMessages((prev) => [
+              ...prev.filter((m, i) => !(i === prev.length - 1 && m.role === "user" && m.text === text)),
+              { id: nextId(), role: "assistant", kind: "notice", text: body?.message || CHAT_MONTHLY_CAP_MESSAGE },
+            ]);
+            setInput(text);
             setStatus("idle");
           } else if (kind === "disclaimer") {
             setMessages((prev) => prev.filter((m, i) => !(i === prev.length - 1 && m.role === "user" && m.text === text)));
@@ -217,8 +251,12 @@ export function ChatPanel({ fullPage = false, assistantName, onClose }: ChatPane
             } else {
               setMessages((prev) => prev.map((m) => (m.id === assistantId ? { ...m, text: m.text + ev.v } : m)));
             }
+          } else if (ev.t === "products") {
+            setMessages((prev) => prev.map((m) => (m.id === assistantId ? { ...m, products: ev.v } : m)));
           } else if (ev.t === "sources") {
             setMessages((prev) => prev.map((m) => (m.id === assistantId ? { ...m, sources: ev.v } : m)));
+          } else if (ev.t === "done" && ev.messageId) {
+            setMessages((prev) => prev.map((m) => (m.id === assistantId ? { ...m, messageId: ev.messageId, rating: null } : m)));
           }
         });
         if (errored || !started || !completed) {
@@ -268,12 +306,16 @@ export function ChatPanel({ fullPage = false, assistantName, onClose }: ChatPane
               <ArrowLeft className="size-5" aria-hidden="true" />
             </Link>
           )}
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-secondary shadow-sm">
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-primary shadow-sm">
             <Sparkles className="size-5 text-primary-foreground" aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <h2 className="truncate text-sm font-bold leading-none text-foreground md:text-base">{title}</h2>
-            <p className="mt-1 text-[11px] font-medium text-muted-foreground">Answers from this store&apos;s documents</p>
+            {fullPage ? (
+              <h1 className="truncate text-sm font-bold leading-none text-foreground md:text-base">{title}</h1>
+            ) : (
+              <h2 className="truncate text-sm font-bold leading-none text-foreground md:text-base">{title}</h2>
+            )}
+            <p className="mt-1 text-xs font-medium text-muted-foreground">Answers from this store&apos;s documents</p>
           </div>
         </div>
         {onClose && !fullPage && (
@@ -336,7 +378,15 @@ export function ChatPanel({ fullPage = false, assistantName, onClose }: ChatPane
       {/* Daily cap banner (tenant-wide, harder stop) */}
       {capped && (
         <div role="alert" className="relative z-20 mx-4 mb-2 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-foreground md:mx-6">
-          {DAILY_CAP_MESSAGE}
+          {capDemo ? (
+            <>
+              This demo has reached today&apos;s AI usage limit - check back tomorrow, or{" "}
+              <a className="underline underline-offset-4" href={process.env.NEXT_PUBLIC_MARKETING_URL ? `${process.env.NEXT_PUBLIC_MARKETING_URL}/get-started` : "/get-started"}>sign up</a>{" "}
+              to get your own unlimited exploration.
+            </>
+          ) : (
+            DAILY_CAP_MESSAGE
+          )}
         </div>
       )}
 
@@ -370,7 +420,7 @@ export function ChatPanel({ fullPage = false, assistantName, onClose }: ChatPane
             <Send className="size-4" aria-hidden="true" />
           </button>
         </div>
-        <p className="mt-2 text-center text-[11px] leading-tight text-muted-foreground">AI can make mistakes. Verify important info.</p>
+        <p className="mt-2 text-center text-xs leading-tight text-muted-foreground">AI can make mistakes. Verify important info.</p>
       </div>
 
       {/* Disclaimer overlay: full-panel, first open of a new session; input stays disabled until acknowledged. */}
@@ -382,7 +432,7 @@ export function ChatPanel({ fullPage = false, assistantName, onClose }: ChatPane
           aria-describedby="chat-disclaimer-body"
           className="absolute inset-0 z-30 flex flex-col items-center justify-center gap-4 bg-card px-6 text-center"
         >
-          <div className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+          <div className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary-ink">
             <ShieldCheck className="size-6" aria-hidden="true" />
           </div>
           <h3 id="chat-disclaimer-title" className="text-lg font-semibold text-foreground">
@@ -484,6 +534,17 @@ function Bubble({
               Retry
             </button>
           )}
+          {!isUser && msg.products && msg.products.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="text-muted-foreground">Products mentioned:</span>
+              {msg.products.map((p) => (
+                <Link key={p.productId} href={`/products/${p.productId}`} className="inline-flex min-h-11 items-center rounded-full border px-3 font-medium text-primary-ink outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring">
+                  {p.name}
+                </Link>
+              ))}
+            </div>
+          )}
+          {!isUser && !msg.kind && msg.messageId && !streaming && <FeedbackControls messageId={msg.messageId} initial={msg.rating ?? null} />}
           {!isUser && msg.sources && msg.sources.length > 0 && (
             <div className="text-xs text-muted-foreground">
               <button
