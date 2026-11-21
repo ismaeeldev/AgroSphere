@@ -6,28 +6,20 @@ import { usePathname } from "next/navigation";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { Sheet, SheetTrigger, SheetContent, SheetHeader, SheetTitle, SheetClose } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { useNavScrollProgress } from "@/hooks/shared/useNavScrollProgress";
 import { BrandMark } from "./BrandMark";
 import { NavDropdown } from "./NavDropdown";
 import { NAV_GROUPS, NAV_DIRECT, NAV_ORDER, PRIMARY_CTA, type NavGroup } from "./nav-data";
 
 // Per SRS 0.3d: one nav rendered once per interface, via (marketing)/layout.tsx (and the marketing 404). Never render it inside a page.
 // Fixed height at every scroll position: scrolling only fades a background layer in (opacity), so there is no layout shift. The
-// "scrolled" state comes from a sentinel IntersectionObserver, not a scroll listener.
+// "scrolled" comes from useScrolled (shared with the storefront bar) with hysteresis, so resting at the boundary never flickers.
 export function MarketingNavbar({ demoUrl }: { demoUrl: string }) {
   const pathname = usePathname();
-  const [scrolled, setScrolled] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
-  const sentinel = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    const el = sentinel.current;
-    if (!el || typeof IntersectionObserver === "undefined") return;
-    const io = new IntersectionObserver(([entry]) => setScrolled(!entry.isIntersecting), { threshold: 0 });
-    io.observe(el);
-    return () => io.disconnect();
-  }, []);
+  useNavScrollProgress(headerRef);
 
   // Route change closes every overlay (state adjusted during render: the documented "reset on prop change" pattern).
   const [lastPath, setLastPath] = useState(pathname);
@@ -52,22 +44,19 @@ export function MarketingNavbar({ demoUrl }: { demoUrl: string }) {
 
   return (
     <>
-      {/* Sentinel at the very top of the document: when it leaves the viewport the header background fades in. */}
-      <div ref={sentinel} aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-6" />
       {/* Same behaviour as the storefront bar: transparent at the top, a floating glass capsule once scrolled, the full bar while a menu or sheet is open. */}
-      <header ref={headerRef} data-capsule={scrolled && !openId && !sheetOpen ? "true" : undefined} className="sf-nav fixed inset-x-0 top-0 z-50 h-20 print:hidden">
+      <header ref={headerRef} data-nav-lock={sheetOpen ? "true" : undefined} className="sf-nav fixed inset-x-0 top-0 z-50 h-20 print:hidden">
         <div
           aria-hidden="true"
           className={cn(
-            "sf-nav-bar pointer-events-none absolute inset-0 border-b border-border/70 bg-background/95 shadow-[0_8px_24px_-16px_rgb(0_0_0/0.25)] backdrop-blur-xl motion-reduce:transition-none",
-            openId || sheetOpen ? "opacity-100" : "opacity-0",
+            "sf-nav-bar mk-bar pointer-events-none absolute inset-0 border-b border-border/70 bg-background/95 shadow-[0_8px_24px_-16px_rgb(0_0_0/0.25)] backdrop-blur-xl motion-reduce:transition-none",
           )}
         />
-        <span aria-hidden="true" className="sf-nav-pill pointer-events-none absolute inset-x-3 inset-y-2 mx-auto max-w-6xl rounded-full border border-black/5 bg-background/95 shadow-xl shadow-black/15 backdrop-blur-xl sm:inset-x-6" />
-        <div className="relative mx-auto flex h-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        <span aria-hidden="true" className="sf-nav-pill pointer-events-none absolute inset-x-1 inset-y-2 mx-auto rounded-full border border-black/5 bg-background shadow-xl shadow-black/15 backdrop-blur-xl sm:inset-x-1.5" />
+        <div className="sf-nav-wrap relative mx-auto flex h-full items-center justify-between gap-4 px-4 [--wrap-cap:64rem] sm:px-6 lg:px-8">
           <BrandMark />
 
-          <nav aria-label="Main" className="hidden items-center gap-1 lg:flex">
+          <nav aria-label="Main" className="hidden h-full items-center gap-1 lg:flex">
             {NAV_ORDER.map((entry) =>
               entry.type === "group" ? (
                 <NavDropdown key={entry.group.id} group={entry.group} pathname={pathname} open={openId === entry.group.id} onOpenChange={setGroup(entry.group.id)} />

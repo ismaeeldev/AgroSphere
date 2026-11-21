@@ -17,6 +17,7 @@ import { MiniCartSheet } from "./MiniCartSheet";
 // Search and the mini-cart panel are only needed after a click: their code (Base UI dialog, server actions, suggest UI) loads on demand.
 const InstantSearch = dynamic(() => import("./InstantSearch").then((m) => m.InstantSearch), { ssr: false });
 import { useScrolled } from "@/hooks/shared/useScrolled";
+import { useNavScrollProgress } from "@/hooks/shared/useNavScrollProgress";
 import { splitWordmark } from "@/lib/storefront/wordmark";
 import { customerLogout } from "@/app/(storefront)/actions";
 
@@ -77,8 +78,13 @@ export function StorefrontNavbar({ brand, customer, cartCount, categories = [], 
   const linkActive = (href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
 
   const headerRef = useRef<HTMLElement>(null);
+  useNavScrollProgress(headerRef);
   // SF-C mega menu: an absolutely positioned overlay under the fixed header (opens on hover / focus-within, Escape closes). Never in flow.
   const [megaOpen, setMegaOpen] = useState(false);
+  // Hover intent: a short close delay lets the pointer cross the gap between the link and the panel (and a slightly diagonal path) without closing it.
+  const megaTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const openMega = () => { if (megaTimer.current) clearTimeout(megaTimer.current); megaTimer.current = null; setMegaOpen(true); };
+  const closeMegaSoon = () => { if (megaTimer.current) clearTimeout(megaTimer.current); megaTimer.current = setTimeout(() => setMegaOpen(false), 220); };
 
   // While the mobile drawer is open: Escape closes it (focus returns to the toggle), and Tab /
   // Shift+Tab are trapped inside the header (logo, cart, toggle, drawer) so keyboard focus can
@@ -180,13 +186,14 @@ export function StorefrontNavbar({ brand, customer, cartCount, categories = [], 
       ref={headerRef}
       data-on-hero={onHero ? "true" : undefined}
       data-capsule={capsule ? "true" : undefined}
-      className="site-fixed-top-chrome sf-nav fixed left-0 right-0 z-50 h-20"
+      data-nav-lock={isMobileMenuOpen ? "true" : undefined}
+      className="site-fixed-top-chrome sf-nav fixed left-0 right-0 z-50 h-20 [--wrap-full:80rem] [--wrap-cap:61rem] xl:[--wrap-cap:72rem] 2xl:[--wrap-full:88rem]"
     >
       {/* SF-C-01: the header box is CONSTANT (fixed, h-20) at every scroll phase. The bar and the capsule are two stacked
           background layers that cross-fade with opacity/transform only, so scrolling can never move or resize anything. */}
       <span aria-hidden="true" className={cn("sf-nav-bar pointer-events-none absolute inset-0 border-b backdrop-blur-md", onHero ? "border-white/10 bg-transparent" : "border-black/5 bg-white/80")} />
-      <span aria-hidden="true" className="sf-nav-pill pointer-events-none absolute inset-x-1 inset-y-2 mx-auto max-w-[83rem] rounded-full border border-black/5 bg-white shadow-xl shadow-black/15 backdrop-blur-xl sm:inset-x-1.5 2xl:max-w-[91rem] [.sf-nav[data-capsule='true']_&]:max-w-[64rem] [.sf-nav[data-capsule='true']_&]:xl:max-w-[75rem]" />
-      <Container className={cn("relative flex h-full items-center justify-between gap-4 transition-[max-width] duration-200 motion-reduce:transition-none 2xl:max-w-[88rem]", capsule && "lg:max-w-[61rem] xl:max-w-[72rem] 2xl:max-w-[72rem]")}>
+      <span aria-hidden="true" className="sf-nav-pill pointer-events-none absolute inset-x-1 inset-y-2 mx-auto rounded-full border border-black/5 bg-white shadow-xl shadow-black/15 backdrop-blur-xl sm:inset-x-1.5" />
+      <Container className="sf-nav-wrap relative flex h-full items-center justify-between gap-4">
         {/* Logo */}
         {/* min-w-0 + truncate: a long tenant name ("Green Valley Agro") must shrink, never push
             the mobile cart/menu controls off-screen (Pass IV: at 390px the toggle sat at x=415). */}
@@ -234,14 +241,14 @@ export function StorefrontNavbar({ brand, customer, cartCount, categories = [], 
               <div
                 key={link.name}
                 className="flex h-full items-center" /* not positioned: the panel anchors to the header container and centres under the bar */
-                onMouseEnter={() => setMegaOpen(true)}
-                onMouseLeave={() => setMegaOpen(false)}
+                onMouseEnter={openMega}
+                onMouseLeave={closeMegaSoon}
                 onFocus={() => setMegaOpen(true)}
                 onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setMegaOpen(false); }}
                 onKeyDown={(e) => { if (e.key === "Escape") setMegaOpen(false); }}
               >
                 {linkEl}
-                <div role="group" aria-label="Product categories" hidden={!megaOpen} className="sf-mega absolute inset-x-0 top-full z-10 mx-auto w-[min(52rem,calc(100vw-3rem))] pt-3">
+                <div role="group" aria-label="Product categories" hidden={!megaOpen} className="sf-mega absolute inset-x-0 top-[calc(100%-2px)] z-10 mx-auto w-[min(52rem,calc(100vw-3rem))]">
                   <div className="max-h-[calc(100vh-7rem)] overflow-y-auto rounded-3xl border bg-card p-4 text-foreground shadow-2xl shadow-black/15">
                     <div className="mb-2 flex items-center justify-between gap-3 px-2">
                       <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">Shop by category</p>
@@ -289,7 +296,7 @@ export function StorefrontNavbar({ brand, customer, cartCount, categories = [], 
               )}
             >
               <Sparkles className="animate-sparkle h-3.5 w-3.5 text-[color:var(--secondary)]" aria-hidden="true" />
-              <span className={cn("hidden", !capsule && "2xl:inline")}>Consult AI</span>
+              <span className="sr-only">Consult AI</span>
             </Link>
           )}
           <div className="mx-1 h-5 w-px bg-black/10" aria-hidden="true" />

@@ -11,6 +11,7 @@
   --font-sans: var(--font-inter), var(--font-geist-sans), system-ui, -apple-system, sans-serif;
   --font-heading: var(--font-heading), var(--font-inter), system-ui, sans-serif;
   --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-display), ui-serif, Georgia, "Times New Roman", serif;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -28,18 +29,24 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-success: var(--success);
   --color-success-foreground: var(--success-foreground);
   --color-warning: var(--warning);
   --color-warning-foreground: var(--warning-foreground);
+  --color-warning-ink: var(--warning-ink);
+  --color-success-ink: var(--success-ink);
   --color-muted-foreground: var(--muted-foreground);
   --color-muted: var(--muted);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
+  --color-primary-ink: var(--primary-ink);
+  --color-brand-action: var(--brand-action);
+  --color-brand-action-hover: var(--brand-action-hover);
   --color-primary-glass: var(--primary-glass);
   --color-primary-mid: var(--primary-mid);
   --color-popover-foreground: var(--popover-foreground);
@@ -65,6 +72,11 @@
   --popover-foreground: oklch(0.145 0 0);
   --primary: oklch(0.36 0.09 152);
   --primary-foreground: oklch(1 0 0);
+  /* 14.7: readable text/icon variant of --primary (tenant themes override with an AA-guaranteed darkened value) */
+  --primary-ink: var(--primary);
+  /* Marketing CTA green: the one fixed brand action colour (white text 5.13:1, AA). Routed through a token so no marketing file hardcodes the hex. */
+  --brand-action: #2E7D32;
+  --brand-action-hover: #256628;
   /* Module 9.6 (SRS 3.10.6): fixed dark-glass chrome, platform default #113B13. Derived from
      --primary (64% primary + black = #113C14 for the default green) so a tenant override never
      leaves green chrome on a blue storefront. NOT a tenant color-picker field. */
@@ -81,10 +93,14 @@
   --success-foreground: oklch(0.145 0 0); /* n4x: white on success green was 3.03:1 */
   --warning: oklch(0.72 0.12 85);
   --warning-foreground: oklch(0.145 0 0); /* n4x: white on amber was 2.5:1 */
+  /* M12 a11y: --success/--warning work as fills and dots but fail AA as TEXT on white (3.05:1 / 2.5:1). The -ink variants are the text-safe versions (>= 8:1 on card and on a 20% tint). */
+  --warning-ink: color-mix(in oklab, var(--warning) 65%, black);
+  --success-ink: color-mix(in oklab, var(--success) 65%, black);
   --destructive: oklch(0.54 0.235 27); /* n4x: text-destructive on bg-destructive/10 3.98 -> >=4.5:1 */
+  --destructive-foreground: oklch(1 0 0);
   --border: oklch(0.922 0 0);
   --input: oklch(0.62 0 0); /* n4x: WCAG 1.4.11 control boundary, was 1.26:1 */
-  --ring: oklch(0.65 0.16 142);
+  --ring: oklch(0.6 0.16 142); /* >= 3:1 on white, card, muted (was 2.78:1); WCAG 1.4.11 */
   --chart-1: oklch(0.809 0.105 251.813);
   --chart-2: oklch(0.623 0.214 259.815);
   --chart-3: oklch(0.546 0.245 262.881);
@@ -111,6 +127,7 @@
   --popover-foreground: oklch(0.985 0 0);
   --primary: oklch(0.55 0.09 152);
   --primary-foreground: oklch(1 0 0);
+  --primary-ink: oklch(0.74 0.1 152);
   --primary-glass: color-mix(in srgb, var(--primary) 64%, black);
   --primary-mid: color-mix(in srgb, var(--primary) 50%, var(--secondary));
   --secondary: oklch(0.68 0.16 142);
@@ -123,7 +140,10 @@
   --success-foreground: oklch(0.145 0 0);
   --warning: oklch(0.75 0.12 85);
   --warning-foreground: oklch(0.145 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
+  --warning-ink: var(--warning);
+  --success-ink: var(--success);
+  --destructive: oklch(0.82 0.13 22.2); /* contrast: text-destructive on bg-destructive/20 >=4.5:1 on card/muted (was 2.89 on hover) */
+  --destructive-foreground: oklch(0.145 0 0);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 40%); /* n4x: WCAG 1.4.11 */
   --ring: oklch(0.65 0.16 142);
@@ -146,14 +166,20 @@
   * {
     @apply border-border outline-ring/50;
   }
+  /* Keyboard focus for plain links: the UA default was a 1px ring at 50% alpha of the brand green (~1.5:1). Zero specificity (:where), so any
+     component that sets its own ring / outline-none still wins. --primary-ink is the AA-guaranteed text variant of the brand colour. */
+  :where(a):focus-visible {
+    outline: 2px solid var(--primary-ink, var(--ring));
+    outline-offset: 2px;
+  }
   body {
     @apply bg-background text-foreground;
-    overflow-x: hidden;
+    overflow-x: clip;
   }
   html {
     @apply font-sans;
     --offline-banner-offset: 0px;
-    overflow-x: hidden;
+    overflow-x: clip;
   }
   html[data-offline-banner-visible] {
     --offline-banner-offset: 37px;
@@ -161,6 +187,11 @@
   h1, h2, h3, h4, .font-heading {
     font-family: var(--font-heading);
     letter-spacing: -0.03em;
+  }
+  /* Negative tracking is for display sizes; small headings (card/section titles at text-xs/sm/base) keep normal word gaps.
+     Explicit tracking-* utilities (utilities layer) still win over both rules. */
+  :is(h1, h2, h3, h4, .font-heading):is(.text-xs, .text-sm, .text-base) {
+    letter-spacing: normal;
   }
 }
 
@@ -171,6 +202,8 @@
 .site-fixed-top-chrome {
   top: var(--offline-banner-offset);
 }
+/* SF-C: with an announcement bar the navbar sits one bar lower (constant, set server-side as --sf-bar-h). The bar itself keeps top = offset. */
+.site-fixed-top-chrome.sf-nav { top: calc(var(--offline-banner-offset) + var(--sf-bar-h, 0px)); }
 
 .section-padding {
   padding-top: 80px;
@@ -251,4 +284,462 @@
 body:has([data-cms-sticky]),
 main:has([data-cms-sticky]) {
   overflow-x: clip;
+}
+
+/* Leaflet map theming (moved from an inline <style> in components/storefront/map/MapUI.tsx for CSP, Module 14.4) */
+.leaflet-container { background: var(--muted); }
+.leaflet-tile-pane { opacity: 0.95; }
+.leaflet-tile { background: var(--muted); }
+.leaflet-bottom.leaflet-right { margin-bottom: 5.5rem; }
+@media (prefers-reduced-motion: reduce) { .custom-leaflet-icon *, .user-leaflet-icon * { animation: none !important; transition: none !important; } }
+.custom-leaflet-icon { background: transparent; border: none; }
+.custom-leaflet-icon:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; border-radius: 9999px; }
+.user-leaflet-icon { background: transparent; border: none; }
+
+/* Module 14.7: 44px Leaflet zoom controls on coarse pointers (Nearby Help map; kept in the stylesheet because CSP nonce rules block inline <style>) */
+@media (pointer:coarse){.leaflet-touch .leaflet-bar a{width:44px;height:44px;line-height:44px}.leaflet-touch .leaflet-control-zoom a{font-size:22px}}
+
+/* Storefront brand mark: leaf sways when its parent .group is hovered. */
+.brand-leaf { transform-origin: 10px 22px; transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1); }
+.group:hover .brand-leaf { transform: rotate(8deg) scale(1.06); }
+
+/* Storefront hero: slow drifting aurora blobs and a scroll cue (disabled by the reduced-motion rule above). */
+@keyframes float-slow { 0%, 100% { transform: translate3d(0, 0, 0) scale(1); } 50% { transform: translate3d(24px, -18px, 0) scale(1.08); } }
+@keyframes scroll-cue { 0% { transform: translateY(0); opacity: 0; } 30% { opacity: 1; } 100% { transform: translateY(12px); opacity: 0; } }
+@keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.animate-float-slow { animation: float-slow 14s ease-in-out infinite; }
+.animate-scroll-cue { animation: scroll-cue 1.8s ease-in-out infinite; }
+.animate-marquee { animation: marquee 38s linear infinite; }
+
+/* Storefront navbar polish */
+@keyframes menu-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
+.animate-menu-in { animation: menu-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes sparkle-pulse { 0%, 100% { transform: scale(1) rotate(0); } 50% { transform: scale(1.25) rotate(12deg); } }
+.animate-sparkle { animation: sparkle-pulse 2.8s ease-in-out infinite; }
+.btn-shimmer { overflow: hidden; }
+.btn-shimmer:not(.absolute):not(.fixed) { position: relative; }
+.btn-shimmer::after { content: ""; position: absolute; inset: 0; transform: translateX(-120%) skewX(-18deg); background: linear-gradient(90deg, transparent, rgba(255,255,255,0.35), transparent); transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1); }
+.btn-shimmer:hover::after { transform: translateX(120%) skewX(-18deg); }
+.brand-orbit { transform-origin: 16px 16px; transition: transform 1.2s cubic-bezier(0.22, 1, 0.36, 1); }
+.group:hover .brand-orbit { transform: rotate(120deg); }
+
+/* Navbar morph (storefront + marketing): SCROLL-LINKED. useNavScrollProgress sets --nav-p (0..1, eased) on the header; the full-width bar fades out,
+   the floating capsule fades/scales in and the content width narrows from --wrap-full to --wrap-cap, all as pure functions of scroll position.
+   Header box is constant (fixed, h-20): only opacity/transform/inner max-width move. Open mobile menu / sheet (data-nav-lock) forces the full bar. */
+.sf-nav { --nav-p: 0; } /* --wrap-full / --wrap-cap come from utilities on the header (fallbacks below) */
+.sf-nav-bar { opacity: calc(1 - var(--nav-p)); transition: opacity 90ms linear, background-color var(--mk-d-fast); }
+.sf-nav-bar.mk-bar { opacity: 0; }
+.sf-nav-pill { opacity: var(--nav-p); transform: scale(calc(0.985 + 0.015 * var(--nav-p)), calc(0.9 + 0.1 * var(--nav-p))); max-width: calc(var(--wrap-full, 80rem) + 3rem - (var(--wrap-full, 80rem) - var(--wrap-cap, 64rem)) * var(--nav-p)); transition: opacity 90ms linear; will-change: opacity, transform; }
+.sf-nav-wrap { max-width: calc(var(--wrap-full, 80rem) - (var(--wrap-full, 80rem) - var(--wrap-cap, 64rem)) * var(--nav-p)); }
+.sf-nav[data-nav-lock="true"] .sf-nav-bar, .sf-nav[data-nav-lock="true"] .sf-nav-bar.mk-bar { opacity: 1; transition-duration: 180ms; }
+.sf-nav[data-nav-lock="true"] .sf-nav-pill { opacity: 0; transition-duration: 180ms; }
+@media (prefers-reduced-motion: reduce) { .sf-nav-bar, .sf-nav-pill { transition: none; } }
+/* Every link/button in either navbar (mega panels included) shows the pointer; Tailwind v4 buttons default to the arrow. */
+.sf-nav :is(a[href], button:not(:disabled), [role="button"]) { cursor: pointer; }
+
+/* scroll progress under the navbar: pure CSS scroll-driven scaleX (Chrome/Safari); elsewhere it stays hidden. No JS, no per-frame work. */
+.sf-nav-progress { transform: scaleX(0); }
+@supports (animation-timeline: scroll()) { @keyframes sf-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } } .sf-nav-progress { animation: sf-progress linear both; animation-timeline: scroll(root block); } }
+@media (prefers-reduced-motion: reduce) { .sf-nav-progress { display: none; } }
+.sf-mega:not([hidden]) { animation: sf-fade-in var(--mk-d-base) ease-out both; }
+@media (prefers-reduced-motion: reduce) { .sf-mega { animation: none !important; } }
+
+/* Storefront native smooth scroll (no Lenis; see docs/STOREFRONT-MOTION-SYSTEM.md). Scoped by :has so other roots are untouched.
+   scroll-padding = fixed navbar (5rem) + breathing room; scrollbar-gutter keeps the width constant when an overlay locks body scroll. */
+html:has([data-storefront]) { scroll-behavior: smooth; scroll-padding-top: 6rem; scrollbar-gutter: stable; }
+@media (prefers-reduced-motion: reduce) { html:has([data-storefront]) { scroll-behavior: auto; } }
+
+/* Storefront navbar over the Home hero photo: white text on a transparent bar. */
+header[data-on-hero="true"] .text-primary-ink,
+header[data-on-hero="true"] .text-foreground,
+header[data-on-hero="true"] .text-foreground\/75,
+header[data-on-hero="true"] .text-foreground\/85 { color: #fff; }
+header[data-on-hero="true"] nav a:not([aria-current]) { color: rgba(255,255,255,0.85); }
+header[data-on-hero="true"] nav a[aria-current] { color: #fff; }
+header[data-on-hero="true"] a[href="/chatbot"] { background: rgba(255,255,255,0.14); border-color: rgba(255,255,255,0.35); color: #fff; }
+header[data-on-hero="true"] a[href="/signup"] { background: #fff; color: var(--primary-ink); }
+/* the mega menu is a light card: undo the white-on-hero text rules inside it */
+header[data-on-hero="true"] .sf-mega .text-foreground { color: var(--foreground); }
+header[data-on-hero="true"] .sf-mega .text-primary-ink { color: var(--primary-ink); }
+header[data-on-hero="true"] .brand-wordmark-tail { color: rgba(255,255,255,0.82); }
+/* The cart pill is the tenant primary: on a dark hero it needs a hairline to stay visible (sfdark primary #0B1F14). */
+header[data-on-hero="true"] [data-slot="sheet-trigger"] { box-shadow: 0 0 0 1px rgba(255,255,255,0.45); }
+
+/* ===== Marketing site motion system (scoped mk-* classes; gated for reduced motion) ===== */
+/* Motion tokens: durations 120/200/320/600ms, two easings. See docs/MARKETING-MOTION-SYSTEM.md */
+:root { --mk-d-fast: 120ms; --mk-d-base: 200ms; --mk-d-slow: 320ms; --mk-d-reveal: 600ms; --mk-ease-out: cubic-bezier(0.22, 1, 0.36, 1); --mk-ease-in-out: cubic-bezier(0.65, 0, 0.35, 1); }
+/* Reveal: content is VISIBLE by default (SSR / no-JS). motion.tsx marks only below-fold nodes data-reveal="pending", then "in". */
+.mk-reveal, .mk-stagger-item { transition: opacity var(--mk-d-reveal) var(--mk-ease-out), transform var(--mk-d-reveal) var(--mk-ease-out); }
+.mk-reveal[data-reveal="pending"], .mk-stagger[data-reveal="pending"] > .mk-stagger-item { opacity: 0; transform: translate3d(0, 14px, 0); }
+.mk-stagger-item { transition-duration: var(--mk-d-slow); }
+.mk-reveal[data-delay="1"] { transition-delay: 60ms; } .mk-reveal[data-delay="2"] { transition-delay: 120ms; } .mk-reveal[data-delay="3"] { transition-delay: 180ms; }
+.mk-reveal[data-delay="4"] { transition-delay: 240ms; } .mk-reveal[data-delay="5"] { transition-delay: 300ms; } .mk-reveal[data-delay="6"] { transition-delay: 360ms; }
+.mk-stagger-item:nth-child(2) { transition-delay: 60ms; } .mk-stagger-item:nth-child(3) { transition-delay: 120ms; } .mk-stagger-item:nth-child(4) { transition-delay: 180ms; }
+.mk-stagger-item:nth-child(5) { transition-delay: 240ms; } .mk-stagger-item:nth-child(n+6) { transition-delay: 300ms; }
+@keyframes mk-word-in { from { transform: translate3d(0, 110%, 0); } to { transform: none; } }
+.mk-word { animation: mk-word-in var(--mk-d-reveal) var(--mk-ease-out) both; }
+@keyframes mk-page-in { from { opacity: 0.4; } to { opacity: 1; } }
+.mk-page { animation: mk-page-in var(--mk-d-base) ease-out both; }
+/* Marketing-only global scroll behaviour (scoped by :has so dashboard/storefront/platform roots are untouched). Navbar = h-20 (5rem). */
+html:has(.mk-page) { scroll-behavior: smooth; scroll-padding-top: 5rem; scrollbar-gutter: stable; }
+@media (prefers-reduced-motion: reduce) { html:has(.mk-page) { scroll-behavior: auto; } .mk-page { animation: none; } }
+
+@keyframes mk-rise { from { opacity: 0; transform: translate3d(0, 34px, 0); filter: blur(6px); } to { opacity: 1; transform: none; filter: blur(0); } }
+.mk-rise { animation: mk-rise 1s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.mk-rise-1 { animation-delay: 0.08s; } .mk-rise-2 { animation-delay: 0.18s; } .mk-rise-3 { animation-delay: 0.3s; }
+.mk-rise-4 { animation-delay: 0.42s; } .mk-rise-5 { animation-delay: 0.56s; } .mk-rise-6 { animation-delay: 0.72s; }
+
+@keyframes mk-drift { 0%, 100% { transform: translate3d(0, 0, 0) scale(1); } 50% { transform: translate3d(3%, -4%, 0) scale(1.12); } }
+.mk-blob { animation: mk-drift 16s ease-in-out infinite; will-change: transform; }
+.mk-blob-b { animation-duration: 22s; animation-direction: reverse; }
+@keyframes mk-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
+.mk-float { animation: mk-float 6s ease-in-out infinite; }
+.mk-float-b { animation-duration: 7.5s; animation-delay: -2s; }
+@keyframes mk-ping { 0% { transform: scale(1); opacity: 0.6; } 80%, 100% { transform: scale(2.6); opacity: 0; } }
+.mk-ping { animation: mk-ping 2.2s cubic-bezier(0, 0, 0.2, 1) infinite; }
+
+.mk-cta { position: relative; overflow: hidden; isolation: isolate; transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s, background-color 0.2s; }
+.mk-cta::after { content: ""; position: absolute; inset: 0; z-index: -1; transform: translateX(-120%) skewX(-18deg); background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent); }
+@media (hover: hover) {
+  .mk-cta:hover { transform: translateY(-2px); box-shadow: 0 14px 30px -10px rgba(46, 125, 50, 0.55); }
+  .mk-cta:hover::after { transform: translateX(120%) skewX(-18deg); transition: transform 0.85s cubic-bezier(0.22, 1, 0.36, 1); }
+}
+.mk-cta:active { transform: translateY(0) scale(0.97); box-shadow: none; }
+.mk-cta:focus-visible { outline: 2px solid var(--primary-ink); outline-offset: 3px; }
+
+.mk-link { background: linear-gradient(currentColor, currentColor) 0 100% / 0 1.5px no-repeat; transition: background-size 0.35s cubic-bezier(0.22, 1, 0.36, 1), color 0.2s; padding-bottom: 2px; }
+.mk-link:hover, .mk-link[aria-current="page"] { background-size: 100% 1.5px; }
+
+.mk-card { position: relative; transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.4s, border-color 0.3s; }
+@media (hover: hover) { .mk-card:hover { transform: translateY(-6px); box-shadow: 0 34px 60px -30px rgba(16, 64, 32, 0.4); } }
+.mk-card::before { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity 0.3s; background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 0%), color-mix(in oklab, var(--secondary) 16%, transparent), transparent 60%); }
+@media (hover: hover) { .mk-card:hover::before { opacity: 1; } }
+
+.mk-marquee { display: flex; width: max-content; animation: marquee 38s linear infinite; }
+@media (hover: hover) { .mk-marquee-wrap:hover .mk-marquee { animation-play-state: paused; } }
+.mk-marquee-wrap:focus-within .mk-marquee { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .mk-marquee-dup { display: none; } .mk-marquee { width: auto; flex-wrap: wrap; } }
+
+.mk-gradient-text { background: linear-gradient(100deg, var(--primary-ink), var(--brand-action) 50%, var(--primary-ink)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+@keyframes mk-sheen { to { background-position: 200% center; } }
+.mk-tilt { transform: perspective(1200px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform 0.3s ease-out; transform-style: preserve-3d; }
+
+@media (prefers-reduced-motion: reduce) {
+  .mk-reveal, .mk-stagger-item { opacity: 1 !important; transform: none !important; transition: none; }
+  .mk-rise, .mk-word, .mk-blob, .mk-float, .mk-ping, .mk-marquee, .mk-gradient-text { animation: none !important; }
+  .mk-cta::after { display: none; }
+  .mk-cta:hover, .mk-card:hover { transform: none; }
+  .mk-tilt { transform: none; }
+}
+
+/* Fine film grain (static pseudo-element, never on a scrolling container) + no-JS visibility for framer-driven reveals */
+.mk-grain::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; opacity: 0.06; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.1  0 0 0 0 0.2  0 0 0 0 0.1  0 0 0 0.5 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+
+/* ===== Storefront interaction layer (sf-*, scoped to [data-storefront]; transform/opacity only, <=400ms, reduced-motion safe) ===== */
+:where([data-storefront]) :is(button, [role="button"], a.rounded-full):not(:disabled):active { transform: scale(0.97); }
+@keyframes sf-bump { 0% { transform: scale(1); } 40% { transform: scale(1.35); } 100% { transform: scale(1); } }
+.sf-bump { display: inline-block; animation: sf-bump 320ms cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes sf-fade-up { from { opacity: 0; transform: translate3d(0, 10px, 0); } to { opacity: 1; transform: none; } }
+.sf-fade-up { animation: sf-fade-up 300ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes sf-fade-in { from { opacity: 0; } to { opacity: 1; } }
+.sf-fade-in { animation: sf-fade-in 200ms ease-out both; }
+.sf-stagger > * { animation: sf-fade-up 300ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.sf-stagger > *:nth-child(2) { animation-delay: 50ms; }
+.sf-stagger > *:nth-child(3) { animation-delay: 100ms; }
+.sf-stagger > *:nth-child(4) { animation-delay: 150ms; }
+.sf-stagger > *:nth-child(n+5) { animation-delay: 200ms; }
+/* Image placeholder: calm shimmer behind a lazy image until it paints (the image covers it). */
+@keyframes sf-shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+.sf-img-ph { position: relative; overflow: hidden; background-color: var(--muted); }
+.sf-img-ph::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--foreground) 6%, transparent), transparent); animation: sf-shimmer 1.4s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .sf-bump, .sf-fade-up, .sf-fade-in, .sf-stagger > *, .sf-img-ph::before { animation: none !important; }
+  :where([data-storefront]) :is(button, [role="button"], a.rounded-full):not(:disabled):active { transform: none; }
+}
+/* Anchor targets (#orders-heading etc.) land below the fixed storefront header instead of under it. */
+
+/* Marketing lightbox (kept above the dashboard overlay block: that block is scanned to be 100% body[data-surface=dashboard] scoped) (CapabilityBento): fade + settle on open; static under reduced motion. */
+@keyframes mk-lightbox-in { from { opacity: 0; transform: translate3d(0, 12px, 0) scale(0.97); } to { opacity: 1; transform: none; } }
+.mk-lightbox { animation: mk-lightbox-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@media (prefers-reduced-motion: reduce) { .mk-lightbox { animation: none; } }
+
+/* ---------------------------------------------------------------------------------------------------------------
+   Dashboard overlay system. Base UI popups render in a portal OUTSIDE the dashboard layout, so a wrapper class
+   cannot reach them; the dashboard layout instead marks <body data-surface="dashboard"> (DashboardSurfaceMarker) and
+   everything below is scoped to it. Storefront, marketing and Super Admin never carry the attribute, so their
+   dialogs, menus and tabs are unchanged. Tokens only; every motion has a reduced-motion override.
+   Elevation ladder: tooltip small, popover (menu, select, popover) medium, dialog and sheet large.
+   --------------------------------------------------------------------------------------------------------------- */
+body[data-surface="dashboard"] [data-slot="dialog-overlay"],
+body[data-surface="dashboard"] [data-slot="alert-dialog-overlay"],
+body[data-surface="dashboard"] [data-slot="sheet-overlay"] {
+  background-color: color-mix(in oklab, var(--foreground) 40%, transparent);
+}
+body[data-surface="dashboard"] [data-slot="dialog-content"],
+body[data-surface="dashboard"] [data-slot="alert-dialog-content"],
+body[data-surface="dashboard"] [data-slot="sheet-content"] {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background-color: var(--card);
+  box-shadow: 0 10px 30px -8px color-mix(in oklab, var(--foreground) 22%, transparent), 0 2px 6px color-mix(in oklab, var(--foreground) 8%, transparent);
+}
+body[data-surface="dashboard"] [data-slot="sheet-content"] { border-radius: 0; }
+body[data-surface="dashboard"] [data-slot="dialog-title"],
+body[data-surface="dashboard"] [data-slot="alert-dialog-title"],
+body[data-surface="dashboard"] [data-slot="sheet-title"] {
+  font-family: var(--font-heading, inherit);
+  letter-spacing: -0.01em;
+}
+body[data-surface="dashboard"] [data-slot="dialog-footer"],
+body[data-surface="dashboard"] [data-slot="alert-dialog-footer"] { gap: 0.5rem; }
+
+body[data-surface="dashboard"] [data-slot="dropdown-menu-content"],
+body[data-surface="dashboard"] [data-slot="dropdown-menu-sub-content"],
+body[data-surface="dashboard"] [data-slot="select-content"],
+body[data-surface="dashboard"] [data-slot="popover-content"] {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background-color: var(--popover);
+  box-shadow: 0 6px 18px -6px color-mix(in oklab, var(--foreground) 20%, transparent), 0 1px 3px color-mix(in oklab, var(--foreground) 8%, transparent);
+}
+body[data-surface="dashboard"] [data-slot="tooltip-content"] {
+  border-radius: var(--radius-md);
+  box-shadow: 0 2px 8px color-mix(in oklab, var(--foreground) 22%, transparent);
+}
+body[data-surface="dashboard"] [data-slot="dropdown-menu-item"],
+body[data-surface="dashboard"] [data-slot="dropdown-menu-checkbox-item"],
+body[data-surface="dashboard"] [data-slot="dropdown-menu-radio-item"],
+body[data-surface="dashboard"] [data-slot="select-item"] {
+  border-radius: var(--radius-md);
+  transition: background-color 120ms ease, color 120ms ease;
+}
+body[data-surface="dashboard"] [data-slot="dropdown-menu-item"][data-highlighted],
+body[data-surface="dashboard"] [data-slot="dropdown-menu-checkbox-item"][data-highlighted],
+body[data-surface="dashboard"] [data-slot="dropdown-menu-radio-item"][data-highlighted],
+body[data-surface="dashboard"] [data-slot="select-item"][data-highlighted] {
+  background-color: color-mix(in oklab, var(--primary) 10%, transparent);
+  color: var(--foreground);
+}
+body[data-surface="dashboard"] [data-slot="dropdown-menu-item"][data-variant="destructive"][data-highlighted] {
+  background-color: color-mix(in oklab, var(--destructive) 10%, transparent);
+  color: var(--destructive);
+}
+@media (pointer: coarse) {
+  body[data-surface="dashboard"] [data-slot="dropdown-menu-item"],
+  body[data-surface="dashboard"] [data-slot="dropdown-menu-checkbox-item"],
+  body[data-surface="dashboard"] [data-slot="dropdown-menu-radio-item"],
+  body[data-surface="dashboard"] [data-slot="select-item"],
+  body[data-surface="dashboard"] [data-slot="select-trigger"],
+  body[data-surface="dashboard"] [data-slot="tabs-trigger"],
+  body[data-surface="dashboard"] [data-slot="accordion-trigger"] { min-height: 2.75rem; }
+}
+
+/* Tabs: one sliding indicator (Base UI Tabs.Indicator publishes the active tab geometry as CSS variables). */
+[data-slot="tabs-indicator"] { display: none; }
+body[data-surface="dashboard"] [data-slot="tabs-list"] { position: relative; }
+body[data-surface="dashboard"] [data-slot="tabs-indicator"] {
+  display: block;
+  position: absolute;
+  left: var(--active-tab-left);
+  bottom: 0;
+  width: var(--active-tab-width);
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background-color: var(--primary-ink);
+  transition: left 200ms cubic-bezier(0.22, 1, 0.36, 1), width 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+body[data-surface="dashboard"] [data-slot="tabs-trigger"][data-active] { border-bottom-color: transparent; }
+body[data-surface="dashboard"] [data-slot="tabs-trigger"] { border-radius: var(--radius-md) var(--radius-md) 0 0; }
+
+/* Accordion: calm hover instead of underline. */
+body[data-surface="dashboard"] [data-slot="accordion-trigger"] { text-decoration: none; transition: color 150ms ease; }
+body[data-surface="dashboard"] [data-slot="accordion-trigger"]:hover { text-decoration: none; color: var(--primary-ink); }
+
+/* Switch: smoother thumb. */
+body[data-surface="dashboard"] [data-slot="switch"] { transition: background-color 150ms ease, box-shadow 150ms ease; }
+body[data-surface="dashboard"] [data-slot="switch-thumb"] { transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1); box-shadow: 0 1px 2px color-mix(in oklab, var(--foreground) 25%, transparent); }
+
+/* Dark mode (class on <html>, set only inside the dashboard). In light the scrim and shadows are tinted from --foreground; in dark
+   that would be white, so they switch to black. Elevation in dark is carried by surface lightness (popover/dialog lighter than the
+   page) plus a hairline border, since shadows barely read on near-black. */
+html.dark body[data-surface="dashboard"] [data-slot="dialog-overlay"],
+html.dark body[data-surface="dashboard"] [data-slot="alert-dialog-overlay"],
+html.dark body[data-surface="dashboard"] [data-slot="sheet-overlay"] { background-color: oklch(0 0 0 / 62%); }
+html.dark body[data-surface="dashboard"] [data-slot="dialog-content"],
+html.dark body[data-surface="dashboard"] [data-slot="alert-dialog-content"],
+html.dark body[data-surface="dashboard"] [data-slot="sheet-content"] {
+  background-color: oklch(0.225 0 0);
+  border-color: oklch(1 0 0 / 14%);
+  box-shadow: 0 16px 40px -10px oklch(0 0 0 / 70%), 0 2px 8px oklch(0 0 0 / 40%);
+}
+html.dark body[data-surface="dashboard"] [data-slot="dropdown-menu-content"],
+html.dark body[data-surface="dashboard"] [data-slot="dropdown-menu-sub-content"],
+html.dark body[data-surface="dashboard"] [data-slot="select-content"],
+html.dark body[data-surface="dashboard"] [data-slot="popover-content"] {
+  background-color: oklch(0.235 0 0);
+  border-color: oklch(1 0 0 / 14%);
+  box-shadow: 0 10px 24px -8px oklch(0 0 0 / 65%), 0 1px 3px oklch(0 0 0 / 40%);
+}
+html.dark body[data-surface="dashboard"] [data-slot="tooltip-content"] { box-shadow: 0 2px 8px oklch(0 0 0 / 55%); }
+html.dark body[data-surface="dashboard"] [data-slot="switch-thumb"] { box-shadow: 0 1px 2px oklch(0 0 0 / 50%); }
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-surface="dashboard"] [data-slot="tabs-indicator"],
+  body[data-surface="dashboard"] [data-slot="switch"],
+  body[data-surface="dashboard"] [data-slot="switch-thumb"],
+  body[data-surface="dashboard"] [data-slot="accordion-trigger"],
+  body[data-surface="dashboard"] [data-slot="dropdown-menu-item"],
+  body[data-surface="dashboard"] [data-slot="select-item"] { transition: none; }
+  body[data-surface="dashboard"] [data-slot="dialog-content"],
+  body[data-surface="dashboard"] [data-slot="alert-dialog-content"],
+  body[data-surface="dashboard"] [data-slot="sheet-content"],
+  body[data-surface="dashboard"] [data-slot="dropdown-menu-content"],
+  body[data-surface="dashboard"] [data-slot="select-content"],
+  body[data-surface="dashboard"] [data-slot="popover-content"],
+  body[data-surface="dashboard"] [data-slot="tooltip-content"],
+  body[data-surface="dashboard"] [data-slot="dialog-overlay"],
+  body[data-surface="dashboard"] [data-slot="alert-dialog-overlay"],
+  body[data-surface="dashboard"] [data-slot="sheet-overlay"] { animation: none !important; }
+}
+
+/* Dashboard native <select>: one consistent chevron instead of the OS arrow (matches the shadcn Select trigger). */
+body[data-surface="dashboard"] select:not([multiple]):not([size]) {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 2rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%236b7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.6rem center;
+  background-size: 1rem;
+}
+
+
+/* SF3: printing a storefront result (dose card) drops the chrome and floating buttons. */
+@media print {
+  [data-storefront] > header, [data-storefront] > footer, [data-storefront] > nav, [data-storefront] > button, [data-storefront] > [data-chat-widget] { display: none !important; }
+}
+
+/* ==========================================================================================================
+   Dashboard design tokens (DASHBOARD-DESIGN-SYSTEM.md, "Phase 1"). Additive: nothing above is changed.
+   Data-viz palette is categorical, colour-blind safe (Okabe-Ito derived), and fixed per series slot across the
+   whole app. Light values are tuned for >= 3:1 against --card; dark values for >= 3:1 against dark --card.
+   ========================================================================================================== */
+:root {
+  --dv-1: oklch(0.52 0.13 245); /* blue */
+  --dv-2: oklch(0.66 0.16 70);  /* orange */
+  --dv-3: oklch(0.6 0.12 165);  /* bluish green */
+  --dv-4: oklch(0.58 0.18 40);  /* vermillion */
+  --dv-5: oklch(0.55 0.16 335); /* reddish purple */
+  --dv-6: oklch(0.72 0.11 225); /* sky */
+  --dv-7: oklch(0.7 0.14 105);  /* yellow */
+  --dv-8: oklch(0.6 0 0);       /* neutral (Other; chroma 0 by design) */
+  --dv-grid: color-mix(in oklab, var(--foreground) 8%, transparent);
+  --dv-axis: var(--muted-foreground);
+  --dv-positive: var(--success-ink);
+  --dv-negative: var(--destructive);
+
+  /* motion: 3 durations, 3 curves */
+  --dur-fast: 120ms;
+  --dur-base: 200ms;
+  --dur-slow: 320ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-spring: cubic-bezier(0.34, 1.4, 0.64, 1);
+  --stagger: 40ms;
+
+  /* elevation */
+  --elev-0: none;
+  --elev-1: 0 1px 2px color-mix(in oklab, var(--foreground) 6%, transparent);
+  --elev-2: 0 2px 6px -1px color-mix(in oklab, var(--foreground) 10%, transparent), 0 1px 2px color-mix(in oklab, var(--foreground) 6%, transparent);
+  --elev-3: 0 10px 24px -6px color-mix(in oklab, var(--foreground) 16%, transparent), 0 2px 6px color-mix(in oklab, var(--foreground) 8%, transparent);
+
+  /* z-index ladder (keep in step with the overlay ladder in the design system doc) */
+  --z-sticky: 20;
+  --z-topbar: 30;
+  --z-sidebar: 40;
+  --z-overlay: 50;
+  --z-toast: 60;
+  --z-palette: 70;
+
+  /* density: comfortable default, compact opt-in via [data-density="compact"] on a table/list root */
+  --row-h: 3rem;
+  --cell-py: 0.75rem;
+}
+[data-density="compact"] { --row-h: 2.25rem; --cell-py: 0.375rem; }
+
+.dark {
+  --dv-1: oklch(0.6 0.14 250);
+  --dv-2: oklch(0.66 0.15 70);
+  --dv-3: oklch(0.64 0.12 165);
+  --dv-4: oklch(0.62 0.17 35);
+  --dv-5: oklch(0.54 0.16 335);
+  --dv-6: oklch(0.665 0.105 220);
+  --dv-7: oklch(0.66 0.14 105);
+  --dv-8: oklch(0.6 0 0);
+  --dv-grid: color-mix(in oklab, var(--foreground) 12%, transparent);
+  --elev-1: 0 1px 2px color-mix(in oklab, black 40%, transparent);
+  --elev-2: 0 2px 8px -1px color-mix(in oklab, black 50%, transparent);
+  --elev-3: 0 12px 28px -6px color-mix(in oklab, black 60%, transparent);
+}
+
+@media (forced-colors: active) {
+  :root { --dv-grid: GrayText; --dv-axis: CanvasText; }
+}
+
+/* Reduced motion: the dashboard's durations collapse so anything driven by the tokens stops animating. */
+@media (prefers-reduced-motion: reduce) {
+  :root { --dur-fast: 0.01ms; --dur-base: 0.01ms; --dur-slow: 0.01ms; --stagger: 0ms; }
+}
+
+/* Toasts (sonner): spring-in on the motion tokens, calm in dark, token-driven reduced motion. The transform itself is
+   owned by sonner (stack offsets); only the easing/duration and the action/undo affordance are restyled here. */
+[data-sonner-toaster] [data-sonner-toast] {
+  transition: transform var(--dur-slow) var(--ease-spring), opacity var(--dur-base) var(--ease-out), height var(--dur-base) var(--ease-out), box-shadow var(--dur-base);
+  box-shadow: var(--elev-3);
+}
+[data-sonner-toaster] [data-sonner-toast] [data-button] { min-height: 2rem; border-radius: 0.5rem; font-weight: 600; }
+[data-sonner-toaster] [data-sonner-toast] [data-button]:focus-visible,
+[data-sonner-toaster] [data-sonner-toast] [data-close-button]:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  [data-sonner-toaster] [data-sonner-toast] { transition: opacity var(--dur-base) linear; }
+}
+@media (forced-colors: active) {
+  [data-sonner-toaster] [data-sonner-toast] { border: 1px solid CanvasText; }
+}
+:root [data-sonner-toaster][data-sonner-theme] {
+  --normal-bg: var(--card);
+  --normal-border: var(--border);
+  --normal-text: var(--card-foreground);
+}
+
+/* Form kit (components/dashboard/ui/Field etc.): box-shadow rings vanish in forced-colors, so draw real outlines there. */
+@media (forced-colors: active) {
+  [data-fk]:focus-within,
+  [data-fk]:focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
+  [data-fk][aria-invalid="true"], [data-fk][data-invalid] { border-color: Mark; border-width: 2px; }
+  [data-fk-option][data-active] { outline: 2px solid Highlight; outline-offset: -2px; }
+  [data-fk-option][aria-selected="true"] { font-weight: 700; }
+  [data-fk-drop][data-drag] { outline: 2px dashed Highlight; }
+}
+
+/* Forced colours (Windows high contrast), shared primitives: background fills and box-shadow rings are stripped, so
+   state is carried by system-colour borders/outlines. Switch: on = filled Highlight track with a Canvas thumb pushed
+   to the end, off = outlined track with a CanvasText thumb. Status chips/badges get a border. */
+@media (forced-colors: active) {
+  :focus-visible { outline: 2px solid Highlight; outline-offset: 2px; }
+  [data-slot="switch"] { border: 2px solid CanvasText; forced-color-adjust: none; background: Canvas; }
+  [data-slot="switch"] [data-slot="switch-thumb"] { background: CanvasText; }
+  [data-slot="switch"][data-checked] { background: Highlight; border-color: Highlight; }
+  [data-slot="switch"][data-checked] [data-slot="switch-thumb"] { background: HighlightText; }
+  [data-slot="switch"][data-disabled] { border-color: GrayText; }
+  [data-slot="badge"], [data-slot="status-badge"] { border: 1px solid CanvasText; }
+}
+
+/* Marketing shell (agent B): print drops the chrome; forced-colors keeps the header edge and CTA visible. */
+@media print {
+  .mk-blob { display: none !important; }
+}
+@media (forced-colors: active) {
+  .mk-cta { border: 1px solid ButtonText; }
 }

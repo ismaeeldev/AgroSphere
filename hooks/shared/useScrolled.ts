@@ -1,6 +1,6 @@
 "use client"
 
-import { useSyncExternalStore } from "react"
+import { useRef, useSyncExternalStore } from "react"
 
 // Tracks whether the page has scrolled past `threshold` pixels, via useSyncExternalStore rather
 // than a useState+useEffect pair — getSnapshot is read synchronously on every render (including
@@ -13,10 +13,18 @@ function subscribe(onStoreChange: () => void) {
   return () => window.removeEventListener("scroll", onStoreChange)
 }
 
-export function useScrolled(threshold = 40): boolean {
+// Hysteresis: the state turns ON past `threshold` and OFF only again below `release` (default: a quarter of the threshold), so a visitor resting
+// at the boundary (or a trackpad bounce) never makes the navbar flicker between its two looks.
+export function useScrolled(threshold = 40, release = Math.floor(threshold / 4)): boolean {
+  const last = useRef(false)
   return useSyncExternalStore(
     subscribe,
-    () => window.scrollY > threshold,
+    () => {
+      const y = window.scrollY
+      if (!last.current && y > threshold) last.current = true
+      else if (last.current && y < release) last.current = false
+      return last.current
+    },
     () => false // server snapshot — matches the pre-hydration transparent-hero default
   )
 }

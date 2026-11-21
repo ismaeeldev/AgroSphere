@@ -45,7 +45,7 @@ export function NavDropdown({ group, pathname, open, onOpenChange }: { group: Na
   return (
     <div
       ref={wrapRef}
-      className="relative"
+      className="flex h-full items-center" /* not positioned: the panel anchors to the header container and centres under the bar; h-full keeps the hover area continuous down to it */
       onPointerEnter={(e) => { if (e.pointerType === "mouse") schedule(true, OPEN_DELAY); }}
       onPointerLeave={(e) => { if (e.pointerType === "mouse") schedule(false, CLOSE_DELAY); }}
       onBlur={(e) => { if (open && !wrapRef.current?.contains(e.relatedTarget as Node | null)) onOpenChange(false); }}
@@ -79,11 +79,13 @@ export function NavDropdown({ group, pathname, open, onOpenChange }: { group: Na
       <div
         id={panelId}
         className={cn(
-          "absolute start-1/2 top-full z-50 w-[22rem] -translate-x-1/2 pt-2 transition-[opacity,transform,visibility] duration-200 ease-out motion-reduce:transition-none rtl:translate-x-1/2",
+          "absolute inset-x-0 top-[calc(100%-2px)] z-50 mx-auto w-[min(38rem,calc(100vw-2rem))] transition-[opacity,transform,visibility] duration-200 ease-out motion-reduce:transition-none",
           open ? "visible translate-y-0 opacity-100" : "invisible translate-y-1 opacity-0"
         )}
       >
-        <ul aria-label={group.label} className="rounded-2xl border border-border/80 bg-card p-2 shadow-xl shadow-black/10 ring-1 ring-black/[0.03]">
+        <div className="max-h-[calc(100vh-7rem)] overflow-y-auto rounded-3xl border border-border/80 bg-card p-3 shadow-2xl shadow-black/15 ring-1 ring-black/[0.03]">
+        <p className="px-3 pb-2 pt-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">{group.label}</p>
+        <ul aria-label={group.label} className="grid gap-1 sm:grid-cols-2">
           {group.items.map((item) => {
             const Icon = item.icon;
             const current = pathname === item.href;
@@ -93,7 +95,7 @@ export function NavDropdown({ group, pathname, open, onOpenChange }: { group: Na
                   href={item.href}
                   aria-current={current ? "page" : undefined}
                   onClick={() => onOpenChange(false)}
-                  className="group/item flex min-h-11 items-start gap-3 rounded-xl p-3 outline-none transition-colors hover:bg-secondary/10 focus-visible:bg-secondary/10 focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-secondary/10 motion-reduce:transition-none"
+                  className="group/item flex min-h-11 items-start gap-3 rounded-2xl p-3 outline-none transition-colors hover:bg-secondary/10 focus-visible:bg-secondary/10 focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-secondary/10 motion-reduce:transition-none"
                 >
                   <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-lg bg-secondary/15 text-primary-ink"><Icon className="size-[18px]" aria-hidden="true" /></span>
                   <span className="min-w-0">
@@ -105,6 +107,7 @@ export function NavDropdown({ group, pathname, open, onOpenChange }: { group: Na
             );
           })}
         </ul>
+        </div>
       </div>
     </div>
   );
