@@ -2,7 +2,8 @@ import { PageHeaderSkeleton, TableSkeleton } from "@/components/shared/LoadingSk
 
 export default function ModerationLoading() {
   return (
-    <div className="flex flex-col gap-6 max-w-7xl" role="status" aria-label="Loading moderation queue">
+    <div role="status" aria-busy="true" className="flex min-w-0 max-w-7xl flex-col gap-6 animate-in fade-in-50 duration-200 motion-reduce:animate-none">
+      <span className="sr-only">Loading…</span>
       <PageHeaderSkeleton hasBreadcrumbs={true} hasActions={false} />
       <TableSkeleton rows={6} cols={7} />
     </div>

@@ -1,7 +1,9 @@
 "use client";
 
+import { toast } from "sonner";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { stepUpFetch } from "@/components/platform/step-up";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Card, CardHeader, CardTitle, CardContent, CardFooter } from "@/components/ui/card";
@@ -15,6 +17,17 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogTrigger,
+  AlertDialogContent,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogAction,
+  AlertDialogCancel,
+} from "@/components/ui/alert-dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -33,10 +46,12 @@ interface ReviewChecklistProps {
 }
 
 const CHECKLIST_ITEMS = [
-  { key: "trademark", label: "Trademark/legitimacy check completed (public trademark database)" },
-  { key: "registry", label: "Business registration number verified against the public registry" },
-  { key: "regulatory", label: "Regulatory self-declaration reviewed" },
+  { key: "trademark", label: "Look up the company name in the public trademark database and confirm no conflict" },
+  { key: "registry", label: "Verify the registration reference below against the official business registry" },
+  { key: "regulatory", label: "Review the applicant's regulatory self-declaration" },
 ] as const;
+
+const STALE_MESSAGE = "This application was already reviewed by someone else. The page has been refreshed.";
 
 export function ReviewChecklist({ tenantId, businessRegistrationNumber, onApproved, onRejected }: ReviewChecklistProps) {
   const router = useRouter();
@@ -46,60 +61,95 @@ export function ReviewChecklist({ tenantId, businessRegistrationNumber, onApprov
   const [rejectReason, setRejectReason] = useState("");
   const [rejectOpen, setRejectOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [registryEvidence, setRegistryEvidence] = useState("");
+  const [rejectError, setRejectError] = useState<string | null>(null);
 
   const allAddressed = CHECKLIST_ITEMS.every((item) => checked[item.key]);
 
+  function handleRejectOpenChange(open: boolean) {
+    if (rejecting) return;
+    setRejectError(null);
+    setRejectOpen(open);
+  }
+
   async function handleApprove() {
+    if (approving || rejecting) return;
     setApproving(true);
     setError(null);
     try {
-      const res = await fetch(`/api/super-admin/tenants/${tenantId}/approve`, { method: "POST" });
-      const body = await res.json();
+      const res = await stepUpFetch(`/api/super-admin/tenants/${tenantId}/approve`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ registryEvidence: registryEvidence.trim() || undefined, checklist: { trademark: checked.trademark === true, registry: checked.registry === true, regulatory: checked.regulatory === true } }),
+      });
+      const body = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(body.message ?? "Approval failed.");
+        if (res.status === 409) {
+          setError(STALE_MESSAGE);
+          toast.error(STALE_MESSAGE);
+          router.refresh();
+          return;
+        }
+        const m = body.message ?? "Approval failed.";
+        setError(m);
+        toast.error(m);
         return;
       }
       onApproved?.();
+      toast.success("Tenant approved. The owner has been invited.");
       // Re-render the server-side detail page so it reflects the new (non-pending) status.
       router.refresh();
     } catch {
       setError("Something went wrong. Please try again.");
+      toast.error("Something went wrong. Please try again.");
     } finally {
       setApproving(false);
     }
   }
 
   async function handleReject() {
+    if (approving || rejecting) return;
     setRejecting(true);
-    setError(null);
+    setRejectError(null);
     try {
-      const res = await fetch(`/api/super-admin/tenants/${tenantId}/reject`, {
+      const res = await stepUpFetch(`/api/super-admin/tenants/${tenantId}/reject`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ reason: rejectReason }),
       });
-      const body = await res.json();
+      const body = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(body.message ?? "Rejection failed.");
+        if (res.status === 409) {
+          setRejectOpen(false);
+          setError(STALE_MESSAGE);
+          toast.error(STALE_MESSAGE);
+          router.refresh();
+          return;
+        }
+        const m = body.message ?? "Rejection failed.";
+        setRejectError(m);
+        toast.error(m);
         return;
       }
       setRejectOpen(false);
       onRejected?.();
+      toast.success("Tenant rejected. The applicant has been notified.");
       router.refresh();
     } catch {
-      setError("Something went wrong. Please try again.");
+      setRejectError("Something went wrong. Please try again.");
+      toast.error("Something went wrong. Please try again.");
     } finally {
       setRejecting(false);
     }
   }
 
   return (
-    <Card className="rounded-2xl border-slate-200/90 shadow-xs">
-      <CardHeader className="border-b border-slate-100 pb-4">
-        <CardTitle className="text-base font-bold text-slate-900 font-[family-name:var(--font-heading)]">
+    <Card className="min-w-0 rounded-lg border">
+      <CardHeader className="border-b border-border pb-4">
+        <CardTitle className="text-base font-bold text-foreground font-[family-name:var(--font-heading)]">
           Manual Verification Protocol
         </CardTitle>
-        <p className="mt-0.5 text-xs text-slate-500">
+        <p className="mt-0.5 text-xs text-muted-foreground">
           All 3 regulatory checks must be manually verified before the merchant application can be approved.
         </p>
       </CardHeader>
@@ -109,50 +159,65 @@ export function ReviewChecklist({ tenantId, businessRegistrationNumber, onApprov
           return (
             <div
               key={item.key}
-              role="presentation"
-              onClick={() => setChecked((prev) => ({ ...prev, [item.key]: !isItemChecked }))}
               className={cn(
-                "flex items-start gap-3.5 rounded-xl border p-3.5 transition-all cursor-pointer select-none",
+                "flex items-start gap-3.5 rounded-md border p-3.5 transition-colors cursor-pointer select-none",
                 isItemChecked
-                  ? "border-emerald-200 bg-emerald-50/60 text-emerald-950"
-                  : "border-slate-200/80 bg-slate-50/50 hover:bg-slate-50"
+                  ? "border-primary/30 bg-primary/5 text-foreground"
+                  : "border-input bg-muted hover:bg-muted"
               )}
             >
               <Checkbox
                 id={item.key}
                 checked={isItemChecked}
                 onCheckedChange={(value) => setChecked((prev) => ({ ...prev, [item.key]: value === true }))}
-                className="mt-0.5 rounded-md data-[state=checked]:bg-emerald-600 data-[state=checked]:border-emerald-600"
+                className="mt-0.5 rounded-md data-[state=checked]:bg-primary data-[state=checked]:border-primary"
               />
-              <Label htmlFor={item.key} className="text-sm font-medium leading-snug cursor-pointer">
+              <Label htmlFor={item.key} className="flex-1 text-sm font-medium leading-snug cursor-pointer">
                 {item.label}
                 {item.key === "registry" && businessRegistrationNumber && (
-                  <span className="mt-1 block font-mono text-xs text-slate-500">
-                    Registration Reference: <strong className="text-slate-800">{businessRegistrationNumber}</strong>
+                  <span className="mt-1 block font-mono text-xs text-muted-foreground">
+                    Registration Reference: <strong className="text-foreground">{businessRegistrationNumber}</strong>
                   </span>
                 )}
               </Label>
             </div>
           );
         })}
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="registry-evidence" className="text-xs font-medium">Registry check evidence (optional, kept in the audit log)</Label>
+          <textarea
+            id="registry-evidence"
+            value={registryEvidence}
+            onChange={(e) => setRegistryEvidence(e.target.value.slice(0, 500))}
+            maxLength={500}
+            rows={2}
+            placeholder="e.g. registry URL, extract reference, date checked"
+            className="min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+          />
+        </div>
         {/* Module 8.1 (Pass II step 2): platform staff do not connect Stripe on the tenant's behalf. */}
-        <p className="text-xs text-slate-500">
+        <p className="text-xs text-muted-foreground">
           The tenant owner will complete Stripe onboarding from their own Dashboard after setting their password.
         </p>
+        {!allAddressed && (
+          <p id="approve-hint" className="text-xs font-medium text-muted-foreground">
+            Tick all 3 checks to enable Approve
+          </p>
+        )}
         {error && <p className="text-sm text-destructive font-medium">{error}</p>}
       </CardContent>
-      <CardFooter className="flex items-center justify-between border-t border-slate-100 pt-4">
-        <Dialog open={rejectOpen} onOpenChange={setRejectOpen}>
+      <CardFooter className="flex min-w-0 flex-col-reverse gap-3 border-t border-border pt-4 sm:flex-row sm:items-center sm:justify-between">
+        <Dialog open={rejectOpen} onOpenChange={handleRejectOpenChange}>
           <DialogTrigger
             render={
-              <Button variant="outline" className="border-rose-200 text-rose-700 hover:bg-rose-50 rounded-xl" disabled={approving}>
+              <Button variant="outline" className="w-full border-destructive/40 text-destructive hover:bg-destructive/10 rounded-md sm:w-auto" disabled={approving}>
                 Reject Application
               </Button>
             }
           />
-          <DialogContent className="rounded-2xl">
+          <DialogContent className="rounded-lg">
             <DialogHeader>
-              <DialogTitle className="font-heading font-bold text-slate-900">Reject Application</DialogTitle>
+              <DialogTitle className="font-heading font-bold text-foreground">Reject Application</DialogTitle>
               <DialogDescription>
                 Provide a reason — this is sent to the applicant and shown on their application status page.
               </DialogDescription>
@@ -165,39 +230,79 @@ export function ReviewChecklist({ tenantId, businessRegistrationNumber, onApprov
               minLength={10}
               maxLength={1000}
               rows={4}
-              className="rounded-xl border-slate-200"
+              disabled={rejecting}
+              className="max-h-40 overflow-y-auto rounded-md border-input"
             />
-            {error && <p className="text-sm text-destructive">{error}</p>}
+            <p aria-live="polite" className="text-xs text-muted-foreground">
+              {rejectReason.length}/1000
+              {rejectReason.trim().length < 10 && " · at least 10 characters"}
+            </p>
+            {rejectError && <p className="text-sm text-destructive">{rejectError}</p>}
             <DialogFooter>
               <Button
+                variant="outline"
+                className="rounded-md"
+                disabled={rejecting}
+                onClick={() => handleRejectOpenChange(false)}
+              >
+                Cancel
+              </Button>
+              <Button
                 variant="destructive"
-                className="rounded-xl"
+                className="rounded-md"
                 disabled={rejecting || rejectReason.trim().length < 10}
                 onClick={handleReject}
               >
-                {rejecting ? <Loader2 className="size-4 animate-spin" /> : "Confirm Rejection"}
+                {rejecting ? (
+                  <span className="inline-flex items-center gap-2">
+                    <Loader2 className="size-4 animate-spin" />
+                    Rejecting…
+                  </span>
+                ) : (
+                  "Confirm Rejection"
+                )}
               </Button>
             </DialogFooter>
           </DialogContent>
         </Dialog>
 
-        <Button
-          disabled={!allAddressed || approving}
-          className={cn(
-            "rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold shadow-xs",
-            !allAddressed && "cursor-not-allowed opacity-50"
-          )}
-          onClick={handleApprove}
-        >
-          {approving ? (
-            <span className="inline-flex items-center gap-2">
-              <Loader2 className="size-4 animate-spin" />
-              Approving...
-            </span>
-          ) : (
-            "Approve & Provision Store"
-          )}
-        </Button>
+        <AlertDialog>
+          <AlertDialogTrigger
+            render={
+              <Button
+                disabled={!allAddressed || approving}
+                aria-describedby={!allAddressed ? "approve-hint" : undefined}
+                className={cn(
+                  "w-full rounded-md bg-primary text-primary-foreground hover:bg-primary/90 font-semibold sm:w-auto",
+                  !allAddressed && "cursor-not-allowed opacity-50"
+                )}
+              >
+                {approving ? (
+                  <span className="inline-flex items-center gap-2">
+                    <Loader2 className="size-4 animate-spin" />
+                    Approving...
+                  </span>
+                ) : (
+                  "Approve & Provision Store"
+                )}
+              </Button>
+            }
+          />
+          <AlertDialogContent className="rounded-lg">
+            <AlertDialogHeader>
+              <AlertDialogTitle className="font-heading font-bold text-foreground">Approve and provision this store?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This creates the store, the owner account and the starter catalog, and emails the owner an invitation to set their password. It cannot be undone from this screen.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel className="rounded-md">Cancel</AlertDialogCancel>
+              <AlertDialogAction onClick={handleApprove} className="rounded-md bg-primary text-primary-foreground hover:bg-primary/90 font-semibold">
+                Confirm approval
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </CardFooter>
     </Card>
   );

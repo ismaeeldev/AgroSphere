@@ -1,5 +1,7 @@
 "use client";
 
+import { stepUpFetch } from "@/components/platform/step-up";
+import { toast } from "sonner";
 import { useState } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -25,17 +27,20 @@ export function ImpersonationLaunchDialog({ tenantId }: { tenantId: string }) {
   const [error, setError] = useState<string | null>(null);
 
   async function handleLaunch() {
+    if (launching) return;
     setLaunching(true);
     setError(null);
     try {
-      const res = await fetch(`/api/super-admin/tenants/${tenantId}/impersonate`, {
+      const res = await stepUpFetch(`/api/super-admin/tenants/${tenantId}/impersonate`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ reason }),
       });
-      const body = await res.json();
+      const body = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(body.message ?? "Could not start impersonation.");
+        const m = body.message ?? "Could not start impersonation.";
+        setError(m);
+        toast.error(m);
         return;
       }
       // Hard navigation, not router.push() — this crosses from the Super Admin shell's
@@ -43,9 +48,16 @@ export function ImpersonationLaunchDialog({ tenantId }: { tenantId: string }) {
       // NextAuth configs/cookie namespaces, Module 3.1), so there is no client Router Cache entry
       // that could possibly be valid here to begin with, unlike the cross-session-cache bypass
       // found during Module 5.1's audit — a full navigation is simply correct, not a workaround.
-      window.location.href = body.redirectTo ?? `https://${body.subdomain}.agrosphere.com/dashboard`;
+      if (!body.redirectTo) {
+        setError("The server did not return a launch link. Please try again.");
+        toast.error("The server did not return a launch link. Please try again.");
+        return;
+      }
+      toast.success("Opening the tenant dashboard in read-only impersonation mode.");
+      window.location.href = body.redirectTo;
     } catch {
       setError("Something went wrong. Please try again.");
+      toast.error("Something went wrong. Please try again.");
     } finally {
       setLaunching(false);
     }
@@ -55,14 +67,14 @@ export function ImpersonationLaunchDialog({ tenantId }: { tenantId: string }) {
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger
         render={
-          <Button variant="outline" size="sm" className="w-full justify-start rounded-xl border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+          <Button variant="outline" size="sm" className="min-h-11 w-full justify-start rounded-md border-input text-xs font-semibold text-foreground hover:bg-muted">
             Impersonate Store Session
           </Button>
         }
       />
-      <DialogContent className="rounded-2xl">
+      <DialogContent className="rounded-lg">
         <DialogHeader>
-          <DialogTitle className="font-heading font-bold text-slate-900">Start Tenant Impersonation</DialogTitle>
+          <DialogTitle className="font-heading font-bold text-foreground">Start Tenant Impersonation</DialogTitle>
           <DialogDescription>
             You&apos;ll get a 30-minute, read-only view of this tenant&apos;s Dashboard. Every launch is cryptographically audited and logged with your stated operational reason.
           </DialogDescription>
@@ -73,18 +85,25 @@ export function ImpersonationLaunchDialog({ tenantId }: { tenantId: string }) {
           onChange={(e) => setReason(e.target.value)}
           placeholder="State your operational or support reason (min 10 characters)..."
           minLength={10}
+          maxLength={2000}
           rows={4}
           autoFocus
-          className="rounded-xl border-slate-200"
+          className="rounded-md border-input"
         />
+        <div className="flex items-center justify-between text-xs" aria-live="polite">
+          <span className={reason.trim().length > 0 && reason.trim().length < 10 ? "text-destructive font-medium" : "text-muted-foreground"}>
+            {reason.trim().length < 10 ? `Reason must be at least 10 characters (${10 - reason.trim().length} more needed).` : "Reason looks good."}
+          </span>
+          <span className="tabular-nums text-muted-foreground">{reason.trim().length}/10 min</span>
+        </div>
         {error && <p className="text-sm text-destructive font-medium">{error}</p>}
         <DialogFooter>
           <Button
             disabled={launching || reason.trim().length < 10}
             onClick={handleLaunch}
-            className="rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold"
+            className="rounded-md bg-primary text-primary-foreground hover:bg-primary/90 font-semibold"
           >
-            {launching ? <Loader2 className="size-4 animate-spin" /> : "Launch Storefront Dashboard"}
+            {launching ? <Loader2 className="size-4 animate-spin" /> : "Open tenant Dashboard (read-only)"}
           </Button>
         </DialogFooter>
       </DialogContent>

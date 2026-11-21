@@ -1,5 +1,7 @@
 "use client";
 
+import { toast } from "sonner";
+import { stepUpFetch } from "@/components/platform/step-up";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
@@ -13,6 +15,7 @@ import {
   AlertDialogAction,
   AlertDialogCancel,
 } from "@/components/ui/alert-dialog";
+import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 // An admin naively clicking Restore could reasonably expect full access returns immediately — but
@@ -30,40 +33,64 @@ export function RestoreTenantControl({
 }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
+  const [open, setOpen] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
 
   async function handleRestore() {
+    if (submitting) return;
+    setSubmitting(true);
     setError(null);
-    const res = await fetch(`/api/super-admin/tenants/${tenantId}/restore`, { method: "POST" });
-    if (!res.ok) {
-      const body = await res.json().catch(() => null);
-      setError(body?.message ?? "Could not restore this tenant.");
-      return;
+    try {
+      const res = await stepUpFetch(`/api/super-admin/tenants/${tenantId}/restore`, { method: "POST" });
+      if (!res.ok) {
+        const body = await res.json().catch(() => null);
+        const m = body?.message ?? "Could not restore this tenant.";
+        setError(m);
+        toast.error(m);
+        return;
+      }
+      setOpen(false);
+      toast.success("Tenant restored.");
+      router.refresh();
+    } catch {
+      setError("Something went wrong. Please try again.");
+      toast.error("Something went wrong. Please try again.");
+    } finally {
+      setSubmitting(false);
     }
-    router.refresh();
   }
 
   return (
     <div className="flex flex-col gap-2">
-      <AlertDialog>
+      <AlertDialog
+        open={open}
+        onOpenChange={(next) => {
+          if (submitting) return;
+          setOpen(next);
+          if (!next) setError(null);
+        }}
+      >
         <AlertDialogTrigger
           render={
-            <Button size="sm" className="w-full justify-start rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold">
+            <Button size="sm" className="min-h-11 w-full justify-start rounded-md bg-primary text-primary-foreground hover:bg-primary/90 text-xs font-semibold">
               Restore Scheduled Deletion
             </Button>
           }
         />
-        <AlertDialogContent className="rounded-2xl">
+        <AlertDialogContent className="rounded-lg">
           <AlertDialogHeader>
-            <AlertDialogTitle className="font-heading font-bold text-slate-900">Restore Tenant Store</AlertDialogTitle>
+            <AlertDialogTitle className="font-heading font-bold text-foreground">Restore Tenant Store</AlertDialogTitle>
             <AlertDialogDescription>
               {wasSuspendedBeforeDeletion
                 ? "Restoring will cancel the scheduled permanent deletion. If this tenant was suspended before deletion, it will remain suspended — Restore does not undo a suspension; use Reactivate separately if needed."
                 : "Restoring will cancel the scheduled permanent deletion and restore full access."}
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {error && <p role="alert" className="text-sm text-destructive font-medium">{error}</p>}
           <AlertDialogFooter>
-            <AlertDialogCancel className="rounded-xl">Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleRestore} className="rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-semibold">
+            <AlertDialogCancel disabled={submitting} className="rounded-md">Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleRestore} disabled={submitting} className="rounded-md bg-primary text-primary-foreground hover:bg-primary/90 font-semibold">
+              {submitting ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
               Confirm Restoration
             </AlertDialogAction>
           </AlertDialogFooter>

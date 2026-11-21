@@ -1,6 +1,7 @@
+import { guardConsolePage } from "@/lib/platform-settings/page-guard";
 import { ModerationQueueClient } from "@/components/platform/moderation/ModerationQueueClient";
 import { PageHeader } from "@/components/shared/PageHeader";
-import { listOpenModerationItems, type QueueRow } from "@/lib/moderation/queue";
+import { listOpenModerationPage, type QueueRow } from "@/lib/moderation/queue";
 
 // Module 11.4 - platform moderation queue. Access is enforced by app/(platform)/layout.tsx's
 // guardSuperAdminRoute(["platform_owner", "platform_staff"]) (platform-auth sessions only) and, for every data
@@ -8,10 +9,14 @@ import { listOpenModerationItems, type QueueRow } from "@/lib/moderation/queue";
 export const dynamic = "force-dynamic";
 
 export default async function ModerationPage() {
+  await guardConsolePage();
   let rows: QueueRow[] = [];
+  let nextCursor: string | null = null;
   let loadError = false;
   try {
-    rows = await listOpenModerationItems();
+    const page = await listOpenModerationPage();
+    rows = page.rows;
+    nextCursor = page.nextCursor;
   } catch (err) {
     console.error("[moderation] page load failed", err);
     loadError = true;
@@ -23,7 +28,9 @@ export default async function ModerationPage() {
         description="Documents, chatbot answers and published case studies flagged by the AI safety scan. Documents have a 1 business day review target."
         breadcrumbs={[{ label: "Platform", href: "/super-admin" }, { label: "Moderation" }]}
       />
-      <ModerationQueueClient initialRows={rows} loadError={loadError} />
+      <ModerationQueueClient initialRows={rows} initialCursor={nextCursor} loadError={loadError} />
     </div>
   );
 }
+
+export const metadata = { title: "Moderation | AgroSphere" };
