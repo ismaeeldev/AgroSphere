@@ -327,12 +327,12 @@ main:has([data-cms-sticky]) {
    the floating capsule fades/scales in and the content width narrows from --wrap-full to --wrap-cap, all as pure functions of scroll position.
    Header box is constant (fixed, h-20): only opacity/transform/inner max-width move. Open mobile menu / sheet (data-nav-lock) forces the full bar. */
 .sf-nav { --nav-p: 0; } /* --wrap-full / --wrap-cap come from utilities on the header (fallbacks below) */
-.sf-nav-bar { opacity: calc(1 - var(--nav-p)); transition: opacity 90ms linear, background-color var(--mk-d-fast); }
+.sf-nav-bar { opacity: calc(1 - var(--nav-p)); transition: background-color var(--mk-d-fast); } /* opacity is driven per frame by useNavScrollProgress (time-smoothed); no CSS transition on it */
 .sf-nav-bar.mk-bar { opacity: 0; }
-.sf-nav-pill { opacity: var(--nav-p); transform: scale(calc(0.985 + 0.015 * var(--nav-p)), calc(0.9 + 0.1 * var(--nav-p))); max-width: calc(var(--wrap-full, 80rem) + 3rem - (var(--wrap-full, 80rem) - var(--wrap-cap, 64rem)) * var(--nav-p)); transition: opacity 90ms linear; will-change: opacity, transform; }
+.sf-nav-pill { opacity: var(--nav-p); transform: scale(calc(0.985 + 0.015 * var(--nav-p)), calc(0.9 + 0.1 * var(--nav-p))); max-width: calc(var(--wrap-full, 80rem) + 3rem - (var(--wrap-full, 80rem) - var(--wrap-cap, 64rem)) * var(--nav-p)); will-change: opacity, transform; }
 .sf-nav-wrap { max-width: calc(var(--wrap-full, 80rem) - (var(--wrap-full, 80rem) - var(--wrap-cap, 64rem)) * var(--nav-p)); }
-.sf-nav[data-nav-lock="true"] .sf-nav-bar, .sf-nav[data-nav-lock="true"] .sf-nav-bar.mk-bar { opacity: 1; transition-duration: 180ms; }
-.sf-nav[data-nav-lock="true"] .sf-nav-pill { opacity: 0; transition-duration: 180ms; }
+.sf-nav[data-nav-lock="true"] .sf-nav-bar, .sf-nav[data-nav-lock="true"] .sf-nav-bar.mk-bar { opacity: 1; transition: opacity 180ms ease-out; }
+.sf-nav[data-nav-lock="true"] .sf-nav-pill { opacity: 0; transition: opacity 180ms ease-out; }
 @media (prefers-reduced-motion: reduce) { .sf-nav-bar, .sf-nav-pill { transition: none; } }
 /* Every link/button in either navbar (mega panels included) shows the pointer; Tailwind v4 buttons default to the arrow. */
 .sf-nav :is(a[href], button:not(:disabled), [role="button"]) { cursor: pointer; }
