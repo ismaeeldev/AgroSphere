@@ -54,14 +54,16 @@ export function MarketingNavbar({ demoUrl }: { demoUrl: string }) {
     <>
       {/* Sentinel at the very top of the document: when it leaves the viewport the header background fades in. */}
       <div ref={sentinel} aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-0 h-6" />
-      <header ref={headerRef} className="fixed inset-x-0 top-0 z-50 h-20 print:hidden">
+      {/* Same behaviour as the storefront bar: transparent at the top, a floating glass capsule once scrolled, the full bar while a menu or sheet is open. */}
+      <header ref={headerRef} data-capsule={scrolled && !openId && !sheetOpen ? "true" : undefined} className="sf-nav fixed inset-x-0 top-0 z-50 h-20 print:hidden">
         <div
           aria-hidden="true"
           className={cn(
-            "absolute inset-0 border-b border-border/70 bg-background/95 shadow-[0_8px_24px_-16px_rgb(0_0_0/0.25)] backdrop-blur-xl transition-opacity duration-300 motion-reduce:transition-none",
-            scrolled || openId || sheetOpen ? "opacity-100" : "opacity-0",
+            "sf-nav-bar pointer-events-none absolute inset-0 border-b border-border/70 bg-background/95 shadow-[0_8px_24px_-16px_rgb(0_0_0/0.25)] backdrop-blur-xl motion-reduce:transition-none",
+            openId || sheetOpen ? "opacity-100" : "opacity-0",
           )}
         />
+        <span aria-hidden="true" className="sf-nav-pill pointer-events-none absolute inset-x-3 inset-y-2 mx-auto max-w-6xl rounded-full border border-black/5 bg-background/95 shadow-xl shadow-black/15 backdrop-blur-xl sm:inset-x-6" />
         <div className="relative mx-auto flex h-full max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <BrandMark />
 
