@@ -19,7 +19,7 @@ export function BrowserFrame({
   return (
     <div
       className={cn(
-        "relative flex flex-col overflow-hidden rounded-2xl border border-border/80 bg-card/95 shadow-2xl backdrop-blur-xl transition-all duration-500",
+        "relative flex flex-col overflow-hidden rounded-2xl border border-border/80 bg-card/95 shadow-2xl backdrop-blur-xl transition-[color,background-color,border-color,box-shadow,opacity,transform] duration-500",
         tilt && "transform-gpu transition-transform duration-700 hover:[transform:perspective(1200px)_rotateY(-1deg)_rotate(0deg)_scale(1.01)] [transform:perspective(1200px)_rotateY(-3.5deg)_rotate(-1.5deg)]",
         className
       )}

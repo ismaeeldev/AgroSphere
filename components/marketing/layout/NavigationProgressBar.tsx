@@ -119,11 +119,11 @@ export function NavigationProgressBar() {
       className="pointer-events-none fixed top-0 left-0 right-0 z-[100] h-0.5 overflow-hidden bg-transparent"
     >
       <div
-        className="h-full bg-gradient-to-r from-secondary via-secondary to-secondary transition-all duration-200 ease-out shadow-[0_0_8px_rgba(76,175,80,0.6)]"
+        className="h-full origin-left w-full bg-gradient-to-r from-secondary via-secondary to-secondary duration-200 ease-out shadow-[0_0_8px_rgba(76,175,80,0.6)]"
         style={{
-          width: `${progress}%`,
+          transform: `scaleX(${progress / 100})`,
           opacity: progress === 100 || !loading ? 0 : 1,
-          transitionProperty: "width, opacity",
+          transitionProperty: "transform, opacity",
           transitionDuration: progress === 100 ? "250ms" : "200ms",
         }}
       />

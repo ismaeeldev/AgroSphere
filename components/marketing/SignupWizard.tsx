@@ -5,6 +5,7 @@ import { useForm, FormProvider, useFormContext } from "react-hook-form";
 import { z } from "zod";
 import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
+import { toast } from "sonner";
 import { CheckCircle2, XCircle, Loader2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -25,19 +26,21 @@ import { useDebounce } from "@/hooks/shared/useDebounce";
 import { BUSINESS_CATEGORIES } from "@/lib/business-categories";
 import { getPlanSummary, type PlanTier } from "@/lib/plans";
 import { parseApiError } from "@/lib/api-error";
+import { TOAST_DURATION } from "@/lib/toasts";
+import { mapApiErrorToFields } from "@/lib/form-errors";
 import { cn } from "@/lib/utils";
 
 // Field-level tooltips, quoted VERBATIM from SRS 1.5's exact 5-row table — never paraphrased.
 const TOOLTIPS = {
   subdomain:
-    "This becomes your storefront's permanent web address (e.g. yourcompany.agrosphere.com) and cannot be changed later — see 0.4, 2.2.1a. Choose carefully.",
+    "This becomes your storefront's permanent web address (e.g. yourcompany.agrosphere.com) and cannot be changed later. Choose carefully.",
   businessRegistrationNumber:
-    "Verified against official business records during manual review, not checked live here — see the note below the field. Entering an inaccurate number will delay approval.",
+    "Verified against official business records during manual review, not checked live here — see the note below the field. An inaccurate number will delay approval.",
   regulatoryDeclaration:
-    "Answering yes triggers an additional compliance review step before restricted-use product categories can go live — see 5.14. General commerce can still launch while this review is pending, so answering honestly does not block your storefront from opening.",
+    "Answering yes triggers an additional compliance review before restricted-use product categories can go live. General commerce can still launch while this review is pending, so answering honestly does not block your storefront from opening.",
   businessCategory:
-    "Drives which regulatory checks apply to your account and which storefront defaults are pre-configured — pick the closest match; this can be edited later (2.2.1a).",
-  plan: "Your price is locked at today's rate for as long as you stay on this plan — see 2.3.4. You can upgrade or downgrade later with no lock-in.",
+    "Drives which regulatory checks apply to your account and which storefront defaults are pre-configured — pick the closest match; you can edit this later.",
+  plan: "Your price is locked at today's rate for your first 12 months. After that it follows the current list price, and we email you before it changes. You can upgrade or downgrade later with no lock-in.",
 };
 
 const step1Schema = z.object({
@@ -71,6 +74,9 @@ const step4Schema = z.object({
 
 const STEP_SCHEMAS = [step1Schema, step2Schema, step3Schema, step4Schema];
 
+// Which step each field lives on, so a server-side field error found at final submit can send the applicant back to it.
+const FIELD_STEP: Record<string, number> = { companyName: 1, desiredSubdomain: 1, ownerName: 2, ownerEmail: 2, businessCategory: 3, businessRegistrationNumber: 3, regulatoryDeclaration: 4, selectedPlan: 4 };
+
 type SubdomainCheckState = "idle" | "checking" | "available" | "taken";
 
 async function postJson<T>(url: string, body: unknown): Promise<T> {
@@ -88,6 +94,9 @@ export function SignupWizard({ initialDraft }: { initialDraft: Partial<SignupWiz
   const { step, fields, setStep, setFields, hydrateFromDraft } = useSignupWizardStore();
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  // SRS 1.5/1.9: explicit acceptance of the Terms / Privacy Policy / DPA at final submit. Kept out of the draft (it is a per-submission act, never persisted).
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
+  const [termsError, setTermsError] = useState(false);
   const [statusUrl, setStatusUrl] = useState<string | null>(null);
   const firstFieldRef = useRef<HTMLInputElement | HTMLButtonElement | null>(null);
   // Plain callback passed down to each step, rather than the mutable ref object itself — each
@@ -143,6 +152,15 @@ export function SignupWizard({ initialDraft }: { initialDraft: Partial<SignupWiz
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // A manual setError() (see onContinue) has no resolver to clear it again, so without this a fixed field kept
+  // showing its old message until the next Continue click. Clear a field's error the moment it is edited.
+  useEffect(() => {
+    const sub = form.watch((_values, { name }) => {
+      if (name) form.clearErrors(name);
+    });
+    return () => sub.unsubscribe();
+  }, [form]);
+
   async function saveDraft(partial: Partial<SignupWizardFields>) {
     setFields(partial);
     try {
@@ -162,11 +180,14 @@ export function SignupWizard({ initialDraft }: { initialDraft: Partial<SignupWiz
   async function onContinue() {
     const schema = STEP_SCHEMAS[step - 1];
     const values = form.getValues();
+    form.clearErrors();
     const result = schema.safeParse(values);
 
     if (!result.success) {
       for (const issue of result.error.issues) {
         const fieldName = issue.path[0] as keyof SignupWizardFields;
+        // Show only the first problem per field (an empty subdomain failed min AND regex, and the regex message won).
+        if (form.getFieldState(fieldName).error) continue;
         form.setError(fieldName, { message: issue.message });
       }
       return;
@@ -184,6 +205,12 @@ export function SignupWizard({ initialDraft }: { initialDraft: Partial<SignupWiz
       void saveDraft(result.data as Partial<SignupWizardFields>);
       setStep(step + 1);
     } else {
+      if (!acceptedTerms) {
+        setTermsError(true);
+        return;
+      }
+      // Lock the button before the draft save resolves so a second click cannot start a second submission.
+      setSubmitting(true);
       await saveDraft(result.data as Partial<SignupWizardFields>);
       await handleFinalSubmit();
     }
@@ -193,11 +220,23 @@ export function SignupWizard({ initialDraft }: { initialDraft: Partial<SignupWiz
     setSubmitting(true);
     setSubmitError(null);
     try {
-      const result = await postJson<{ statusUrl: string }>("/api/get-started/submit", {});
+      const result = await postJson<{ statusUrl: string }>("/api/get-started/submit", { acceptedTerms: true });
       setStatusUrl(result.statusUrl);
+      toast.success("Application received", { duration: TOAST_DURATION.success });
     } catch (e) {
-      const apiError = parseApiError(e);
-      setSubmitError(apiError.message);
+      // Module 14.2: shared mapping - field-level server errors land under their input (same
+      // FormField path as client validation); anything else keeps the existing submit banner.
+      const mapped = mapApiErrorToFields(e);
+      const names = Object.keys(mapped.fields).filter((k) => k in form.getValues());
+      if (names.length > 0) {
+        for (const n of names) form.setError(n as keyof SignupWizardFields, { message: mapped.fields[n] });
+        // The failing field is usually on an earlier step: take the applicant to it instead of leaving the error invisible.
+        setStep(Math.min(step, ...names.map((n) => FIELD_STEP[n] ?? step)));
+        toast.error(mapped.fields[names[0]] ?? mapped.error.message, { duration: TOAST_DURATION.error });
+      } else {
+        setSubmitError(mapped.error.message);
+        toast.error(mapped.error.message, { duration: TOAST_DURATION.error });
+      }
     } finally {
       setSubmitting(false);
     }
@@ -206,12 +245,19 @@ export function SignupWizard({ initialDraft }: { initialDraft: Partial<SignupWiz
   if (statusUrl) {
     return (
       <Card className="mx-auto max-w-2xl p-8 text-center">
-        <CheckCircle2 className="mx-auto size-12 text-secondary" />
-        <h2 className="mt-4 text-2xl font-bold">Application received</h2>
+        <CheckCircle2 className="mx-auto size-12 text-secondary" aria-hidden="true" />
+        {/* The form that held focus is gone; move focus to the confirmation so keyboard and screen-reader users land on it. */}
+        <h2 ref={(el) => el?.focus()} tabIndex={-1} className="mt-4 text-2xl font-bold outline-none">Application received</h2>
         <p className="mt-2 text-muted-foreground">
-          We&apos;ll review your application and get back to you. You can check your status any time.
+          Thank you. The AgroSphere team will review your application, and most are reviewed within 5 business days.
+          We will email you as soon as there is a decision.
         </p>
-        <Button variant="marketing-cta" render={<Link href={statusUrl} />} nativeButton={false} className="mt-6">
+        <ul className="mx-auto mt-6 max-w-md space-y-2 text-left text-sm text-muted-foreground">
+          <li className="flex gap-2"><CheckCircle2 className="mt-0.5 size-4 shrink-0 text-secondary" aria-hidden="true" /> Bookmark your status page, a private link. A confirmation email with the same link is on its way.</li>
+          <li className="flex gap-2"><CheckCircle2 className="mt-0.5 size-4 shrink-0 text-secondary" aria-hidden="true" /> Once approved, you will get an owner invite by email to set up your dashboard.</li>
+          <li className="flex gap-2"><CheckCircle2 className="mt-0.5 size-4 shrink-0 text-secondary" aria-hidden="true" /> <span>Questions in the meantime? <Link href="/contact" className="font-medium text-primary-ink underline underline-offset-4">Contact us</Link>.</span></li>
+        </ul>
+        <Button variant="marketing-cta" render={<Link href={statusUrl} />} nativeButton={false} className="mk-cta mt-8 h-12 rounded-full px-7">
           View application status
         </Button>
       </Card>
@@ -219,7 +265,7 @@ export function SignupWizard({ initialDraft }: { initialDraft: Partial<SignupWiz
   }
 
   return (
-    <Card className="mx-auto max-w-2xl p-8">
+    <Card className="mx-auto max-w-2xl rounded-3xl p-8 shadow-[0_30px_70px_-40px_rgba(16,64,32,0.45)] sm:p-10">
       <WizardStepIndicator currentStep={step} />
 
       <FormProvider {...form}>
@@ -229,11 +275,12 @@ export function SignupWizard({ initialDraft }: { initialDraft: Partial<SignupWiz
             onContinue();
           }}
           className="mt-10"
+          noValidate
         >
-          <AnimatePresence mode="wait">
+          <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={step}
-              initial={{ x: 20, opacity: 0 }}
+              initial={{ opacity: 0 }}
               animate={{ x: 0, opacity: 1 }}
               exit={{ x: -20, opacity: 0 }}
               transition={{ type: "spring", stiffness: 300, damping: 30 }}
@@ -242,7 +289,7 @@ export function SignupWizard({ initialDraft }: { initialDraft: Partial<SignupWiz
               {step === 1 && <StepCompany setFirstField={setFirstField} />}
               {step === 2 && <StepOwner setFirstField={setFirstField} />}
               {step === 3 && <StepBusiness setFirstField={setFirstField} />}
-              {step === 4 && <StepPlan setFirstField={setFirstField} />}
+              {step === 4 && <StepPlan setFirstField={setFirstField} acceptedTerms={acceptedTerms} termsError={termsError} onAcceptedTerms={(v) => { setAcceptedTerms(v); if (v) setTermsError(false); }} />}
             </motion.div>
           </AnimatePresence>
 
@@ -254,7 +301,7 @@ export function SignupWizard({ initialDraft }: { initialDraft: Partial<SignupWiz
 
           <div className="mt-8 flex items-center justify-between">
             {step > 1 ? (
-              <Button type="button" variant="ghost" onClick={() => setStep(step - 1)}>
+              <Button type="button" variant="ghost" disabled={submitting} onClick={() => setStep(step - 1)} className="h-12 rounded-full px-6 transition-transform active:scale-[0.97]">
                 Back
               </Button>
             ) : (
@@ -264,16 +311,16 @@ export function SignupWizard({ initialDraft }: { initialDraft: Partial<SignupWiz
               type="submit"
               variant="marketing-cta"
               disabled={submitting}
-              className="transition-transform duration-200 hover:scale-105"
+              className="mk-cta h-12 rounded-full px-8 text-base disabled:pointer-events-none disabled:opacity-70"
             >
               {submitting ? (
                 <span className="flex items-center gap-2">
-                  <Loader2 className="size-4 animate-spin" /> Submitting…
+                  <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> Submitting…
                 </span>
               ) : step < TOTAL_STEPS ? (
                 "Continue"
               ) : (
-                "Submit Application"
+                "Submit application"
               )}
             </Button>
           </div>
@@ -306,7 +353,8 @@ function StepCompany({ setFirstField }: { setFirstField: SetFirstField }) {
   // correctly flags as a cascading-render risk) — the effect below only ever fires the async
   // fetch; it never needs to itself decide "idle" synchronously in its own body.
   const isCheckable =
-    debouncedSubdomain.length >= 3 && !formState.errors.desiredSubdomain;
+    debouncedSubdomain.length >= 3 && !formState.errors.desiredSubdomain && /^[a-z0-9-]+$/.test(debouncedSubdomain);
+  const badFormat = debouncedSubdomain.length >= 1 && !/^[a-z0-9-]+$/.test(debouncedSubdomain);
   const alreadyCached = lastSubdomainCheck?.subdomain === debouncedSubdomain;
 
   useEffect(() => {
@@ -349,7 +397,7 @@ function StepCompany({ setFirstField }: { setFirstField: SetFirstField }) {
             register("companyName").ref(el);
             setFirstField(el);
           }}
-          placeholder="Bayer Crop Science"
+          placeholder="Green Valley Agro"
         />
       </FormField>
 
@@ -365,19 +413,31 @@ function StepCompany({ setFirstField }: { setFirstField: SetFirstField }) {
             {...register("desiredSubdomain", {
               onChange: (e) => setValue("desiredSubdomain", e.target.value.toLowerCase()),
             })}
+            id="desiredSubdomain"
             placeholder="yourcompany"
             className="pr-32"
+            autoComplete="off"
+            autoCapitalize="none"
+            spellCheck={false}
           />
-          <div className="absolute inset-y-0 right-3 flex items-center gap-1.5 text-xs">
-            {displayState === "checking" && <Loader2 className="size-3.5 animate-spin text-muted-foreground" />}
+          <div role="status" aria-live="polite" className="absolute inset-y-0 right-3 flex items-center gap-1.5 text-xs">
+            {displayState === "checking" && (
+              <>
+                <Loader2 className="size-3.5 animate-spin text-muted-foreground motion-reduce:animate-none" aria-hidden="true" />
+                <span className="sr-only">Checking availability</span>
+              </>
+            )}
             {displayState === "available" && (
-              <span className="flex items-center gap-1 text-secondary">
-                <CheckCircle2 className="size-3.5" /> Available
+              <span className="flex items-center gap-1 text-primary-ink">
+                <CheckCircle2 className="size-3.5" aria-hidden="true" /> Available
               </span>
+            )}
+            {badFormat && (
+              <span className="flex items-center gap-1 text-destructive"><XCircle className="size-3.5" aria-hidden="true" /> Letters, numbers, hyphens</span>
             )}
             {displayState === "taken" && (
               <span className="flex items-center gap-1 text-destructive">
-                <XCircle className="size-3.5" /> Already taken
+                <XCircle className="size-3.5" aria-hidden="true" /> Not available
               </span>
             )}
           </div>
@@ -445,7 +505,7 @@ function StepBusiness({ setFirstField }: { setFirstField: SetFirstField }) {
   );
 }
 
-function StepPlan({ setFirstField }: { setFirstField: SetFirstField }) {
+function StepPlan({ setFirstField, acceptedTerms, termsError, onAcceptedTerms }: { setFirstField: SetFirstField; acceptedTerms: boolean; termsError: boolean; onAcceptedTerms: (v: boolean) => void }) {
   const { setValue, watch } = useFormContext();
   const regulatoryDeclaration = watch("regulatoryDeclaration");
   const selectedPlan = watch("selectedPlan");
@@ -478,8 +538,9 @@ function StepPlan({ setFirstField }: { setFirstField: SetFirstField }) {
               key={plan.tier}
               type="button"
               onClick={() => setValue("selectedPlan", plan.tier as PlanTier, { shouldValidate: true })}
+              aria-pressed={selectedPlan === plan.tier}
               className={cn(
-                "rounded-xl border p-4 text-left transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring hover:-translate-y-0.5 hover:shadow-sm",
+                "min-h-11 rounded-xl border p-4 text-left transition-[color,background-color,border-color,box-shadow,opacity,transform] duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring hover:-translate-y-0.5 hover:shadow-sm",
                 selectedPlan === plan.tier ? "border-2 border-secondary bg-secondary/5 shadow-sm" : "border-border hover:bg-muted/50"
               )}
             >
@@ -489,6 +550,27 @@ function StepPlan({ setFirstField }: { setFirstField: SetFirstField }) {
           ))}
         </div>
       </FormField>
+
+      <div className="space-y-2">
+        <div className="flex items-start gap-2">
+          <Checkbox
+            id="acceptedTerms"
+            checked={acceptedTerms}
+            aria-invalid={termsError}
+            aria-describedby={termsError ? "acceptedTerms-error" : undefined}
+            onCheckedChange={(checked) => onAcceptedTerms(checked === true)}
+          />
+          <Label htmlFor="acceptedTerms" className="block font-normal leading-snug">
+            I agree to the{" "}
+            <Link href="/terms" target="_blank" rel="noopener noreferrer" className="font-medium text-primary-ink underline underline-offset-4">Terms of Service</Link>,{" "}
+            <Link href="/privacy" target="_blank" rel="noopener noreferrer" className="font-medium text-primary-ink underline underline-offset-4">Privacy Policy</Link> and{" "}
+            <Link href="/dpa" target="_blank" rel="noopener noreferrer" className="font-medium text-primary-ink underline underline-offset-4">Data Processing Agreement</Link>.
+          </Label>
+        </div>
+        {termsError && (
+          <p id="acceptedTerms-error" role="alert" className="text-sm text-destructive">Please accept the Terms of Service, Privacy Policy and DPA to submit your application.</p>
+        )}
+      </div>
     </>
   );
 }

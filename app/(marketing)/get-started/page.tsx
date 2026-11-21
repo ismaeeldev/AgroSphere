@@ -1,9 +1,18 @@
+import type { Metadata } from "next";
+import { withSeo } from "@/lib/seo/marketing-meta";
+import Link from "next/link";
 import { cookies } from "next/headers";
 import { validateDraftToken } from "@/lib/draft-token";
 import { DRAFT_COOKIE_NAME } from "@/lib/draft-cookie";
 import { SignupWizard } from "@/components/marketing/SignupWizard";
+import { Eyebrow } from "@/components/marketing/ui";
 import { Container } from "@/components/shared/Container";
 import type { PlanTier } from "@/lib/plans";
+
+export const metadata: Metadata = withSeo("/get-started", {
+  title: "Get started",
+  description: "Apply for your AgroSphere storefront in a few steps. Pick a plan, choose your store address and we will review your application.",
+});
 
 const VALID_PLAN_TIERS: readonly PlanTier[] = ["startup", "standard", "business"];
 
@@ -50,19 +59,40 @@ export default async function GetStartedPage({
       : null;
 
   return (
-    <div className="py-20">
+    <div className="pb-24 pt-28 sm:pt-32">
       <Container>
-        <div className="mx-auto mb-10 max-w-2xl animate-in fade-in slide-in-from-bottom-2 text-center duration-700">
-          <h1 className="text-3xl font-extrabold tracking-tight lg:text-4xl">Get started</h1>
-          <p className="mt-3 text-muted-foreground">
-            Apply to launch your storefront on AgroSphere.{" "}
-            <a href="/contact" className="font-medium text-secondary hover:underline">
-              Talk to Sales instead →
-            </a>
+        <div className="mx-auto mb-12 flex max-w-3xl animate-in fade-in slide-in-from-bottom-2 flex-col items-center gap-4 text-center duration-700">
+          <Eyebrow>Apply</Eyebrow>
+          <h1 className="font-display text-4xl font-semibold leading-[1.08] tracking-[-0.02em] text-foreground sm:text-6xl">Launch your storefront</h1>
+          <p className="max-w-xl text-lg leading-relaxed text-muted-foreground">
+            Four short steps. Your progress is saved as you go, and nothing is charged to apply.{" "}
+            <Link href="/contact" className="whitespace-nowrap font-medium text-primary-ink underline-offset-4 hover:underline">
+              Talk to Sales instead
+            </Link>
           </p>
         </div>
-        <div className="animate-in fade-in slide-in-from-bottom-4 duration-700">
-          <SignupWizard initialDraft={initialDraft} />
+        <div className="grid items-start gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-14">
+          <aside className="hidden rounded-2xl border border-border bg-card p-7 shadow-sm lg:sticky lg:top-28 lg:block" aria-label="What happens next">
+            <h2 className="font-display text-2xl font-semibold tracking-[-0.005em] text-foreground">What happens next</h2>
+            <ol className="mt-6 grid gap-6">
+              {[
+                ["You apply", "Company, owner, business details and a plan. We save a draft after every step."],
+                ["We review", "The AgroSphere team checks each application so farmers only see legitimate businesses."],
+                ["You launch", "You get an owner invite, connect Stripe for payouts, add products and go live on your subdomain."],
+              ].map(([t, b], i) => (
+                <li key={t} className="group flex gap-4 transition-transform duration-300 motion-reduce:transition-none motion-safe:hover:translate-x-0.5">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary/10 font-display text-base font-semibold text-primary-ink">{i + 1}</span>
+                  <div>
+                    <p className="font-semibold text-foreground">{t}</p>
+                    <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{b}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </aside>
+          <div className="animate-in fade-in slide-in-from-bottom-4 duration-700">
+            <SignupWizard initialDraft={initialDraft} />
+          </div>
         </div>
       </Container>
     </div>

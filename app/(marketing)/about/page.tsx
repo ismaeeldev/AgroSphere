@@ -1,27 +1,37 @@
+import type { Metadata } from "next";
+import { withSeo } from "@/lib/seo/marketing-meta";
 import Link from "next/link";
 import { ShieldCheck, ArrowRight, Users } from "lucide-react";
 import { getPageSections } from "@/lib/marketing-content";
+import { Eyebrow } from "@/components/marketing/ui";
 import { Container } from "@/components/shared/Container";
 import { EmptyState } from "@/components/shared/EmptyState";
+import { FinalCta } from "@/components/marketing/FinalCta";
+import { tenantStoreUrl } from "@/lib/tenant-host";
 import { AboutSection } from "@/components/marketing/AboutSection";
+
+export const metadata: Metadata = withSeo("/about", {
+  title: "About",
+  description: "Why AgroSphere exists and how we help agricultural input companies sell with trust.",
+});
 
 export default async function AboutPage() {
   const sections = await getPageSections("about");
 
   return (
+    <>
     <div className="pt-28 pb-16">
-      <Container>
-        <h1 className="font-heading animate-in fade-in slide-in-from-bottom-2 text-center text-3xl font-extrabold tracking-tight duration-700 sm:text-4xl lg:text-5xl text-foreground">
-          About AgroSphere
-        </h1>
+      <Container className="flex mk-rise mk-rise-1 flex-col items-center gap-4 text-center">
+        <Eyebrow>About</Eyebrow>
+        <h1 className="font-display text-4xl font-semibold leading-[1.02] tracking-[-0.035em] text-balance text-foreground sm:text-7xl">About AgroSphere</h1>
       </Container>
 
       {/* Reading-width constrained — narrower than the site's default max-w-7xl Container, since
           this page is prose-heavy and should read like a well-set editorial page, not a
           stretched-wide marketing block, per 4.7's UI Reference. */}
-      <div className="mx-auto mt-12 max-w-3xl px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto mt-12 max-w-4xl px-4 sm:px-6 lg:px-8">
         {sections.length === 0 ? (
-          <EmptyState icon={Users} title="About page content is not yet available" />
+          <EmptyState icon={Users} title="About page content is not available yet" />
         ) : (
           sections.map((section) => (
             <AboutSection
@@ -43,15 +53,17 @@ export default async function AboutPage() {
             page's otherwise-quiet editorial register. */}
         <Link
           href="/security"
-          className="group mt-6 flex items-center gap-4 rounded-2xl bg-muted/30 p-6 transition-colors hover:bg-muted/50"
+          className="group mt-6 flex min-h-11 items-center gap-4 rounded-2xl bg-gradient-to-r from-secondary/15 via-secondary/5 to-transparent p-6 ring-1 ring-secondary/20 transition-[color,background-color,border-color,box-shadow,opacity,transform] duration-300 hover:-translate-y-0.5 hover:ring-secondary/50 active:scale-[0.99] focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <ShieldCheck className="size-8 shrink-0 text-secondary" />
+          <ShieldCheck className="size-8 shrink-0 text-secondary" aria-hidden="true" />
           <span className="flex-1 font-medium">
             Want the technical details? Visit our Security &amp; Trust page
           </span>
-          <ArrowRight className="size-4 shrink-0 transition-transform group-hover:translate-x-1 group-focus-visible:translate-x-1" />
+          <ArrowRight className="size-4 shrink-0 transition-transform group-hover:translate-x-1 group-focus-visible:translate-x-1" aria-hidden="true" />
         </Link>
       </div>
     </div>
+    <FinalCta demoUrl={tenantStoreUrl("demo")} />
+    </>
   );
 }

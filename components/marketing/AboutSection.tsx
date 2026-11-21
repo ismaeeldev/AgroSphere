@@ -1,6 +1,6 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { Reveal } from "@/components/marketing/motion";
 import { FadeImage } from "@/components/shared/FadeImage";
 
 // Restrained scroll-reveal for About's prose sections — matches the whileInView convention
@@ -23,25 +23,23 @@ export function AboutSection({
   imageUrl: string | null;
 }) {
   return (
-    <motion.section
-      className="py-10 first:pt-0"
-      initial={{ opacity: 0, y: 16 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5, ease: "easeOut" }}
-      viewport={{ once: true, margin: "-80px" }}
-    >
-      <h2 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">{headline}</h2>
-      {imageUrl && (
-        <FadeImage
-          src={imageUrl}
-          alt=""
-          width={640}
-          height={480}
-          className="mb-6 w-full rounded-2xl sm:float-right sm:ml-8 sm:mt-1 sm:w-56"
-        />
-      )}
-      <p className="mt-4 text-lg leading-relaxed text-muted-foreground">{body}</p>
-      <div className="clear-both" />
-    </motion.section>
+    <Reveal as="section" className="py-16 first:pt-0 [&:not(:first-child)]:border-t [&:not(:first-child)]:border-border/60">
+      <span aria-hidden="true" className="mb-4 block h-1 w-12 rounded-full bg-gradient-to-r from-secondary to-brand-action" />
+      <h2 className="font-display text-3xl font-semibold leading-[1.05] tracking-[-0.03em] text-balance text-foreground sm:text-5xl">{headline}</h2>
+      <div className={imageUrl ? "mt-6 grid items-start gap-10 sm:grid-cols-[1fr_18rem]" : "mt-4"}>
+        <p className="text-lg leading-[1.75] text-muted-foreground">{body}</p>
+        {imageUrl && (
+          <div className="rounded-[1.75rem] bg-secondary/[0.07] p-1.5 ring-1 ring-border/70 sm:order-last">
+          <FadeImage
+            src={imageUrl}
+            alt=""
+            width={640}
+            height={480}
+            className="w-full rounded-[calc(1.75rem-0.375rem)] shadow-[0_24px_48px_-28px_rgba(10,50,22,0.45)]"
+          />
+          </div>
+        )}
+      </div>
+    </Reveal>
   );
 }

@@ -1,5 +1,8 @@
 import type { Prisma } from "@prisma/client";
+import type { SectionContent } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { cachedRead } from "@/lib/marketing-cache";
+import { HOME_SECTIONS, FEATURES_SECTIONS, PRICING_SECTIONS, ABOUT_SECTIONS, SECURITY_SECTIONS, type SeedSection } from "../prisma/seed/marketing-content";
 import { withTenantContext } from "@/lib/auth-db";
 
 // Shared query for every Marketing Site page's platform-owned (tenantId: null) SectionContent
@@ -13,11 +16,42 @@ import { withTenantContext } from "@/lib/auth-db";
 // public, unauthenticated read. Relies on SectionContent's RLS policy correctly returning
 // tenantId IS NULL rows even with zero app.tenant_id set (SRS 1.11), per the policy's
 // current_setting(..., true) missing-ok flag.
-export async function getPageSections(pageKey: string) {
-  return prisma.sectionContent.findMany({
-    where: publishedSectionsWhere(pageKey, null),
-    orderBy: { order: "asc" },
-  });
+// Built-in default content (the exact copy the marketing seed publishes). Used ONLY when the database read fails, so a DB
+// timeout (cold Neon connection, build-time prerender) can never fail the build or show an error page on a public marketing page.
+const DEFAULTS: Record<string, SeedSection[]> = {
+  home: HOME_SECTIONS,
+  features: FEATURES_SECTIONS,
+  pricing: PRICING_SECTIONS,
+  about: ABOUT_SECTIONS,
+  security: SECURITY_SECTIONS,
+};
+
+export function defaultSections(pageKey: string): SectionContent[] {
+  return (DEFAULTS[pageKey] ?? []).map((d, i) => ({
+    id: `default-${pageKey}-${d.sectionKey}`,
+    pageKey: d.pageKey,
+    sectionKey: d.sectionKey,
+    order: d.order ?? i,
+    headline: d.headline,
+    subheadline: d.subheadline ?? null,
+    body: d.body ?? null,
+    imageUrl: d.imageUrl ?? null,
+    isVisible: true,
+    tenantId: null,
+    locale: "en",
+  })) as unknown as SectionContent[];
+}
+
+export async function getPageSections(pageKey: string): Promise<SectionContent[]> {
+  try {
+    return await cachedRead(`sections:${pageKey}`, () => prisma.sectionContent.findMany({
+      where: publishedSectionsWhere(pageKey, null),
+      orderBy: { order: "asc" },
+    }));
+  } catch (err) {
+    console.warn(`[marketing-content] DB read failed for page "${pageKey}", serving built-in default content: ${err instanceof Error ? err.message : "unknown error"}`);
+    return defaultSections(pageKey);
+  }
 }
 
 // The ONE definition of "the published rows of a page" — shared by the platform (tenantId null)

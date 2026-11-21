@@ -1,149 +1,104 @@
 import Link from "next/link";
+import { ArrowRight, ArrowUpRight, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Container } from "@/components/shared/Container";
-import { BrowserFrame } from "@/components/marketing/BrowserFrame";
-import { FadeImage } from "@/components/shared/FadeImage";
+import { Eyebrow } from "@/components/marketing/ui";
+import { Magnetic } from "@/components/marketing/motion";
+import { HeroVisual } from "@/components/marketing/HeroVisual";
+import { tenantHost, tenantStoreUrl } from "@/lib/tenant-host";
+import { getPlanSummary } from "@/lib/plans";
 
-const DEMO_STOREFRONT_URL = "https://demo.agrosphere.com";
+// The demo tenant lives on the configured root domain (demo.localhost:3000 locally, demo.<domain> in production).
+const DEMO_STOREFRONT_URL = tenantStoreUrl("demo");
 
-function renderHeadlineWithEmphasis(headline: string) {
-  // If the headline is the old literal seed string, upgrade to high-converting flagship SaaS copy
-  const isDefaultSeed = headline === "This is a real AgroSphere store.";
-  
-  if (isDefaultSeed) {
-    return (
-      <>
-        <span>The Next-Generation </span>
-        <span className="bg-gradient-to-r from-[#1B5E20] via-[#2E7D32] to-secondary bg-clip-text text-transparent">
-          Digital Commerce Platform
-        </span>
-        <span> for Modern Agriculture.</span>
-      </>
-    );
-  }
+const FROM_PRICE = Math.min(...getPlanSummary().map((p) => p.price));
+const PROOF = [
+  "No commission on your sales. Stripe fee passed at cost",
+  `Month-to-month plans from $${FROM_PRICE}/mo, cancel any time`,
+  "Dose calculator and AI crop diagnosis built into your store",
+];
 
-  // Support highlighting custom words or fallback
-  const match = headline.match(/\breal\b/);
-  if (!match || match.index === undefined) return headline;
-  const start = match.index;
-  const end = start + match[0].length;
-  return (
-    <>
-      {headline.slice(0, start)}
-      <span className="bg-gradient-to-r from-[#1B5E20] via-[#2E7D32] to-secondary bg-clip-text text-transparent">
-        {headline.slice(start, end)}
-      </span>
-      {headline.slice(end)}
-    </>
-  );
+// Hero: one clear promise, two actions, and the product itself (a faithful dashboard replica + the real farmer storefront capture).
+// The seeded CMS copy ("This is a real AgroSphere store.") is store-demo copy, not a platform pitch - upgrade it to the real promise.
+const SEED_HEADLINE = "This is a real AgroSphere store.";
+const PLATFORM_HEADLINE = "A branded online store for your crop-protection business.";
+const PLATFORM_SUB = "Storefront, stock, Stripe payouts, a precision dose calculator and AI crop diagnosis in one system. Click through the live demo before you apply.";
+const ACCENT = "branded online store|digital commerce platform|real agroSphere store|real";
+
+// Plain server-rendered headline: no entrance animation on the LCP text, so it paints with the first HTML.
+function AccentText({ text, accent }: { text: string; accent: string }) {
+  const m = new RegExp(accent, "i").exec(text);
+  if (!m) return <>{text}</>;
+  return (<>{text.slice(0, m.index)}<span className="mk-gradient-text -me-[0.12em] pe-[0.12em] [box-decoration-break:clone] [-webkit-box-decoration-break:clone] font-medium italic">{m[0]}</span>{text.slice(m.index + m[0].length)}</>);
 }
 
-// "The Living Storefront" — the hero IS the demo storefront, not a description of it. The frame
-// is the dominant visual element (larger than the headline text block), per 4.2's UI Reference.
-export function Hero({ headline, subheadline }: { headline: string; subheadline?: string }) {
+export function Hero({ headline: rawHeadline, subheadline: rawSub }: { headline: string; subheadline?: string }) {
+  const isSeed = rawHeadline.trim() === SEED_HEADLINE;
+  const headline = isSeed ? PLATFORM_HEADLINE : rawHeadline;
+  const subheadline = isSeed ? PLATFORM_SUB : rawSub;
   return (
-    <section className="relative overflow-hidden pt-24 sm:pt-28 lg:pt-32 pb-24 lg:pb-32">
-      {/* Dynamic ambient lights & atmospheric radial mesh extended through navbar */}
-      <div className="pointer-events-none absolute left-1/2 top-0 -z-10 h-[780px] w-full max-w-7xl -translate-x-1/2 overflow-hidden">
-        <div className="absolute -top-16 left-1/4 h-[420px] w-[420px] rounded-full bg-secondary/20 blur-[100px]" />
-        <div className="absolute -top-10 right-1/4 h-[460px] w-[460px] rounded-full bg-secondary/15 blur-[120px]" />
-        <div className="absolute top-1/4 left-1/2 h-80 w-80 -translate-x-1/2 rounded-full bg-accent/15 blur-3xl" />
-        {/* Subtle grid pattern overlay */}
-        <div className="absolute inset-0 bg-agriculture-pattern opacity-70" />
-        {/* Bottom fade into background */}
-        <div className="absolute inset-0 bg-gradient-to-b from-transparent via-background/30 to-background" />
+    <section className="mk-grain relative isolate overflow-hidden pb-16 pt-28 sm:pt-32 lg:pb-24 lg:pt-36">
+      {/* Animated gradient mesh */}
+      <div className="pointer-events-none absolute inset-0 -z-10" aria-hidden="true">
+        <div className="absolute inset-0 bg-[radial-gradient(60%_50%_at_85%_0%,color-mix(in_oklab,var(--secondary)_22%,transparent),transparent),radial-gradient(45%_40%_at_0%_35%,color-mix(in_oklab,var(--accent)_16%,transparent),transparent),radial-gradient(50%_45%_at_50%_100%,color-mix(in_oklab,var(--primary)_10%,transparent),transparent)]" />
+        <div className="mk-blob absolute -right-32 -top-40 size-[640px] rounded-full bg-[radial-gradient(closest-side,color-mix(in_oklab,var(--secondary)_38%,transparent),transparent)]" />
+        <div className="absolute -left-40 top-1/3 size-[480px] rounded-full bg-[radial-gradient(closest-side,color-mix(in_oklab,var(--accent)_18%,transparent),transparent)]" />
+        <div className="absolute bottom-0 left-1/3 size-[360px] rounded-full bg-[radial-gradient(closest-side,color-mix(in_oklab,var(--primary)_14%,transparent),transparent)]" />
+        <div className="absolute inset-0 bg-agriculture-pattern opacity-25 [mask-image:linear-gradient(to_bottom,black,transparent_65%)]" />
       </div>
 
-      <Container className="flex flex-col items-center gap-12">
-        <div className="flex max-w-4xl animate-in fade-in slide-in-from-bottom-4 flex-col items-center text-center duration-700">
-          {/* Trust pill badge */}
-          <Link
-            href="/security"
-            className="group mb-6 inline-flex items-center gap-2 rounded-full border border-secondary/25 bg-secondary/10 px-3.5 py-1 text-xs font-medium text-secondary backdrop-blur-md transition-all duration-200 hover:border-secondary/40 hover:bg-secondary/15"
-          >
-            <span className="relative flex size-2">
-              <span className="absolute inline-flex size-full animate-ping rounded-full bg-secondary opacity-75" />
-              <span className="relative inline-flex size-2 rounded-full bg-secondary" />
-            </span>
-            <span>B2B Multi-Tenant Platform for Agriculture</span>
-            <span className="text-secondary/60 transition-transform duration-200 group-hover:translate-x-0.5">
-              →
-            </span>
+      <Container className="grid items-center gap-12 lg:grid-cols-[0.8fr_1.2fr] lg:gap-12 xl:gap-16">
+        <div className="min-w-0">
+          <Link href="/security" className="mk-rise mk-rise-1 inline-flex min-h-11 items-center">
+            <Eyebrow className="transition-colors hover:bg-primary/10">Built for crop-protection retail</Eyebrow>
           </Link>
-
-          <h1 className="font-heading text-4xl font-extrabold tracking-tight sm:text-5xl lg:text-6xl lg:leading-[1.14] text-foreground">
-            {renderHeadlineWithEmphasis(headline)}
+          <h1 aria-label={headline} className="font-display mt-6 text-[2.75rem] font-semibold leading-[1.1] tracking-[-0.03em] text-balance text-foreground sm:text-6xl lg:text-[3rem] xl:text-[3.4rem]">
+            <AccentText text={headline} accent={ACCENT} />
           </h1>
-          {subheadline && (
-            <p className="mt-6 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg lg:text-xl">
-              {headline === "This is a real AgroSphere store."
-                ? "Unified branded storefronts, multi-location inventory, and AI-powered agronomy — all operating live in one unified system. "
-                : subheadline.replace("Explore it →", "")}
-              <Link
-                href={DEMO_STOREFRONT_URL}
-                className="inline-flex items-center font-medium text-secondary transition-colors hover:underline ml-1"
+          {subheadline && <p className="mk-rise mk-rise-4 mt-6 max-w-lg text-lg leading-relaxed text-muted-foreground sm:text-xl">{subheadline}</p>}
+
+          <div className="mk-rise mk-rise-5 mt-9 flex flex-wrap items-center gap-x-3 gap-y-3 lg:flex-nowrap">
+            <Magnetic>
+              <Button
+                variant="marketing-cta"
+                size="lg"
+                render={<Link href="/get-started" />}
+                nativeButton={false}
+                className="mk-cta group h-14 gap-2 rounded-full px-6 text-base font-semibold shadow-lg shadow-primary/25 transition-shadow duration-300 hover:shadow-xl hover:shadow-primary/30 motion-reduce:transition-none"
               >
-                Explore the live demo →
-              </Link>
-            </p>
-          )}
-
-          <div className="mt-9 flex flex-col gap-3.5 sm:flex-row sm:items-center sm:justify-center">
-            <Button
-              variant="marketing-cta"
-              size="lg"
-              render={<Link href="/signup" />}
-              nativeButton={false}
-              className="h-11 px-7 text-base font-semibold shadow-lg shadow-primary/15 transition-all duration-200 hover:scale-105 hover:shadow-xl hover:shadow-primary/25"
-            >
-              Get Started Free
-            </Button>
-            <Button
-              variant="outline"
-              size="lg"
-              render={<Link href={DEMO_STOREFRONT_URL} />}
-              nativeButton={false}
-              className="h-11 border-border/80 bg-background/80 px-7 text-base font-medium backdrop-blur-sm transition-all duration-200 hover:bg-muted/80 hover:scale-105"
-            >
-              Explore the Demo
-            </Button>
+                Apply for your storefront
+                <ArrowRight className="size-4 transition-transform duration-300 group-hover:translate-x-1" aria-hidden="true" />
+              </Button>
+            </Magnetic>
+            <Magnetic strength={0.2}>
+              <Button
+                variant="outline"
+                size="lg"
+                render={<a href={DEMO_STOREFRONT_URL} target="_blank" rel="noopener noreferrer" />}
+                nativeButton={false}
+                className="group h-14 gap-2 rounded-full border-foreground/15 bg-background/60 px-5 text-base font-semibold backdrop-blur transition-colors duration-300 hover:bg-background"
+              >
+                Explore the live demo
+                <ArrowUpRight className="size-4 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" aria-hidden="true" />
+                <span className="sr-only"> (opens in a new tab)</span>
+              </Button>
+            </Magnetic>
           </div>
 
-          {/* Micro trust cues */}
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-6 text-xs text-muted-foreground">
-            <div className="flex items-center gap-1.5">
-              <span className="size-1.5 rounded-full bg-secondary" />
-              <span>Instant Subdomain Provisioning</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="size-1.5 rounded-full bg-secondary" />
-              <span>Full Data Isolation</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <span className="size-1.5 rounded-full bg-secondary" />
-              <span>Zero Card Required</span>
-            </div>
-          </div>
+          <ul className="mt-10 grid gap-3 border-t border-foreground/10 pt-6 text-sm text-foreground/80">
+            {PROOF.map((p, i) => (
+              <li key={p} className={`mk-rise mk-rise-${Math.min(6, i + 4)} flex items-start gap-3`}>
+                <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-secondary/15 text-primary-ink">
+                  <Check className="size-3" aria-hidden="true" strokeWidth={3} />
+                </span>
+                {p}
+              </li>
+            ))}
+          </ul>
         </div>
 
-        <div className="relative w-full max-w-5xl">
-          {/* Subtle glow directly behind the frame */}
-          <div className="pointer-events-none absolute -inset-4 -z-10 rounded-3xl bg-gradient-to-tr from-secondary/10 via-secondary/10 to-transparent blur-2xl" />
-
-          <BrowserFrame
-            url="bayer.agrosphere.com"
-            tilt
-            className="w-full animate-in fade-in zoom-in-95 duration-1000"
-          >
-            <FadeImage
-              src="/images/marketing/hero-storefront.webp"
-              alt="AgroSphere storefront — live demo"
-              width={2400}
-              height={1600}
-              className="w-full"
-              priority
-            />
-          </BrowserFrame>
+        <div className="mk-rise mk-rise-3 relative min-w-0">
+          <HeroVisual host={tenantHost("demo")} />
         </div>
       </Container>
     </section>

@@ -1,6 +1,6 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { Reveal } from "@/components/marketing/motion";
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
@@ -21,26 +21,33 @@ import { cn } from "@/lib/utils";
 export function SecurityPillarCard({
   icon,
   fullWidth,
+  className,
+  index,
   children,
 }: {
   icon: React.ReactNode;
   fullWidth?: boolean;
+  className?: string;
+  index?: number;
   children: React.ReactNode;
 }) {
   return (
-    <motion.div
-      initial={{ opacity: 0, y: 24 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5, ease: "easeOut" }}
-      viewport={{ once: true, margin: "-80px" }}
-      className={cn(fullWidth && "md:col-span-2")}
-    >
-      <Card className="group h-full p-8 transition-all duration-200 hover:-translate-y-1 hover:shadow-lg">
-        <div className="flex size-12 items-center justify-center rounded-full bg-secondary/10 transition-colors duration-200 group-hover:bg-secondary/20">
+    <Reveal className={cn(fullWidth && "md:col-span-2", className)}>
+      {/* Double-bezel: tinted outer tray + inner core with concentric radius and inner highlight */}
+      <div className="h-full rounded-[2rem] bg-secondary/[0.07] p-1.5 ring-1 ring-border/70">
+      <Card className="mk-card group h-full overflow-hidden rounded-[calc(2rem-0.375rem)] border-0 p-8 shadow-[inset_0_1px_0_rgba(255,255,255,0.7),0_24px_48px_-32px_rgba(16,64,32,0.25)] sm:p-10">
+        {typeof index === "number" && (
+          <span aria-hidden="true" className="font-display absolute right-8 top-7 text-sm font-medium tabular-nums tracking-[0.2em] text-muted-foreground/60">
+            {String(index + 1).padStart(2, "0")}
+          </span>
+        )}
+        <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-10 size-40 rounded-full bg-[radial-gradient(closest-side,color-mix(in_oklab,var(--secondary)_20%,transparent),transparent)] opacity-60 transition-opacity duration-500 group-hover:opacity-100" />
+        <div className="flex size-12 items-center justify-center rounded-2xl bg-gradient-to-br from-secondary/25 to-secondary/10 ring-1 ring-secondary/20 transition-transform duration-300 group-hover:-rotate-6 group-hover:scale-110">
           {icon}
         </div>
         {children}
       </Card>
-    </motion.div>
+      </div>
+    </Reveal>
   );
 }

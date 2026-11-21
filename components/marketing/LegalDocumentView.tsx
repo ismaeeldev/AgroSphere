@@ -91,29 +91,31 @@ export function LegalDocumentView({ title, version, effectiveDate, content }: Le
     return () => observer.disconnect();
   }, [toc]);
 
-  const formattedDate = effectiveDate.toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
+  // Pinned to UTC: effectiveDate is a calendar date stored at UTC midnight, and an un-pinned format would show the previous day
+  // west of UTC and could differ between the server render and the browser (hydration mismatch).
+  const parsed = new Date(effectiveDate);
+  const formattedDate = Number.isNaN(parsed.getTime())
+    ? null
+    : parsed.toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
 
   return (
-    <div className="py-16">
+    <div className="pb-20 pt-28 sm:pt-32 print:pt-0">
       <Container>
-        <h1 className="text-center text-3xl font-extrabold tracking-tight lg:text-5xl">{title}</h1>
+        <p className="mx-auto mb-4 max-w-5xl text-xs font-semibold uppercase tracking-[0.16em] text-primary-ink">Legal</p>
+        <h1 className="mx-auto max-w-5xl text-balance font-display text-4xl font-semibold leading-[1.05] tracking-[-0.03em] text-foreground [overflow-wrap:anywhere] sm:text-7xl">{title}</h1>
       </Container>
 
       <div className="mx-auto mt-12 max-w-5xl px-4 sm:px-6 lg:px-8">
         {/* Mobile "Jump to section" — a collapsible accordion, never simply omitted below lg:. */}
         {toc.length > 0 && (
-          <details className="mb-8 rounded-xl border p-4 print:hidden lg:hidden">
-            <summary className="cursor-pointer text-sm font-semibold">Jump to section</summary>
-            <nav className="mt-3 flex flex-col gap-2">
+          <details className="mb-8 rounded-xl border bg-card px-4 print:hidden lg:hidden">
+            <summary className="flex min-h-11 cursor-pointer items-center text-sm font-semibold text-foreground focus-visible:ring-2 focus-visible:ring-ring">Jump to section</summary>
+            <nav aria-label="Jump to section" className="flex flex-col pb-2">
               {toc.map((entry) => (
                 <a
                   key={entry.slug}
                   href={`#${entry.slug}`}
-                  className="text-sm text-muted-foreground hover:text-foreground"
+                  className="flex min-h-11 items-center text-sm text-muted-foreground [overflow-wrap:anywhere] hover:text-foreground"
                 >
                   {entry.text}
                 </a>
@@ -129,7 +131,7 @@ export function LegalDocumentView({ title, version, effectiveDate, content }: Le
               column center naturally via its own mx-auto instead of being squeezed into a
               1fr track beside an empty 14rem gap. */}
           {toc.length > 0 && (
-            <nav className="hidden print:hidden lg:sticky lg:top-24 lg:block lg:h-fit">
+            <nav aria-label="Table of contents" className="hidden print:hidden lg:sticky lg:top-24 lg:block lg:h-fit lg:max-h-[calc(100svh-7rem)] lg:overflow-y-auto lg:pr-2">
               <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                 On this page
               </p>
@@ -138,10 +140,11 @@ export function LegalDocumentView({ title, version, effectiveDate, content }: Le
                   <li key={entry.slug}>
                     <a
                       href={`#${entry.slug}`}
+                      aria-current={activeSlug === entry.slug ? "location" : undefined}
                       className={
-                        "-ml-px block border-l-2 py-1 pl-3 text-sm transition-all duration-200 hover:translate-x-0.5 " +
+                        "-ml-px block border-l-2 py-1 pl-3 text-sm transition-[color,background-color,border-color,box-shadow,opacity,transform] duration-200 hover:translate-x-0.5 motion-reduce:transition-none motion-reduce:hover:translate-x-0 [overflow-wrap:anywhere] " +
                         (activeSlug === entry.slug
-                          ? "border-secondary font-medium text-foreground"
+                          ? "border-primary-ink font-medium text-foreground"
                           : "border-transparent text-muted-foreground hover:text-foreground")
                       }
                     >
@@ -154,18 +157,24 @@ export function LegalDocumentView({ title, version, effectiveDate, content }: Le
           )}
 
           <div className="mx-auto w-full max-w-3xl">
-            <div className="mb-8 border-b pb-4 text-sm text-muted-foreground">
-              Version {version} · Last updated {formattedDate}
+            <div className="mb-10 flex flex-wrap items-center gap-x-4 gap-y-2 border-b pb-6 font-mono text-xs uppercase tracking-[0.08em] text-muted-foreground">
+              <span className="rounded-md border bg-muted px-2.5 py-1 font-medium text-foreground">Version {version}</span>
+              {formattedDate ? <span className="px-1">Effective {formattedDate}</span> : null}
             </div>
 
             {/* prose-headings:scroll-mt-24 gives a TOC-jumped heading breathing room from the
                 page's sticky chrome above it — without this, a heading lands flush against the
                 viewport top with zero visual separation (confirmed empirically: getBoundingClientRect().top
                 === 0 after a real TOC click, before this fix). */}
-            <div className="prose prose-slate max-w-none prose-headings:scroll-mt-24">
+            <div className="prose max-w-none break-words text-base leading-[1.75] prose-h2:mt-14 prose-h2:border-t prose-h2:pt-8 prose-h2:text-2xl prose-h2:tracking-[-0.02em] prose-h3:text-lg prose-li:my-1 prose-blockquote:font-normal prose-blockquote:not-italic prose-blockquote:text-muted-foreground [&_blockquote_p]:before:content-none [&_blockquote_p]:after:content-none print:text-sm print:leading-6 prose-headings:scroll-mt-24 prose-headings:font-display prose-a:font-medium prose-a:underline-offset-4 [&_table]:block [&_table]:overflow-x-auto [--tw-prose-body:var(--foreground)] [--tw-prose-headings:var(--foreground)] [--tw-prose-lead:var(--muted-foreground)] [--tw-prose-links:var(--primary-ink)] [--tw-prose-bold:var(--foreground)] [--tw-prose-counters:var(--muted-foreground)] [--tw-prose-bullets:var(--muted-foreground)] [--tw-prose-hr:var(--border)] [--tw-prose-quotes:var(--foreground)] [--tw-prose-quote-borders:var(--border)] [--tw-prose-captions:var(--muted-foreground)] [--tw-prose-code:var(--foreground)] [--tw-prose-pre-code:var(--foreground)] [--tw-prose-pre-bg:var(--muted)] [--tw-prose-th-borders:var(--border)] [--tw-prose-td-borders:var(--border)]">
               <ReactMarkdown
                 remarkPlugins={[remarkGfm]}
-                rehypePlugins={[rehypeSlug, rehypeAutolinkHeadings]}
+                rehypePlugins={[rehypeSlug, [rehypeAutolinkHeadings, { behavior: "wrap", properties: { className: ["not-prose", "no-underline"] } }]]}
+                // The page title above is the only h1: a leading "# Title" inside the document body is demoted so the page keeps one h1.
+                components={{
+                  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+                  h1: ({ node, ...rest }) => <h2 {...rest} />,
+                }}
               >
                 {content}
               </ReactMarkdown>
