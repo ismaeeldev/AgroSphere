@@ -143,7 +143,7 @@ export function pgDumpSource(env: NodeJS.ProcessEnv = process.env): () => Promis
       if (!url) return reject(new Error("no database URL configured for backup"));
       const bin = env.BACKUP_PG_DUMP_PATH || "pg_dump";
       // Windows refuses to spawn .cmd/.bat wrappers (e.g. the Docker pg_dump wrapper) without a shell; the URL stays in env, never argv.
-      const p = spawn(bin, ["-Fc", "--no-owner"], { env: { ...process.env, ...pgEnvFromUrl(url) }, stdio: ["ignore", "pipe", "pipe"], shell: /\.(cmd|bat)$/i.test(bin) });
+      const p = spawn(/*turbopackIgnore: true*/ bin, ["-Fc", "--no-owner"], { env: { ...process.env, ...pgEnvFromUrl(url) }, stdio: ["ignore", "pipe", "pipe"], shell: /\.(cmd|bat)$/i.test(bin) });
       const out: Buffer[] = [];
       let errLen = 0;
       p.stdout.on("data", (d: Buffer) => out.push(d));
