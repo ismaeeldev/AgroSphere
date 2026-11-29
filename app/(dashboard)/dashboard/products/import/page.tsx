@@ -1,20 +1,20 @@
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth/tenant-auth";
+import { dashboardLoginUrl } from "@/lib/dashboard-login-redirect";
+import { cachedAuth as auth } from "@/lib/auth/tenant-auth";
+import { redirectForGuardError } from "@/lib/dashboard-page-redirect";
 import { requireRole } from "@/lib/guards/require-role";
-import { GuardError } from "@/lib/guards";
-import { PageHeader } from "@/components/shared/PageHeader";
+import { PageHeader } from "@/components/dashboard/PageHeader";
 import { ImportWizardClient } from "@/components/dashboard/products/import/ImportWizardClient";
 import { IMPORT_ROLES } from "@/lib/product-import/constants";
 
 // Module 12.1 (SRS 3.14.1) - bulk product CSV import. Products-access roles only.
 export default async function ProductImportPage() {
   const session = await auth();
-  if (!session?.user?.id) redirect("/dashboard/login");
+  if (!session?.user?.id) redirect(dashboardLoginUrl("/dashboard/products/import"));
   try {
     await requireRole(session, [...IMPORT_ROLES]);
   } catch (err) {
-    if (err instanceof GuardError && err.type === "forbidden") redirect("/dashboard/403");
-    throw err;
+    await redirectForGuardError(err);
   }
   return (
     <div className="flex min-w-0 flex-col gap-2">

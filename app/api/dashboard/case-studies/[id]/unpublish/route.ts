@@ -3,6 +3,7 @@ import { withCsrfCheck } from "@/lib/csrf";
 import { tenantSubdomainFromRequest } from "@/lib/orders/route-guard";
 import { caseStudyApiError, guardCaseStudiesRoute, toDetailDTO } from "@/lib/case-studies/route-guard";
 import { unpublishCaseStudy } from "@/lib/case-studies/service";
+import { withErrorHandling } from "@/lib/with-error-handling";
 
 // POST - hide a case study. Reversible; publishedAt is left exactly as it was.
 async function handler(req: NextRequest, ...args: unknown[]) {
@@ -15,4 +16,4 @@ async function handler(req: NextRequest, ...args: unknown[]) {
   return NextResponse.json({ caseStudy: toDetailDTO(result.row) });
 }
 
-export const POST = withCsrfCheck(tenantSubdomainFromRequest, handler);
+export const POST = withErrorHandling(withCsrfCheck(tenantSubdomainFromRequest, handler));

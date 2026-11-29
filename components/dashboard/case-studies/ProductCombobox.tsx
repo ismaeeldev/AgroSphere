@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { Check, ChevronsUpDown, Loader2, X } from "lucide-react";
+import { Check, ChevronsUpDown, X } from "lucide-react";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -18,7 +19,7 @@ interface ProductComboboxProps {
   id?: string;
 }
 
-// Module 9.2 — searchable picker over the tenant's OWN active, non-archived products (server-side
+// Module 9.2 â€” searchable picker over the tenant's OWN active, non-archived products (server-side
 // search, 20 results). A hand-built ARIA combobox (input + listbox, arrow keys / Enter / Escape)
 // since components/ui has no Combobox primitive. When the already-linked product has since been
 // archived, the field keeps showing its name plus an italic note instead of silently looking fine.
@@ -111,7 +112,7 @@ export function ProductCombobox({ value, onChange, id }: ProductComboboxProps) {
                 setOpen(false);
               }
             }}
-            className="pr-8"
+            className="rounded-xl border-border/80 bg-muted/15 pr-8 shadow-2xs transition-colors duration-150 focus:bg-background motion-reduce:transition-none"
           />
           <ChevronsUpDown className="pointer-events-none absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
         </div>
@@ -125,7 +126,7 @@ export function ProductCombobox({ value, onChange, id }: ProductComboboxProps) {
               onChange(null);
               setQuery("");
             }}
-            className="focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            className="rounded-xl border-border/80 shadow-2xs transition-colors duration-150 hover:border-destructive/40 hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </Button>
@@ -136,20 +137,26 @@ export function ProductCombobox({ value, onChange, id }: ProductComboboxProps) {
         <ul
           id={listId}
           role="listbox"
-          className="absolute z-20 mt-1 max-h-60 w-full overflow-auto rounded-lg border bg-popover p-1 text-popover-foreground shadow-md"
+          className="absolute z-20 mt-1.5 max-h-60 w-full overflow-auto rounded-xl border border-border/80 bg-popover/95 p-1.5 text-popover-foreground shadow-xl backdrop-blur-md"
         >
           {loading && options.length === 0 && (
-            <li className="flex items-center gap-2 px-2 py-2 text-sm text-muted-foreground" role="presentation">
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Searching...
+            <li role="presentation" aria-busy="true" className="flex flex-col gap-2 px-2.5 py-2">
+              <span className="sr-only">Searching...</span>
+              {[0, 1, 2].map((i) => (
+                <span key={i} aria-hidden="true" className="flex items-center justify-between gap-2 rounded-lg px-0 py-1.5">
+                  <Skeleton className="h-4 w-40 motion-reduce:animate-none" />
+                  <Skeleton className="h-4 w-12 motion-reduce:animate-none" />
+                </span>
+              ))}
             </li>
           )}
           {failed && (
-            <li className="px-2 py-2 text-sm text-destructive" role="presentation">
+            <li className="px-2.5 py-2 text-sm text-destructive" role="presentation">
               Couldn&apos;t load products. Check your connection and try again.
             </li>
           )}
           {!loading && !failed && options.length === 0 && (
-            <li className="px-2 py-2 text-sm text-muted-foreground" role="presentation">
+            <li className="px-2.5 py-2 text-sm text-muted-foreground" role="presentation">
               {query ? "No active products match that search." : "You have no active products yet."}
             </li>
           )}
@@ -163,12 +170,12 @@ export function ProductCombobox({ value, onChange, id }: ProductComboboxProps) {
               onClick={() => pick(o)}
               onMouseEnter={() => setActive(i)}
               className={cn(
-                "flex cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm",
-                i === active && "bg-muted"
+                "flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-sm font-medium transition-colors duration-100 motion-reduce:transition-none",
+                i === active && "bg-primary/10 text-foreground"
               )}
             >
               <span className="truncate">{o.name}</span>
-              {value?.id === o.id && <Check className="h-4 w-4 shrink-0" aria-hidden="true" />}
+              {value?.id === o.id && <Check className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />}
             </li>
           ))}
         </ul>

@@ -22,7 +22,7 @@ function Progress({
       >
         <ProgressPrimitive.Indicator
           data-slot="progress-indicator"
-          className="h-full rounded-full bg-primary transition-all duration-300"
+          className="h-full rounded-full bg-primary-ink transition-all duration-300 motion-reduce:transition-none"
         />
       </ProgressPrimitive.Track>
     </ProgressPrimitive.Root>

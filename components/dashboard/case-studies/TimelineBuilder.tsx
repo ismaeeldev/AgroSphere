@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
+import { FieldError } from "@/components/dashboard/ui/Field";
 import { MAX_TIMELINE_ENTRIES, TEXT_LIMITS } from "@/lib/case-studies/shared";
 
 // Module 9.2 (SRS 3.7.2) — the recovery timeline builder: a plain structured repeatable field
@@ -65,9 +66,9 @@ function EntryRow({
       className="list-none"
       transition={{ duration: 0.15 }}
     >
-      <Card className="relative gap-0 rounded-lg border p-3 shadow-none ring-0" data-testid="timeline-entry">
-        <div className="flex items-start gap-2">
-          <div className="flex shrink-0 flex-col items-center gap-1">
+      <Card className="relative gap-0 rounded-xl border border-border/80 bg-card/90 p-3.5 shadow-2xs ring-0 transition-all duration-150 hover:border-border hover:shadow-xs motion-reduce:transition-none" data-testid="timeline-entry">
+        <div className="flex items-start gap-2.5">
+          <div className="flex shrink-0 flex-col items-center gap-1 rounded-lg border border-border/60 bg-muted/30 p-0.5">
             <button
               type="button"
               aria-label={`Drag to reorder entry ${n}`}
@@ -75,9 +76,9 @@ function EntryRow({
                 e.preventDefault();
                 controls.start(e);
               }}
-              className="flex h-9 max-md:min-h-11 w-9 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:cursor-grabbing"
+              className="flex h-8 max-md:min-h-11 w-8 cursor-grab touch-none items-center justify-center rounded-md text-muted-foreground outline-none transition-colors duration-150 hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:cursor-grabbing motion-reduce:transition-none"
             >
-              <GripVertical className="h-5 w-5" aria-hidden="true" />
+              <GripVertical className="h-4 w-4" aria-hidden="true" />
             </button>
             <Button
               type="button"
@@ -86,9 +87,9 @@ function EntryRow({
               aria-label={`Move entry ${n} up`}
               disabled={index === 0}
               onClick={() => onMove(-1)}
-              className="focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              className="max-md:size-11 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
-              <ArrowUp className="h-4 w-4" aria-hidden="true" />
+              <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
             <Button
               type="button"
@@ -97,13 +98,13 @@ function EntryRow({
               aria-label={`Move entry ${n} down`}
               disabled={index === total - 1}
               onClick={() => onMove(1)}
-              className="focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              className="max-md:size-11 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
             >
-              <ArrowDown className="h-4 w-4" aria-hidden="true" />
+              <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
             </Button>
           </div>
 
-          <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-[6rem_1fr]">
+          <div className="grid min-w-0 flex-1 gap-3 sm:grid-cols-[6.5rem_1fr]">
             <div className="space-y-1.5">
               <Label htmlFor={`${entry.key}-day`}>Day</Label>
               <Input
@@ -116,6 +117,7 @@ function EntryRow({
                 value={entry.day}
                 onChange={(e) => onPatch({ day: e.target.value === "" ? "" : Number(e.target.value) })}
                 aria-invalid={error ? true : undefined}
+                className="font-mono text-sm font-semibold tabular-nums"
               />
             </div>
             <div className="space-y-1.5">
@@ -140,11 +142,7 @@ function EntryRow({
                 onChange={(e) => onPatch({ description: e.target.value })}
               />
             </div>
-            {error && (
-              <p role="alert" className="text-sm text-destructive sm:col-span-2">
-                {error}
-              </p>
-            )}
+            <FieldError className="sm:col-span-2">{error}</FieldError>
           </div>
 
           <Button
@@ -153,7 +151,7 @@ function EntryRow({
             size="icon-sm"
             aria-label={`Remove entry ${n}`}
             onClick={onRemove}
-            className="shrink-0 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            className="shrink-0 max-md:size-11 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </Button>
@@ -166,6 +164,7 @@ function EntryRow({
 export function TimelineBuilder({ entries, onChange, errors = {} }: TimelineBuilderProps) {
   const atCap = entries.length >= MAX_TIMELINE_ENTRIES;
   const listRef = useRef<HTMLOListElement>(null);
+  const addRef = useRef<HTMLButtonElement>(null);
 
   const handleAdd = () => {
     // The cap is enforced HERE, not only by the disabled attribute (a programmatic click or a
@@ -197,13 +196,13 @@ export function TimelineBuilder({ entries, onChange, errors = {} }: TimelineBuil
           </h2>
           <p className="text-sm text-muted-foreground">Optional. Add the key days of the recovery, in the order farmers should read them.</p>
         </div>
-        <span className="font-mono text-xs text-muted-foreground tabular-nums" aria-live="polite">
+        <span className="rounded-full border border-border/70 bg-muted/40 px-2.5 py-0.5 font-mono text-xs font-semibold text-muted-foreground tabular-nums" aria-live="polite">
           {entries.length} / {MAX_TIMELINE_ENTRIES}
         </span>
       </div>
 
       {entries.length === 0 ? (
-        <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">No timeline entries yet.</p>
+        <p className="rounded-xl border border-dashed border-border/80 bg-muted/20 p-6 text-center text-sm text-muted-foreground">No timeline entries yet.</p>
       ) : (
         <Reorder.Group
           as="ol"
@@ -222,7 +221,15 @@ export function TimelineBuilder({ entries, onChange, errors = {} }: TimelineBuil
               total={entries.length}
               error={errors[entry.key]}
               onPatch={(patch) => onChange(entries.map((e) => (e.key === entry.key ? { ...e, ...patch } : e)))}
-              onRemove={() => onChange(entries.filter((e) => e.key !== entry.key))}
+              onRemove={() => {
+                onChange(entries.filter((e) => e.key !== entry.key));
+                // The removed row's button unmounts: hand focus to the next row's title (or the previous, or Add Day).
+                requestAnimationFrame(() => {
+                  const titles = listRef.current?.querySelectorAll<HTMLInputElement>('input[id$="-title"]');
+                  const target = titles?.[Math.min(i, (titles?.length ?? 0) - 1)];
+                  (target ?? addRef.current)?.focus();
+                });
+              }}
               onMove={(d) => move(i, d)}
             />
           ))}
@@ -233,9 +240,10 @@ export function TimelineBuilder({ entries, onChange, errors = {} }: TimelineBuil
         <Button
           type="button"
           variant="outline"
+          ref={addRef}
           onClick={handleAdd}
           disabled={atCap}
-          className={cn("focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2", atCap && "opacity-50 cursor-not-allowed")}
+          className={cn("rounded-xl border-border/80 shadow-2xs transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none", atCap && "opacity-50 cursor-not-allowed")}
         >
           <Plus className="h-4 w-4" aria-hidden="true" />
           Add Day

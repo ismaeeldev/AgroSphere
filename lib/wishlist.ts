@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { withTenantContext } from "@/lib/auth-db";
 import { VISIBLE_PRODUCT } from "@/lib/storefront/home-catalog";
+import { safeImageUrl } from "@/lib/storefront/home-content";
+import { deliveryImageUrl } from "@/lib/storefront/image-delivery";
 
 // Module 12.5 (SRS 3.14.5) - server-persisted wishlist, every plan tier (no plan check anywhere here).
 // Idempotent + race-safe: unique (customerId, productId) with INSERT .. ON CONFLICT DO NOTHING, and a
@@ -41,7 +43,8 @@ export async function toggleWishlist(
     }
     const product = await tx.product.findFirst({ where: { id: productId, tenantId, ...VISIBLE_PRODUCT }, select: { id: true } });
     if (!product) return { ok: false, error: "not_available", message: "This product is no longer available." };
-    const count = await tx.wishlist.count({ where: { tenantId, customerId } });
+    // F-2174: rows for archived or deactivated products do not use up the cap (they are shown as unavailable and do not count).
+    const count = await tx.wishlist.count({ where: { tenantId, customerId, product: { ...VISIBLE_PRODUCT } } });
     if (count >= WISHLIST_CAP) return { ok: false, error: "cap_reached", message: WISHLIST_CAP_MESSAGE };
     await tx.$executeRaw`
       INSERT INTO "Wishlist" ("id","tenantId","customerId","productId") VALUES (${randomUUID()}, ${tenantId}, ${customerId}, ${productId})
@@ -110,7 +113,8 @@ export async function listWishlist(
         name: r.product.name,
         price: r.product.price.toString(),
         currency: r.product.currency,
-        image: r.product.images[0] ?? "",
+        // F-2173: the same safe-URL and delivery-size helpers as the catalog (a 5 MB original is not sent to a 3G phone for a 96 px thumbnail).
+        image: deliveryImageUrl(safeImageUrl(r.product.images[0]), 160) ?? "",
         categoryName: r.product.category.name,
         stock: r.product.stock,
         available: r.product.isActive && r.product.archivedAt === null,

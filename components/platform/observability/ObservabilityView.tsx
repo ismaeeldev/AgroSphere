@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { NativeSelect } from "@/components/shared/NativeSelect";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { stepUpFetch } from "@/components/platform/step-up";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -170,7 +170,7 @@ export function ObservabilityView({ data, loadError = false, csp = null, retenti
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const inFlight = useRef(false);
-  const act = async (key: string, fn: () => Promise<true | string>) => {
+  const act = async (key: string, fn: () => Promise<true | string>, successMessage = "Done.") => {
     if (inFlight.current) return;
     inFlight.current = true;
     setBusy(key);
@@ -183,7 +183,7 @@ export function ObservabilityView({ data, loadError = false, csp = null, retenti
       setBusy(null);
     }
     if (ok === true) {
-      toast.success("Done.");
+      toast.success(successMessage);
       refresh();
     } else {
       setMsg(ok);
@@ -218,13 +218,13 @@ export function ObservabilityView({ data, loadError = false, csp = null, retenti
           <CardDescription>SEV-1 and SEV-2 only. Process: docs/incident-response.md.</CardDescription>
         </CardHeader>
         <CardContent>
-          <DeclareIncident busy={busy === "declare"} onDeclare={(v) => act("declare", () => call("/api/super-admin/observability/incidents", "POST", v))} />
+          <DeclareIncident busy={busy === "declare"} onDeclare={(v) => act("declare", () => call("/api/super-admin/observability/incidents", "POST", v), "Incident declared.")} />
           {data.incidents.length === 0 ? (
             <p className="text-sm text-muted-foreground">No SEV-1 or SEV-2 incidents recorded.</p>
           ) : (
-            <ul className="flex flex-col gap-3">
+            <ul className="flex flex-col divide-y divide-border/70">
               {data.incidents.map((i) => (
-                <li key={i.id} className="flex min-h-11 flex-wrap items-center justify-between gap-2">
+                <li key={i.id} className="flex min-h-11 flex-wrap items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0">
                   <span className="flex flex-wrap items-center gap-2">
                     <Badge variant={i.severity === "sev1" ? "destructive" : "secondary"}>{SEV[i.severity] ?? i.severity}</Badge>
                     <span className="font-medium">{i.title}</span>
@@ -245,7 +245,7 @@ export function ObservabilityView({ data, loadError = false, csp = null, retenti
                         description="This emails the owners of all active tenants about this incident. It can only be done once."
                         confirmLabel="Send notification"
                         disabled={busy === "n" + i.id}
-                        onConfirm={() => void act("n" + i.id, () => call(`/api/super-admin/observability/incidents/${i.id}/notify-tenants`, "POST"))}
+                        onConfirm={() => void act("n" + i.id, () => call(`/api/super-admin/observability/incidents/${i.id}/notify-tenants`, "POST"), "Tenant owners notified.")}
                       />
                     ) : null}
                     {i.tenantsNotified ? <span className="text-sm text-muted-foreground">Tenants notified</span> : null}
@@ -256,7 +256,7 @@ export function ObservabilityView({ data, loadError = false, csp = null, retenti
                         description="The incident moves out of the active list and its end time is recorded."
                         confirmLabel="Mark resolved"
                         disabled={busy === i.id}
-                        onConfirm={() => void act(i.id, () => call(`/api/super-admin/observability/incidents/${i.id}`, "PATCH", { status: "resolved" }))}
+                        onConfirm={() => void act(i.id, () => call(`/api/super-admin/observability/incidents/${i.id}`, "PATCH", { status: "resolved" }), "Incident marked resolved.")}
                       />
                     ) : null}
                   </span>
@@ -273,14 +273,14 @@ export function ObservabilityView({ data, loadError = false, csp = null, retenti
           <CardDescription>Checkout, chat and diagnose run against the demo tenant every 5 minutes. Two consecutive failures page staff.</CardDescription>
         </CardHeader>
         <CardContent>
-          <ul className="flex flex-col gap-3">
+          <ul className="flex flex-col divide-y divide-border/70">
             {(["checkout", "chat", "diagnose"] as const).map((t) => {
               const c = byType.get(t);
               const state = c?.lastResult === "pass" ? "Passing" : c?.lastResult === "fail" ? "Failing" : "No result yet";
               return (
-                <li key={t} className="flex min-h-11 flex-wrap items-center justify-between gap-2">
+                <li key={t} className="flex min-h-11 flex-wrap items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0">
                   <span className="font-medium">{LABEL[t]}</span>
-                  <span className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                  <span className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground tabular-nums">
                     <Badge variant={c?.lastResult === "pass" ? "default" : c?.lastResult === "fail" ? "destructive" : "secondary"}>{state}</Badge>
                     {c && c.consecutiveFails > 0 ? <span>{c.consecutiveFails} in a row</span> : null}
                     <span>Last checked {when(c?.lastCheckedAt ?? null)}</span>
@@ -304,19 +304,19 @@ export function ObservabilityView({ data, loadError = false, csp = null, retenti
           {data.alerts.length === 0 ? (
             <p className="text-sm text-muted-foreground">No cost anomalies have been raised.</p>
           ) : (
-            <ul className="flex flex-col gap-3">
+            <ul className="flex flex-col divide-y divide-border/70">
               {data.alerts.map((a) => (
-                <li key={a.id} className="flex min-h-11 flex-wrap items-center justify-between gap-2">
+                <li key={a.id} className="flex min-h-11 flex-wrap items-center justify-between gap-2 py-2.5 first:pt-0 last:pb-0">
                   <span>
                     <span className="font-medium">{a.tenantName}</span>{" "}
-                    <span className="text-sm text-muted-foreground">
+                    <span className="text-sm text-muted-foreground tabular-nums">
                       {a.vendor}, {a.day}: {a.amount.toFixed(3)} vs baseline {a.baseline === null ? "n/a" : a.baseline.toFixed(3)}
                     </span>
                   </span>
                   {a.reviewed ? (
                     <Badge variant="secondary">Reviewed</Badge>
                   ) : (
-                    <Button variant="outline" className={btn} disabled={busy === a.id} onClick={() => act(a.id, () => call(`/api/super-admin/observability/cost-alerts/${a.id}`, "POST"))}>
+                    <Button variant="outline" className={btn} disabled={busy === a.id} onClick={() => act(a.id, () => call(`/api/super-admin/observability/cost-alerts/${a.id}`, "POST"), "Cost alert marked reviewed.")}>
                       Mark reviewed
                     </Button>
                   )}

@@ -1,7 +1,7 @@
 import { guardCmsPage } from "@/lib/cms/route-guard";
 import { listPageConfigs } from "@/lib/cms/theme-service";
 import { TOGGLEABLE_PAGE_KEYS, type ToggleablePageKey } from "@/lib/cms/shared";
-import { SettingsTabs } from "@/components/dashboard/settings/SettingsTabs";
+import { SettingsShell } from "@/components/dashboard/settings/SettingsShell";
 import { currentUserCanManageDashboardTheme } from "@/lib/theme/dashboard-theme-route-guard";
 import { PagesEditor } from "@/components/dashboard/settings/PagesEditor";
 
@@ -13,13 +13,10 @@ export default async function PagesPage() {
     TOGGLEABLE_PAGE_KEYS.map((k) => [k, configs.find((c) => c.pageKey === k)?.isEnabled ?? true])
   ) as Record<ToggleablePageKey, boolean>;
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-6">
-      <div className="space-y-1">
-        <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground">Storefront settings</h1>
-        <p className="text-sm text-muted-foreground">Choose which optional pages your storefront shows.</p>
-      </div>
-      <SettingsTabs showAppearance={await currentUserCanManageDashboardTheme()} />
-      <PagesEditor initial={initial} />
-    </div>
+    <SettingsShell title="Page visibility" description="Choose which optional pages your storefront shows." showAppearance={await currentUserCanManageDashboardTheme()}>
+    <PagesEditor initial={initial} />
+    </SettingsShell>
   );
 }
+
+export const metadata = { title: "Pages settings | AgroSphere" };

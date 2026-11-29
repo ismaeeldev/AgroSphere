@@ -7,17 +7,10 @@ import {
   orderStatusBadgeClass,
   type PaymentStatusLabel,
 } from "@/lib/orders/transitions";
-
-function money(amount: number, currency: string) {
-  try {
-    return new Intl.NumberFormat(undefined, { style: "currency", currency }).format(amount);
-  } catch {
-    return `${currency} ${amount.toFixed(2)}`;
-  }
-}
+import { formatMoney } from "@/lib/orders/money";
 
 // Module 8.5: a partially-refunded order keeps its fulfilment status badge and gains a distinct
-// outlined "Partially Refunded ($x)" marker (dashed warning outline - not the solid grey of the
+// outlined "Partially refunded ($x)" marker (dashed warning outline - not the solid grey of the
 // full `refunded` status badge). Pass refundedAmount/total/currency to enable it.
 export function OrderStatusBadge({
   status,
@@ -38,7 +31,7 @@ export function OrderStatusBadge({
     <>
       {badge}
       <Badge variant="outline" className="border-dashed border-warning bg-warning/10 text-foreground">
-        Partially Refunded ({money(refundedAmount, currency)})
+        Partially refunded ({formatMoney(refundedAmount, currency)})
       </Badge>
     </>
   );
@@ -50,11 +43,11 @@ export function PaymentStatusBadge({ label }: { label: PaymentStatusLabel }) {
   const tone =
     label === "Failed" || label === "Disputed"
       ? "text-destructive border-destructive/30"
-      : label === "Paid" || label === "Paid (off-platform)"
-        ? "text-success border-success/30"
+      : label === "Paid" || label === "Paid (off-platform)" || label === "No payment due"
+        ? "text-success-ink border-success/30"
         : "text-muted-foreground";
   return (
-    <Badge variant="outline" className={cn("h-4 px-1.5 text-[11px] font-normal", tone)}>
+    <Badge variant="outline" className={cn("h-5 px-2 text-xs font-normal", tone)}>
       {label}
     </Badge>
   );

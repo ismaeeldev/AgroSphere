@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { toast } from "sonner";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "@/lib/toast";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -53,11 +53,22 @@ export function OrderNotesSection({
   const [editSaving, setEditSaving] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
 
+  // Unsaved-changes guard: warn before the tab closes/reloads while a note is being typed or edited.
+  const dirty = draft.trim().length > 0 || editingId !== null;
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
   const draftTrimmed = draft.trim();
   const draftInvalid = draftTrimmed.length === 0 || draft.length > ORDER_NOTE_MAX_LENGTH;
 
   async function addNote() {
-    if (draftInvalid) return;
+    if (draftInvalid || saving) return;
     setSaving(true);
     try {
       const res = await fetch(`/api/dashboard/orders/${orderId}/notes`, {
@@ -79,7 +90,7 @@ export function OrderNotesSection({
 
   async function saveEdit(noteId: string) {
     const trimmed = editDraft.trim();
-    if (trimmed.length === 0 || editDraft.length > ORDER_NOTE_MAX_LENGTH) return;
+    if (trimmed.length === 0 || editDraft.length > ORDER_NOTE_MAX_LENGTH || editSaving) return;
     setEditSaving(true);
     try {
       const res = await fetch(`/api/dashboard/orders/${orderId}/notes/${noteId}`, {
@@ -99,7 +110,10 @@ export function OrderNotesSection({
     }
   }
 
+  const deletingRef = useRef(false);
   async function deleteNote(noteId: string) {
+    if (deletingRef.current) return; // double-confirm guard: one DELETE at a time
+    deletingRef.current = true;
     try {
       const res = await fetch(`/api/dashboard/orders/${orderId}/notes/${noteId}`, { method: "DELETE" });
       const body = await res.json().catch(() => null);
@@ -108,6 +122,8 @@ export function OrderNotesSection({
       toast.success("Note deleted.");
     } catch (err) {
       toast.error(errorMessage(err, "Could not delete the note."));
+    } finally {
+      deletingRef.current = false;
     }
   }
 
@@ -132,7 +148,7 @@ export function OrderNotesSection({
         <div className="flex items-center justify-between gap-2">
           <CharCounter length={draft.length} />
           <Button size="sm" onClick={() => void addNote()} disabled={saving || draftInvalid} className={cn("ml-auto min-w-24", FOCUS_RING)}>
-            {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-label="Saving note" /> : "Add note"}
+            {saving ? <><Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />Saving…</> : "Add note"}
           </Button>
         </div>
       </div>
@@ -152,10 +168,10 @@ export function OrderNotesSection({
                   </time>
                 </p>
                 {note.canModify && editingId !== note.id && (
-                  <div className="flex gap-3 text-xs">
+                  <div className="flex gap-2 text-xs">
                     <button
                       type="button"
-                      className={cn("rounded-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline", FOCUS_RING)}
+                      className={cn("inline-flex min-h-11 items-center rounded-sm px-1 text-muted-foreground underline-offset-4 hover:text-foreground hover:underline md:min-h-0", FOCUS_RING)}
                       onClick={() => {
                         setEditingId(note.id);
                         setEditDraft(note.body);
@@ -165,7 +181,7 @@ export function OrderNotesSection({
                     </button>
                     <button
                       type="button"
-                      className={cn("rounded-sm text-destructive underline-offset-4 hover:underline", FOCUS_RING)}
+                      className={cn("inline-flex min-h-11 items-center rounded-sm px-1 text-destructive underline-offset-4 hover:underline md:min-h-0", FOCUS_RING)}
                       onClick={() => setDeleteId(note.id)}
                     >
                       Delete
@@ -197,7 +213,7 @@ export function OrderNotesSection({
                         disabled={editSaving || editDraft.trim().length === 0 || editDraft.length > ORDER_NOTE_MAX_LENGTH}
                         className={cn("min-w-16", FOCUS_RING)}
                       >
-                        {editSaving ? <Loader2 className="h-4 w-4 animate-spin" aria-label="Saving" /> : "Save"}
+                        {editSaving ? <><Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />Saving…</> : "Save"}
                       </Button>
                     </div>
                   </div>

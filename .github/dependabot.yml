@@ -1,0 +1,17 @@
+# F-1687: automated dependency updates. Weekly pull requests for npm packages and for the GitHub Actions the pipeline uses; security updates are
+# opened by GitHub as soon as an advisory exists. Minor/patch updates of the same ecosystem are grouped so the review load stays small.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

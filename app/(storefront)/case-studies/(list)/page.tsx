@@ -5,6 +5,7 @@ import { TrendingUp } from "lucide-react";
 import { Container } from "@/components/shared/Container";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { CaseCard } from "@/components/storefront/case-studies/CaseCard";
+import { CaseFilters } from "@/components/storefront/case-studies/CaseFilters";
 import { resolveStorefrontTenant } from "@/lib/storefront/resolve-tenant";
 import { getPublishedCases, getPublishedTags, parseTagParam } from "@/lib/storefront/case-studies";
 import { getPageCopy } from "@/lib/storefront/page-copy";
@@ -16,7 +17,6 @@ import { getPageCopy } from "@/lib/storefront/page-copy";
 // 9.6) lives in this segment's layout.tsx.
 
 const FOCUS_RING = "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";
-const CHIP = `inline-flex h-11 items-center rounded-full border px-5 text-sm font-medium capitalize transition-colors ${FOCUS_RING}`;
 
 export default async function CaseStudiesPage({
   searchParams,
@@ -48,44 +48,22 @@ export default async function CaseStudiesPage({
             description="Check back soon to see real results from farmers using our products."
           />
         ) : (
-          <>
-            {tags.length > 0 && (
-              <nav aria-label="Filter case studies by problem" className="mb-8 flex flex-wrap gap-2">
-                <Link
-                  href="/case-studies"
-                  aria-current={!tag ? "page" : undefined}
-                  className={`${CHIP} ${!tag ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-muted"}`}
-                >
-                  All
-                </Link>
-                {tags.map((t) => (
-                  <Link
-                    key={t}
-                    href={`/case-studies?tag=${encodeURIComponent(t)}`}
-                    aria-current={tag === t ? "page" : undefined}
-                    className={`${CHIP} ${tag === t ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-muted"}`}
-                  >
-                    {t}
-                  </Link>
-                ))}
-              </nav>
-            )}
-
+          <CaseFilters tags={tags} activeTag={tag} key="filters">
             {cases.length === 0 ? (
-              <div className="py-8 text-center">
+              <div className="animate-in fade-in-0 py-8 text-center duration-300">
                 <p className="text-lg font-semibold">No case studies match this filter</p>
                 <Link href="/case-studies" className={`mt-2 inline-flex min-h-11 items-center rounded text-sm text-primary-ink underline underline-offset-4 ${FOCUS_RING}`}>
                   Show all case studies
                 </Link>
               </div>
             ) : (
-              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                {cases.map((c) => (
-                  <CaseCard key={c.id} study={c} as="h2" />
+              <div key={tag ?? "all"} className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                {cases.map((c, i) => (
+                  <CaseCard key={c.id} study={c} as="h2" index={i} />
                 ))}
               </div>
             )}
-          </>
+          </CaseFilters>
         )}
 
         {cta && (cta.headline || cta.subheadline || cta.body) && (

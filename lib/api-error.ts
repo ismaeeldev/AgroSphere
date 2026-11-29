@@ -1,3 +1,5 @@
+import { rateLimitMessage } from "@/lib/toasts";
+
 export interface ApiError {
   error: string;
   message: string;
@@ -79,7 +81,19 @@ export function getErrorClassBehavior(apiError: ApiError): ErrorDisplayBehavior 
 export function apiErrorMessage(err: unknown, fallback: string): string {
   if (err instanceof Error) return fallback;
   if (err && typeof err === "object" && typeof (err as { message?: unknown }).message === "string") {
-    return (err as { message: string }).message;
+    return withRetryWait(err as { message: string; retryAfterSeconds?: unknown });
   }
   return fallback;
+}
+
+/**
+ * A rate-limited response (retryAfterSeconds > 0) must tell the user how long to wait (SRS 5.22a.2). Server copy that already
+ * states a wait ("... in 30 seconds") or has no wait to state is returned verbatim; otherwise the standard
+ * "Too many attempts. Try again in N seconds." sentence is used so every 429 toast reads the same.
+ */
+export function withRetryWait(e: { message: string; retryAfterSeconds?: unknown }): string {
+  const wait = e.retryAfterSeconds;
+  if (typeof wait !== "number" || !Number.isFinite(wait) || wait <= 0) return e.message;
+  if (/\d|second|minute|hour/i.test(e.message)) return e.message;
+  return rateLimitMessage(e, e.message);
 }

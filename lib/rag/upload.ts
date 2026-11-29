@@ -1,9 +1,10 @@
 import { encodeFailure } from "./errors";
-import { checkStorageQuota, getStorageQuotaStatus } from "@/lib/storage-quota";
+import type { DocumentAudience } from "./audience";
+import { checkStorageQuota, getStorageQuotaStatus, resolveStorageCapBytes } from "@/lib/storage-quota";
 import { destroyAuthenticated, uploadAuthenticated, type AuthenticatedUploadResult } from "@/lib/cloudinary/signed-delivery";
-import { createDocumentRow, markFailed } from "./db";
+import { UploadLimitError, createDocumentRow, markFailed } from "./db";
 import { enqueueDocumentProcessing } from "./enqueue";
-import { sanitizeFileName, validateDocumentUpload } from "./validate-upload";
+import { sanitizeFileName, sniffDocumentMime, validateDocumentUpload } from "./validate-upload";
 import { ALLOWED_DOCUMENT_TYPES, STORAGE_LIMIT_MESSAGE, UPLOADS_PER_HOUR, planLimits } from "./constants";
 import { countDocuments, countRecentUploads, tenantPlan } from "./db";
 import { inspectZip } from "./extract";
@@ -17,6 +18,7 @@ export interface UploadDeps {
   enqueue: (tenantId: string, documentId: string) => Promise<void>;
   destroy: (url: string) => Promise<unknown>;
   markFailed: typeof markFailed;
+  storageCap?: (tenantId: string) => Promise<number | null>;
   /** Plan + usage for the limit checks. */
   usage: (tenantId: string) => Promise<{ plan: string; documents: number; uploadsLastHour: number }>;
 }
@@ -28,6 +30,7 @@ export const realUploadDeps: UploadDeps = {
   upload: (buf, tenantId) =>
     callWithPolicy(AI_POLICIES.cloudinaryUpload, () => uploadAuthenticated(buf, { folder: `agrosphere/${tenantId}/ai-documents`, resourceType: "raw" })),
   createRow: createDocumentRow,
+  storageCap: resolveStorageCapBytes,
   enqueue: (t, d) => enqueueDocumentProcessing(t, d),
   destroy: (u) => withRetry(async () => { if (!(await destroyAuthenticated(u))) throw new Error("destroy failed"); }, { maxAttempts: 2, baseDelayMs: 300 }).catch(() => false),
   markFailed,
@@ -40,7 +43,7 @@ export const realUploadDeps: UploadDeps = {
 
 export type UploadOutcome =
   | { status: 201; body: { id: string; status: "processing" } }
-  | { status: 400 | 409 | 413 | 429 | 502; body: { error: string; message: string; retryable: boolean } };
+  | { status: 400 | 409 | 413 | 429 | 502; body: { error: string; message: string; retryable: boolean; retryAfterSeconds?: number } };
 
 /** PDFs declare encryption in the trailer, which sits at the end (or in the first xref stream for linearized files). */
 export function hasPdfEncryption(buf: Buffer): boolean {
@@ -54,6 +57,9 @@ export function withExtensionFor(mime: string, name: string): string {
   return !ext || name.toLowerCase().endsWith(`.${ext}`) ? name : `${name.slice(0, 190)}.${ext}`;
 }
 
+const RATE_LIMITED: UploadOutcome = { status: 429, body: { error: "upload_rate_limited", message: `You can upload up to ${UPLOADS_PER_HOUR} documents per hour. Try again later.`, retryable: true, retryAfterSeconds: 3600 } };
+const documentLimit = (max: number): UploadOutcome => ({ status: 409, body: { error: "document_limit", message: `Your plan allows ${max} documents. Delete one to upload another.`, retryable: false } });
+
 const fmtMb = (n: number) => `${(n / (1024 * 1024)).toFixed(n < 10 * 1024 * 1024 ? 1 : 0)} MB`;
 
 /**
@@ -61,19 +67,18 @@ const fmtMb = (n: number) => `${(n / (1024 * 1024)).toFixed(n < 10 * 1024 * 1024
  * quota check must reject before any Cloudinary call is made.
  */
 export async function handleDocumentUpload(
-  input: { tenantId: string; userId: string; fileName: string; mime: string; bytes: Buffer },
+  input: { tenantId: string; userId: string; fileName: string; mime: string; bytes: Buffer; /** F-2703 */ audience?: DocumentAudience },
   deps: UploadDeps = realUploadDeps,
 ): Promise<UploadOutcome> {
   const usage = await deps.usage(input.tenantId);
   const limits = planLimits(usage.plan);
-  const v = validateDocumentUpload({ type: input.mime, size: input.bytes.length, name: input.fileName }, input.bytes.subarray(0, 8), limits.maxBytes);
+  // Browsers on machines without Office installed report "" or application/octet-stream for .doc/.docx. The
+  // content decides in that case (magic bytes); any explicit non-document type is still refused below.
+  const declared = input.mime === "" || input.mime === "application/octet-stream" ? (sniffDocumentMime(input.bytes.subarray(0, 8)) ?? input.mime) : input.mime;
+  const v = validateDocumentUpload({ type: declared, size: input.bytes.length, name: input.fileName }, input.bytes.subarray(0, 8), limits.maxBytes);
   if (!v.ok) return { status: v.code === "file_too_large" ? 413 : 400, body: { error: v.code, message: v.message, retryable: false } };
-  if (usage.uploadsLastHour >= UPLOADS_PER_HOUR) {
-    return { status: 429, body: { error: "upload_rate_limited", message: `You can upload up to ${UPLOADS_PER_HOUR} documents per hour. Try again later.`, retryable: true } };
-  }
-  if (usage.documents >= limits.maxDocuments) {
-    return { status: 409, body: { error: "document_limit", message: `Your plan allows ${limits.maxDocuments} documents. Delete one to upload another.`, retryable: false } };
-  }
+  if (usage.uploadsLastHour >= UPLOADS_PER_HOUR) return RATE_LIMITED;
+  if (usage.documents >= limits.maxDocuments) return documentLimit(limits.maxDocuments);
   if (v.mime === "application/pdf" && hasPdfEncryption(input.bytes)) {
     return { status: 400, body: { error: "encrypted", message: "This PDF is password-protected. Remove the password and upload it again.", retryable: false } };
   }
@@ -82,7 +87,7 @@ export async function handleDocumentUpload(
     if (!z.ok) return { status: 400, body: { error: "unsafe_archive", message: "This file looks unsafe (its contents expand far beyond its size) and was rejected.", retryable: false } };
   }
 
-  if (!(await deps.checkQuota(input.tenantId, input.bytes.length))) {
+  const quotaExceeded = async (): Promise<UploadOutcome> => {
     const q = await deps.quotaStatus(input.tenantId, input.bytes.length);
     return {
       status: 409,
@@ -92,7 +97,8 @@ export async function handleDocumentUpload(
         retryable: false,
       },
     };
-  }
+  };
+  if (!(await deps.checkQuota(input.tenantId, input.bytes.length))) return quotaExceeded();
 
   let stored: AuthenticatedUploadResult;
   try {
@@ -109,8 +115,14 @@ export async function handleDocumentUpload(
       fileUrl: stored.url,
       uploadedBy: input.userId,
       fileSizeBytes: stored.bytes || input.bytes.length,
-    });
+      audience: input.audience,
+    }, { maxDocuments: limits.maxDocuments, uploadsPerHour: UPLOADS_PER_HOUR, storageCapBytes: deps.storageCap ? await deps.storageCap(input.tenantId) : null }); // re-checked atomically under a per-tenant advisory lock
   } catch (err) {
+    if (err instanceof UploadLimitError || (err as { name?: string })?.name === "UploadLimitError") {
+      await deps.destroy(stored.url);
+      const kind = (err as UploadLimitError).kind;
+      return kind === "upload_rate_limited" ? RATE_LIMITED : kind === "storage_quota_exceeded" ? quotaExceeded() : documentLimit(limits.maxDocuments);
+    }
     console.error("TenantDocument insert failed:", err);
     await deps.destroy(stored.url);
     return { status: 502, body: { error: "upload_failed", message: "Upload failed — please try again.", retryable: true } };

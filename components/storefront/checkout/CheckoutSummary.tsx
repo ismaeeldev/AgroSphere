@@ -104,11 +104,12 @@ export const CheckoutSummary = forwardRef<HTMLElement, Props>(function CheckoutS
       ref={ref}
       aria-labelledby="order-summary-heading"
       tabIndex={-1}
-      className="rounded-xl border bg-card p-4 text-card-foreground shadow-sm sm:p-5 outline-none"
+      className="rounded-3xl border bg-card p-5 text-card-foreground shadow-[0_18px_40px_-24px_rgb(15_23_42/0.28)] outline-none sm:p-6"
     >
       <div className="flex items-baseline justify-between gap-3">
-        <h2 id="order-summary-heading" className="text-base font-semibold">
+        <h2 id="order-summary-heading" className="flex items-center gap-2.5 text-lg font-bold tracking-tight">
           Order summary
+          <span className="inline-flex min-w-6 items-center justify-center rounded-full bg-primary/10 px-2 py-0.5 text-xs font-bold tabular-nums text-primary-ink">{lines.length + bundles.length}</span>
         </h2>
         <Link href="/cart" className={`rounded text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline ${FOCUS_RING}`}>
           Edit cart
@@ -132,15 +133,15 @@ export const CheckoutSummary = forwardRef<HTMLElement, Props>(function CheckoutS
           return (
             <li
               key={l.productId}
-              className={`rounded-lg border p-2.5 transition-colors ${
+              className={`rounded-2xl border p-2.5 transition-colors ${
                 conflict ? "border-destructive bg-destructive/5" : "border-transparent"
               }`}
             >
               <div className="flex gap-3">
-                <div className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-muted">
+                <div className="relative flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-muted/60 shadow-sm">
                   {l.image ? (
                     // eslint-disable-next-line @next/next/no-img-element -- remote tenant images (Cloudinary), same as the cart's CartItem
-                    <img src={deliveryImageUrl(l.image, 56) ?? l.image} alt="" width={56} height={56} loading="lazy" className="size-full object-contain p-1" />
+                    <img src={deliveryImageUrl(l.image, 128) ?? l.image} alt="" width={64} height={64} loading="lazy" className="size-full object-cover" />
                   ) : (
                     <Leaf className="size-6 text-muted-foreground" aria-hidden="true" />
                   )}
@@ -315,7 +316,7 @@ export const CheckoutSummary = forwardRef<HTMLElement, Props>(function CheckoutS
         </div>
         <div className="mt-1 flex items-baseline justify-between gap-3 border-t pt-3">
           <dt className="font-semibold">Estimated total</dt>
-          <dd className="text-lg font-bold tabular-nums">{formatMoney(total, currency)}</dd>
+          <dd key={total.toFixed(2)} className="animate-in fade-in-0 slide-in-from-bottom-1 text-2xl font-extrabold tabular-nums duration-300 motion-reduce:animate-none">{formatMoney(total, currency)}</dd>
         </div>
       </dl>
     </section>

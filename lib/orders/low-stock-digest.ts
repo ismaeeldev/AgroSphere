@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { localHour, normalizeTimeZone } from "@/lib/tz";
 import { withTenantContext } from "@/lib/auth-db";
 import { escapeHtml, sendEmailOrThrow } from "@/lib/resend";
 
@@ -42,11 +43,12 @@ export async function runLowStockDigestForTenant(tenantId: string, overrides: Pa
     `;
     const open = events.filter((e) => e.resolvedAt === null);
     const products = open.length
-      ? await tx.product.findMany({ where: { id: { in: open.map((e) => e.productId) }, tenantId }, select: { id: true, name: true, stock: true } })
+      ? await tx.product.findMany({ where: { id: { in: open.map((e) => e.productId) }, tenantId }, select: { id: true, name: true, stock: true, archivedAt: true } })
       : [];
     const byId = new Map(products.map((p) => [p.id, p]));
     const rows = open
       .map((e) => ({ p: byId.get(e.productId), threshold: e.threshold }))
+      .filter((r) => !r.p?.archivedAt)
       .filter((r): r is { p: NonNullable<typeof r.p>; threshold: number } => !!r.p)
       .map((r) => ({ name: r.p.name, stock: r.p.stock, threshold: r.threshold }));
     const staff = await tx.user.findMany({ where: { tenantId, roles: { hasSome: [...DIGEST_RECIPIENT_ROLES] } }, select: { email: true } });
@@ -69,7 +71,10 @@ export async function runLowStockDigestForTenant(tenantId: string, overrides: Pa
   return { sent: true, productCount: claimed.rows.length, recipients: claimed.emails.length };
 }
 
-export async function listDigestTenantIds(): Promise<string[]> {
-  const rows = await prisma.tenant.findMany({ where: { lowStockEmailDigestEnabled: true, status: "active", deletedAt: null }, select: { id: true } });
-  return rows.map((r) => r.id);
+export const DIGEST_LOCAL_HOUR = 7;
+
+/** F-730: the digest goes out in each store's local morning. The job runs hourly; with `now` only tenants whose local hour is DIGEST_LOCAL_HOUR are listed (claims make a repeat harmless). */
+export async function listDigestTenantIds(now?: Date): Promise<string[]> {
+  const rows = await prisma.tenant.findMany({ where: { lowStockEmailDigestEnabled: true, status: "active", deletedAt: null }, select: { id: true, timezone: true } });
+  return rows.filter((r) => !now || localHour(now, normalizeTimeZone(r.timezone)) === DIGEST_LOCAL_HOUR).map((r) => r.id);
 }

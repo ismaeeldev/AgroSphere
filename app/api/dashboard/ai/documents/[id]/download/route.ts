@@ -2,12 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { signedDeliveryUrl } from "@/lib/cloudinary/signed-delivery";
 import { getDocument } from "@/lib/rag/db";
 import { apiError, guardAiRoute } from "@/lib/rag/route-guard";
+import { withErrorHandling } from "@/lib/with-error-handling";
 
 type Ctx = { params: Promise<{ id: string }> };
 
 // The stored URL is authenticated-type (unusable on its own). This route is the ONLY way staff view
 // the original: after the role/plan/tenant guards it mints a 5 minute signed URL and redirects.
-export async function GET(req: NextRequest, { params }: Ctx) {
+async function GETImpl(req: NextRequest, { params }: Ctx) {
   const guard = await guardAiRoute(req);
   if (!guard.ok) return guard.response;
   const { id } = await params;
@@ -21,3 +22,5 @@ export async function GET(req: NextRequest, { params }: Ctx) {
     return apiError(500, "internal_error", "Could not prepare the file.");
   }
 }
+
+export const GET = withErrorHandling(GETImpl);

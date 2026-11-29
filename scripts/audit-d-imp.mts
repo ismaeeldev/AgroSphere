@@ -1,0 +1,35 @@
+// DEV-ONLY Audit D: start impersonation via real UI, screenshot banner, dump tenant cookies to a scratchpad file (never the repo).
+import { writeFileSync } from "node:fs";
+import { chromium } from "playwright";
+import { BASE, login, log, stepUpIfPrompted, withBrowserLock } from "./superadmin-d-live-lib.mts";
+const tenant = process.env.SA_TENANT_ID!; const out = process.env.IMP_OUT!;
+await withBrowserLock(async () => {
+  const b = await chromium.launch(); const ctx = await b.newContext(); const page = await ctx.newPage(); page.setDefaultTimeout(120000);
+  await login(page);
+  await page.goto(`${BASE}/super-admin/tenants/${tenant}`, { waitUntil: "load" }); await page.waitForLoadState("networkidle").catch(() => {});
+  await page.getByRole("button", { name: /impersonate store session/i }).first().click();
+  const d = page.getByRole("dialog");
+  log({ emptyReasonButtonDisabled: await d.getByRole("button", { name: /open tenant dashboard/i }).isDisabled() });
+  await d.getByRole("textbox").first().fill("short");
+  log({ shortReasonButtonDisabled: await d.getByRole("button", { name: /open tenant dashboard/i }).isDisabled() });
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: "../docs/audit-evidence/D/imp-reason-validation.png" });
+  await d.getByRole("textbox").first().fill("Automated audit verification of read-only dashboard access");
+  let redirectTo = "";
+  await page.route("**/impersonate", async (rt) => { const resp = await rt.fetch(); if (resp.status() === 200) { try { redirectTo = (await resp.json()).redirectTo ?? ""; } catch {} await rt.fulfill({ response: resp, body: JSON.stringify({ success: true, redirectTo: "/super-admin" }) }); } else await rt.fulfill({ response: resp }); });
+  await page.route(/auditd2.localhost.*impersonation-handoff/, (rt) => rt.abort());
+  await d.getByRole("button", { name: /open tenant dashboard/i }).click();
+  await stepUpIfPrompted(page);
+  for (let i = 0; i < 120 && !redirectTo; i++) await page.waitForTimeout(500);
+  log({ redirectToScheme: redirectTo.split(":")[0], hasToken: /token=/.test(redirectTo) });
+  await page.unroute(/auditd2.localhost.*impersonation-handoff/);
+  await page.goto(redirectTo.replace(/^https:/, "http:"), { waitUntil: "load" });
+  await page.waitForLoadState("networkidle").catch(() => {});
+  log({ url: page.url() });
+  await page.screenshot({ path: "../docs/audit-evidence/D/imp-banner.png" });
+  const cookies = (await ctx.cookies()).filter((c) => c.domain.includes("auditd2"));
+  log({ cookies: cookies.map((c) => ({ n: c.name, httpOnly: c.httpOnly, secure: c.secure, sameSite: c.sameSite, exp: c.expires > 0 ? Math.round(c.expires - Date.now() / 1000) : "session" })) });
+  writeFileSync(out, JSON.stringify(cookies));
+  await b.close();
+});
+process.exit(0);

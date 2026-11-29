@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Leaf, Loader2, Plus } from "lucide-react";
+import { Leaf, Lightbulb, Loader2, Plus } from "lucide-react";
 import { useCart } from "@/context/CartContext";
 import { deliveryImageUrl } from "@/lib/storefront/image-delivery";
 
@@ -25,8 +25,8 @@ export function RecommendationStrip({ recommendations }: { recommendations: Cart
   return (
     <div className="mt-8 flex flex-col gap-4">
       <div className="flex items-center gap-2">
-        <span className="text-xl" aria-hidden="true">💡</span>
-        <h3 className="text-lg font-bold text-foreground">Farmers also add</h3>
+        <span className="flex size-9 items-center justify-center rounded-xl bg-accent/20 text-accent-foreground" aria-hidden="true"><Lightbulb className="size-[18px]" /></span>
+        <h3 className="text-lg font-bold text-foreground">You may also need</h3>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

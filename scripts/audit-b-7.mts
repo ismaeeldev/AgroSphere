@@ -1,0 +1,52 @@
+// Audit B phase 7: B-001 live re-verify after rebuild + corrected export/contact/foreign-order probes. cmrc3 only.
+const { prisma } = await import("../lib/prisma");
+const { withTenantContext } = await import("../lib/auth-db");
+const { Client, check } = await import("./audit-b-lib.mts");
+const t = await prisma.tenant.findFirstOrThrow({ where: { subdomain: "cmrc3", isDemo: true }, select: { id: true } });
+const W = async <T,>(f: (tx: any) => Promise<T>): Promise<T> => { for (let i = 0; ; i++) { try { return await withTenantContext(t.id, f); } catch (e) { if (i >= 4) throw e; await new Promise((r) => setTimeout(r, 3000)); } } };
+const base = await W((tx) => tx.user.findFirstOrThrow({ where: { tenantId: t.id, email: "farmer@agrosphere.com" }, select: { passwordHash: true } }));
+const email = "auditb8@example.test";
+let u = await W((tx) => tx.user.findFirst({ where: { tenantId: t.id, email }, select: { id: true } }));
+if (!u) u = await W((tx) => tx.user.create({ data: { tenantId: t.id, roles: ["customer"], name: "Audit Eight", email, passwordHash: base.passwordHash, emailVerified: new Date() }, select: { id: true } }));
+const prods = await W((tx) => tx.product.findMany({ where: { tenantId: t.id }, select: { id: true, requiresApplicatorCredential: true }, take: 60 }));
+const restricted = prods.find((p: any) => p.requiresApplicatorCredential) ?? prods[0];
+const addr = { fullName: "Audit Eight", phone: "+254700", line1: "8 Ship Rd", city: "Nairobi", country: "Kenya" };
+const mk = (status: string, productId: string, extra: any = {}) => W((tx) => tx.order.create({ data: { tenantId: t.id, customerId: u!.id, status, subtotal: 10, tax: 0, total: 10, currency: "USD", applicationFeeAmount: 0, shippingAddress: addr, customerTaxId: "TAX-1", ...extra, items: { create: [{ productId, name: "x", price: 10, quantity: 1 }] } }, select: { id: true } }));
+const oProc = await mk("processing", prods[0].id);
+const oOld = await mk("delivered", restricted.id, { applicatorCredentialRef: "LIC-123" });
+const oOld2 = await mk("delivered", prods.find((p: any) => !p.requiresApplicatorCredential)!.id, { applicatorCredentialRef: "LIC-999" });
+const c = new Client("cmrc3");
+check("login", (await c.login(email, "AgroDemo2026!")) === 200);
+let r = await c.req("POST", "/api/storefront/profile/delete-account", { confirmation: email });
+check("B-001 live: 409 open_orders while processing", r.status === 409 && r.json?.error === "open_orders", `${r.status} ${r.text.slice(0, 120)}`);
+const still = await W((tx) => tx.order.findUnique({ where: { id: oProc.id }, select: { shippingAddress: true } }));
+check("B-001 live: address untouched", (still.shippingAddress as any).line1 === "8 Ship Rd");
+await W((tx) => tx.order.update({ where: { id: oProc.id }, data: { status: "delivered" } }));
+r = await c.req("POST", "/api/storefront/profile/delete-account", { confirmation: email });
+check("B-001 live: erasure allowed once closed", r.status === 200, `${r.status} ${r.text.slice(0, 100)}`);
+const a = await W((tx) => tx.order.findMany({ where: { id: { in: [oProc.id, oOld.id, oOld2.id] } }, select: { id: true, shippingAddress: true, applicatorCredentialRef: true, customerTaxId: true } }));
+const byId = Object.fromEntries(a.map((o: any) => [o.id, o]));
+check("B-001 live: address scrubbed after close", (byId[oProc.id].shippingAddress as any).line1 === "");
+check("SD-314: tax id scrubbed", a.every((o: any) => o.customerTaxId === null));
+const restrictedIsReal = prods.find((p: any) => p.requiresApplicatorCredential);
+console.log("restricted product exists in seed:", !!restrictedIsReal);
+if (restrictedIsReal) check("SD-314 decision: licence ref kept on restricted-use order", byId[oOld.id].applicatorCredentialRef === "LIC-123", String(byId[oOld.id].applicatorCredentialRef));
+check("SD-314 decision: licence ref nulled on non-restricted order", byId[oOld2.id].applicatorCredentialRef === null);
+
+// corrected probes
+const u1 = new Client("cmrc3");
+await u1.login("auditb1@example.test", "AgroDemo2026!");
+r = await u1.req("POST", "/api/storefront/profile/export", {});
+check("J-244/export own data only", r.status === 200 && !r.text.includes("auditb2@example.test") && r.text.length > 50, `${r.status} len ${r.text.length}`);
+r = await u1.req("POST", "/api/storefront/contact-messages", { name: "<script>alert(1)</script>", email: "c@example.test", subject: "Hi <b>there</b>", body: "<img src=x onerror=alert(1)> hello long message" });
+check("J-251/contact 201", r.status === 201, r.text.slice(0, 120));
+const other = await W((tx) => tx.order.findFirst({ where: { tenantId: t.id, customerId: { not: (await_u1(u1)).id } }, select: { id: true } }));
+function await_u1(_c: any) { return { id: "x" }; }
+const mine = await W((tx) => tx.user.findFirstOrThrow({ where: { tenantId: t.id, email: "auditb1@example.test" }, select: { id: true } }));
+const foreign = await W((tx) => tx.order.findFirst({ where: { tenantId: t.id, customerId: { not: mine.id } }, select: { id: true, customerId: true } }));
+r = await u1.req("GET", `/profile/orders/${foreign!.id}`);
+const body = r.text;
+console.log("foreign order page status", r.status, "contains Audit/addr?", /Nairobi|Ship Rd|Deleted customer/.test(body), "notfound text?", /not found|couldn.t find/i.test(body));
+check("J-231/foreign order page leaks no order data", !/\$10\.00|Order #|shippingAddress/i.test(body) || /not found|couldn.t find/i.test(body), `status ${r.status}`);
+void other;
+await prisma.$disconnect();

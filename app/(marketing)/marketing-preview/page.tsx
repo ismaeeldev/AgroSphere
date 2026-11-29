@@ -25,10 +25,14 @@ import { rootDomain, schemeFor } from "@/lib/tenant-host";
 import type { Metadata } from "next";
 import { withSeo } from "@/lib/seo/marketing-meta";
 
-export const metadata: Metadata = withSeo("/", {
-  title: "Smart Crop Protection",
-  description: "Branded storefronts, inventory, finance, precision dosing and AI crop diagnosis for crop-protection retailers. Month-to-month, no commission on sales.",
-});
+// F-021: this is a preview copy of the home page (robots.txt already disallows it); it is also marked noindex so it can never compete with "/".
+export const metadata: Metadata = {
+  ...withSeo("/", {
+    title: "Smart Crop Protection",
+    description: "Branded storefronts, inventory, finance, precision dosing and AI crop diagnosis for crop-protection retailers. Month-to-month, no commission on sales.",
+  }),
+  robots: { index: false, follow: false },
+};
 
 export default async function MarketingPage() {
   const sections = await getPageSections("home");

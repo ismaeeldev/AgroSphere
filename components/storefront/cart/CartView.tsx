@@ -6,7 +6,8 @@ import React, { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
 import { AlertTriangle, ShoppingCart, X } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
+import { actionSuccess } from "@/lib/storefront/action-toast";
 import { cartToasts, TOAST_DURATION } from "@/lib/toasts";
 import { Container } from "@/components/shared/Container";
 import { PageBanner } from "@/components/storefront/layout/PageBanner";
@@ -18,7 +19,7 @@ import { RecommendationStrip, type CartRecommendation } from "@/components/store
 import { GroupOrderForm } from "@/components/storefront/cart/GroupOrderForm";
 import { CartSummary } from "@/components/storefront/cart/CartSummary";
 import { BundleCartLines, bundleLinesBlockCheckout, bundleLinesTotal } from "@/components/storefront/cart/BundleCartLines";
-import { removeBundleCartItemAction, updateBundleCartQuantityAction } from "@/app/(storefront)/cart/actions";
+import { acknowledgePriceChangeAction, removeBundleCartItemAction, updateBundleCartQuantityAction } from "@/app/(storefront)/cart/actions";
 import type { CartBundleView } from "@/lib/bundles/server";
 import { PaymentsPausedNotice } from "@/components/storefront/checkout/PaymentsPausedNotice";
 import type { SupportContact } from "@/lib/checkout/readiness";
@@ -92,6 +93,16 @@ function CartContent({
   const router = useRouter();
   const { cart } = useCart();
 
+  // F-2104: a dismissed price notice is hidden at once and its line's baseline is rebased on the server. Keyed by product and the new price, so a later change shows again.
+  const [dismissedPrices, setDismissedPrices] = useState<string[]>([]);
+  const visiblePriceNotices = priceNotices.filter((n) => !dismissedPrices.includes(`${n.productId}|${n.to}`));
+  const dismissPriceNotice = (productId: string) => {
+    const n = priceNotices.find((x) => x.productId === productId);
+    if (!n) return;
+    setDismissedPrices((prev) => [...prev, `${n.productId}|${n.to}`]);
+    void acknowledgePriceChangeAction(productId);
+  };
+
   // Module 12.3: bundle lines are server-rendered state; mutations go through server actions and the
   // page is refreshed so availability is re-read live (nothing about availability is cached here).
   const [bundles, setBundles] = useState<CartBundleView[]>(bundleLines);
@@ -136,7 +147,7 @@ function CartContent({
       if (r.removed) {
         const name = bundles.find((b) => b.bundleId === bundleId)?.name ?? "Bundle";
         setBundles((prev) => prev.filter((b) => b.bundleId !== bundleId));
-        toast.info(cartToasts.remove.success(name), { duration: TOAST_DURATION.info });
+        actionSuccess(cartToasts.remove.success(name), "removed");
       } else {
         const message = "Could not remove this bundle. Please try again.";
         setBundleErrors({ [bundleId]: message });
@@ -183,9 +194,9 @@ function CartContent({
           </div>
         )}
 
-        {priceNotices.length > 0 && (
+        {visiblePriceNotices.length > 0 && (
           <div className="mb-6">
-            <PriceChangeNotice notices={priceNotices} />
+            <PriceChangeNotice notices={visiblePriceNotices} onDismiss={dismissPriceNotice} />
           </div>
         )}
 
@@ -220,7 +231,7 @@ function CartContent({
               {/* Left Column: Product List */}
               <div className="lg:col-span-7 xl:col-span-8 flex flex-col gap-4">
                 <div className="flex items-center justify-between px-2 mb-2">
-                  <h2 className="text-lg font-black text-foreground">Items in your cart ({cart.length + bundles.length})</h2>
+                  <h2 className="text-xl font-extrabold tracking-tight text-foreground">Your cart <span className="ml-1 text-sm font-semibold text-muted-foreground">{cart.length + bundles.length} {cart.length + bundles.length === 1 ? "product" : "products"} · {cart.reduce((n, i) => n + i.quantity, 0) + bundles.reduce((n, b) => n + b.quantity, 0)} {cart.reduce((n, i) => n + i.quantity, 0) + bundles.reduce((n, b) => n + b.quantity, 0) === 1 ? "unit" : "units"}</span></h2>
                 </div>
 
                 <div className="flex flex-col gap-4">

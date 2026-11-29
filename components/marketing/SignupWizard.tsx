@@ -5,7 +5,7 @@ import { useForm, FormProvider, useFormContext } from "react-hook-form";
 import { z } from "zod";
 import { AnimatePresence, motion } from "framer-motion";
 import Link from "next/link";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { CheckCircle2, XCircle, Loader2 } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -20,11 +20,12 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { FormField } from "@/components/shared/FormField";
+import { parseStepParam, resolveStep } from "@/lib/signup/wizard-step";
 import { WizardStepIndicator } from "@/components/marketing/WizardStepIndicator";
 import { useSignupWizardStore, TOTAL_STEPS, type SignupWizardFields } from "@/stores/signupWizardStore";
 import { useDebounce } from "@/hooks/shared/useDebounce";
 import { BUSINESS_CATEGORIES } from "@/lib/business-categories";
-import { getPlanSummary, type PlanTier } from "@/lib/plans";
+import { getPlanSummary, type PlanSummary, type PlanTier } from "@/lib/plans";
 import { parseApiError } from "@/lib/api-error";
 import { TOAST_DURATION } from "@/lib/toasts";
 import { mapApiErrorToFields } from "@/lib/form-errors";
@@ -90,7 +91,7 @@ async function postJson<T>(url: string, body: unknown): Promise<T> {
   return json as T;
 }
 
-export function SignupWizard({ initialDraft }: { initialDraft: Partial<SignupWizardFields> | null }) {
+export function SignupWizard({ initialDraft, plans: livePlans }: { initialDraft: Partial<SignupWizardFields> | null; plans?: readonly PlanSummary[] }) {
   const { step, fields, setStep, setFields, hydrateFromDraft } = useSignupWizardStore();
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -115,6 +116,30 @@ export function SignupWizard({ initialDraft }: { initialDraft: Partial<SignupWiz
     // Mount-only rehydration — initialDraft is a server-read snapshot, not a reactive value.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // F-111: step <-> URL. Reload keeps the step (up to the first incomplete one); Back/Forward move between steps.
+  const urlSynced = useRef(false);
+  useEffect(() => {
+    const merged = { ...useSignupWizardStore.getState().fields };
+    const requested = parseStepParam(new URLSearchParams(window.location.search).get("step"));
+    if (requested !== null) setStep(resolveStep(requested, merged));
+    const onPop = () => {
+      const n = parseStepParam(new URLSearchParams(window.location.search).get("step")) ?? 1;
+      setStep(resolveStep(n, useSignupWizardStore.getState().fields));
+    };
+    window.addEventListener("popstate", onPop);
+    urlSynced.current = true;
+    return () => window.removeEventListener("popstate", onPop);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (!urlSynced.current) return;
+    const url = new URL(window.location.href);
+    const current = parseStepParam(url.searchParams.get("step")) ?? 1;
+    if (current === step) return;
+    if (step === 1) url.searchParams.delete("step"); else url.searchParams.set("step", String(step));
+    window.history.pushState(null, "", url.pathname + url.search + url.hash);
+  }, [step]);
 
   // Focus the new step's first field immediately after each transition, rather than leaving
   // focus on the now-gone "Continue" button — a common, easy-to-miss accessibility regression
@@ -286,10 +311,16 @@ export function SignupWizard({ initialDraft }: { initialDraft: Partial<SignupWiz
               transition={{ type: "spring", stiffness: 300, damping: 30 }}
               className="space-y-6"
             >
+              {step === 1 && (
+                <p data-testid="signup-privacy-notice" className="rounded-lg border bg-muted/30 p-3 text-sm text-muted-foreground">
+                  We save what you type as a draft so you can continue later, and use it only to review your application. Drafts you do not finish are deleted after 14 days. See our{" "}
+                  <Link href="/privacy" target="_blank" rel="noopener noreferrer" className="font-medium text-primary-ink underline underline-offset-4">Privacy Policy<span className="sr-only"> (opens in a new tab)</span></Link>.
+                </p>
+              )}
               {step === 1 && <StepCompany setFirstField={setFirstField} />}
               {step === 2 && <StepOwner setFirstField={setFirstField} />}
               {step === 3 && <StepBusiness setFirstField={setFirstField} />}
-              {step === 4 && <StepPlan setFirstField={setFirstField} acceptedTerms={acceptedTerms} termsError={termsError} onAcceptedTerms={(v) => { setAcceptedTerms(v); if (v) setTermsError(false); }} />}
+              {step === 4 && <StepPlan livePlans={livePlans} setFirstField={setFirstField} acceptedTerms={acceptedTerms} termsError={termsError} onAcceptedTerms={(v) => { setAcceptedTerms(v); if (v) setTermsError(false); }} />}
             </motion.div>
           </AnimatePresence>
 
@@ -505,11 +536,11 @@ function StepBusiness({ setFirstField }: { setFirstField: SetFirstField }) {
   );
 }
 
-function StepPlan({ setFirstField, acceptedTerms, termsError, onAcceptedTerms }: { setFirstField: SetFirstField; acceptedTerms: boolean; termsError: boolean; onAcceptedTerms: (v: boolean) => void }) {
+function StepPlan({ livePlans, setFirstField, acceptedTerms, termsError, onAcceptedTerms }: { livePlans?: readonly PlanSummary[]; setFirstField: SetFirstField; acceptedTerms: boolean; termsError: boolean; onAcceptedTerms: (v: boolean) => void }) {
   const { setValue, watch } = useFormContext();
   const regulatoryDeclaration = watch("regulatoryDeclaration");
   const selectedPlan = watch("selectedPlan");
-  const plans = getPlanSummary();
+  const plans = livePlans ?? getPlanSummary();
 
   return (
     <>

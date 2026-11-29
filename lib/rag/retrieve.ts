@@ -1,3 +1,4 @@
+import { EMBEDDING_MODEL } from "@/lib/rag/constants";
 import { withTenantContext } from "@/lib/auth-db";
 import { estimateTokens } from "./chunking";
 import { toVectorLiteral } from "./embeddings";
@@ -64,7 +65,8 @@ export async function retrieveRelevantChunks(
         FROM "DocumentChunk" c
         JOIN "TenantDocument" d ON d.id = c."documentId"
         WHERE c."tenantId" = ${tenantId} AND d."tenantId" = ${tenantId}
-          AND d.status = 'ready' AND c.embedding IS NOT NULL
+          AND d.status = 'ready' AND d.audience = 'customer' AND c.embedding IS NOT NULL
+          AND (d."embeddingModel" IS NULL OR d."embeddingModel" = ${EMBEDDING_MODEL})
         ORDER BY c.embedding <=> ${literal}::vector
         LIMIT ${candidates}`;
     });

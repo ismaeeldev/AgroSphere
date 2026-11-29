@@ -57,13 +57,24 @@ function isLocalDevOrigin(origin: string): boolean {
   }
 }
 
+// SA-A-04: platform (Super Admin) mutations accept ONLY the platform host as Origin. The marketing root is same-site as admin.<root>, so a
+// request forged from script on the root-domain site would carry the (SameSite=Lax) platform cookie and previously passed the null allowlist.
+// "_" cannot occur in a DNS label, so this sentinel can never collide with a real tenant subdomain.
+export const PLATFORM_ONLY = "__platform_host_only__";
+
+// D-003: plain-http origins are accepted only when the app itself is served over http (a localhost ROOT_DOMAIN: local prod-build rehearsal);
+// a real deployment is https-only (HSTS), so an `http://` Origin there can only come from a downgrade/MITM and must not pass (ASVS 4.2.2 / 12.1).
+const HTTP_ORIGINS_ALLOWED = /^localhost(:\d+)?$/i.test(ROOT_DOMAIN);
+const httpToo = (hosts: string[]): string[] => hosts.flatMap((h) => (HTTP_ORIGINS_ALLOWED ? [`https://${h}`, `http://${h}`] : [`https://${h}`]));
+
 function expectedOrigins(resolvedSubdomain: string | null): string[] {
+  if (resolvedSubdomain === PLATFORM_ONLY) return httpToo([PLATFORM_HOST]);
   if (resolvedSubdomain === null) {
     // Marketing Site (root domain) or Super Admin (platform host) — their own state-changing
     // routes expect the root domain or the platform host as Origin, never a tenant subdomain.
-    return [`https://${ROOT_DOMAIN}`, `https://${PLATFORM_HOST}`, `http://${ROOT_DOMAIN}`, `http://${PLATFORM_HOST}`];
+    return httpToo([ROOT_DOMAIN, PLATFORM_HOST]);
   }
-  return [`https://${resolvedSubdomain}.${ROOT_DOMAIN}`, `http://${resolvedSubdomain}.${ROOT_DOMAIN}`];
+  return httpToo([`${resolvedSubdomain}.${ROOT_DOMAIN}`]);
 }
 
 // resolvedSubdomain: the tenant subdomain resolved for this request (Module 3.2), or null for
@@ -75,6 +86,9 @@ export function verifyOriginMatchesTenant(request: Request, resolvedSubdomain: s
   if (isLocalDevOrigin(origin)) return true;
 
   const expected = expectedOrigins(resolvedSubdomain);
+  // SD-443: proxy.ts sets x-tenant-custom-domain (stripped from client input) only when the host resolved via a verified custom domain.
+  const custom = resolvedSubdomain && resolvedSubdomain !== PLATFORM_ONLY ? request.headers.get("x-tenant-custom-domain") : null;
+  if (custom && /^[a-z0-9.-]+$/i.test(custom)) expected.push(...httpToo([custom.toLowerCase()]));
   return expected.some((e) => origin === e || origin.startsWith(`${e}/`));
 }
 

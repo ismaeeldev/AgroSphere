@@ -68,10 +68,25 @@ function toItem(p: CatalogProduct): CompareItem {
   return { id: p.id, name: p.name, priceLabel: p.priceLabel, category: p.categoryName, stock: p.stock, restricted: p.regulatoryClass === "restricted_use", rating: p.rating };
 }
 
-export function CompareToggle({ product }: { product: CatalogProduct }) {
+export function CompareToggle({ product, compact = false }: { product: CatalogProduct; compact?: boolean }) {
   const items = useCompare();
   const on = items.some((i) => i.id === product.id);
   const full = !on && items.length >= COMPARE_MAX;
+  if (compact) {
+    return (
+      <button
+        type="button"
+        aria-pressed={on}
+        disabled={full}
+        aria-label={on ? `Remove ${product.name} from compare` : `Compare ${product.name}`}
+        title={full ? `You can compare up to ${COMPARE_MAX} products` : on ? "Remove from compare" : "Compare"}
+        onClick={() => write(on ? items.filter((i) => i.id !== product.id) : [...items, toItem(product)])}
+        className={`relative z-20 inline-flex h-11 w-11 items-center justify-center rounded-full border shadow-sm backdrop-blur transition-colors disabled:opacity-50 ${FOCUS_RING} ${on ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card/90 text-muted-foreground hover:text-primary-ink"}`}
+      >
+        <Scale className="size-4" aria-hidden="true" />
+      </button>
+    );
+  }
   return (
     <button
       type="button"
@@ -79,7 +94,7 @@ export function CompareToggle({ product }: { product: CatalogProduct }) {
       disabled={full}
       title={full ? `You can compare up to ${COMPARE_MAX} products` : undefined}
       onClick={() => write(on ? items.filter((i) => i.id !== product.id) : [...items, toItem(product)])}
-      className={`-mt-2 mb-1 inline-flex min-h-11 w-fit items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors disabled:opacity-50 ${FOCUS_RING} ${on ? "border-transparent bg-primary text-primary-foreground" : "border-transparent bg-transparent text-muted-foreground hover:bg-muted hover:text-primary-ink"}`}
+      className={`-mt-2 mb-1 inline-flex min-h-11 w-fit items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors disabled:opacity-50 ${FOCUS_RING} ${on ? "border-primary/30 bg-primary/10 text-primary-ink" :"border-transparent bg-transparent text-muted-foreground hover:bg-muted hover:text-primary-ink"}`}
     >
       <Scale className="size-3.5" aria-hidden="true" />
       {on ? "Added to compare" : "Compare"}

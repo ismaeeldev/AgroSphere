@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Dialog,
   DialogContent,
@@ -12,10 +12,10 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Field, FieldError, useFocusFirstInvalid } from "@/components/dashboard/ui/Field";
 import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
-import { parseApiError } from "@/lib/api-error";
+import { toast } from "@/lib/toast";
+import { apiErrorMessage, parseApiError } from "@/lib/api-error";
 import type { CropDTO } from "@/lib/dosage/shared";
 import { CategoryIconPicker } from "@/components/dashboard/categories/CategoryIconPicker";
 import { MultiplierInput, multiplierError } from "./MultiplierInput";
@@ -35,6 +35,8 @@ export function CropFormDialog({ open, onOpenChange, crop, onSaved }: CropFormDi
   const [touched, setTouched] = useState(false);
   const [nameError, setNameError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const submittingRef = useRef(false);
+  const { formRef, requestFocus } = useFocusFirstInvalid();
 
   useEffect(() => {
     if (!open) return;
@@ -51,7 +53,11 @@ export function CropFormDialog({ open, onOpenChange, crop, onSaved }: CropFormDi
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setTouched(true);
-    if (!name.trim() || !icon || multiplierError(multiplier)) return;
+    if (!name.trim() || !icon || multiplierError(multiplier) || submittingRef.current) {
+      requestFocus();
+      return;
+    }
+    submittingRef.current = true;
     setSubmitting(true);
     try {
       const res = await fetch(isEdit ? `/api/dashboard/dosage-calculator/crops/${crop!.id}` : "/api/dashboard/dosage-calculator/crops", {
@@ -72,63 +78,61 @@ export function CropFormDialog({ open, onOpenChange, crop, onSaved }: CropFormDi
       onOpenChange(false);
       onSaved(body.crop as CropDTO);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not save crop.");
+      toast.error(apiErrorMessage(err, "Could not save crop."));
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="rounded-2xl border-border/80 shadow-2xl backdrop-blur-md">
         <DialogHeader>
           <DialogTitle>{isEdit ? "Edit crop" : "Add crop"}</DialogTitle>
           <DialogDescription>
             {"The multiplier scales the base dose for this crop (for example Rice ×1.2)."}
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="crop-name">Name</Label>
-            <Input
-              id="crop-name"
-              value={name}
-              maxLength={60}
-              autoComplete="off"
-              onChange={(e) => {
-                setName(e.target.value);
-                setNameError(null);
-              }}
-              aria-invalid={nameError || (touched && !name.trim()) ? true : undefined}
-              aria-describedby={nameError || (touched && !name.trim()) ? "crop-name-error" : undefined}
-              className="focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-            />
-            {nameError && <p id="crop-name-error" role="alert" className="text-sm text-destructive">{nameError}</p>}
-            {!nameError && touched && !name.trim() && <p id="crop-name-error" role="alert" className="text-sm text-destructive">Enter a crop name.</p>}
-          </div>
+        <form ref={formRef} onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
+          <Field label="Name" required error={nameError ?? (touched && !name.trim() ? "Enter a crop name." : undefined)}>
+            {(p) => (
+              <Input
+                {...p}
+                value={name}
+                maxLength={60}
+                autoComplete="off"
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setNameError(null);
+                }}
+              />
+            )}
+          </Field>
 
-          <div className="flex flex-col gap-1.5">
-            <Label>Icon</Label>
+          <div className="flex flex-col gap-2 rounded-xl border border-border/70 bg-muted/15 p-3.5 shadow-2xs">
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Icon</span>
             <CategoryIconPicker value={icon} onChange={setIcon} label="crop" />
-            {touched && !icon && <p className="text-sm text-destructive">Choose an icon for this crop.</p>}
+            <FieldError>{touched && !icon ? "Choose an icon for this crop." : undefined}</FieldError>
           </div>
 
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="crop-multiplier">Dose multiplier (0.1 to 5.0)</Label>
-            <MultiplierInput
-              id="crop-multiplier"
-              value={multiplier}
-              onChange={(v) => {
-                setMultiplier(v);
-                setTouched(true);
-              }}
-              showError={touched}
-            />
-          </div>
+          <Field label="Dose multiplier (0.1 to 5.0)">
+            {(p) => (
+              <MultiplierInput
+                id={p.id}
+                value={multiplier}
+                onChange={(v) => {
+                  setMultiplier(v);
+                  setTouched(true);
+                }}
+                showError={touched}
+              />
+            )}
+          </Field>
 
           <DialogFooter>
-            <DialogClose render={<Button type="button" variant="ghost" />}>Cancel</DialogClose>
-            <Button type="submit" disabled={submitting}>
+            <DialogClose render={<Button type="button" variant="ghost" className="rounded-xl" />}>Cancel</DialogClose>
+            <Button type="submit" disabled={submitting} className="rounded-xl shadow-xs transition-colors duration-150 motion-reduce:transition-none">
               {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : isEdit ? "Save changes" : "Add crop"}
             </Button>
           </DialogFooter>

@@ -13,3 +13,5 @@ export default async function DosageProductsPage({
   const highlightId = typeof highlight === "string" && highlight.length <= 64 ? highlight : undefined;
   return <ProductDosageClient highlightId={highlightId} />;
 }
+
+export const metadata = { title: "Dosage products | AgroSphere" };

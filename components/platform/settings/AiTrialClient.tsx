@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { stepUpFetch } from "@/components/platform/step-up";
 import { handleSessionExpired } from "@/components/platform/settings/api";
 import { Button } from "@/components/ui/button";
@@ -138,7 +138,7 @@ export function AiTrialClient({ initial }: { initial: Overview }) {
           {data.usage.length === 0 ? (
             <p className="text-sm text-muted-foreground">No AI usage recorded this month.</p>
           ) : (
-            <div className="min-w-0 overflow-x-auto rounded-lg border">
+            <div className="relative min-w-0 overflow-x-auto rounded-xl border bg-card">
               <Table>
                 <TableHeader>
                   <TableRow>

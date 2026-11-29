@@ -72,7 +72,6 @@ const PLAN_FEATURES: readonly PlanFeature[] = [
   { key: "order-mgmt", label: "Order Management", introducedAt: "startup" },
   { key: "finance-basic", label: "Finance & Revenue — basic view (read-only)", introducedAt: "startup" },
   { key: "bulk-ops", label: "Bulk CSV import/export, invoice PDF, low-stock alerts, wishlist, bulk reorder", introducedAt: "startup" },
-  { key: "field-mapping", label: "Field Mapping", introducedAt: "startup" },
   { key: "finance-full", label: "Finance & Revenue — refunds, disputes, payout reconciliation", introducedAt: "standard" },
   { key: "discounts", label: "Discounts & Coupons", introducedAt: "standard" },
   { key: "growth-utilities", label: "Abandoned cart recovery, back-in-stock alerts, product bundles, group pricing", introducedAt: "standard" },
@@ -117,3 +116,6 @@ export function getPlanFeatureRows(tier: PlanTier): readonly PlanFeatureRow[] {
 // Gating Matrix is Module 13's job (SRS 2.5.1); this constant exists only so the public pricing
 // page can never silently drift from what this file currently says.
 export const PLAN_DATA_VERSION = 1;
+
+/** Keys of the boolean features the public pricing page lists (the numeric limits are separate rows). */
+export const PLAN_FEATURE_KEYS: ReadonlySet<string> = new Set(PLAN_FEATURES.map((f) => f.key));

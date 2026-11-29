@@ -4,7 +4,7 @@ export type ClientChatEvent =
   | { t: "delta"; v: string }
   | { t: "sources"; v: Array<{ documentId: string; name: string }> }
   | { t: "products"; v: Array<{ productId: string; name: string }> }
-  | { t: "done"; messageId?: string }
+  | { t: "done"; messageId?: string; demoUsed?: number; demoLimit?: number }
   | { t: "error"; code: string; message: string };
 
 /** Splits a streamed NDJSON text buffer into complete events and the unfinished remainder. */
@@ -49,7 +49,16 @@ function parseLine(line: string): ClientChatEvent | null {
       );
       return { t: "products", v };
     }
-    if (ev.t === "done") return typeof ev.messageId === "string" && /^[A-Za-z0-9_-]{8,40}$/.test(ev.messageId) ? { t: "done", messageId: ev.messageId } : { t: "done" };
+    if (ev.t === "done") {
+      const done: Extract<ClientChatEvent, { t: "done" }> = { t: "done" };
+      if (typeof ev.messageId === "string" && /^[A-Za-z0-9_-]{8,40}$/.test(ev.messageId)) done.messageId = ev.messageId;
+      // Demo store only: credits used after this turn and the cap.
+      if (typeof ev.demoUsed === "number" && Number.isFinite(ev.demoUsed) && typeof ev.demoLimit === "number" && Number.isFinite(ev.demoLimit)) {
+        done.demoUsed = ev.demoUsed;
+        done.demoLimit = ev.demoLimit;
+      }
+      return done;
+    }
     if (ev.t === "error") return { t: "error", code: String(ev.code ?? "llm_error"), message: String(ev.message ?? "") };
     return null;
   } catch {
@@ -72,6 +81,13 @@ export function classifyFailure(status: number, body: { error?: string } | null)
 /** Local calendar day key used to keep the input disabled for the rest of the day after a daily-cap response. */
 export function localDayKey(d = new Date()): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** F-2717: how long the browser remembers a "daily limit reached" answer. Short on purpose; the server is the authority. */
+export const CAP_BLOCK_MS = 10 * 60 * 1000;
+export function isCapBlockFresh(stored: string | null, now = Date.now()): boolean {
+  const t = Number(stored);
+  return stored !== null && Number.isFinite(t) && t > 0 && now - t >= 0 && now - t < CAP_BLOCK_MS;
 }
 
 /** UTC calendar day key: the tenant daily AI cap resets at UTC midnight, so the client-side lock must too. */

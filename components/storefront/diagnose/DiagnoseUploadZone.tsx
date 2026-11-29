@@ -34,16 +34,16 @@ export function DiagnoseUploadZone({ onFile, error, disabled }: { onFile: (file:
           if (!disabled) pick(e.dataTransfer.files);
         }}
         className={cn(
-          "flex min-h-[22rem] flex-col items-center justify-center gap-5 rounded-3xl border-2 border-dashed bg-card px-5 py-8 text-center transition-colors motion-reduce:transition-none",
-          dragging ? "border-primary bg-primary/5" : error ? "border-destructive/60" : "border-border hover:border-primary/50",
+          "flex min-h-[22rem] flex-col items-center justify-center gap-5 rounded-3xl border-2 border-dashed bg-card/80 px-6 py-10 text-center shadow-2xs backdrop-blur-xs transition-all duration-200 motion-reduce:transition-none",
+          dragging ? "border-primary bg-primary/5 scale-[1.01]" : error ? "border-destructive/60 bg-destructive/5" : "border-border/80 hover:border-primary/50 hover:bg-card hover:shadow-xs",
           disabled && "pointer-events-none opacity-60",
         )}
       >
-        <div className="flex size-16 items-center justify-center rounded-full bg-primary/10 text-primary-ink" aria-hidden="true">
+        <div className="flex size-20 items-center justify-center rounded-3xl border border-primary/20 bg-primary/10 text-primary-ink shadow-sm ring-4 ring-primary/5 transition-transform duration-300 hover:scale-105 motion-reduce:transition-none" aria-hidden="true">
           <UploadCloud className="size-8" />
         </div>
         <div>
-          <p className="text-lg font-semibold text-foreground">{dragging ? "Drop the photo to scan it" : "Drag and drop a photo here"}</p>
+          <p className="text-lg font-semibold tracking-tight text-foreground">{dragging ? "Drop the photo to scan it" : "Drag and drop a photo here"}</p>
           <p className="mt-1 text-xs text-muted-foreground">JPEG, PNG or WEBP, phone photos are shrunk for you. One clear, close-up photo of the affected leaf or plant.</p>
         </div>
 
@@ -58,7 +58,7 @@ export function DiagnoseUploadZone({ onFile, error, disabled }: { onFile: (file:
             type="button"
             onClick={() => fileRef.current?.click()}
             disabled={disabled}
-            className={cn("inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 motion-reduce:transition-none", FOCUS_RING)}
+            className={cn("inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-primary px-7 text-sm font-semibold text-primary-foreground shadow-xs transition-all duration-150 hover:bg-primary/90 hover:shadow-sm active:scale-[0.98] motion-reduce:transition-none", FOCUS_RING)}
           >
             <UploadCloud className="size-4" aria-hidden="true" /> Choose a photo
           </button>
@@ -66,7 +66,7 @@ export function DiagnoseUploadZone({ onFile, error, disabled }: { onFile: (file:
             type="button"
             onClick={() => cameraRef.current?.click()}
             disabled={disabled}
-            className={cn("inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-border bg-background px-6 text-sm font-semibold text-foreground transition-colors hover:border-primary/50 hover:text-primary-ink motion-reduce:transition-none", FOCUS_RING)}
+            className={cn("inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-border/80 bg-background/80 px-7 text-sm font-semibold text-foreground shadow-2xs backdrop-blur-xs transition-all duration-150 hover:border-primary/50 hover:bg-background hover:text-primary-ink hover:shadow-xs active:scale-[0.98] motion-reduce:transition-none", FOCUS_RING)}
           >
             <Camera className="size-4" aria-hidden="true" /> Take a photo
           </button>

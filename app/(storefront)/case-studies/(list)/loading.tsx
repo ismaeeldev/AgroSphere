@@ -6,10 +6,7 @@ export default function Loading() {
   return (
     <div className="min-h-svh bg-background pb-20 pt-28" role="status" aria-busy="true" aria-label="Loading case studies">
       <Container>
-        <div className="mb-8 space-y-3">
-          <ShimmeringSkeleton className="h-9 w-72 max-w-full" />
-          <ShimmeringSkeleton className="h-4 w-96 max-w-full" />
-        </div>
+        <ShimmeringSkeleton className="mb-8 h-[17rem] w-full rounded-[2rem]" />
         <div className="mb-8 flex flex-wrap gap-2">
           {Array.from({ length: 4 }).map((_, i) => (
             <ShimmeringSkeleton key={i} className="h-11 w-24 rounded-full" />

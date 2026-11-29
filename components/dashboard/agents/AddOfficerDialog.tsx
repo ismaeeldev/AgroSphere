@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ArrowLeft, ImagePlus, Loader2, Search, X } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Field, useFocusFirstInvalid } from "@/components/dashboard/ui/Field";
+import { CheckboxField } from "@/components/dashboard/ui/ChoiceFields";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { apiErrorMessage, parseApiError } from "@/lib/api-error";
@@ -58,10 +59,13 @@ export function AddOfficerDialog({
   open,
   onOpenChange,
   onSaved,
+  returnFocusRef,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSaved: () => void;
+  /** D-011: the opener button. The search input autofocuses on mount, so the primitive loses the opener and Esc dropped focus on <body>. */
+  returnFocusRef?: React.RefObject<HTMLElement | null>;
 }) {
   const [step, setStep] = useState<Step>("search");
   const [query, setQuery] = useState("");
@@ -83,6 +87,7 @@ export function AddOfficerDialog({
   const skipAutoExpandFor = useRef<string | null>(null);
   const submittingRef = useRef(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const { formRef, requestFocus } = useFocusFirstInvalid();
 
   // Reset everything each time the dialog opens.
   useEffect(() => {
@@ -199,7 +204,9 @@ export function AddOfficerDialog({
       if (!res.ok) throw parseApiError(body);
       setNewOfficer((cur) => ({ ...cur, image: body.url as string }));
     } catch (err) {
-      setError({ field: "image", message: apiErrorMessage(err, "Photo upload failed — try again, or continue without a photo.") });
+      const message = apiErrorMessage(err, "Photo upload failed — try again, or continue without a photo.");
+      setError({ field: "image", message });
+      toast.error(message);
     } finally {
       setUploading(false);
       if (fileRef.current) fileRef.current.value = "";
@@ -214,6 +221,7 @@ export function AddOfficerDialog({
     const parsed = parseNewOfficer({ ...newOfficer, specializations: specs });
     if (!parsed.ok) {
       setError({ field: parsed.field, message: parsed.message });
+      requestFocus();
       return;
     }
     setNewOfficer({ ...newOfficer, specializations: specs });
@@ -230,10 +238,12 @@ export function AddOfficerDialog({
     const parsed = parseListingInput(listing);
     if (!parsed.ok) {
       setError({ field: parsed.field, message: parsed.message });
+      requestFocus();
       return;
     }
     if (!consent) {
       setError({ field: "consent", message: CONSENT_REQUIRED_MESSAGE });
+      requestFocus();
       return;
     }
     let newIdentity: NewOfficerInput | null = null;
@@ -268,7 +278,9 @@ export function AddOfficerDialog({
         } else if (apiErr.error === "consent_required") {
           setError({ field: "consent", message: apiErr.message });
         } else {
-          setSubmitError(apiErrorMessage(apiErr, "Couldn't add this officer."));
+          const message = apiErrorMessage(apiErr, "Couldn't add this officer.");
+          setSubmitError(message);
+          toast.error(message);
         }
         return;
       }
@@ -276,7 +288,9 @@ export function AddOfficerDialog({
       onSaved();
       onOpenChange(false);
     } catch (err) {
-      setSubmitError(apiErrorMessage(err, "Couldn't add this officer — check your connection and try again."));
+      const message = apiErrorMessage(err, "Couldn't add this officer — check your connection and try again.");
+      setSubmitError(message);
+      toast.error(message);
     } finally {
       submittingRef.current = false;
       setSubmitting(false);
@@ -288,12 +302,15 @@ export function AddOfficerDialog({
   const summaryName = selected?.name ?? newOfficer.name;
   const summaryImage = selected?.image ?? newOfficer.image;
   const err = (f: AgentField) => (error?.field === f ? error.message : null);
-  const fieldCls = (f: AgentField) => cn(FOCUS_RING, err(f) && "border-destructive");
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+    // Closing mid-request would let the reset-on-open effect clear the in-flight guard (double POST on reopen).
+    <Dialog open={open} onOpenChange={(o) => { if (!o && submittingRef.current) return; onOpenChange(o); }}>
+      <DialogContent className="max-w-lg" finalFocus={returnFocusRef}>
         <DialogHeader>
+          <span className="w-fit rounded-full border border-border/70 bg-muted/50 px-2.5 py-0.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+            {step === "search" ? "Step 1 of 3 · Search Directory" : step === "create" ? "Step 2 of 3 · Officer Identity" : "Step 3 of 3 · Storefront Listing"}
+          </span>
           <DialogTitle>{TITLES[step]}</DialogTitle>
           <DialogDescription>{DESCRIPTIONS[step]}</DialogDescription>
         </DialogHeader>
@@ -304,7 +321,7 @@ export function AddOfficerDialog({
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="officer-search">Search by name or phone number</Label>
               <div className="relative">
-                <Search className="pointer-events-none absolute top-1/2 left-2.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+                <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
                 <Input
                   id="officer-search"
                   type="search"
@@ -314,7 +331,7 @@ export function AddOfficerDialog({
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="e.g. Kamran Iqbal or 0300 9998887"
                   aria-describedby="officer-search-status"
-                  className={cn("pl-8", FOCUS_RING)}
+                  className={cn("rounded-xl border-border/80 bg-muted/15 pl-9 shadow-2xs transition-colors duration-150 focus:bg-background motion-reduce:transition-none", FOCUS_RING)}
                 />
               </div>
             </div>
@@ -322,9 +339,9 @@ export function AddOfficerDialog({
             <div id="officer-search-status" aria-live="polite" className={cn(showResultsArea && "min-h-48")}>
               {!showResultsArea && <p className="text-sm text-muted-foreground">Type at least 2 characters. We search every officer on AgroSphere, not just yours.</p>}
               {showResultsArea && searching && (
-                <ul className="flex flex-col gap-2" aria-label="Searching">
+                <ul className="flex flex-col gap-2.5" aria-label="Searching">
                   {[0, 1, 2].map((i) => (
-                    <li key={i} className="flex h-14 items-center gap-3 rounded-lg border p-2">
+                    <li key={i} className="flex h-16 items-center gap-3.5 rounded-xl border border-border/80 bg-card p-3 shadow-2xs">
                       <Skeleton className="h-10 w-10 rounded-full" />
                       <div className="flex flex-1 flex-col gap-1.5">
                         <Skeleton className="h-3.5 w-1/2" />
@@ -340,15 +357,15 @@ export function AddOfficerDialog({
                 </p>
               )}
               {showResultsArea && !searching && !searchError && results && results.length > 0 && (
-                <ul className="flex flex-col gap-2">
+                <ul className="flex flex-col gap-2.5">
                   {results.map((r) => (
-                    <li key={r.id} className="flex items-center gap-3 rounded-lg border p-2">
+                    <li key={r.id} className="flex items-center gap-3.5 rounded-xl border border-border/80 bg-card p-3 shadow-2xs transition-all duration-150 hover:border-border hover:bg-muted/20 hover:shadow-xs motion-reduce:transition-none">
                       <OfficerAvatar name={r.name} image={r.image} />
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium">{r.name}</p>
-                        <div className="mt-0.5 flex flex-wrap gap-1">
+                        <p className="truncate text-sm font-semibold text-foreground">{r.name}</p>
+                        <div className="mt-1 flex flex-wrap gap-1">
                           {r.specializations.slice(0, 3).map((s) => (
-                            <Badge key={s} variant="secondary" className="bg-muted text-foreground">
+                            <Badge key={s} variant="secondary" className="rounded-md border border-border/60 bg-muted/60 px-2 py-0.5 text-xs font-medium text-foreground">
                               {s}
                             </Badge>
                           ))}
@@ -356,9 +373,9 @@ export function AddOfficerDialog({
                         </div>
                       </div>
                       {r.alreadyListed ? (
-                        <span className="shrink-0 text-xs text-muted-foreground">Already listed</span>
+                        <span className="shrink-0 rounded-full border border-border/70 bg-muted/50 px-2.5 py-0.5 text-xs font-medium text-muted-foreground">Already listed</span>
                       ) : (
-                        <Button type="button" size="sm" variant="outline" onClick={() => pick(r)} className={cn("shrink-0", FOCUS_RING)} aria-label={`List ${r.name}`}>
+                        <Button type="button" size="sm" variant="outline" onClick={() => pick(r)} className={cn("shrink-0 rounded-lg border-border/80 text-xs font-semibold shadow-2xs transition-colors duration-150 motion-reduce:transition-none", FOCUS_RING)} aria-label={`List ${r.name}`}>
                           List this Officer
                         </Button>
                       )}
@@ -366,10 +383,15 @@ export function AddOfficerDialog({
                   ))}
                 </ul>
               )}
-              {showResultsArea && !searching && !searchError && results && results.length > 0 && (
+              {showResultsArea && !searching && !searchError && results && results.length === 0 && (
+                <p role="status" className="rounded-xl border border-border/70 bg-muted/40 px-3.5 py-2.5 text-sm text-muted-foreground">
+                  No matching officer found — create a new one below.
+                </p>
+              )}
+              {showResultsArea && !searching && !searchError && results && (
                 <p className="mt-3 text-sm text-muted-foreground">
                   Can&apos;t find them?{" "}
-                  <button type="button" onClick={startCreate} className={cn("rounded-sm font-medium text-primary underline underline-offset-4", FOCUS_RING)}>
+                  <button type="button" onClick={startCreate} className={cn("rounded-sm font-semibold text-primary-ink underline underline-offset-4", FOCUS_RING)}>
                     Create new
                   </button>
                 </p>
@@ -380,7 +402,7 @@ export function AddOfficerDialog({
 
         {/* ---------------------------------------------------------------- create */}
         {step === "create" && (
-          <form onSubmit={submitCreate} className="flex flex-col gap-4" noValidate>
+          <form ref={formRef} onSubmit={submitCreate} className="flex flex-col gap-4" noValidate>
             <button
               type="button"
               onClick={() => {
@@ -388,22 +410,22 @@ export function AddOfficerDialog({
                 skipAutoExpandFor.current = query.trim();
                 setStep("search");
               }}
-              className={cn("inline-flex w-fit items-center gap-1 rounded-sm text-sm text-muted-foreground hover:text-foreground", FOCUS_RING)}
+              className={cn("inline-flex w-fit items-center gap-1.5 rounded-lg border border-border/60 bg-muted/30 px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors duration-150 hover:bg-muted/60 hover:text-foreground motion-reduce:transition-none", FOCUS_RING)}
             >
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
               Back to search
             </button>
             {autoExpanded && (
-              <p role="status" className="rounded-lg bg-muted/60 px-3 py-2 text-sm">
+              <p role="status" className="rounded-xl border border-border/70 bg-muted/40 px-3.5 py-2.5 text-sm text-muted-foreground">
                 No matching officer found — create a new one below.
               </p>
             )}
 
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-4 rounded-xl border border-border/80 bg-muted/20 p-3.5 shadow-2xs">
               {newOfficer.image ? (
                 <OfficerAvatar name={newOfficer.name || "?"} image={newOfficer.image} className="h-14 w-14" />
               ) : (
-                <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-dashed text-muted-foreground" aria-hidden="true">
+                <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full border border-dashed border-border/80 bg-background text-muted-foreground shadow-2xs" aria-hidden="true">
                   <ImagePlus className="h-5 w-5" />
                 </span>
               )}
@@ -421,7 +443,7 @@ export function AddOfficerDialog({
                   }}
                 />
                 <div className="flex items-center gap-2">
-                  <Button type="button" size="sm" variant="outline" disabled={uploading} onClick={() => fileRef.current?.click()} className={FOCUS_RING}>
+                  <Button type="button" size="sm" variant="outline" disabled={uploading} onClick={() => fileRef.current?.click()} className={cn("rounded-lg border-border/80 bg-background text-xs font-medium shadow-2xs transition-colors duration-150 motion-reduce:transition-none", FOCUS_RING)}>
                     {uploading ? (
                       <>
                         <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
@@ -434,7 +456,7 @@ export function AddOfficerDialog({
                     )}
                   </Button>
                   {newOfficer.image && (
-                    <Button type="button" size="sm" variant="ghost" onClick={() => setNewOfficer((c) => ({ ...c, image: null }))} className={FOCUS_RING}>
+                    <Button type="button" size="sm" variant="ghost" onClick={() => setNewOfficer((c) => ({ ...c, image: null }))} className={cn("rounded-lg text-xs", FOCUS_RING)}>
                       Remove
                     </Button>
                   )}
@@ -443,117 +465,114 @@ export function AddOfficerDialog({
               </div>
             </div>
 
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="officer-name">Full name</Label>
-              <Input
-                id="officer-name"
-                autoFocus
-                value={newOfficer.name}
-                maxLength={120}
-                onChange={(e) => {
-                  setNewOfficer({ ...newOfficer, name: e.target.value });
-                  clearError("name");
-                }}
-                aria-invalid={!!err("name") || undefined}
-                className={fieldCls("name")}
-              />
-              {err("name") && <p className="text-sm text-destructive">{err("name")}</p>}
-            </div>
+            <Field label="Full name" required error={err("name")}>
+              {(p) => (
+                <Input
+                  {...p}
+                  autoFocus
+                  value={newOfficer.name}
+                  maxLength={120}
+                  onChange={(e) => {
+                    setNewOfficer({ ...newOfficer, name: e.target.value });
+                    clearError("name");
+                  }}
+                  className={FOCUS_RING}
+                />
+              )}
+            </Field>
 
             <div className="grid grid-cols-1 gap-4 min-[420px]:grid-cols-2">
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="officer-phone">Phone</Label>
-                <Input
-                  id="officer-phone"
-                  type="tel"
-                  value={newOfficer.phone}
-                  onChange={(e) => {
-                    setNewOfficer({ ...newOfficer, phone: e.target.value });
-                    clearError("phone");
-                  }}
-                  aria-invalid={!!err("phone") || undefined}
-                  className={fieldCls("phone")}
-                />
-                {err("phone") && <p className="text-sm text-destructive">{err("phone")}</p>}
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="officer-whatsapp">WhatsApp</Label>
-                <Input
-                  id="officer-whatsapp"
-                  type="tel"
-                  value={newOfficer.whatsapp}
-                  onChange={(e) => {
-                    setNewOfficer({ ...newOfficer, whatsapp: e.target.value });
-                    clearError("whatsapp");
-                  }}
-                  aria-invalid={!!err("whatsapp") || undefined}
-                  className={fieldCls("whatsapp")}
-                />
-                {err("whatsapp") ? <p className="text-sm text-destructive">{err("whatsapp")}</p> : <p className="text-xs text-muted-foreground">Optional.</p>}
-              </div>
+              <Field label="Phone" required error={err("phone")}>
+                {(p) => (
+                  <Input
+                    {...p}
+                    type="tel"
+                    value={newOfficer.phone}
+                    onChange={(e) => {
+                      setNewOfficer({ ...newOfficer, phone: e.target.value });
+                      clearError("phone");
+                    }}
+                    className={FOCUS_RING}
+                  />
+                )}
+              </Field>
+              <Field label="WhatsApp" optional error={err("whatsapp")}>
+                {(p) => (
+                  <Input
+                    {...p}
+                    type="tel"
+                    value={newOfficer.whatsapp}
+                    onChange={(e) => {
+                      setNewOfficer({ ...newOfficer, whatsapp: e.target.value });
+                      clearError("whatsapp");
+                    }}
+                    className={FOCUS_RING}
+                  />
+                )}
+              </Field>
             </div>
 
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="officer-experience">Experience</Label>
-              <Input
-                id="officer-experience"
-                value={newOfficer.experience}
-                maxLength={60}
-                placeholder="e.g. 15 years"
-                onChange={(e) => {
-                  setNewOfficer({ ...newOfficer, experience: e.target.value });
-                  clearError("experience");
-                }}
-                aria-invalid={!!err("experience") || undefined}
-                className={fieldCls("experience")}
-              />
-              {err("experience") && <p className="text-sm text-destructive">{err("experience")}</p>}
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="officer-spec">Specializations</Label>
-              <Input
-                id="officer-spec"
-                value={specInput}
-                maxLength={40}
-                placeholder="Type one and press Enter, e.g. Soil Health"
-                onChange={(e) => {
-                  if (e.target.value.endsWith(",")) addSpec(e.target.value);
-                  else setSpecInput(e.target.value);
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    addSpec(specInput);
-                  }
-                }}
-                onBlur={() => addSpec(specInput)}
-                aria-invalid={!!err("specializations") || undefined}
-                className={fieldCls("specializations")}
-              />
-              {newOfficer.specializations.length > 0 && (
-                <ul className="flex flex-wrap gap-1.5" aria-label="Specializations added">
-                  {newOfficer.specializations.map((s) => (
-                    <li key={s} className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-xs">
-                      {s}
-                      <button
-                        type="button"
-                        aria-label={`Remove ${s}`}
-                        onClick={() => setNewOfficer((c) => ({ ...c, specializations: c.specializations.filter((x) => x !== s) }))}
-                        className={cn("rounded-sm text-muted-foreground hover:text-foreground", FOCUS_RING)}
-                      >
-                        <X className="h-3 w-3" />
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+            <Field label="Experience" error={err("experience")}>
+              {(p) => (
+                <Input
+                  {...p}
+                  value={newOfficer.experience}
+                  maxLength={60}
+                  placeholder="e.g. 15 years"
+                  onChange={(e) => {
+                    setNewOfficer({ ...newOfficer, experience: e.target.value });
+                    clearError("experience");
+                  }}
+                  className={FOCUS_RING}
+                />
               )}
-              {err("specializations") && <p className="text-sm text-destructive">{err("specializations")}</p>}
-            </div>
+            </Field>
+
+            <Field label="Specializations" hint="Type one and press Enter or comma, e.g. Soil Health." error={err("specializations")}>
+              {(p) => (
+                <>
+                  <Input
+                    {...p}
+                    value={specInput}
+                    maxLength={40}
+                    placeholder="Soil Health"
+                    onChange={(e) => {
+                      if (e.target.value.endsWith(",")) addSpec(e.target.value);
+                      else setSpecInput(e.target.value);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        addSpec(specInput);
+                      }
+                    }}
+                    onBlur={() => addSpec(specInput)}
+                    className={FOCUS_RING}
+                  />
+                  {newOfficer.specializations.length > 0 && (
+                    <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Specializations added">
+                      {newOfficer.specializations.map((s) => (
+                        <li key={s} className="inline-flex max-w-full items-center gap-1 rounded-lg border border-border/70 bg-muted/60 py-0.5 pl-2.5 pr-1 text-xs font-medium text-foreground shadow-2xs">
+                          <span className="min-w-0 truncate">{s}</span>
+                          <button
+                            type="button"
+                            aria-label={`Remove ${s}`}
+                            onClick={() => setNewOfficer((c) => ({ ...c, specializations: c.specializations.filter((x) => x !== s) }))}
+                            className={cn("relative flex size-6 items-center justify-center rounded-sm text-muted-foreground transition-colors duration-150 before:absolute before:-inset-2.5 hover:text-foreground motion-reduce:transition-none", FOCUS_RING)}
+                          >
+                            <X className="size-3" aria-hidden="true" />
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </>
+              )}
+            </Field>
 
             <DialogFooter>
-              <DialogClose render={<Button type="button" variant="ghost" className={FOCUS_RING} />}>Cancel</DialogClose>
-              <Button type="submit" disabled={uploading} className={FOCUS_RING}>
+              <DialogClose render={<Button type="button" variant="ghost" className={cn("rounded-xl", FOCUS_RING)} />}>Cancel</DialogClose>
+              <Button type="submit" disabled={uploading} className={cn("rounded-xl shadow-xs transition-colors duration-150 motion-reduce:transition-none", FOCUS_RING)}>
                 Continue
               </Button>
             </DialogFooter>
@@ -562,7 +581,7 @@ export function AddOfficerDialog({
 
         {/* ---------------------------------------------------------------- listing-details */}
         {step === "listing-details" && (
-          <form onSubmit={submitListing} className="flex flex-col gap-4" noValidate>
+          <form ref={formRef} onSubmit={submitListing} className="flex flex-col gap-4" noValidate>
             <button
               type="button"
               onClick={() => {
@@ -570,50 +589,40 @@ export function AddOfficerDialog({
                 setSubmitError(null);
                 setStep(selected ? "search" : "create");
               }}
-              className={cn("inline-flex w-fit items-center gap-1 rounded-sm text-sm text-muted-foreground hover:text-foreground", FOCUS_RING)}
+              className={cn("inline-flex w-fit items-center gap-1.5 rounded-lg border border-border/60 bg-muted/30 px-2.5 py-1 text-xs font-medium text-muted-foreground transition-colors duration-150 hover:bg-muted/60 hover:text-foreground motion-reduce:transition-none", FOCUS_RING)}
             >
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
               {selected ? "Back to search" : "Back to officer details"}
             </button>
-            <div className="flex items-center gap-3 rounded-lg bg-muted/50 p-3">
+            <div className="flex items-center gap-3.5 rounded-xl border border-border/80 bg-muted/30 p-3.5 shadow-2xs">
               <OfficerAvatar name={summaryName} image={summaryImage} />
               <div className="min-w-0">
-                <p className="truncate text-sm font-medium">{summaryName}</p>
+                <p className="truncate text-sm font-semibold text-foreground">{summaryName}</p>
                 <p className="text-xs text-muted-foreground">{selected ? "Existing officer on AgroSphere" : "New officer"}</p>
               </div>
             </div>
 
             <ListingFields values={listing} onChange={setListing} error={error} onClearError={clearError} idPrefix="add-listing" autoFocusRole />
 
-            <div className="flex flex-col gap-1.5">
-              <label className="flex items-start gap-2.5 text-sm">
-                <Checkbox
-                  checked={consent}
-                  onCheckedChange={(v) => {
-                    setConsent(!!v);
-                    clearError("consent");
-                  }}
-                  aria-invalid={!!err("consent") || undefined}
-                  className={cn("mt-0.5", FOCUS_RING)}
-                />
-                <span>I confirm this officer has agreed to be listed on our storefront.</span>
-              </label>
-              {err("consent") && (
-                <p role="alert" className="text-sm text-destructive">
-                  {err("consent")}
-                </p>
-              )}
-            </div>
+            <CheckboxField
+              label="I confirm this officer has agreed to be listed on our storefront."
+              checked={consent}
+              onCheckedChange={(v) => {
+                setConsent(v);
+                clearError("consent");
+              }}
+              error={err("consent")}
+            />
 
             {submitError && (
-              <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+              <p role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive">
                 {submitError}
               </p>
             )}
 
             <DialogFooter>
-              <DialogClose render={<Button type="button" variant="ghost" className={FOCUS_RING} />}>Cancel</DialogClose>
-              <Button type="submit" disabled={submitting} className={FOCUS_RING}>
+              <DialogClose render={<Button type="button" variant="ghost" className={cn("rounded-xl", FOCUS_RING)} />}>Cancel</DialogClose>
+              <Button type="submit" disabled={submitting} className={cn("rounded-xl shadow-xs transition-colors duration-150 motion-reduce:transition-none", FOCUS_RING)}>
                 {submitting ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />

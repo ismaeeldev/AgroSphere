@@ -4,6 +4,7 @@ import { guardDashboardRoute, type GuardContext } from "@/lib/guards";
 import { guardErrorToResponse } from "@/lib/guards/guard-error-response";
 import { withTenantContext } from "@/lib/auth-db";
 import { AUDIT_ACTIONS } from "@/lib/audit-actions";
+import { withErrorHandling } from "@/lib/with-error-handling";
 
 async function handler(req: NextRequest, ...args: unknown[]) {
   let guardCtx: GuardContext;
@@ -61,4 +62,4 @@ async function handler(req: NextRequest, ...args: unknown[]) {
   return NextResponse.json({ success: true });
 }
 
-export const POST = withCsrfCheck(tenantSubdomainFromRequest, handler);
+export const POST = withErrorHandling(withCsrfCheck(tenantSubdomainFromRequest, handler));

@@ -22,7 +22,8 @@ export async function cmsRequest<T>(url: string, method: "GET" | "PUT" | "POST" 
 export function formatPublished(iso: string): string {
   const d = new Date(iso);
   const date = d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-  const time = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+  // Newer ICU puts U+202F before AM/PM; the spec format is 'h:mm a' with a plain space.
+  const time = d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }).replace(/[  ]/g, " ");
   return `${date} at ${time}`;
 }
 

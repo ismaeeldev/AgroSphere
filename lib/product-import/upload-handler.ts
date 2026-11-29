@@ -56,6 +56,7 @@ export async function handleImportUpload(i: UploadInput): Promise<{ status: numb
         too_many_columns: `That file has more than ${IMPORT_LIMITS.maxColumns} columns.`,
         cell_too_large: "One cell in the file is far too long. Check the file for a missing closing quote.",
         unterminated_quote: "A quoted value in the file is never closed. Check for a stray double quote.",
+        bad_encoding: "That file is not saved as UTF-8 text (it looks like Latin-1/Windows-1252 or UTF-16), so accented letters would be corrupted. In Excel choose \"CSV UTF-8 (Comma delimited)\" when saving, then upload again.",
         not_csv: "That does not look like a CSV text file. Export it as CSV (comma separated) and try again.",
       };
       return err(400, `csv_${e.code}`, msg[e.code] ?? "The file could not be read as CSV.");

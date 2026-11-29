@@ -75,8 +75,8 @@ export function FeedbackControls({
       disabled={busy || disabled}
       onClick={() => void vote(kind)}
       className={cn(
-        "inline-flex size-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-50 motion-reduce:transition-none",
-        rating === kind && "bg-muted text-foreground",
+        "inline-flex size-11 items-center justify-center rounded-full text-muted-foreground transition-all duration-150 hover:bg-muted/70 hover:text-foreground active:scale-95 disabled:opacity-50 motion-reduce:transition-none",
+        rating === kind && "bg-muted text-foreground shadow-2xs",
         FOCUS,
       )}
     >
@@ -94,7 +94,7 @@ export function FeedbackControls({
         </span>
       </div>
       {rating === "down" && (
-        <div role="group" aria-label="What was wrong with this answer? (optional)" className="mt-1 flex flex-wrap gap-2">
+        <div role="group" aria-label="What was wrong with this answer? (optional)" className="mt-1.5 flex flex-wrap gap-2">
           {FEEDBACK_REASONS.map((r) => (
             <button
               key={r.value}
@@ -103,8 +103,8 @@ export function FeedbackControls({
               disabled={busy || disabled}
               onClick={() => void vote("down", r.value)}
               className={cn(
-                "inline-flex min-h-11 items-center rounded-full border border-border px-3 text-xs font-medium text-foreground hover:bg-muted disabled:opacity-50",
-                reason === r.value && "border-primary bg-primary/10",
+                "inline-flex min-h-11 items-center rounded-full border border-border/80 bg-background/80 px-3.5 text-xs font-medium text-foreground shadow-2xs backdrop-blur-xs transition-all duration-150 hover:border-primary/40 hover:bg-muted/60 active:scale-95 disabled:opacity-50 motion-reduce:transition-none",
+                reason === r.value && "border-primary bg-primary/10 text-primary-ink",
                 FOCUS,
               )}
             >

@@ -40,6 +40,10 @@ export default function SignupPage() {
   const [loginHref, setLoginHref] = useState("/login");
   // eslint-disable-next-line react-hooks/set-state-in-effect -- reads window.location after mount (hydration-safe)
   useEffect(() => setLoginHref(withReturnTo("/login", window.location.search)), []);
+  // Autofocus the first field only where there is a mouse/trackpad: on a phone it would pop the keyboard up and hide the form.
+  useEffect(() => {
+    if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) document.getElementById("name")?.focus();
+  }, []);
   const [loading, setLoading] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const done = sentTo !== null;
@@ -67,11 +71,16 @@ export default function SignupPage() {
     setError(null);
     const local: Record<string, string> = {};
     if (!name.trim()) local.name = "Enter your full name.";
+    if (!email.trim()) local.email = "Enter your email address.";
+    else if (!/^\S+@\S+\.\S+$/.test(email.trim())) local.email = "Enter a valid email address, like name@example.com.";
     if (password.length < MIN_PASSWORD) local.password = `Use at least ${MIN_PASSWORD} characters.`;
     if (!agreed) setError("Please accept the Terms of Service and Privacy Policy to continue.");
     setFieldErrors(local);
     if (Object.keys(local).length > 0 || !agreed) {
       shake();
+      // Move focus to the first problem so keyboard and screen-reader users land on it (web.dev sign-up guidance).
+      const first = (["name", "email", "password"] as const).find((k) => local[k]);
+      document.getElementById(first ?? "terms")?.focus();
       return;
     }
     submittingRef.current = true;
@@ -153,8 +162,8 @@ export default function SignupPage() {
     <div className="au-rise">
       <AuthHeader eyebrow="Create your account" title={`Join ${brand.name}`} description="Order crop protection products, track deliveries and get expert help. It takes under a minute." />
       <form ref={formRef} onSubmit={handleSubmit} noValidate className="mt-7 flex flex-col gap-4">
-        <AuthField label="Full name" id="name" name="name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} autoFocus required error={fieldErrors.name} />
-        <AuthField label="Email" id="email" name="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required error={fieldErrors.email} />
+        <AuthField label="Full name" id="name" name="name" autoComplete="name" autoCapitalize="words" spellCheck={false} value={name} onChange={(e) => setName(e.target.value)} required error={fieldErrors.name} />
+        <AuthField label="Email" id="email" name="email" type="email" autoComplete="email" inputMode="email" autoCapitalize="none" spellCheck={false} value={email} onChange={(e) => setEmail(e.target.value)} required error={fieldErrors.email} />
         <PasswordInput
           label={`Password (${MIN_PASSWORD}+ characters)`}
           id="password"

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { Prisma, type Role } from "@prisma/client";
 import { guardDashboardRoute } from "@/lib/guards";
 import { guardErrorToResponse } from "@/lib/guards/guard-error-response";
+import { actorNameSnapshotOf } from "@/lib/orders/notes";
 import { computeDiscountStatus, type DiscountScopeValue, type DiscountTypeValue, type DiscountStatus } from "./shared";
 
 // Module 6.6 — /dashboard/discounts and /api/dashboard/discounts/* guard. SRS 3.1.1: Discounts &
@@ -15,7 +16,7 @@ export const DISCOUNTS_PATH = "/dashboard/discounts";
 
 export async function guardDiscountsRoute(
   req: NextRequest
-): Promise<{ ok: true; tenantId: string } | { ok: false; response: NextResponse }> {
+): Promise<{ ok: true; tenantId: string; actor: { id: string; nameSnapshot: string } } | { ok: false; response: NextResponse }> {
   try {
     const ctx = await guardDashboardRoute(
       DISCOUNT_ROLES,
@@ -25,7 +26,8 @@ export async function guardDiscountsRoute(
       req.method,
       DISCOUNTS_PATH
     );
-    return { ok: true, tenantId: ctx.resolvedTenantId! };
+    const user = ctx.session!.user as { id: string; name?: string | null; email?: string | null };
+    return { ok: true, tenantId: ctx.resolvedTenantId!, actor: { id: user.id, nameSnapshot: actorNameSnapshotOf(user) } };
   } catch (err) {
     const res = guardErrorToResponse(err);
     if (res) return { ok: false, response: res };

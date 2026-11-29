@@ -1,3 +1,7 @@
+-- SUPERSEDED (Module 10.4): migration 20261031122204_field_data_10_4 dropped FieldData.anonymousId and
+-- this field_data_identity_xor constraint (customerId is now NOT NULL, authenticated-only). Do NOT run
+-- this file: it would reference a column that no longer exists. Kept for history only.
+--
 -- MANUAL MIGRATION — same reasoning as 001_vector_column_and_identity_xor.sql: a cross-column
 -- XOR CHECK constraint cannot be expressed in Prisma's schema DSL, so it's applied directly here,
 -- outside Prisma's tracked migrate flow (see 001's header comment for the full explanation of why

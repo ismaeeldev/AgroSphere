@@ -1,3 +1,4 @@
+import { inflateRawSync } from "node:zlib";
 import { MAX_DOCX_RATIO, MAX_DOCX_UNCOMPRESSED_BYTES, MAX_EXTRACTED_CHARS, MAX_PAGES_PER_DOCUMENT, PDF_PAGES_PER_BATCH } from "./constants";
 import type { PageText } from "./chunking";
 import { RagFailure } from "./errors";
@@ -48,13 +49,57 @@ export function inspectZip(buf: Uint8Array): { ok: true } | { ok: false; reason:
   return { ok: true };
 }
 
+/**
+ * Second line of defence against a forged central directory (which understates sizes): actually inflate every
+ * entry with a hard output cap (MAX_DOCX_UNCOMPRESSED_BYTES in total) and fail closed on anything unreadable.
+ */
+export function verifyZipInflation(buf: Uint8Array): { ok: true } | { ok: false; reason: string } {
+  const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+  let eocd = -1;
+  for (let i = buf.length - 22; i >= Math.max(0, buf.length - 22 - 65535); i--) {
+    if (dv.getUint32(i, true) === 0x06054b50) {
+      eocd = i;
+      break;
+    }
+  }
+  if (eocd < 0) return { ok: false, reason: "not a valid zip container" };
+  const entries = dv.getUint16(eocd + 10, true);
+  let p = dv.getUint32(eocd + 16, true);
+  let budget = MAX_DOCX_UNCOMPRESSED_BYTES;
+  for (let n = 0; n < entries; n++) {
+    if (p + 46 > buf.length || dv.getUint32(p, true) !== 0x02014b50) return { ok: false, reason: "corrupt directory" };
+    const method = dv.getUint16(p + 10, true);
+    const comp = dv.getUint32(p + 20, true);
+    const local = dv.getUint32(p + 42, true);
+    p += 46 + dv.getUint16(p + 28, true) + dv.getUint16(p + 30, true) + dv.getUint16(p + 32, true);
+    if (local + 30 > buf.length || dv.getUint32(local, true) !== 0x04034b50) return { ok: false, reason: "corrupt entry" };
+    const start = local + 30 + dv.getUint16(local + 26, true) + dv.getUint16(local + 28, true);
+    if (start + comp > buf.length) return { ok: false, reason: "corrupt entry" };
+    const data = buf.subarray(start, start + comp);
+    if (method === 0) {
+      budget -= data.length;
+    } else if (method === 8) {
+      try {
+        budget -= inflateRawSync(data, { maxOutputLength: Math.max(1, budget + 1) }).length;
+      } catch {
+        return { ok: false, reason: "expands beyond the size limit or is unreadable" };
+      }
+    } else {
+      return { ok: false, reason: "unsupported compression" };
+    }
+    if (budget < 0) return { ok: false, reason: "expands beyond the size limit" };
+  }
+  return { ok: true };
+}
+
 /** Real extractor: unpdf (PDF, page-range batches), mammoth (DOCX), word-extractor (DOC). */
 export const defaultExtractor: TextExtractor = {
   async extractBatch(buffer, mime, fromPage) {
     if (mime === "application/pdf") return extractPdf(buffer, fromPage);
     if (mime === "application/vnd.openxmlformats-officedocument.wordprocessingml.document") {
       const z = inspectZip(buffer);
-      if (!z.ok) throw new RagFailure("unsafe_archive", z.reason);
+      const real = z.ok ? verifyZipInflation(buffer) : z;
+      if (!real.ok) throw new RagFailure("unsafe_archive", real.reason);
       let value: string;
       try {
         const mammoth = await import("mammoth");
@@ -73,6 +118,8 @@ export const defaultExtractor: TextExtractor = {
         throw new RagFailure("unreadable", (err as Error).message);
       }
     }
+    // F-3019: plain text and CSV are read as UTF-8 text (invalid bytes become U+FFFD; the upload check already refused binary files).
+    if (mime === "text/plain" || mime === "text/csv") return single(new TextDecoder("utf-8").decode(buffer));
     throw new RagFailure("unsupported", mime);
   },
 };

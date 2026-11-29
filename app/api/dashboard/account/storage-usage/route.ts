@@ -1,15 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { guardDashboardRoute, type GuardContext } from "@/lib/guards";
 import { guardErrorToResponse } from "@/lib/guards/guard-error-response";
-import { prisma } from "@/lib/prisma";
-import { PLAN_STORAGE_CAP_BYTES } from "@/lib/storage-quota";
+import { getStorageQuotaStatus } from "@/lib/storage-quota";
+import { withErrorHandling } from "@/lib/with-error-handling";
 
 // Module 6.4 — read-only usage/cap report, consumed by the product (and reusable by the
 // category) create/edit form's client-side storage-quota pre-check, per the UI Reference's
 // "fetched with the form" framing. This is a UX convenience ONLY — the real enforcement is
 // checkStorageQuota, re-verified server-side on every upload route regardless of what this
 // endpoint reports.
-export async function GET(req: NextRequest) {
+async function GETImpl(req: NextRequest) {
   let guardCtx: GuardContext;
   try {
     guardCtx = await guardDashboardRoute(
@@ -27,13 +27,9 @@ export async function GET(req: NextRequest) {
   }
   const tenantId = guardCtx.resolvedTenantId!;
 
-  const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { storageUsedBytes: true, plan: true } });
-  if (!tenant) {
-    return NextResponse.json({ error: "not_found", message: "Tenant not found.", retryable: false }, { status: 404 });
-  }
-
-  return NextResponse.json({
-    usedBytes: Number(tenant.storageUsedBytes),
-    capBytes: PLAN_STORAGE_CAP_BYTES[tenant.plan],
-  });
+  // Same source of truth as the enforcement itself (editable Feature Gating Matrix `storage-gb`, SRS 5.4.1): reporting a different cap than the one enforced would mislead the pre-check.
+  const { usedBytes, capBytes } = await getStorageQuotaStatus(tenantId, 0);
+  return NextResponse.json({ usedBytes, capBytes });
 }
+
+export const GET = withErrorHandling(GETImpl);

@@ -1,4 +1,5 @@
 import { inngest } from "@/lib/inngest/client";
+import { expireStaleApplications } from "@/lib/applications/expire";
 import { findOverdueReminderCandidates, sendOverdueReminderIfStillEligible } from "@/lib/overdue-reminders";
 
 // SRS 2.2.1b: daily reminder to the platform owner for every application pending > 5 business
@@ -23,7 +24,11 @@ export const overdueApplicationReminder = inngest.createFunction(
       outcomes.push(await step.run(`remind-${tenantId}`, () => sendOverdueReminderIfStillEligible(tenantId)));
     }
 
+    // F-108: a pending application that nobody decided in 60 days stops holding its subdomain: it is closed (rejected, name released) so it can be reapplied.
+    const expired = await step.run("expire-stale-applications", () => expireStaleApplications());
+
     return {
+      expired,
       candidates: candidateIds.length,
       sent: outcomes.filter((o) => o.result === "sent").length,
       outcomes,

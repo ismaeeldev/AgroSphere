@@ -24,7 +24,7 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
   const tenants = await prisma.tenant.findMany({ where: { status: { in: ["active", "suspended"] }, deletedAt: null }, select: { id: true, name: true }, orderBy: { name: "asc" }, take: 500 }).catch(() => []);
   const stripeLive = await getPlatformStripeLiveModeStatus();
   return (
-    <div className="flex flex-col gap-6 max-w-7xl animate-in fade-in-50 duration-200 motion-reduce:animate-none">
+    <div className="flex max-w-7xl flex-col gap-6">
       <PageHeader title="Billing" description="Platform subscription revenue, overdue invoices and per-tenant usage." breadcrumbs={[{ label: "Platform", href: "/super-admin" }, { label: "Billing" }]} />
       <PlatformStripeStatusBadge s={stripeLive} />
       <BillingOverviewView overview={overview} error={error} />

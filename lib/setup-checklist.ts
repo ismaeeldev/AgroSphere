@@ -1,4 +1,5 @@
 import type { PlanTier } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
 import { withTenantContext } from "./auth-db";
 
 // Module 6.2 (SRS 3.2) — Onboarding & Setup Checklist. The checklist is adapted to the tenant's
@@ -48,21 +49,23 @@ export interface SetupCompletionSignals {
  *    RAG document" step is a REAL COUNT(TenantDocument) query, not a gap.
  */
 export async function getSetupCompletionSignals(tenantId: string): Promise<SetupCompletionSignals> {
-  const [tenant, productCount, ragDocumentCount, officerListingCount] = await withTenantContext(tenantId, (tx) =>
-    Promise.all([
-      tx.tenant.findUnique({ where: { id: tenantId }, select: { stripeOnboardingComplete: true } }),
-      tx.product.count({ where: { tenantId } }),
-      tx.tenantDocument.count({ where: { tenantId } }),
-      // Module 9.1: a live count of this tenant's own listings (any state), never a stored flag.
-      tx.officerTenantListing.count({ where: { tenantId } }),
-    ])
-  );
+  // Five independent counts/reads, each in its own RLS-scoped tenant context and run concurrently (the Tenant row has no RLS: plain read).
+  const [tenant, productCount, ragDocumentCount, officerListingCount, theme] = await Promise.all([
+    prisma.tenant.findUnique({ where: { id: tenantId }, select: { stripeOnboardingComplete: true } }),
+    withTenantContext(tenantId, (tx) => tx.product.count({ where: { tenantId, isActive: true, archivedAt: null } })),
+    withTenantContext(tenantId, (tx) => tx.tenantDocument.count({ where: { tenantId } })),
+    // Module 9.1: a live count of this tenant's own listings (any state), never a stored flag.
+    withTenantContext(tenantId, (tx) => tx.officerTenantListing.count({ where: { tenantId } })),
+    // TenantTheme now exists (Module 9.6): customizedAt is set once any brand field leaves its seeded default.
+    withTenantContext(tenantId, (tx) => tx.tenantTheme.findUnique({ where: { tenantId }, select: { customizedAt: true } })),
+  ]);
 
   return {
     stripeOnboardingComplete: tenant?.stripeOnboardingComplete ?? false,
     hasProduct: productCount > 0,
-    // FORWARD-REFERENCE GAP — TenantTheme does not exist yet. See doc comment above.
-    hasCustomizedTheme: false,
+    // Resolved: was hardcoded false (TenantTheme did not exist yet), which made the "Upload logo & brand colors" step
+    // impossible to complete, so no store could ever finish the checklist or trigger its auto-dismiss.
+    hasCustomizedTheme: !!theme?.customizedAt,
     hasFieldOfficer: officerListingCount > 0,
     hasRagDocument: ragDocumentCount > 0,
   };
@@ -78,7 +81,7 @@ export function getApplicableSetupSteps(plan: PlanTier, signals: SetupCompletion
     {
       key: "connect-stripe",
       title: "Connect Stripe",
-      description: "Link your Stripe account so you can receive payouts from orders.",
+      description: "Link your Stripe account to receive payouts. Stripe charges about 2.9% + 30c per card sale; AgroSphere adds no fee.",
       href: "/dashboard/billing",
       isComplete: signals.stripeOnboardingComplete,
     },

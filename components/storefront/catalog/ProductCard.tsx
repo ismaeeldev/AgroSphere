@@ -1,12 +1,14 @@
 "use client";
+import { productPath } from "@/lib/product-slug";
 
 import Link from "next/link";
-import { Leaf, ShieldAlert, Star } from "lucide-react";
+import { ArrowUpRight, Leaf, ShieldAlert, Star } from "lucide-react";
 import type { CatalogProduct } from "@/lib/storefront/catalog";
 import { AddToCartButton } from "./AddToCartButton";
 import { WishlistButton } from "./WishlistButton";
 import { CompareToggle } from "./Compare";
 import { deliveryImageUrl } from "@/lib/storefront/image-delivery";
+import { SafeImg } from "@/components/storefront/sections/SafeImg";
 
 // Module 7.3 — the catalog product card, relocated from the pre-migration /products page's inline
 // grid markup (same layout, badge, glow and CTA treatment), now fed a live tenant Product. Used by
@@ -17,108 +19,95 @@ import { deliveryImageUrl } from "@/lib/storefront/image-delivery";
 // now two links to the same URL (the image link is removed from the tab order / a11y tree so each
 // card has ONE focusable link), with the wishlist + add-to-cart buttons as siblings, not children.
 
+// Round bite out of the photo corner (same mask as the home page card).
+const NOTCH = "[mask-image:radial-gradient(circle_31px_at_calc(100%-34px)_calc(100%-4px),transparent_30px,#000_31px)] [-webkit-mask-image:radial-gradient(circle_31px_at_calc(100%-34px)_calc(100%-4px),transparent_30px,#000_31px)]";
+
 const FOCUS_RING = "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";
 
 export function ProductCard({ product, initialSaved = false, priority = false }: { product: CatalogProduct; initialSaved?: boolean; /** First-row cards: load eagerly with high priority (they are the LCP candidates). */ priority?: boolean }) {
-  const href = `/products/${product.id}`;
+  const href = productPath(product.id, product.name);
   const outOfStock = product.stock <= 0;
 
   return (
-    <div className="group relative rounded-2xl overflow-hidden h-full border border-border/80 bg-card flex flex-col shadow-xs hover:shadow-xl hover:shadow-primary/5 transition-all duration-300">
-      {/* Background Glow */}
-      <div className="absolute inset-0 bg-gradient-to-br from-secondary/5 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 rounded-2xl pointer-events-none" />
+    <article className="group relative flex h-full flex-col rounded-[28px] border border-border/50 bg-card p-3 shadow-[0_18px_40px_-26px_rgba(15,42,20,0.5)] transition-[translate,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1.5 hover:shadow-[0_30px_56px_-26px_rgba(15,42,20,0.6)] motion-reduce:transition-none motion-reduce:hover:translate-y-0">
+      {/* Photo: rounded, with a round notch cut from the bottom-right corner (a CSS mask, so it is identical on any picture) that holds the open button. */}
+      <div className="relative aspect-[5/4] flex-shrink-0">
+        <div className={`absolute inset-0 overflow-hidden rounded-[22px] ${NOTCH}`}>
+          <div className={`relative size-full ${product.image ? "sf-img-ph" : "bg-muted/40"}`}>
+          <Link href={href} tabIndex={-1} aria-hidden="true" className="absolute inset-0 flex items-center justify-center">
+            {product.image ? (
+              // F-2178: SafeImg swaps in the leaf placeholder when the image fails to load (no broken-image icon in the grid).
+              <SafeImg
+                fallback={<Leaf className="size-14 text-muted-foreground/30" aria-hidden="true" />}
+                src={deliveryImageUrl(product.image, 360) ?? product.image}
+                alt=""
+                srcSet={`${deliveryImageUrl(product.image, 192) ?? product.image} 384w, ${deliveryImageUrl(product.image, 320) ?? product.image} 640w, ${deliveryImageUrl(product.image, 375) ?? product.image} 750w`}
+                sizes="(min-width: 1280px) 25vw, (min-width: 640px) 33vw, 100vw"
+                loading={priority ? "eager" : "lazy"}
+                fetchPriority={priority ? "high" : "auto"}
+                decoding="async"
+                className="absolute inset-0 h-full w-full object-cover transition-transform duration-[1100ms] ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.08] motion-reduce:transition-none"
+              />
+            ) : (
+              <Leaf className="size-14 text-muted-foreground/30" aria-hidden="true" />
+            )}
+          </Link>
+          </div>
+        </div>
 
-      {/* Image Box */}
-      <div className={`relative aspect-[4/3] flex-shrink-0 overflow-hidden ${product.image ? "sf-img-ph" : "bg-muted/40"}`}>
-        <Link href={href} tabIndex={-1} aria-hidden="true" className="absolute inset-0 flex items-center justify-center">
-          {product.image ? (
-            // eslint-disable-next-line @next/next/no-img-element -- tenant product images are remote (Cloudinary) and next.config has no remotePatterns
-            <img
-              src={deliveryImageUrl(product.image, 360) ?? product.image}
-              alt=""
-              srcSet={`${deliveryImageUrl(product.image, 192) ?? product.image} 384w, ${deliveryImageUrl(product.image, 320) ?? product.image} 640w, ${deliveryImageUrl(product.image, 375) ?? product.image} 750w`}
-              sizes="(min-width: 1280px) 25vw, (min-width: 640px) 33vw, 100vw"
-              loading={priority ? "eager" : "lazy"}
-              fetchPriority={priority ? "high" : "auto"}
-              decoding="async"
-              className="absolute inset-0 h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.06]"
-            />
-          ) : (
-            <Leaf className="size-14 text-muted-foreground/30" aria-hidden="true" />
-          )}
-        </Link>
-
-        {/* Floating Badge */}
-        <div title={product.categoryName} className="absolute top-3 left-3 max-w-[calc(100%-5.5rem)] truncate bg-primary text-primary-foreground text-[11px] px-2.5 py-0.5 rounded-full shadow-sm z-10 font-bold tracking-wider uppercase pointer-events-none">
+        <div title={product.categoryName} className="pointer-events-none absolute left-3.5 top-3.5 z-10 max-w-[calc(100%-6.5rem)] truncate rounded-full bg-white/90 px-3 py-1.5 text-xs font-bold text-primary-ink shadow-sm backdrop-blur">
           {product.categoryName}
         </div>
 
         {product.lowStock && (
-          <div className="pointer-events-none absolute bottom-3 right-3 z-10 rounded-full bg-warning px-2.5 py-0.5 text-[11px] font-bold text-foreground shadow-sm">
-            Only {product.stock} left
-          </div>
+          <div className="pointer-events-none absolute bottom-3 left-3.5 z-10 rounded-full bg-warning px-2.5 py-0.5 text-[11px] font-bold text-foreground shadow-sm">Only {product.stock} left</div>
         )}
-
         {product.regulatoryClass === "restricted_use" && (
-          <div className="pointer-events-none absolute bottom-3 left-3 z-10 inline-flex items-center gap-1 rounded-full border border-warning/30 bg-warning/20 px-2.5 py-0.5 text-[11px] font-semibold text-foreground">
+          <div className={`pointer-events-none absolute left-3.5 z-10 inline-flex items-center gap-1 rounded-full border border-warning/30 bg-warning/25 px-2.5 py-0.5 text-[11px] font-semibold text-foreground backdrop-blur ${product.lowStock ? "bottom-11" : "bottom-3"}`}>
             <ShieldAlert className="size-3.5" aria-hidden="true" />
             Restricted use
           </div>
         )}
 
-        {/* SRS 3.14.5 wishlist stub — every plan tier, no gate (see WishlistButton). */}
-        <WishlistButton productId={product.id} productName={product.name} initialSaved={initialSaved} className="absolute top-3 right-3" />
-      </div>
-
-      {/* Content Box */}
-      <div className="relative z-10 flex-grow flex flex-col p-5 bg-card border-t border-border/50">
-        {/* Top Row */}
-        <div className="flex justify-between items-start gap-2 mb-2">
-          <h3 className="font-heading text-base font-semibold text-foreground line-clamp-1" title={product.name}>
-            <Link href={href} className={`block -my-3 rounded-sm py-3 hover:text-primary-ink transition-colors ${FOCUS_RING}`}>
-              {product.name}
-            </Link>
-          </h3>
-
-          {product.rating && (
-            <div className="flex shrink-0 items-center gap-1 rounded-md bg-accent/15 px-2 py-0.5 text-accent-foreground">
-              <Star className="size-3 fill-accent text-accent" aria-hidden="true" />
-              <span className="text-xs font-bold font-mono">
-                <span className="sr-only">Rated </span>
-                {product.rating}
-              </span>
-            </div>
-          )}
+        {/* wishlist + compare, top right */}
+        <div className="absolute right-3 top-3 z-20 flex items-center gap-2">
+          <WishlistButton productId={product.id} productName={product.name} initialSaved={initialSaved} />
+          <CompareToggle product={product} compact />
         </div>
 
-        {/* Description */}
-        <p className="text-xs text-muted-foreground mb-4 line-clamp-2 min-h-10 leading-relaxed flex-grow">{product.description}</p>
+        <Link href={href} aria-label={`Open ${product.name}`} tabIndex={-1} className="absolute -bottom-[19px] right-[11px] z-20 flex size-[46px] items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md outline-none transition-[translate,background-color] duration-300 hover:-translate-y-0.5 hover:bg-primary-mid focus-visible:ring-2 focus-visible:ring-ring">
+          <ArrowUpRight className="size-5" aria-hidden="true" />
+        </Link>
+      </div>
 
-        {/* Low-stock scarcity cue */}
-
-        <CompareToggle product={product} />
-
-        {/* Bottom Row */}
-        <div className="flex items-center justify-between gap-2 mt-auto pt-2 border-t border-border/40">
-          <span className="text-lg font-bold font-mono tracking-tight text-foreground">{product.priceLabel}</span>
-
-          {/* CTA */}
-          {outOfStock ? (
-            <span className="inline-flex items-center h-8 px-3 rounded-full bg-muted text-muted-foreground text-xs font-medium">
-              Out of stock
+      <div className="flex flex-grow flex-col px-3 pb-3 pt-4">
+        {product.rating && (
+          <p className="flex items-center gap-1.5 text-sm font-bold text-foreground">
+            <Star className="size-4 fill-accent text-accent" aria-hidden="true" />
+            <span className="tabular-nums">
+              <span className="sr-only">Rated </span>
+              {product.rating}
             </span>
+          </p>
+        )}
+        <h3 className="mt-2 line-clamp-1 font-heading text-xl font-extrabold leading-snug tracking-tight text-foreground" title={product.name}>
+          <Link href={href} className={`block rounded-sm transition-colors hover:text-primary-ink ${FOCUS_RING}`}>
+            {product.name}
+          </Link>
+        </h3>
+        <p className="mb-4 mt-1.5 line-clamp-2 min-h-10 text-sm leading-relaxed text-muted-foreground">{product.description}</p>
+
+        <div className="mt-auto flex items-center justify-between gap-2 border-t border-border/60 pt-4">
+          <span className="text-2xl font-black tabular-nums leading-none tracking-tight text-foreground">{product.priceLabel}</span>
+          {outOfStock ? (
+            <span className="inline-flex h-10 items-center rounded-full bg-muted px-4 text-xs font-medium text-muted-foreground">Out of stock</span>
           ) : product.purchasable ? (
             <AddToCartButton productId={product.id} productName={product.name} />
           ) : (
-            <span className="inline-flex items-center h-8 px-3 rounded-full bg-warning/20 text-foreground text-xs font-medium">
-              Unavailable
-            </span>
+            <span className="inline-flex h-10 items-center rounded-full bg-warning/20 px-4 text-xs font-medium text-foreground">Unavailable</span>
           )}
         </div>
       </div>
-
-      {/* Hover Glow Border */}
-      <div className="absolute inset-0 rounded-2xl ring-1 ring-border group-hover:ring-2 group-hover:ring-primary/40 transition-all duration-300 pointer-events-none" />
-    </div>
+    </article>
   );
 }

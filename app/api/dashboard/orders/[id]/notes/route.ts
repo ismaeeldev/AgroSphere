@@ -3,6 +3,9 @@ import { withCsrfCheck } from "@/lib/csrf";
 import { withTenantContext } from "@/lib/auth-db";
 import { guardOrdersRoute, apiError, tenantSubdomainFromRequest } from "@/lib/orders/route-guard";
 import { orderNoteBodySchema } from "@/lib/orders/notes";
+import { AUDIT_ACTIONS } from "@/lib/audit-actions";
+import { writeTenantAudit } from "@/lib/audit/write";
+import { withErrorHandling } from "@/lib/with-error-handling";
 
 // POST { body } — add an internal note. Attribution: authorNameSnapshot captured from the
 // author's session AT WRITE TIME (Module 6.1's actorNameSnapshot pattern), so the note stays
@@ -28,6 +31,7 @@ async function handler(req: NextRequest, ...args: unknown[]) {
     });
   });
   if (!note) return apiError(404, "not_found", "Order not found.");
+  await writeTenantAudit(tenantId, { id: actor.id, name: actor.nameSnapshot }, AUDIT_ACTIONS.ORDER_NOTE_ADDED, { type: "Order", id }, { noteId: note.id });
 
   return NextResponse.json(
     {
@@ -44,4 +48,4 @@ async function handler(req: NextRequest, ...args: unknown[]) {
   );
 }
 
-export const POST = withCsrfCheck(tenantSubdomainFromRequest, handler);
+export const POST = withErrorHandling(withCsrfCheck(tenantSubdomainFromRequest, handler));

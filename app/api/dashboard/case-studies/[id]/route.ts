@@ -5,10 +5,11 @@ import { tenantSubdomainFromRequest } from "@/lib/orders/route-guard";
 import { CASE_STUDY_INCLUDE, caseStudyApiError, guardCaseStudiesRoute, toDetailDTO } from "@/lib/case-studies/route-guard";
 import { deleteCaseStudy, updateCaseStudy } from "@/lib/case-studies/service";
 import { parseCaseStudyInput } from "@/lib/case-studies/shared";
+import { withErrorHandling } from "@/lib/with-error-handling";
 
 type Ctx = { params: Promise<{ id: string }> };
 
-export async function GET(req: NextRequest, { params }: Ctx) {
+async function GETImpl(req: NextRequest, { params }: Ctx) {
   const guard = await guardCaseStudiesRoute(req);
   if (!guard.ok) return guard.response;
   const { id } = await params;
@@ -59,5 +60,7 @@ async function deleteHandler(req: NextRequest, ...args: unknown[]) {
   return NextResponse.json({ deleted: true });
 }
 
-export const PATCH = withCsrfCheck(tenantSubdomainFromRequest, patchHandler);
-export const DELETE = withCsrfCheck(tenantSubdomainFromRequest, deleteHandler);
+export const PATCH = withErrorHandling(withCsrfCheck(tenantSubdomainFromRequest, patchHandler));
+export const DELETE = withErrorHandling(withCsrfCheck(tenantSubdomainFromRequest, deleteHandler));
+
+export const GET = withErrorHandling(GETImpl);

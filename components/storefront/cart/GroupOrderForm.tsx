@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
+import { StorefrontSelect } from "@/components/storefront/ui/StorefrontSelect";
 import { readGroupOrder, writeGroupOrder } from "@/lib/pricing/group-order-storage";
 import { MAX_GROUP_ORDER_MEMBERS, reconcileGroupMembers, validateMemberRows } from "@/lib/pricing/volume-pricing";
 
@@ -124,14 +125,7 @@ export function GroupOrderForm({ lines }: { lines: GroupLine[] }) {
                       <label className="sr-only" htmlFor={`${uid}-p${i}`}>
                         Member {i + 1} product
                       </label>
-                      <select id={`${uid}-p${i}`} className={FIELD} value={r.productId} onChange={(e) => patch(i, { productId: e.target.value })}>
-                        <option value="">Any product</option>
-                        {lines.map((l) => (
-                          <option key={l.id} value={l.id}>
-                            {l.name}
-                          </option>
-                        ))}
-                      </select>
+                      <StorefrontSelect id={`${uid}-p${i}`} className="w-full" value={r.productId} onChange={(v) => patch(i, { productId: v })} placeholder="Any product" options={[{ value: "", label: "Any product" }, ...lines.map((l) => ({ value: l.id, label: l.name }))]} />
                       <button
                         type="button"
                         aria-label={`Remove member ${i + 1}`}

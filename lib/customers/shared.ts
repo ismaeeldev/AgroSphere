@@ -1,4 +1,5 @@
 // Module 9.4 (SRS 3.9) - pure, client-safe constants/types/parsers for Customer Management.
+import { zonedMidnightUtc } from "@/lib/tz";
 
 export const CUSTOMERS_PATH = "/dashboard/customers";
 export const SUPPORT_SETTINGS_PATH = "/dashboard/settings/support";
@@ -15,6 +16,19 @@ export const SPEND_TIER_BOUNDARY = 2500;
 
 export const ORDER_TIER_LABELS: Record<OrderTier, string> = { "0": "No orders", "1-4": "1 to 4 orders", "5+": "5+ orders" };
 export const SPEND_TIER_LABELS: Record<SpendTier, string> = { "0": "$0", "1-2500": "$1 - $2,500", "2500+": "$2,500+" };
+
+/** Every role that makes a User a staff/platform account rather than a storefront customer. */
+export const NON_CUSTOMER_ROLES = [
+  "platform_owner",
+  "platform_staff",
+  "tenant_owner",
+  "tenant_admin",
+  "order_manager",
+  "finance_manager",
+  "product_manager",
+  "content_manager",
+  "field_officer",
+] as const;
 
 export const LIST_LIMIT = 500;
 export const EXPORT_LIMIT = 10_000;
@@ -41,15 +55,18 @@ export interface CustomerRowDTO {
 
 export type ParsedFilters = { ok: true; filters: CustomerFilters } | { ok: false; message: string };
 
-function parseDay(raw: string, end: boolean): Date | null {
+/** Audit C-005: the from/to day is the TENANT-LOCAL calendar day (the date picker is rendered in Tenant.timezone), like the orders list. */
+function parseDay(raw: string, end: boolean, tz: string): Date | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(raw)) return null;
-  const d = new Date(`${raw}T${end ? "23:59:59.999" : "00:00:00.000"}Z`);
+  const check = new Date(`${raw}T00:00:00.000Z`);
   // Reject roll-over dates (V8 turns 2026-02-31 into 2026-03-03): the ISO date must round-trip.
-  return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== raw ? null : d;
+  if (Number.isNaN(check.getTime()) || check.toISOString().slice(0, 10) !== raw) return null;
+  const [y, m, d] = raw.split("-").map(Number);
+  return end ? new Date(zonedMidnightUtc(y, m, d + 1, tz).getTime() - 1) : zonedMidnightUtc(y, m, d, tz);
 }
 
 /** One parser for the list route AND the export route, so the two can never disagree. */
-export function parseCustomerFilters(sp: URLSearchParams): ParsedFilters {
+export function parseCustomerFilters(sp: URLSearchParams, tz: string = "UTC"): ParsedFilters {
   const q = (sp.get("q") ?? "").trim();
   if (q.length > MAX_QUERY_LENGTH) return { ok: false, message: `Search is limited to ${MAX_QUERY_LENGTH} characters.` };
   const ot = sp.get("orderTier");
@@ -58,8 +75,8 @@ export function parseCustomerFilters(sp: URLSearchParams): ParsedFilters {
   if (st && st !== "all" && !(SPEND_TIERS as readonly string[]).includes(st)) return { ok: false, message: "Unknown total-spend tier." };
   const fromRaw = sp.get("from");
   const toRaw = sp.get("to");
-  const from = fromRaw ? parseDay(fromRaw, false) : null;
-  const to = toRaw ? parseDay(toRaw, true) : null;
+  const from = fromRaw ? parseDay(fromRaw, false, tz) : null;
+  const to = toRaw ? parseDay(toRaw, true, tz) : null;
   if (fromRaw && !from) return { ok: false, message: "Invalid 'from' date." };
   if (toRaw && !to) return { ok: false, message: "Invalid 'to' date." };
   if (from && to && from > to) return { ok: false, message: "The 'from' date must be on or before the 'to' date." };

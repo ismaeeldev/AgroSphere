@@ -1,9 +1,10 @@
-import { Redis } from "@upstash/redis";
-import { DIAGNOSIS_RATE_LIMIT } from "./config";
+import type { CounterStore } from "@/lib/rate-limit/store";
+import { limit, memoryHit as sharedMemoryHit, resetMemory } from "@/lib/rate-limit/limit";
+import { DIAGNOSIS_IP_RATE_LIMITS, DIAGNOSIS_RATE_LIMIT } from "./config";
 
 // Module 11.3 (SRS 5.6 / 5.6a) - per-session diagnosis throttle. Redis key `ratelimit:ai-diagnose:{userId|anonymousId}`
-// (Module 11.4's key-namespace convention). Fixed window via incr+expire; a Redis outage degrades to a per-process
-// in-memory counter - never fail-open (the cost backstop is the separate tenant daily cap).
+// (two-branch rule). Fixed window; a store outage degrades to a per-process counter - never fail-open (the cost
+// backstop is the separate tenant daily cap). Module 14.1: shared limiter.
 
 export interface RateLimitResult {
   allowed: boolean;
@@ -15,41 +16,30 @@ export function diagnosisRateLimitKey(identity: string): string {
   return `ratelimit:ai-diagnose:${identity}`;
 }
 
-const memory = new Map<string, { count: number; resetAt: number }>();
-
-export function memoryHit(key: string, max: number, windowSeconds: number, now = Date.now()): RateLimitResult {
-  let entry = memory.get(key);
-  if (!entry || entry.resetAt <= now) {
-    entry = { count: 0, resetAt: now + windowSeconds * 1000 };
-    memory.set(key, entry);
-  }
-  entry.count += 1;
-  const allowed = entry.count <= max;
-  return { allowed, retryAfterSeconds: allowed ? 0 : Math.max(1, Math.ceil((entry.resetAt - now) / 1000)) };
-}
+export const memoryHit = sharedMemoryHit;
 
 export function resetDiagnosisRateLimitMemory(): void {
-  memory.clear();
-}
-
-let redis: Redis | null = null;
-function getRedis(): Redis {
-  redis ??= new Redis({ url: process.env.UPSTASH_REDIS_REST_URL!, token: process.env.UPSTASH_REDIS_REST_TOKEN! });
-  return redis;
+  resetMemory();
 }
 
 export const checkDiagnosisRateLimit: DiagnosisRateLimiter = async (identity) => {
   const { max, windowSeconds } = DIAGNOSIS_RATE_LIMIT;
-  const key = diagnosisRateLimitKey(identity);
-  try {
-    const r = getRedis();
-    const count = await r.incr(key);
-    if (count === 1) await r.expire(key, windowSeconds);
-    if (count <= max) return { allowed: true, retryAfterSeconds: 0 };
-    const ttl = await r.ttl(key);
-    return { allowed: false, retryAfterSeconds: ttl > 0 ? ttl : windowSeconds };
-  } catch (err) {
-    console.error("[diagnose] rate-limit check failed; using in-memory counter", err);
-    return memoryHit(key, max, windowSeconds);
+  const r = await limit({ prefix: "ratelimit:ai-diagnose", key: identity, limit: max, windowSec: windowSeconds, onError: "memory", logTag: "diagnose" });
+  return { allowed: r.success, retryAfterSeconds: r.retryAfterSeconds };
+};
+
+// Per-IP layer (hour + day windows). Keys ratelimit:ai-diagnose-ip:hour|day : {tenantId}:{ip}. An unknown IP (no proxy
+// header, e.g. local dev) is not limited here: a shared "unknown" bucket would block every such visitor at once; the
+// per-session limit, the monthly cap and the tenant daily cost cap still apply.
+export type DiagnosisIpRateLimiter = (tenantId: string, ip: string | null | undefined, store?: CounterStore) => Promise<RateLimitResult>;
+
+export const checkDiagnosisIpRateLimit: DiagnosisIpRateLimiter = async (tenantId, ip, store) => {
+  if (!ip || ip === "unknown") return { allowed: true, retryAfterSeconds: 0 };
+  let worst = 0;
+  for (const [w, prefix] of [["hour", "ratelimit:ai-diagnose-ip:hour"], ["day", "ratelimit:ai-diagnose-ip:day"]] as const) {
+    const { max, windowSeconds } = DIAGNOSIS_IP_RATE_LIMITS[w];
+    const r = await limit({ prefix, key: `${tenantId}:${ip}`, limit: max, windowSec: windowSeconds, onError: "memory", logTag: "diagnose-ip", store });
+    if (!r.success) worst = Math.max(worst, r.retryAfterSeconds);
   }
+  return worst > 0 ? { allowed: false, retryAfterSeconds: worst } : { allowed: true, retryAfterSeconds: 0 };
 };

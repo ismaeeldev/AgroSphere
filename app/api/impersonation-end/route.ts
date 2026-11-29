@@ -3,8 +3,10 @@ import { cookies } from "next/headers";
 import { withCsrfCheck } from "@/lib/csrf";
 import { auth, tenantSessionCookie } from "@/lib/auth/tenant-auth";
 import { prisma } from "@/lib/prisma";
+import { hashSessionToken } from "@/lib/auth/session-token";
 import { withPlatformContext } from "@/lib/auth-db";
 import { AUDIT_ACTIONS } from "@/lib/audit-actions";
+import { withErrorHandling } from "@/lib/with-error-handling";
 
 // Module 5.4 — the "[End Session]" banner control's endpoint. Because the impersonation "token"
 // IS a Session row (not a JWT), ending it is a direct row delete — the very next getServerSession
@@ -50,7 +52,7 @@ async function handler(_req: NextRequest) {
 
   // Delete (not expire) the Session row itself — immediate invalidation, no denylist needed.
   if (sessionToken) {
-    await prisma.session.deleteMany({ where: { sessionToken } });
+    await prisma.session.deleteMany({ where: { sessionToken: hashSessionToken(sessionToken) } });
   }
 
   const res = NextResponse.json({ success: true });
@@ -58,4 +60,4 @@ async function handler(_req: NextRequest) {
   return res;
 }
 
-export const POST = withCsrfCheck((req) => req.headers.get("x-tenant-subdomain"), handler);
+export const POST = withErrorHandling(withCsrfCheck((req) => req.headers.get("x-tenant-subdomain"), handler));

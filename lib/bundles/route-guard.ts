@@ -11,10 +11,11 @@ export const BUNDLES_PATH = "/dashboard/bundles";
 
 export async function guardBundlesRoute(
   req: NextRequest
-): Promise<{ ok: true; tenantId: string } | { ok: false; response: NextResponse }> {
+): Promise<{ ok: true; tenantId: string; actor: { id: string; name: string } } | { ok: false; response: NextResponse }> {
   try {
     const ctx = await guardDashboardRoute(BUNDLE_ROLES, req.headers.get("x-tenant-id") ?? "", "standard", undefined, req.method, BUNDLES_PATH);
-    return { ok: true, tenantId: ctx.resolvedTenantId! };
+    const user = ctx.session!.user as { id: string; name?: string | null; email?: string | null };
+    return { ok: true, tenantId: ctx.resolvedTenantId!, actor: { id: user.id, name: user.name ?? user.email ?? "staff" } };
   } catch (err) {
     const res = guardErrorToResponse(err);
     if (res) return { ok: false, response: res };
@@ -28,6 +29,6 @@ export function bundleApiError(status: number, error: string, message: string, e
 
 export function ruleErrorResponse(err: unknown): NextResponse | null {
   if (!(err instanceof BundleRuleError)) return null;
-  const status = err.code === "not_found" ? 404 : err.code === "limit_reached" ? 403 : 400;
+  const status = err.code === "not_found" ? 404 : err.code === "limit_reached" ? 403 : err.code === "duplicate_name" ? 409 : 400;
   return bundleApiError(status, err.code === "limit_reached" ? "bundle_limit_reached" : err.code, err.message, err.field ? { field: err.field } : {});
 }

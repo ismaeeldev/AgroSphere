@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { BellRing, Check, Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
+import { actionSuccess } from "@/lib/storefront/action-toast";
 import { cn } from "@/lib/utils";
 import { TOAST_DURATION } from "@/lib/toasts";
 import { BACK_IN_STOCK_UPGRADE_MESSAGE } from "@/lib/storefront/catalog-copy";
@@ -60,7 +61,7 @@ export function BackInStockButton({
           setConfirming(false);
           setWatching(kind === "request");
           if (kind === "request") toast.success("You'll be emailed when this is back in stock.", { duration: TOAST_DURATION.success });
-          else toast.info("Back-in-stock notification cancelled.", { duration: TOAST_DURATION.info });
+          else actionSuccess("Back-in-stock notification cancelled.", "bell");
           return;
         }
         if ("error" in r && r.error === "sign_in_required") return signIn();

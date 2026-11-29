@@ -1,0 +1,272 @@
+/* App-shell sidebar + drawer language, shared by the Dashboard (.sh-t, tenant-branded, warm) and Super Admin (.sh-s,
+   control-centre, light-only). Plain CSS, tokens only (no literal colours). See docs/SHELL-DESIGN-SYSTEM.md.
+   Rail rule: below lg the sidebar is ALWAYS the icon rail; at lg+ it is expanded unless data-collapsed="true"
+   (server-rendered from a cookie, so there is no flash or layout shift). Motion = transform / opacity / width only. */
+
+.sh {
+  --sh-w: 16.5rem;
+  --sh-rail: 4.5rem;
+  --sh-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --sh-bg: color-mix(in oklab, var(--primary-ink, var(--foreground)) 3%, var(--card, var(--background)));
+  --sh-line: color-mix(in oklab, var(--foreground) 9%, transparent);
+  --sh-hover: color-mix(in oklab, var(--foreground) 5.5%, transparent);
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: none;
+  height: 100vh;
+  width: var(--sh-rail);
+  flex-shrink: 0;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--sh-bg);
+  border-inline-end: 1px solid var(--sh-line);
+  transition: width 240ms var(--sh-ease);
+}
+@media (min-width: 48rem) { .sh { display: flex; } }
+@media (min-width: 64rem) { .sh[data-collapsed="false"] { width: var(--sh-w); } }
+.sh > * { position: relative; }
+
+/* ---- rail predicates ---- */
+.sh .sh-rail-only { display: none; }
+.sh[data-collapsed="true"] .sh-rail-only { display: block; }
+.sh .sh-hide-rail { white-space: nowrap; transition: opacity 160ms var(--sh-ease); }
+.sh[data-collapsed="true"] .sh-hide-rail { opacity: 0; }
+.sh[data-collapsed="true"] .sh-hide-rail-strict { visibility: hidden; transition: opacity 120ms, visibility 0s 120ms; }
+@media (max-width: 63.999rem) {
+  .sh .sh-rail-only { display: block; }
+  .sh .sh-hide-rail { opacity: 0; }
+  .sh .sh-hide-rail-strict { visibility: hidden; }
+}
+
+/* ---- header (workspace / platform badge) ---- */
+.sh-head { display: flex; height: 4rem; flex-shrink: 0; align-items: center; padding: 0.75rem; }
+.sh-ws {
+  display: flex; width: 100%; min-width: 0; align-items: center; gap: 0.625rem; padding: 0.375rem; border-radius: 0.75rem;
+  text-align: start; outline: none; transition: background-color 150ms; cursor: pointer;
+}
+.sh-ws:hover, .sh-ws[data-popup-open] { background: var(--sh-hover); }
+.sh-tile {
+  display: grid; width: 2.25rem; height: 2.25rem; flex: none; place-items: center; border-radius: 0.625rem;
+  font-size: 0.75rem; font-weight: 650; letter-spacing: 0.01em; color: var(--primary-foreground);
+  background: linear-gradient(155deg, color-mix(in oklab, var(--primary) 84%, var(--primary-foreground)), var(--primary) 58%, var(--primary-glass, var(--primary)));
+  box-shadow: inset 0 1px 0 color-mix(in oklab, var(--primary-foreground) 30%, transparent), 0 0 0 1px color-mix(in oklab, var(--foreground) 10%, transparent), 0 1px 2px color-mix(in oklab, var(--foreground) 14%, transparent);
+}
+/* Initials come from data-initials, not DOM text, so they do not count as visible label text (WCAG 2.5.3). */
+.sh-tile[data-initials]::before, .sh-avatar[data-initials]::before { content: attr(data-initials); }
+.sh-name { overflow: hidden; text-overflow: ellipsis; font-size: 0.8125rem; font-weight: 600; letter-spacing: -0.006em; line-height: 1.2; color: var(--foreground); }
+.sh-sub { display: flex; min-width: 0; align-items: center; gap: 0.375rem; margin-top: 0.125rem; font-size: 0.6875rem; line-height: 1.2; color: var(--muted-foreground); }
+.sh-sub span { overflow: hidden; text-overflow: ellipsis; }
+.sh-chip {
+  flex: none; border-radius: 9999px; padding: 0.0625rem 0.4375rem; font-size: 0.625rem; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase;
+  color: color-mix(in oklab, var(--primary-ink) 72%, var(--foreground)); background: color-mix(in oklab, var(--primary-ink) 11%, transparent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--primary-ink) 16%, transparent);
+}
+
+/* ---- nav ---- */
+.sh-scroll {
+  min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 0.5rem 0.75rem 1rem; scrollbar-width: thin; scrollbar-color: color-mix(in oklab, var(--foreground) 16%, transparent) transparent;
+  -webkit-mask-image: linear-gradient(to bottom, oklch(0 0 0 / 0), oklch(0 0 0) 0.6rem, oklch(0 0 0) calc(100% - 1.25rem), oklch(0 0 0 / 0));
+  mask-image: linear-gradient(to bottom, oklch(0 0 0 / 0), oklch(0 0 0) 0.6rem, oklch(0 0 0) calc(100% - 1.25rem), oklch(0 0 0 / 0));
+}
+.sh-group + .sh-group { margin-top: 0.5rem; }
+.sh-glabel {
+  display: flex; width: 100%; height: 1.75rem; align-items: center; justify-content: space-between; padding: 0 0.875rem; border-radius: 0.5rem;
+  font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; color: var(--muted-foreground); outline: none; text-align: start;
+}
+button.sh-glabel { cursor: pointer; transition: color 150ms; }
+button.sh-glabel:hover { color: var(--foreground); }
+.sh-gchev { opacity: 0; transition: opacity 150ms, transform 220ms var(--sh-ease); }
+button.sh-glabel:hover .sh-gchev, button.sh-glabel:focus-visible .sh-gchev { opacity: 1; }
+button.sh-glabel[aria-expanded="false"] .sh-gchev { opacity: 1; transform: rotate(-90deg); }
+.sh-gdiv { height: 1px; width: 1.5rem; margin: 0 auto; background: var(--sh-line); }
+.sh-glabel:has(.sh-gdiv) { justify-content: center; padding: 0; }
+.sh-gbody { display: grid; grid-template-rows: 1fr; transition: grid-template-rows 240ms var(--sh-ease), opacity 200ms; }
+.sh-gbody > div { min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 1px; padding: 2px; margin: -2px; }
+.sh-gbody[data-closed="true"] { grid-template-rows: 0fr; opacity: 0; visibility: hidden; transition: grid-template-rows 240ms var(--sh-ease), opacity 160ms, visibility 0s 240ms; }
+.sh[data-collapsed="true"] .sh-gbody[data-closed="true"] { grid-template-rows: 1fr; opacity: 1; visibility: visible; }
+@media (max-width: 63.999rem) { .sh .sh-gbody[data-closed="true"] { grid-template-rows: 1fr; opacity: 1; visibility: visible; } }
+
+.sh-item {
+  position: relative; display: flex; min-width: 0; height: 2.25rem; align-items: center; gap: 0.75rem; padding-block: 0; padding-inline: 0.9375rem 0.625rem; border-radius: 0.625rem;
+  font-size: 0.8125rem; font-weight: 500; letter-spacing: -0.004em; color: var(--muted-foreground); outline: none; text-decoration: none; user-select: none; -webkit-tap-highlight-color: transparent;
+  transition: color 150ms, background-color 150ms, transform 120ms var(--sh-ease);
+}
+.sh-item > * { position: relative; z-index: 1; }
+@media (max-width: 63.999rem) { .sh.sh-s .sh-item { height: 2.75rem; } } /* D-21: tablet rail items were 36px tall; touch targets >= 44px (Super Admin only) */
+.sh-item:hover { color: var(--foreground); background: var(--sh-hover); }
+.sh-item:active { transform: scale(0.985); }
+.sh-item:focus-visible, .sh-ws:focus-visible, button.sh-glabel:focus-visible { box-shadow: 0 0 0 2px var(--sh-bg), 0 0 0 4px var(--ring, var(--foreground)); }
+.sh-item[aria-current="page"] { color: var(--foreground); font-weight: 600; background: transparent; }
+.sh-ico { width: 1.125rem; height: 1.125rem; flex: none; stroke-width: 1.75; transition: color 150ms; }
+.sh-item:hover .sh-ico { color: var(--foreground); }
+.sh-item[aria-current="page"] .sh-ico { color: var(--primary-ink); }
+.sh-label { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.sh-pill { position: absolute !important; inset: 0; z-index: 0 !important; border-radius: inherit; pointer-events: none; will-change: transform;
+  background: color-mix(in oklab, var(--primary-ink) 9%, var(--card, var(--background)));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--primary-ink) 15%, transparent), 0 1px 2px color-mix(in oklab, var(--foreground) 7%, transparent); }
+.sh-pill::before { content: ""; position: absolute; inset-inline-start: 0; top: 0.5625rem; bottom: 0.5625rem; width: 0.1875rem; border-start-end-radius: 0.1875rem; border-end-end-radius: 0.1875rem; background: var(--primary-ink); }
+
+.sh-badge {
+  display: inline-flex; min-width: 1.25rem; height: 1.25rem; flex: none; align-items: center; justify-content: center; padding: 0 0.375rem; border-radius: 9999px;
+  font-size: 0.6875rem; font-weight: 650; font-variant-numeric: tabular-nums; color: color-mix(in oklab, var(--primary-ink) 72%, var(--foreground)); background: color-mix(in oklab, var(--primary-ink) 12%, transparent);
+}
+.sh-dot { position: absolute !important; top: -0.125rem; inset-inline-end: -0.1875rem; width: 0.5rem; height: 0.5rem; border-radius: 9999px; background: var(--primary-ink); box-shadow: 0 0 0 2px var(--sh-bg); }
+.sh-item[aria-current="page"] .sh-dot { box-shadow: 0 0 0 2px color-mix(in oklab, var(--primary-ink) 9%, var(--card, var(--background))); }
+
+.sh-locked { height: 2rem; font-size: 0.78rem; }
+.sh-locked .sh-lockico { width: 0.875rem; height: 0.875rem; flex: none; stroke-width: 1.9; }
+.sh-planchip { flex: none; border-radius: 0.375rem; padding: 0.0625rem 0.375rem; font-size: 0.625rem; font-weight: 600; letter-spacing: 0.03em; color: var(--muted-foreground); box-shadow: inset 0 0 0 1px var(--sh-line); }
+
+/* ---- footer + user card ---- */
+.sh-foot { display: flex; flex-shrink: 0; flex-direction: column; gap: 0.125rem; padding: 0.5rem 0.75rem 0.75rem; border-top: 1px solid var(--sh-line); }
+.sh-user { display: flex; width: 100%; min-width: 0; align-items: center; gap: 0.625rem; padding: 0.375rem; border-radius: 0.75rem; text-align: start; cursor: pointer; outline: none; transition: background-color 150ms; }
+.sh-user:hover, .sh-user[data-popup-open] { background: var(--sh-hover); }
+.sh-user:focus-visible { box-shadow: 0 0 0 2px var(--sh-bg), 0 0 0 4px var(--ring, var(--foreground)); }
+.sh-avatar {
+  position: relative; display: grid; width: 2.25rem; height: 2.25rem; flex: none; place-items: center; border-radius: 9999px; font-size: 0.75rem; font-weight: 650; color: color-mix(in oklab, var(--primary-ink) 72%, var(--foreground));
+  background: color-mix(in oklab, var(--primary-ink) 11%, var(--card, var(--background))); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--primary-ink) 20%, transparent);
+}
+.sh-role { display: flex; align-items: center; gap: 0.3125rem; margin-top: 0.125rem; font-size: 0.6875rem; line-height: 1.2; color: var(--muted-foreground); }
+
+/* ---- Super Admin console variant ---- */
+.sh-s {
+  --sh-w: 17.5rem;
+  --sh-bg: var(--background);
+  --sh-hover: color-mix(in oklab, var(--foreground) 5%, transparent);
+}
+html:has(body[data-console-shell="true"]),
+body[data-console-shell="true"] {
+  overflow: hidden;
+  height: 100dvh;
+}
+.sh-s .sh-scroll {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--foreground) 16%, transparent) transparent;
+  padding: 0.75rem 0.875rem 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+.sh-s .sh-scroll::-webkit-scrollbar {
+  width: 5px;
+}
+.sh-s .sh-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+.sh-s .sh-scroll::-webkit-scrollbar-thumb {
+  background: color-mix(in oklab, var(--foreground) 16%, transparent);
+  border-radius: 9999px;
+}
+.sh-s .sh-scroll::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in oklab, var(--foreground) 28%, transparent);
+}
+.sh-s::before {
+  display: none;
+}
+.sh-s > * { z-index: 1; }
+.sh-s .sh-tile { background: var(--foreground); color: var(--background); border-radius: 0.625rem;
+  box-shadow: inset 0 1px 0 color-mix(in oklab, var(--background) 22%, transparent), 0 1px 2px color-mix(in oklab, var(--foreground) 28%, transparent); }
+.sh-s .sh-glabel { font-family: var(--font-mono); font-size: 0.625rem; letter-spacing: 0.13em; font-weight: 500; }
+.sh-s .sh-item[aria-current="page"] { color: var(--background); }
+.sh-s .sh-item[aria-current="page"] .sh-ico { color: var(--background); }
+.sh-s .sh-pill { background: var(--foreground); box-shadow: 0 1px 2px color-mix(in oklab, var(--foreground) 30%, transparent), inset 0 1px 0 color-mix(in oklab, var(--background) 14%, transparent); }
+.sh-s .sh-pill::before { display: none; }
+.sh-s .sh-badge, .sh-s .sh-chip { color: var(--foreground); background: color-mix(in oklab, var(--foreground) 7%, transparent); }
+.sh-s .sh-avatar { color: var(--background); background: var(--foreground); box-shadow: none; }
+.sh-s .sh-dot { background: var(--success); }
+.sh-owner { flex: none; font-family: var(--font-mono); font-size: 0.5625rem; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted-foreground); }
+.sh-s .sh-item[aria-current="page"] .sh-owner { color: color-mix(in oklab, var(--background) 70%, transparent); }
+.sh-env { display: inline-flex; align-items: center; gap: 0.375rem; border-radius: 9999px; padding-block: 0.125rem; padding-inline: 0.4375rem 0.5rem; font-family: var(--font-mono); font-size: 0.625rem; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; color: var(--foreground); box-shadow: inset 0 0 0 1px var(--sh-line); background: color-mix(in oklab, var(--background) 70%, transparent); }
+.sh-env i { width: 0.375rem; height: 0.375rem; border-radius: 9999px; background: var(--success); box-shadow: 0 0 0 3px color-mix(in oklab, var(--success) 20%, transparent); }
+.sh-env[data-tone="warn"] i { background: var(--warning); box-shadow: 0 0 0 3px color-mix(in oklab, var(--warning) 22%, transparent); }
+.sh-env[data-tone="danger"] i { background: var(--foreground); box-shadow: 0 0 0 3px color-mix(in oklab, var(--foreground) 14%, transparent); }
+.sh-s .sh-head { height: 4.25rem; padding: 0.75rem 0.875rem; }
+.sh-s .sh-envrow { padding: 0 0.875rem 0.5rem 1.0625rem; }
+.sh-s .sh-group + .sh-group { margin-top: 0; }
+.sh-s .sh-ghead { height: 1.75rem; margin-bottom: 0.125rem; }
+.sh-s .sh-glabel { font-family: var(--font-mono); font-size: 0.65rem; letter-spacing: 0.13em; font-weight: 600; }
+.sh-s .sh-item { height: 2.625rem; padding-inline: 0.9375rem 0.75rem; font-size: 0.85rem; gap: 0.8125rem; border-radius: 0.6875rem; }
+.sh-s .sh-ico { width: 1.1875rem; height: 1.1875rem; }
+@media (max-width: 63.999rem) { .sh.sh-s .sh-item { height: 2.75rem; } }
+.sh-s .sh-subtoggle { top: 0.5rem; }
+.sh-sublist { margin-block: 0.125rem 0.25rem; margin-inline: 1.5rem 0; display: flex; flex-direction: column; gap: 2px; padding-inline-start: 0.625rem; border-inline-start: 1px solid var(--sh-line); }
+.sh-subitem { display: flex; height: 1.875rem; align-items: center; justify-content: space-between; gap: 0.5rem; padding-block: 0; padding-inline: 0.625rem 0.5rem; border-radius: 0.5rem; font-size: 0.78rem; font-weight: 500; color: var(--muted-foreground); outline: none; transition: color 150ms, background-color 150ms; }
+.sh-subitem:hover { color: var(--foreground); background: var(--sh-hover); }
+.sh-subitem[aria-current="page"] { color: var(--foreground); font-weight: 600; background: color-mix(in oklab, var(--foreground) 6.5%, transparent); }
+.sh-subitem:focus-visible { box-shadow: 0 0 0 2px var(--sh-bg), 0 0 0 4px var(--ring, var(--foreground)); }
+
+/* ---- mobile drawer (both products; reuses .sh-item etc. inside a .sh-drawer scope) ---- */
+.sh-drawer { --sh-bg: var(--card, var(--background)); --sh-line: color-mix(in oklab, var(--foreground) 9%, transparent); --sh-hover: color-mix(in oklab, var(--foreground) 5.5%, transparent); --sh-ease: cubic-bezier(0.22, 1, 0.36, 1); }
+.sh-drawer .sh-item { height: 2.75rem; padding-inline-start: 0.875rem; font-size: 0.9rem; }
+.sh-drawer .sh-glabel { height: 2rem; padding-inline-start: 0.875rem; }
+.sh-drawer .sh-locked { height: 2.75rem; }
+.sh-drawer .sh-user { min-height: 2.75rem; }
+.sh-drawer.sh-s { --sh-bg: var(--background); --sh-hover: color-mix(in oklab, var(--foreground) 5%, transparent); }
+.sh-drawer.sh-s .sh-subitem { height: 2.5rem; font-size: 0.85rem; }
+.sh-drawer.sh-s::before {
+  display: none;
+}
+.sh-drawer > *:not([data-slot="sheet-close-icon"]) { position: relative; z-index: 1; }
+.sh-drawer .sh-head { height: auto; padding: 1rem 3.5rem 0.75rem 1rem; }
+.sh-drawer .sh-sub { margin-top: 0.25rem; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sh, .sh *, .sh-drawer, .sh-drawer * { transition-duration: 0s !important; transition-delay: 0s !important; animation: none !important; }
+}
+.sh-ghead { position: relative; height: 1.75rem; }
+.sh-ghead .sh-glabel { height: 100%; }
+.sh-ghead .sh-gdiv { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+.sh-group:first-child .sh-ghead .sh-gdiv { display: none !important; }
+.sh-upgrade { font-size: 0.6875rem; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--primary-ink); border-radius: 0.375rem; padding: 0.125rem 0.375rem; margin-inline-end: -0.375rem; outline: none; }
+.sh-upgrade:hover { background: color-mix(in oklab, var(--primary-ink) 10%, transparent); }
+.sh-upgrade:focus-visible { box-shadow: 0 0 0 2px var(--sh-bg), 0 0 0 4px var(--ring, var(--foreground)); }
+.sh-lockbadge { position: absolute; inset-inline-end: -0.25rem; bottom: -0.25rem; width: 0.6875rem; height: 0.6875rem; padding: 1px; border-radius: 9999px; color: var(--muted-foreground); background: var(--sh-bg); }
+.sh-locked .sh-ico { opacity: 0.75; }
+.sh-subtoggle { position: absolute; inset-inline-end: 0.25rem; top: 0.3125rem; z-index: 2; display: grid; width: 1.625rem; height: 1.625rem; place-items: center; border-radius: 0.5rem; color: var(--muted-foreground); outline: none; cursor: pointer; transition: background-color 150ms, color 150ms; }
+.sh-subtoggle:hover { background: var(--sh-hover); color: var(--foreground); }
+.sh-subtoggle:focus-visible { box-shadow: 0 0 0 2px var(--sh-bg), 0 0 0 4px var(--ring, var(--foreground)); }
+.sh .sh-env { max-width: 100%; }
+.sh[data-collapsed="true"] .sh-env .sh-envtxt { display: none; }
+.sh[data-collapsed="true"] .sh-env { width: 1.75rem; height: 1.5rem; padding: 0; justify-content: center; }
+@media (max-width: 63.999rem) { .sh .sh-env .sh-envtxt { display: none; } .sh .sh-env { width: 1.75rem; height: 1.5rem; padding: 0; justify-content: center; } }
+.sh-envrow { display: flex; padding: 0 0.75rem 0.375rem 1.0625rem; }
+@media (max-width: 63.999rem) { .sh .sh-envrow { padding-inline-start: 0; justify-content: center; } }
+.sh[data-collapsed="true"] .sh-envrow { padding-inline-start: 0; justify-content: center; }
+
+/* Short phones (landscape or 360x640): the nav and footer scroll together instead of squeezing the nav into a few rows. */
+@media (max-height: 44rem) {
+  .sh-drawer > nav { flex: none; overflow: visible; }
+  .sh-drawer .sh-foot { flex: none; }
+}
+
+/* Forced colours (Windows high contrast): background tints vanish, so mark the active item and badges with borders. */
+@media (forced-colors: active) {
+  .sh-pill { border: 2px solid Highlight; }
+  .sh-badge, .sh-chip, .sh-planchip { border: 1px solid CanvasText; }
+  .sh-s .sh-pill { border-color: Highlight; }
+}
+
+/* Tables, filters and segmented controls: box-shadow rails and tints are stripped in forced colours, so selection is
+   marked with a system-colour outline (rows, pressed tabs/segments, selected cards, bulk bar). */
+/* Tables, filters and segmented controls: box-shadow rails and tints are stripped in forced colours, so selection is
+   marked with a system-colour outline (rows, pressed tabs/segments, selected cards, bulk bar). */
+@media (forced-colors: active) {
+  [data-slot="table-row"][data-state="selected"],
+  li[data-state="selected"],
+  button[aria-pressed="true"],
+  [role="tab"][aria-selected="true"],
+  [role="region"][aria-label="Bulk actions"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+  [data-slot="table-row"]:hover > td:first-child,
+  [data-slot="table-row"]:focus-within > td:first-child {
+    border-inline-start: 3px solid Highlight;
+  }
+}
+
+#main-content {
+  -webkit-overflow-scrolling: touch;
+}

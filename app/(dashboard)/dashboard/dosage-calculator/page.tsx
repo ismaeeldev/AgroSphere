@@ -6,3 +6,5 @@ export default async function DosageCalculatorIndexPage() {
   await guardDosagePage();
   redirect(CROPS_PATH);
 }
+
+export const metadata = { title: "Dosage calculator | AgroSphere" };

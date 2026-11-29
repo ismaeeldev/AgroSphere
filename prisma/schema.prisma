@@ -9,70 +9,131 @@ generator client {
 }
 
 model Tenant {
-  id                         String                 @id @default(cuid())
-  name                       String
-  subdomain                  String                 @unique
-  customDomain               String?
-  businessCategory           String
-  status                     TenantStatus           @default(pending)
-  pendingSince               DateTime?
-  plan                       PlanTier
-  priceLockedAt              DateTime?
-  stripeConnectAccountId     String?
-  stripeOnboardingComplete   Boolean                @default(false)
+  id                               String                 @id @default(cuid())
+  escalatedForReviewAt             DateTime? // Module 13.4: set by a chat-anomaly Escalate
+  escalationNote                   String?
+  name                             String
+  subdomain                        String                 @unique
+  customDomain                     String?
+  // A2/SD-443: set when the domain is verified; only a verified domain resolves to this tenant (proxy.ts).
+  customDomainVerifiedAt           DateTime?
+  // A2/SD-417: HMAC blind index of stripeConnectAccountId (the column itself is AES-256-GCM "enc1:" ciphertext).
+  stripeConnectAccountIdHash       String?
+  // A2/SD-102: self-service plan change state (period-end downgrade, cancel at period end, mirrored Stripe subscription status).
+  pendingPlan                      PlanTier?
+  pendingPlanAcknowledgedOverQuota Boolean                @default(false)
+  cancelAtPeriodEnd                Boolean                @default(false)
+  subscriptionStatus               String?
+  currentPeriodEnd                 DateTime?
+  businessCategory                 String
+  status                           TenantStatus           @default(pending)
+  pendingSince                     DateTime?
+  plan                             PlanTier
+  priceLockedAt                    DateTime?
+  // Module 13.1: the monthly price (integer minor units) locked at priceLockedAt (set by the tenant_sync_locked_price trigger / the grandfather-expiry job). NULL = never locked.
+  lockedPriceMinor                 Int?
+  // Module 13.1: platform-account Stripe objects (distinct from stripeConnectAccountId) and the billing anchor (usage periods reset on its day-of-month, month-end clamped).
+  stripeCustomerId                 String?                @unique
+  stripeSubscriptionId             String?                @unique
+  billingAnniversary               DateTime?
+  platformInvoices                 PlatformInvoice[]
+  stripeConnectAccountId           String?
+  stripeOnboardingComplete         Boolean                @default(false)
   // Module 8 audit (M2): Stripe `details_submitted` as last seen; separates "never finished onboarding" from "restricted".
-  stripeDetailsSubmitted     Boolean                @default(false)
-  stripeReserveTier          StripeReserveTier      @default(standard)
-  regulatoryReviewStatus     RegulatoryReviewStatus @default(not_required)
-  businessRegistrationNumber String?
+  stripeDetailsSubmitted           Boolean                @default(false)
+  // Audit B U-5 (SA-112): Connect health observability, written by the account.updated / deauthorized webhook handler.
+  stripeLastAccountEventAt         DateTime?
+  // DEC-1: 14-day trial end set at approval for NEW tenants only (NULL = grandfathered, never auto-suspended); cleared on subscribe. trialReminderSentAt = T-3 email idempotency.
+  trialEndsAt                      DateTime?
+  trialReminderSentAt              DateTime?
+  trialReminderStage               Int                    @default(0) // F-116: highest reminder stage sent (1 T-7, 2 T-3, 3 T-1, 4 trial ended, 5 last grace day)
+  stripeDisabledReason             String?
+  stripeDeauthorizedAt             DateTime?
+  stripeReserveTier                StripeReserveTier      @default(standard)
+  regulatoryReviewStatus           RegulatoryReviewStatus @default(not_required)
+  businessRegistrationNumber       String?
   // Captured at signup (Module 4.5's submit route) and persisted here, NOT only on
   // TenantApplicationDraft — that draft row is deleted the moment submission succeeds, so without
   // a copy on Tenant itself, Module 5.2's approval step would have no way to know who to create
   // the tenant_owner User for or where to send the invite email. A real gap found and fixed
   // during 5.2's build: the applicant's name/email must outlive the ephemeral draft.
-  ownerName                  String?
-  ownerEmail                 String?
-  defaultLocale              String                 @default("en")
-  defaultCurrency            String                 @default("USD")
-  isDemo                     Boolean                @default(false)
-  chatbotEnabled             Boolean                @default(false)
+  ownerName                        String?
+  ownerEmail                       String?
+  defaultLocale                    String                 @default("en")
+  defaultCurrency                  String                 @default("USD")
+  // IANA zone name (validated in app code, not the DB); finance date buckets use it.
+  timezone                         String                 @default("UTC")
+  notificationOutbox               NotificationOutbox[]
+  isDemo                           Boolean                @default(false)
+  chatbotEnabled                   Boolean                @default(false)
   // Module 11.1: set true once the tenant's first AI document clears review; read/written under SELECT ... FOR UPDATE.
-  hasReviewedAiContent       Boolean                @default(false)
-  moderationItems            ModerationItem[]
+  hasReviewedAiContent             Boolean                @default(false)
+  moderationItems                  ModerationItem[]
   // Module 11.2 (SRS 3.11.5): tenant chat persona. The prefix is capped at 2000 chars (CHECK constraint + server
   // validation) and is layered AFTER the base prompt + mandatory disclaimer, never before or instead of them.
-  chatAssistantName          String?
-  chatTone                   String                 @default("friendly")
-  chatSystemPromptPrefix     String?
+  chatAssistantName                String?
+  chatTone                         String                 @default("friendly")
+  chatSystemPromptPrefix           String?
+  // RAG-2 (tool-using assistant): per-tenant flag, default OFF (the current RAG chatbot stays the default and the fallback).
+  // chatAgentToolsDisabled lists tool names the tenant switched off (empty = every read-only tool on).
+  chatAgentEnabled                 Boolean                @default(false)
+  chatAgentToolsDisabled           String[]               @default([])
+  diagnosisFollowupEnabled         Boolean                @default(false)
+  diagnosisEnabled                 Boolean                @default(true) // F-2773: the store's photo-diagnosis switch
   // BigInt — JSON.stringify() throws on this field; convert to Number/String before returning Tenant data from any API route (see PROJECT-STATE.md Known Risks)
-  storageUsedBytes           BigInt                 @default(0)
-  staffSeatsUsed             Int                    @default(1)
+  storageUsedBytes                 BigInt                 @default(0)
+  staffSeatsUsed                   Int                    @default(1)
   // Module 6.1 — seat cap derived from `plan` at read time is NOT enough for the atomic
   // conditional-increment pattern (accept-invite route) to work as a single SQL WHERE clause
   // without a subquery/join, so the resolved cap is mirrored onto the row itself and kept in
   // sync whenever `plan` changes — by the tenant_staff_seat_cap_sync DB trigger (migration
   // 20261025090000), on INSERT and on any UPDATE OF "plan"; no app code needs to set it. NULL = unlimited (Business tier) — per SRS 2.3.1a and this
   // module's spec, never a large sentinel integer. Startup = 3 (owner + 2), Standard = 6 (owner + 5).
-  staffSeatCap               Int?
-  defaultLowStockThreshold   Int                    @default(5)
+  staffSeatCap                     Int?
+  defaultLowStockThreshold         Int                    @default(5)
   // Module 12.2: daily consolidated low-stock email digest to staff.
-  lowStockEmailDigestEnabled Boolean                @default(false)
+  lowStockEmailDigestEnabled       Boolean                @default(true)
   // Module 9.4 (SRS 3.9.1): tenant-owned support contact, surfaced in the storefront footer and
   // the order-confirmation email. All nullable; email is validated server-side.
-  supportEmail               String?
-  supportPhone               String?
-  supportHours               String?
+  supportEmail                     String?
+  supportPhone                     String?
+  supportHours                     String?
+  // SF2 (requirement added by decision): shipping and policy settings shown on product, cart, checkout and the invoice.
+  deliveryLeadTime                 String?
+  minimumOrderAmount               Decimal?               @db.Decimal(10, 2)
+  shippingPolicy                   String?
+  returnsPolicy                    String?
+  returnWindowDays                 Int?
+  taxId                            String?
+  legalName                        String?
+  legalAddress                     String?
+  holdNewReviews                   Boolean                @default(false) // F-237: true = new reviews are created hidden until staff restore (approve) them
+  customerCancelAfterPayment       Boolean                @default(true) // F-245: false = customers cannot self-cancel once paid (they can still request a return)
+  dealerLicenceNo                  String? // F-1379: the store's own dealer licence, shown on invoices and the storefront footer
+  dealerLicenceIssuer              String?
+  dealerLicenceExpiry              DateTime?              @db.Date
+  // SF-C: storefront announcement bar (text + optional link + optional end), closed notice (non-empty = checkout refused), own privacy/terms text.
+  announcementText                 String?
+  announcementLink                 String?
+  announcementEndsAt               DateTime?
+  storeClosedMessage               String?
+  privacyPolicy                    String?
+  termsPolicy                      String?
   // Module 9.3 (SRS 3.8.3): EXACTLY three fixed severity levels as three scalar columns (not a
   // table: the row count is not variable, only the values are). 0.1-5.0 CHECKs live in the 9.3
   // migration. Read them only through getSeverityMultiplier() in lib/dosage/severity.ts.
-  severityMultiplierLow      Decimal                @default(1.0) @db.Decimal(3, 2)
-  severityMultiplierModerate Decimal                @default(1.5) @db.Decimal(3, 2)
-  severityMultiplierSevere   Decimal                @default(2.0) @db.Decimal(3, 2)
+  severityMultiplierLow            Decimal                @default(1.0) @db.Decimal(3, 2)
+  severityMultiplierModerate       Decimal                @default(1.5) @db.Decimal(3, 2)
+  severityMultiplierSevere         Decimal                @default(2.0) @db.Decimal(3, 2)
   // Rejection: Module 5.2's approve/reject review workflow writes these; both null until the
   // tenant is actually rejected or an invite email send fails.
-  rejectionReason            String?
-  inviteEmailFailedAt        DateTime?
-  lastOverdueReminderSentAt  DateTime?
+  rejectionReason                  String?
+  country                        String? // F-1668: ISO 3166-1 alpha-2; drives the Stripe Connect country; locked once a Connect account exists
+  appliedPriceMinor                Int? // F-100: the monthly list price (minor units) the applicant was shown at submit; the approval price lock keeps it for 60 days
+  appliedPriceAt                   DateTime?
+  ownerEmailConfirmedAt            DateTime? // F-104: set when the applicant clicks the confirm link sent to the owner email; approval needs it (or an audited offline confirmation)
+  inviteEmailFailedAt              DateTime?
+  lastOverdueReminderSentAt        DateTime?
   // Module 5.3 (SRS 2.2.1a) — a platform_owner-only override for a sales-negotiated deal,
   // decimal not a plain Int since a negotiated monthly price is real money. customPriceOverride
   // is null for every tenant on standard list pricing; when set, priceLockedAt is locked at this
@@ -80,8 +141,8 @@ model Tenant {
   // SETS this field — stored here (not only in AuditLog) so a future admin handling a billing
   // question sees both the override AND its justification directly on the tenant record, per
   // 5.3's UI Reference ("never buried only in AuditLog history").
-  customPriceOverride        Decimal?               @db.Decimal(10, 2)
-  customPriceOverrideReason  String?
+  customPriceOverride              Decimal?               @db.Decimal(10, 2)
+  customPriceOverrideReason        String?
   // Module 5.5 (SRS 2.2.3) — lifecycle-terminating actions. `status` itself is NEVER changed by
   // delete (see suspensionReason's own doc note and prisma/schema.prisma's model-level reasoning
   // repeated in the 5.5 migration) — `deletedAt IS NOT NULL` is the sole source of truth for "in
@@ -89,22 +150,22 @@ model Tenant {
   // was `suspended` immediately before being deleted stays `suspended` in this column throughout
   // the deletion window and after a Restore — there is no separate `statusBeforeDeletion` field by
   // deliberate design (nothing to "remember," since nothing here ever overwrites it).
-  suspensionReason           SuspensionReason?
-  suspensionReasonDetail     String?
-  suspendedAt                DateTime?
-  deletedAt                  DateTime?
-  deletionRecoveryExpiresAt  DateTime?
-  hardDeletedAt              DateTime?
-  subdomainRetired           Boolean                @default(false)
+  suspensionReason                 SuspensionReason?
+  suspensionReasonDetail           String?
+  suspendedAt                      DateTime?
+  deletedAt                        DateTime?
+  deletionRecoveryExpiresAt        DateTime?
+  hardDeletedAt                    DateTime?
+  subdomainRetired                 Boolean                @default(false)
   // Module 6.2 (SRS 3.2) — set once, permanently, either by the tenant_owner/tenant_admin's
   // manual "Skip setup guide" dismiss action, or automatically the first render-time check finds
   // every plan-applicable setup step complete. Every future render-time completion check reads
   // THIS field first and short-circuits before re-deriving step completion — once non-null, a
   // later resource deletion (e.g. the tenant's only Product gets archived) must NOT un-dismiss
   // the checklist. See lib/setup-checklist.ts.
-  setupChecklistDismissedAt  DateTime?
-  createdAt                  DateTime               @default(now())
-  updatedAt                  DateTime               @updatedAt
+  setupChecklistDismissedAt        DateTime?
+  createdAt                        DateTime               @default(now())
+  updatedAt                        DateTime               @updatedAt
 
   users                   User[]
   categories              Category[]
@@ -114,13 +175,17 @@ model Tenant {
   tenantDocuments         TenantDocument[]
   documentChunks          DocumentChunk[]
   chatSessions            ChatSession[]
+  chatMessageFeedback     ChatMessageFeedback[]
+  diagnosisFollowups      DiagnosisFollowup[]
   diagnosisRequests       DiagnosisRequest[]
+  demoDiagnosisUses       DemoDiagnosisUse[]
+  demoChatUses            DemoChatUse[]
   diseaseMappingRules     DiseaseProductMappingRule[]
   productImportJobs       ProductImportJob[]
   invoiceCounter          TenantInvoiceCounter?
+  creditNotes             CreditNote[]
   lowStockEvents          LowStockEvent[]
   productImportRows       ProductImportRow[]
-  fieldData               FieldData[]
   productReviews          ProductReview[]
   supportTickets          SupportTicket[]
   impersonationSessions   ImpersonationSession[]
@@ -135,10 +200,20 @@ model Tenant {
   caseStudies             CaseStudy[]
   cropOptions             CropOption[]
   productDosageConfigs    ProductDosageConfig[]
-  wishlistItems Wishlist[]
-  stockWatches StockWatch[]
+  wishlistItems           Wishlist[]
+  stockWatches            StockWatch[]
+  customerMessages        CustomerMessage[]
+  newsletterSubscribers   NewsletterSubscriber[]
+  customerAddresses       CustomerAddress[]
+  returnRequests          ReturnRequest[]
+  uploadedAssets          UploadedAsset[]
+  notificationReads       NotificationRead[]
   carts                   Cart[]
   emailVerificationTokens EmailVerificationToken[]
+  announcementDismissals  AnnouncementDismissal[]
+  featureFlagOverrides    FeatureFlagTenantOverride[]
+  stockMovements          StockMovement[]
+  recallNoticeLogs        RecallNoticeLog[]
 
   @@index([subdomain])
   @@index([status])
@@ -212,6 +287,9 @@ model User {
   email          String
   passwordHash   String?
   emailVerified  DateTime?
+  // DEC-4: explicit marketing-email opt-in (unchecked box at storefront signup); cleared by the one-click unsubscribe.
+  marketingOptIn Boolean   @default(false)
+  taxId          String? // F-1053: saved buyer tax ID / GST number, prefilled at checkout
   mfaEnabled     Boolean   @default(false)
   mfaSecret      String? // encrypted at rest at the application layer before this column is written — see lib/encryption.ts
   sessionVersion Int       @default(0)
@@ -227,18 +305,24 @@ model User {
   tenantDocumentsUploaded TenantDocument[]
   chatSessions            ChatSession[]
   diagnosisRequests       DiagnosisRequest[]
-  fieldData               FieldData[]
+  demoDiagnosisUses       DemoDiagnosisUse[]
+  demoChatUses            DemoChatUse[]
   productReviews          ProductReview[]
   assignedTickets         SupportTicket[]
   impersonationSessions   ImpersonationSession[]
   accounts                Account[]
   sessions                Session[]
   passwordResetTokens     PasswordResetToken[]
+  mfaRecoveryCodes        MfaRecoveryCode[]
   discountRedemptions     DiscountRedemption[]
-  wishlistItems Wishlist[]
-  stockWatches StockWatch[]
+  wishlistItems           Wishlist[]
+  stockWatches            StockWatch[]
+  customerMessages        CustomerMessage[]
+  notificationReads       NotificationRead[]
   carts                   Cart[]
   emailVerificationTokens EmailVerificationToken[]
+  customerAddresses       CustomerAddress[]
+  returnRequests          ReturnRequest[]
 
   // Composite uniqueness: (email, tenantId) per SRS 0.6 — NOT a global unique on email alone.
   // Prisma's @@unique on a nullable field (tenantId) treats NULL as distinct per-row in Postgres,
@@ -311,6 +395,25 @@ model Product {
   // Enforced at the application layer in Module 6 (Zod schema) — do not assume the DB blocks this.
   approvedLabelUrl             String?
   requiresApplicatorCredential Boolean         @default(false)
+  stockExpiryDate              DateTime?       @db.Date // F-1000: best-before of the stock on hand; past it the product is not sellable
+  maxQtyPerOrder               Int? // F-1008: most units of this product one order may contain (null = no cap)
+  maxQtyPer30Days              Int? // F-1008: most units one customer (or one licence reference) may buy of this product in a rolling 30 days
+  dangerousGoods               Boolean         @default(false) // F-1012: hazardous goods: flagged on the packing slip and the product page
+  packLabel                    String? // F-1013: what one unit is, e.g. "1 litre bottle"
+  packSize                     Decimal?        @db.Decimal(12, 3) // F-1013: numeric size of one unit (with packUnit ml/l/g/kg) for the price per litre / kg
+  packUnit                     String?
+  targetCrops                  String[]        @default([]) // F-1007/F-1314: crops named on the product label
+  minQtyPerOrder               Int? // F-1015: least units of this product one order may contain (null = 1)
+  qtyStep                      Int? // F-1015: pack multiple: the quantity must be a multiple of this (null = any)
+  expiryAlertStage             Int             @default(0) // F-1302: 0 none, 1 within 30 days alerted, 2 expired alerted (reset when the date changes)
+  stockMovements               StockMovement[]
+  costPrice                    Decimal?        @db.Decimal(10, 2) // F-1310: what the store pays per unit (owner-entered, never shown to customers)
+  taxCode                      String? // F-1020: Stripe product tax code (txcd_########); null = the platform default
+  activeIngredient             String? // F-1314
+  formulation                  String?
+  registrationNumber           String? // F-1730: national registration / approval number, shown on the product page
+  registrationCountry          String?
+  lotNumber                    String? // F-1300: lot/batch of the stock on hand (recall traceability)
   priceBreaks                  Json? // {minQty, price}[], nullable, Standard+ — see SRS 3.14.10
   seedVersion                  Int? // nullable — ties this row to a SeedVersion if it came from the versioned default seed, same purpose as Category.seedVersion above
 
@@ -319,8 +422,8 @@ model Product {
   orderItems          OrderItem[]
   bundleItems         BundleItem[]
   reviews             ProductReview[]
-  wishlistItems Wishlist[]
-  stockWatches StockWatch[]
+  wishlistItems       Wishlist[]
+  stockWatches        StockWatch[]
   cartItems           CartItem[]
   caseStudies         CaseStudy[]
   dosageConfig        ProductDosageConfig?
@@ -338,7 +441,8 @@ model Product {
   @@index([categoryId])
   @@index([tenantId, isActive]) // supports the common "active products for this tenant" query pattern
   @@index([tenantId, categoryId, isActive]) // Module 6.4/SRS 3.3.1 — category + active-status filtered list queries
-  @@index([tenantId, stock]) // Module 6.4/SRS 3.3.1 — stock-status filter (in_stock/low_stock/out_of_stock) queries
+  @@index([tenantId, stock]) // Module 6.4/SRS 3.3.1 — stock-status filter (in_stock/low_stock/out_of_stock) querie
+  @@index([tenantId, name, id]) // 14.8: dashboard product list ORDER BY name, id
 }
 
 // Module 12.5 (SRS 3.14.5) - server-persisted wishlist, every plan tier. Unique (customerId, productId)
@@ -380,11 +484,56 @@ model StockWatch {
   @@index([productId, notifiedAt])
 }
 
+enum CustomerMessageStatus {
+  open
+  resolved
+}
+
+// Module 9.4 follow-up (flow audit 16.2) - storefront contact-form messages, read by tenant staff in
+// /dashboard/support-inbox. customerId is set only when the sender was signed in (SetNull on delete; GDPR
+// erasure deletes the rows outright). resolvedBy is the staff user id (plain string, no FK: a snapshot).
+// Dashboard redesign: per-user read state for topbar notifications (fingerprint = the count/state last seen).
+model NotificationRead {
+  id          String   @id @default(cuid())
+  tenantId    String
+  userId      String
+  key         String
+  fingerprint String
+  readAt      DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, key])
+  @@index([tenantId])
+}
+
+model CustomerMessage {
+  id         String                @id @default(cuid())
+  tenantId   String
+  customerId String?
+  name       String
+  email      String
+  subject    String
+  body       String
+  status     CustomerMessageStatus @default(open)
+  createdAt  DateTime              @default(now())
+  resolvedAt DateTime?
+  resolvedBy String?
+
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customer User?  @relation(fields: [customerId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, status, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([tenantId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([customerId])
+}
+
 // Module 7.4 (SRS 4.3.3 / 4.1 "Cart merge on login") — the server-persisted, per-customer cart
 // that replaces the original client-only, demo-seeded CartContext. SRS 0.6 defines NO Cart model;
 // this is a genuinely new addition (first introduced here).
 //
-// Guest-identity shape follows ChatSession/DiagnosisRequest/FieldData's discipline — two DISTINCT
+// Guest-identity shape follows ChatSession/DiagnosisRequest discipline — two DISTINCT
 // nullable columns, never one overloaded field: a logged-in customer's cart is keyed by customerId,
 // a guest's by anonymousId (lib/guest-identity.ts's signed cookie — the project's canonical guest
 // identity). EXACTLY ONE of the two is set: DB-level CHECK `cart_identity_xor` (raw SQL in
@@ -406,18 +555,18 @@ model StockWatch {
 // sets it explicitly on every CartItem write (touchCart). @@index([tenantId, updatedAt]) supports
 // the abandoned-cart job's per-tenant scan.
 model Cart {
-  id              String   @id @default(cuid())
-  tenantId        String
-  customerId      String? // nullable, FK -> User (logged-in storefront customer)
-  anonymousId     String? // nullable — the guest's signed-cookie UUID (lib/guest-identity.ts)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @default(now()) // maintained explicitly by lib/cart/cart.ts — see above
+  id                      String    @id @default(cuid())
+  tenantId                String
+  customerId              String? // nullable, FK -> User (logged-in storefront customer)
+  anonymousId             String? // nullable — the guest's signed-cookie UUID (lib/guest-identity.ts)
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @default(now()) // maintained explicitly by lib/cart/cart.ts — see above
   // Module 7.6 — the shipping address entered on /checkout, saved by the create-session route
   // right before it calls createTenantCheckoutSession. The stub's spec-fixed signature carries only
   // { tenantId, cartId, customerId, applicatorLicenseRef?, discountId?, idempotencyKey }, so the
   // address travels WITH the cart; the stub (and Module 8's real implementation) reads it from here
   // when building the Order. Also pre-fills the form on a return visit. Validated shape: lib/checkout.
-  shippingAddress Json?
+  shippingAddress         Json?
   // Module 12.5 - abandoned-cart reminder claim. Eligible again automatically once updatedAt moves past it.
   abandonedReminderSentAt DateTime?
 
@@ -436,11 +585,13 @@ model Cart {
 // cart (@@unique([cartId, productId])) — adding an already-present product increments the existing
 // line rather than creating a duplicate. CHECK (quantity > 0) is raw SQL in the migration.
 model CartItem {
-  id        String   @id @default(cuid())
-  cartId    String
-  productId String
-  quantity  Int
-  createdAt DateTime @default(now())
+  id         String   @id @default(cuid())
+  cartId     String
+  productId  String
+  quantity   Int
+  // SD-318: unit price when the line was first added; the cart/checkout show a notice when the current price differs. NULL = legacy row.
+  addedPrice Decimal? @db.Decimal(10, 2)
+  createdAt  DateTime @default(now())
 
   cart    Cart    @relation(fields: [cartId], references: [id], onDelete: Cascade)
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
@@ -463,19 +614,35 @@ enum RegulatoryClass {
 }
 
 model Order {
-  id                      String          @id @default(cuid())
-  tenantId                String
-  customerId              String
-  status                  OrderStatus     @default(pending)
-  subtotal                Decimal         @db.Decimal(10, 2)
-  tax                     Decimal         @db.Decimal(10, 2)
-  total                   Decimal         @db.Decimal(10, 2)
-  currency                String          @default("USD")
-  applicationFeeAmount    Decimal         @db.Decimal(10, 2) // platform's 0.5% take-rate slice, see SRS 5.2.6 — NOT enforced as an actual 0.5%-of-total relationship at this schema layer; that reconciliation is Module 8 (Payments)'s responsibility
-  stripePaymentIntentId   String?         @unique // Module 8 audit M4: one PaymentIntent -> one Order (index backs get_order_by_payment_intent)
-  shippingAddress         Json
-  applicatorCredentialRef String? // nullable, captured if any line item is restricted_use
-  cancelledBy             CancelledBy?
+  // SD-319: optional tracking number + carrier, set on the shipped transition (staff-editable afterwards).
+  trackingNumber           String?
+  trackingCarrier          String?
+  id                       String          @id @default(cuid())
+  tenantId                 String
+  customerId               String
+  status                   OrderStatus     @default(pending)
+  subtotal                 Decimal         @db.Decimal(10, 2)
+  tax                      Decimal         @db.Decimal(10, 2)
+  total                    Decimal         @db.Decimal(10, 2)
+  currency                 String          @default("USD")
+  applicationFeeAmount     Decimal         @db.Decimal(10, 2) // Stripe processing fee passed through at cost (NO platform take rate): the estimate at checkout, replaced by the ACTUAL fee once reconciled (lib/payments/fee-reconcile.ts)
+  // Stripe fee pass-through bookkeeping (minor units). All nullable: null on manual/free/legacy orders.
+  stripeFeeEstimateMinor   Int?
+  stripeFeeActualMinor     Int?
+  feeReconciledAt          DateTime?
+  // SD-232: set when the order moves to delivered; the returns window starts here (falls back to createdAt when null).
+  deliveredAt              DateTime?
+  feeVariance              Decimal?        @db.Decimal(10, 2) // actual - collected application fee, major units (signed); null until reconciled
+  stripePaymentIntentId    String?         @unique // Module 8 audit M4: one PaymentIntent -> one Order (index backs get_order_by_payment_intent)
+  shippingAddress          Json
+  applicatorCredentialRef  String? // nullable, captured if any line item is restricted_use
+  offPlatformReceived      Decimal?        @db.Decimal(10, 2) // F-1334: money received so far for an off-platform order (null = Stripe order); balance = total - this
+  applicatorLicenceIssuer  String? // F-214
+  applicatorLicenceExpiry  DateTime?       @db.Date // F-214
+  credentialVerifiedAt     DateTime? // F-1378: staff checked the licence (blocks processing until set)
+  credentialVerifiedByName String?
+  cancelledBy              CancelledBy?
+  cancelReason             String? // F-1085: optional category the customer picked when cancelling (lib/orders/cancel-reasons.ts)
   // Module 6.5 — stock bookkeeping for the order state machine (lib/orders/state-machine.ts).
   // stockDecrementedAt is set in the SAME transaction as a successful pending -> payment_confirmed
   // transition (every line item's decrementStock succeeded). It stays NULL for an order that went
@@ -484,8 +651,8 @@ model Order {
   // stockRestoredAt is set exactly once, by a conditional UPDATE ... WHERE "stockRestoredAt" IS
   // NULL, in the same transaction as the restoreStock calls — the caller-side idempotency guard
   // restoreStock itself does not have (a retried cancel/refund never restores stock twice).
-  stockDecrementedAt      DateTime?
-  stockRestoredAt         DateTime?
+  stockDecrementedAt       DateTime?
+  stockRestoredAt          DateTime?
   // Module 6.6 (SRS 3.5.3) — dispute/chargeback fields the Finance page's Dispute/Chargeback log
   // reads DIRECTLY. CROSS-MODULE FIELD-SHAPE DEPENDENCY: Module 8.5's `charge.dispute.*` webhook
   // handler MUST populate exactly these four field names (also recorded in PROJECT-STATE.md):
@@ -497,41 +664,48 @@ model Order {
   //   disputeAmount        <- Stripe dispute.amount (minor units -> major units, like Order.total)
   //   disputeOutcome       <- set on charge.dispute.closed (won/lost); NULL while still open
   // All nullable: NULL on every order that was never disputed.
-  disputeReason           String?
-  disputeEvidenceDueBy    DateTime?
-  disputeAmount           Decimal?        @db.Decimal(10, 2)
-  disputeOutcome          DisputeOutcome?
+  disputeReason            String?
+  disputeEvidenceDueBy     DateTime?
+  disputeAmount            Decimal?        @db.Decimal(10, 2)
+  disputeOutcome           DisputeOutcome?
   // Module 7.6 (SRS 4.3.4 / 3.5.4) — the discount code the farmer applied at checkout, VALIDATED
   // (validateDiscountCode) but NOT yet redeemed when this pending order is created. Module 8's
   // payment_confirmed webhook reads it and calls redeemDiscountCode(order.discountId, ...) inside
   // the SAME transaction as transitionOrderStatus (see app/api/storefront/checkout/create-session
   // /route.ts's MODULE 8 INTEGRATION POINT comment). FK RESTRICT: a Discount referenced by an
   // order can never be hard-deleted out from under it.
-  discountId              String?
+  discountId               String?
   // The coupon amount taken off (subtotal - discountAmount + tax = total). 0 when no code applied.
-  discountAmount          Decimal         @default(0) @db.Decimal(10, 2)
+  discountAmount           Decimal         @default(0) @db.Decimal(10, 2)
   // Module 7.6 — the client-generated Idempotency-Key of the checkout attempt that created this
   // order. Unique per (tenantId, customerId, key) — the DATABASE-level backstop beneath the Redis
   // success-cache in create-session (if Redis is down, or two identical requests race past it, the
   // second insert hits this index and the route replays the FIRST order instead of creating two).
-  checkoutIdempotencyKey  String?
-  groupOrderMembers       Json? // Module 12.4: informational cooperative member breakdown copied at checkout; NOT authoritative
+  checkoutIdempotencyKey   String?
+  groupOrderMembers        Json? // Module 12.4: informational cooperative member breakdown copied at checkout; NOT authoritative
   // Module 8.2 — the Stripe Checkout Session (cs_...) created for this order. Set right after the
   // Session-create call succeeds; NULL while the order is still being set up. Unique so a webhook
   // can map a session back to exactly one order.
-  stripeCheckoutSessionId String?         @unique
+  stripeCheckoutSessionId  String?         @unique
   // Module 8.5 — cumulative amount refunded (major units). Written ONLY by the charge.refunded webhook
   // handler (lib/stripe/handlers/refund.ts), monotonic (never decremented).
-  refundedAmount          Decimal         @default(0) @db.Decimal(10, 2)
+  refundedAmount           Decimal         @default(0) @db.Decimal(10, 2)
   // Module 12.2 - cached invoice PDF. invoicePdfUrl is the unsigned authenticated Cloudinary URL (never served directly);
   // invoiceContentHash keys the cache to the order content; invoiceStaleAt is set by the refund webhook (and by any future
   // address/status correction); invoiceNumber is allocated once per order from TenantInvoiceCounter.
-  invoiceGeneratedAt      DateTime?
-  invoiceStaleAt          DateTime?
-  invoicePdfUrl           String?
-  invoiceContentHash      String?
-  invoiceNumber           Int?
-  createdAt               DateTime        @default(now())
+  invoiceGeneratedAt       DateTime?
+  invoiceStaleAt           DateTime?
+  invoicePdfUrl            String?
+  invoiceContentHash       String?
+  invoiceNumber            Int?
+  creditNotes              CreditNote[]
+  // Set when a refund is owed but not yet confirmed (reconciliation sweep reads it).
+  refundPendingAt          DateTime?
+  // SF2: optional customer tax id / GST number entered at checkout and printed on the invoice.
+  customerTaxId            String?
+  termsVersion             String? // F-1079: legal document versions in force when the buyer paid, e.g. "terms v3, privacy v2"
+  termsAcceptedAt          DateTime? // F-1079: when the buyer placed the order under the terms notice shown at checkout
+  createdAt                DateTime        @default(now())
 
   tenant              Tenant               @relation(fields: [tenantId], references: [id])
   customer            User                 @relation(fields: [customerId], references: [id])
@@ -544,6 +718,7 @@ model Order {
   // reviews, one per product, not a single review per Order.
   reviews             ProductReview[]
   diagnosisRequests   DiagnosisRequest[]
+  returnRequests      ReturnRequest[]
 
   @@unique([tenantId, customerId, checkoutIdempotencyKey])
   @@unique([tenantId, invoiceNumber])
@@ -553,7 +728,33 @@ model Order {
   // ordered/filtered by date). Replaces the narrower (tenantId, status) index, which this one
   // fully covers as a left prefix.
   @@index([tenantId, status, createdAt])
+  // Dashboard lists (orders all-view, invoice register): tenant-first, matches ORDER BY createdAt DESC, id DESC.
+  @@index([tenantId, createdAt(sort: Desc), id(sort: Desc)])
+  // Module 13.2: cross-tenant windowed aggregates (GMV / leaderboards) filter on createdAt without a tenant prefix.
+  @@index([createdAt])
   @@index([discountId])
+  @@index([tenantId, refundPendingAt])
+}
+
+// Durable outbox for notifications that must not be lost; dedupeKey makes enqueue idempotent.
+model NotificationOutbox {
+  id            String    @id @default(cuid())
+  tenantId      String
+  kind          String
+  dedupeKey     String
+  payload       Json
+  status        String    @default("pending")
+  attempts      Int       @default(0)
+  lastError     String?
+  nextAttemptAt DateTime  @default(now())
+  sentAt        DateTime?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, dedupeKey])
+  @@index([status, nextAttemptAt])
 }
 
 // Module 6.5 (SRS 3.5.2) — staff-only internal notes on an order. Plain text only, max 2000
@@ -648,6 +849,7 @@ model Discount {
   orders      Order[]
 
   @@index([tenantId])
+  @@index([tenantId, createdAt(sort: Desc)]) // 14.8: dashboard discounts list
 }
 
 enum DiscountType {
@@ -676,6 +878,7 @@ model DiscountRedemption {
   customerId String
   orderId    String
   redeemedAt DateTime @default(now())
+  emailKey   String? // F-2117: normalised customer email (lib/discounts/email-key.ts); the per-customer limit also counts this
 
   discount Discount @relation(fields: [discountId], references: [id], onDelete: Restrict)
   customer User     @relation(fields: [customerId], references: [id], onDelete: Restrict)
@@ -684,24 +887,35 @@ model DiscountRedemption {
   // One redemption of a given code per order — a retried checkout can never double-count.
   @@unique([discountId, orderId])
   @@index([discountId, customerId]) // the per-customer usage count query
+  @@index([discountId, emailKey]) // F-2117: the same-mailbox count
   @@index([customerId])
   @@index([orderId])
 }
 
 model OrderItem {
-  id              String   @id @default(cuid())
-  orderId         String
-  bundleId        String? // nullable FK -> Bundle, if this line item is part of a bundle purchase
-  productId       String
-  name            String // snapshot at time of purchase — NOT a live reference to Product.name
-  price           Decimal  @db.Decimal(10, 2) // snapshot at time of purchase
-  quantity        Int
+  id                 String    @id @default(cuid())
+  orderId            String
+  bundleId           String? // nullable FK -> Bundle, if this line item is part of a bundle purchase
+  productId          String
+  name               String // snapshot at time of purchase — NOT a live reference to Product.name
+  price              Decimal   @db.Decimal(10, 2) // snapshot at time of purchase
+  quantity           Int
   // Module 12.3: bundle purchase snapshot, set on every constituent row of one bundle purchase.
   // `quantity` above is the TOTAL constituent units (perBundleQty x bundleQuantity) - exactly what
   // decrementStock/restoreStock move.
-  bundleQuantity  Int?
-  bundleUnitPrice Decimal? @db.Decimal(10, 2)
-  bundleName      String?
+  bundleQuantity     Int?
+  bundleUnitPrice    Decimal?  @db.Decimal(10, 2)
+  bundleName         String?
+  // F-414: units of this line staff returned to stock after a return/refund of shipped goods. Never exceeds `quantity`.
+  restockedQuantity  Int       @default(0)
+  // F-1377: lot number of the stock at the time of sale (Product.lotNumber snapshot); null when the store recorded none.
+  lotNumber          String?
+  lotExpiryDate      DateTime? @db.Date // F-1000/F-1732: best-before of the stock at the time of sale
+  registrationNumber String? // F-1730: product registration number at the time of sale (printed on the invoice)
+  // F-1317: regulatory class and approved label of the product at the time of sale (history must not change when the catalogue does).
+  regulatoryClass    String?
+  approvedLabelUrl   String?
+  costPrice          Decimal?  @db.Decimal(10, 2) // F-1310: unit cost at the time of sale (Product.costPrice snapshot)
 
   order   Order   @relation(fields: [orderId], references: [id])
   product Product @relation(fields: [productId], references: [id])
@@ -758,6 +972,7 @@ model BundleCartItem {
   cartId    String
   bundleId  String
   quantity  Int
+  addedPrice Decimal? @db.Decimal(10, 2) // F-2144: the bundle price when the line was added; the cart notices a change. NULL = legacy row
   createdAt DateTime @default(now())
 
   cart   Cart   @relation(fields: [cartId], references: [id], onDelete: Cascade)
@@ -787,13 +1002,19 @@ model TenantDocument {
   pagesDone         Int            @default(0)
   progressAt        DateTime       @default(now())
   createdAt         DateTime       @default(now())
+  // AI BYOK R-12: the embedding model the chunks were built with (null = legacy rows, treated as the current model).
+  embeddingModel    String?
+  // F-2703: "customer" = the storefront chatbot may answer from it; "staff" = internal only, never retrieved for customers.
+  audience          String         @default("customer")
 
   tenant          Tenant           @relation(fields: [tenantId], references: [id])
   uploader        User             @relation(fields: [uploadedBy], references: [id])
   chunks          DocumentChunk[]
   moderationItems ModerationItem[]
 
+  @@unique([tenantId, id], map: "TenantDocument_tenantId_id_key") // target of the DocumentChunk(tenantId, documentId) composite FK (SQL-only, migration 20261114140000)
   @@index([tenantId])
+  @@index([tenantId, createdAt(sort: Desc), id(sort: Desc)], map: "TenantDocument_tenantId_createdAt_id_idx") // Module 11.1 keyset pagination (parity with migration 20261102100000)
 }
 
 enum DocumentStatus {
@@ -815,22 +1036,26 @@ enum DocumentStatus {
 // NOT partitioned by tenantId yet (SRS 0.7: this becomes necessary only once the platform exceeds
 // roughly 50 active tenants with RAG enabled) — do not build that now, just don't forget it later.
 model DocumentChunk {
-  id           String  @id @default(cuid())
-  documentId   String
-  tenantId     String
-  content      String
-  chunkIndex   Int
+  id             String                   @id @default(cuid())
+  documentId     String
+  tenantId       String
+  content        String
+  chunkIndex     Int
   // Module 11.1 scale: citation metadata + per-document dedupe hash.
-  pageStart    Int?
-  pageEnd      Int?
-  sectionTitle String?
-  contentHash  String?
-  tokenCount   Int?
+  pageStart      Int?
+  pageEnd        Int?
+  sectionTitle   String?
+  contentHash    String?
+  tokenCount     Int?
+  embedClaimedAt DateTime? // 11.1 hardening: lease so a re-queued run cannot embed (and bill) the same chunk twice
+  metadata       Json? // 11.1 rg1: { title, keywords[] } written by the pipeline; "searchVec" tsvector (trigger-maintained, GIN) is SQL-only like embedding, see migration 20261116150000_rag_hybrid_search_11_1
+  searchVec      Unsupported("tsvector")? // 11.1 rg1: maintained by trigger DocumentChunk_search_vec_trg (migration 20261116150000); GIN index DocumentChunk_searchVec_idx; never written by Prisma
   // embedding vector(1536) — added via raw SQL, see prisma/manual-migrations/
 
   document TenantDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
   tenant   Tenant         @relation(fields: [tenantId], references: [id])
 
+  @@unique([documentId, chunkIndex]) // 15.5 parity: created by migration 20261101090000 (was missing from the schema)
   @@index([tenantId])
   @@index([documentId])
 }
@@ -855,20 +1080,65 @@ model ChatSession {
   @@index([sessionId])
   @@index([userId])
   @@index([anonymousId])
+  @@index([tenantId, createdAt]) // Module 14.5 retention sweep
 }
 
 model ChatMessage {
-  id             String          @id @default(cuid())
-  chatSessionId  String
-  role           ChatMessageRole
-  content        String
-  sourceChunkIds String[] // which DocumentChunk rows were retrieved to ground this response
-  createdAt      DateTime        @default(now())
+  id               String          @id @default(cuid())
+  chatSessionId    String
+  role             ChatMessageRole
+  content          String
+  sourceChunkIds   String[] // which DocumentChunk rows were retrieved to ground this response
+  isSyntheticCheck Boolean         @default(false) // Module 14.3: written by the recurring demo-tenant synthetic check
+  // RAG-2: set only on answers produced by the tool-using assistant: {steps, tools[], costMicro, provider}. Drives the monthly cost indicator.
+  agentMeta        Json?
+  createdAt        DateTime        @default(now())
 
-  chatSession    ChatSession     @relation(fields: [chatSessionId], references: [id])
+  chatSession    ChatSession           @relation(fields: [chatSessionId], references: [id])
   moderationItem ModerationItem?
+  feedback       ChatMessageFeedback[]
 
   @@index([chatSessionId])
+  @@index([createdAt]) // Module 14.5 retention sweep
+}
+
+// RAG-2: thumbs up/down (+ optional fixed-list reason) on ONE assistant answer, one row per (message, rater).
+// raterKey = "user:<id>" or "anon:<id>" so a guest and a customer never share a vote; tenant RLS; cascades with the message.
+model ChatMessageFeedback {
+  id            String   @id @default(cuid())
+  tenantId      String
+  chatMessageId String
+  raterKey      String
+  rating        String // 'up' | 'down' (CHECK in the migration)
+  reason        String? // fixed list, validated in app code
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  tenant      Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  chatMessage ChatMessage @relation(fields: [chatMessageId], references: [id], onDelete: Cascade)
+
+  @@unique([chatMessageId, raterKey])
+  @@index([tenantId, rating, createdAt(sort: Desc)])
+}
+
+// RAG-2: server-side state machine of the guided diagnosis follow-up (one row per DiagnosisRequest). Answers are
+// short enum codes only; nonce rotates on every accepted step (replay / tampered-state protection); expiresAt bounds it.
+model DiagnosisFollowup {
+  id                 String   @id @default(cuid())
+  tenantId           String
+  diagnosisRequestId String   @unique
+  state              String // 'asking' | 'done' (CHECK in the migration); expiry is evaluated from expiresAt
+  step               Int      @default(0)
+  answers            Json     @default("{}")
+  nonce              String
+  expiresAt          DateTime
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+
+  tenant           Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  diagnosisRequest DiagnosisRequest @relation(fields: [diagnosisRequestId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, createdAt])
 }
 
 enum ChatMessageRole {
@@ -881,7 +1151,7 @@ model DiagnosisRequest {
   tenantId                 String
   userId                   String? // nullable
   anonymousId              String? // nullable, same guest-identity mechanism as ChatSession
-  imageUrl                 String // Cloudinary, SIGNED delivery
+  imageUrl                 String? // Cloudinary, SIGNED delivery. NULL only after the Module 14.5 24-month anonymization purged the image
   kindwiseResponse         Json
   status                   DiagnosisStatus @default(processing)
   detectedDisease          String?
@@ -893,18 +1163,22 @@ model DiagnosisRequest {
   diseaseCategory          String?
   resultingOrderId         String?
   disclaimerAcknowledgedAt DateTime?
+  disclaimerVersion        String? // F-239: version tag + short hash of the disclaimer wording shown (lib/diagnosis/config.ts)
+  isSyntheticCheck         Boolean         @default(false) // Module 14.3
   createdAt                DateTime        @default(now())
 
-  tenant         Tenant @relation(fields: [tenantId], references: [id])
-  user           User?  @relation(fields: [userId], references: [id])
-  resultingOrder Order? @relation(fields: [resultingOrderId], references: [id], onDelete: SetNull)
+  tenant         Tenant             @relation(fields: [tenantId], references: [id])
+  user           User?              @relation(fields: [userId], references: [id])
+  resultingOrder Order?             @relation(fields: [resultingOrderId], references: [id], onDelete: SetNull)
+  followup       DiagnosisFollowup?
 
   // userId XOR anonymousId enforced via diagnosis_request_identity_xor CHECK constraint,
   // added in prisma/manual-migrations/ — see that file.
   @@index([tenantId])
   @@index([userId])
   @@index([anonymousId])
-  @@index([tenantId, createdAt])
+  @@index([tenantId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([tenantId, detectedDisease, createdAt(sort: Desc), id(sort: Desc)]) // dashboard diagnosis log: sort by disease, disease filter
   @@index([resultingOrderId])
 }
 
@@ -932,23 +1206,6 @@ enum DiagnosisStatus {
   processing
   complete
   failed
-}
-
-model FieldData {
-  id                String   @id @default(cuid())
-  tenantId          String
-  customerId        String // FK -> User. Module 10.4: saving a field always requires auth (SRS 4.11), so there is NO anonymousId.
-  name              String
-  boundary          Json // GeoJSON Polygon
-  areaAcres         Decimal  @db.Decimal(10, 2)
-  perimeter         Decimal  @db.Decimal(10, 2) // metres
-  simulatedAnalysis Json // ONE snapshot { health, ndvi, moisture, risk }, computed once at save time
-  createdAt         DateTime @default(now())
-
-  tenant   Tenant @relation(fields: [tenantId], references: [id])
-  customer User   @relation(fields: [customerId], references: [id], onDelete: Cascade)
-
-  @@index([tenantId, customerId, createdAt])
 }
 
 model ProductReview {
@@ -990,23 +1247,29 @@ model ProductReview {
   // separately; a second review attempt against the SAME order+product is blocked below.
   @@unique([orderId, productId])
   @@index([tenantId])
+  @@index([tenantId, productId, createdAt(sort: Desc)]) // 14.8: dashboard per-product review list
+  @@index([tenantId, createdAt(sort: Desc), id(sort: Desc)]) // dashboard Reviews page: newest first across products
   @@index([productId])
   @@index([customerId])
 }
 
 model SupportTicket {
-  id          String                @id @default(cuid())
-  tenantId    String? // nullable — pre-sales inquiries from the Marketing Site have no tenant yet
-  type        SupportTicketType
-  priority    SupportTicketPriority @default(normal)
-  status      SupportTicketStatus   @default(open)
-  assignedTo  String? // FK -> platform_staff User, nullable until triaged
-  submittedBy String // email address of submitter, NOT necessarily a User FK (pre-sales submitters have no account)
-  subject     String
-  body        String
-  slaBreachAt DateTime? // computed at creation from priority, see SRS 2.6.1
-  createdAt   DateTime              @default(now())
-  updatedAt   DateTime              @updatedAt
+  id                String                @id @default(cuid())
+  tenantId          String? // nullable — pre-sales inquiries from the Marketing Site have no tenant yet
+  type              SupportTicketType
+  priority          SupportTicketPriority @default(normal)
+  status            SupportTicketStatus   @default(open)
+  assignedTo        String? // FK -> platform_staff User, nullable until triaged
+  submittedBy       String // email address of submitter, NOT necessarily a User FK (pre-sales submitters have no account)
+  subject           String
+  body              String
+  slaBreachAt       DateTime? // computed at creation from priority, see SRS 2.6.1
+  firstResponseAt   DateTime? // first public staff reply for the current deadline; stops the SLA clock
+  slaAlertedAt      DateTime? // Super Admin audit C: breach alert sent for the current deadline; cleared when a reopen sets a new deadline
+  submittedByUserId String? // Module 13.4: tenant user who raised it
+  resolvedAt        DateTime?
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
 
   tenant   Tenant?       @relation(fields: [tenantId], references: [id])
   assignee User?         @relation(fields: [assignedTo], references: [id])
@@ -1020,6 +1283,8 @@ model SupportTicket {
   @@index([tenantId])
   @@index([status])
   @@index([assignedTo])
+  @@index([status, createdAt, id])
+  @@index([tenantId, createdAt(sort: Desc), id(sort: Desc)])
 }
 
 enum SupportTicketType {
@@ -1073,13 +1338,16 @@ model AuditLog {
   // nothing enforces referential integrity against User. This guarantees this row can never be
   // CASCADE-deleted by a future User removal, matching the "evidentiary record" requirement — the
   // tradeoff (no referential-integrity check, no join convenience) is accepted deliberately.
-  // INDEFINITE per SRS 0.6 (no purge/archive schedule) — this is NOT the
-  // same retention policy as farmer-PII entities under SRS 5.15's GDPR
-  // erasure rules. No purge job should ever be built against this table.
+  // SUPERSEDED by SRS 5.15.1 / Module 14.5: rows older than 7 YEARS are hard-deleted by the one
+  // dataRetentionSweep job (lib/retention/sweep.ts) - the ONLY delete path, allowed through the
+  // transaction-local `app.audit_retention` flag the 13.5 append-only trigger checks. Younger rows are never purged.
+  // (The earlier "no purge job ever" wording from SRS 0.6 / Module 2.5 no longer applies.)
 
   @@index([tenantId])
   @@index([actorUserId])
   @@index([targetType, targetId])
+  @@index([tenantId, createdAt(sort: Desc), id(sort: Desc)]) // Module 12.7 tenant audit log keyset pagination
+  @@index([tenantId, actorUserId, createdAt(sort: Desc)]) // Module 12.7 staff filter
   @@index([createdAt]) // supports chronological audit-history queries. AuditLog retention is
 }
 
@@ -1098,6 +1366,7 @@ model ImpersonationSession {
 
   @@index([adminUserId])
   @@index([tenantId])
+  @@index([startedAt]) // Module 14.5 retention sweep
 }
 
 // Part of SRS 0.6's authoritative data model but not yet added by 2.2-2.5 — added here (2.6)
@@ -1123,11 +1392,13 @@ model StripeWebhookEvent {
 // Part of SRS 0.6's authoritative data model but not yet added by 2.2-2.5 — added here (2.6) for
 // the same reason as StripeWebhookEvent above.
 model TicketReply {
-  id        String   @id @default(cuid())
-  ticketId  String
-  authorId  String
-  body      String
-  createdAt DateTime @default(now())
+  id         String   @id @default(cuid())
+  ticketId   String
+  authorId   String
+  body       String
+  // Super Admin audit C: internal staff note. NEVER returned by tenant-facing queries (tenant-service filters isInternal=false).
+  isInternal Boolean  @default(false)
+  createdAt  DateTime @default(now())
 
   ticket SupportTicket @relation(fields: [ticketId], references: [id])
 
@@ -1203,7 +1474,7 @@ model Session {
   // and impersonationTenantId = the TARGET tenant's id. Every downstream guard/route handler
   // therefore receives these fields via the SAME getServerSession/requireSession path every other
   // session already goes through — never a second, parallel verification path.
-  isImpersonation        Boolean @default(false)
+  isImpersonation        Boolean   @default(false)
   // FK to ImpersonationSession (Module 2.6's schema) — the append-only audit/history record this
   // Session row's lifecycle corresponds to. Nullable: only set on impersonation Session rows.
   impersonationSessionId String?
@@ -1212,6 +1483,17 @@ model Session {
   // isImpersonation is true, instead of the admin's own — always null — tenantId). Nullable: only
   // set on impersonation Session rows.
   impersonationTenantId  String?
+  // Platform sessions: when this session proved a TOTP code (login-time, or enrolment on this session). NULL = never.
+  mfaVerifiedAt          DateTime?
+  // DEC-3: hard ceiling for the sliding expiry (platform 12 h, staff 7 d, customer 90 d). NULL = legacy row, no extra cap.
+  absoluteExpiresAt      DateTime?
+  // DEC-3: this session's idle (sliding) window in seconds, so the refresh never needs the (RLS-protected) User row. NULL = legacy 30-day row.
+  idleTimeoutSeconds     Int?
+  // F-433: shown in the staff "Signed-in devices" list. deviceLabel = browser + OS parsed from the User-Agent (never the raw string); ipMasked = last octet zeroed.
+  deviceLabel            String?
+  ipMasked               String?
+  lastSeenAt             DateTime?
+  createdAt              DateTime?
 
   user                 User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
   impersonationSession ImpersonationSession? @relation(fields: [impersonationSessionId], references: [id])
@@ -1237,6 +1519,20 @@ model VerificationToken {
 // Multiple simultaneously-valid tokens per user are permitted BY DESIGN — no uniqueness
 // constraint on userId. A user who re-requests a reset (double-click, slow email, impatience)
 // gets a second, independently-valid token; using either marks only that row's usedAt.
+// DEC-2: single-use MFA recovery codes (10 per account). codeHash = HMAC-SHA-256, never the plaintext.
+model MfaRecoveryCode {
+  id        String    @id @default(cuid())
+  userId    String
+  codeHash  String
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, codeHash])
+  @@index([userId])
+}
+
 model PasswordResetToken {
   id        String    @id @default(cuid())
   userId    String
@@ -1508,6 +1804,7 @@ model OfficerTenantListing {
 
   @@unique([tenantId, officerId])
   @@index([officerId])
+  @@index([tenantId, createdAt(sort: Desc)]) // 14.8: dashboard agents list
 }
 
 enum OfficerAvailability {
@@ -1555,6 +1852,7 @@ model CaseStudy {
   @@index([tenantId, isPublished])
   @@index([tenantId, createdAt])
   @@index([productId])
+  @@index([tags], type: Gin) // 15.5 parity: GIN index from migration 20261029120000
 }
 
 // Module 9.3 (SRS 3.8.1): a crop and its dose multiplier (e.g. Rice x1.2). CHECK (multiplier BETWEEN
@@ -1587,14 +1885,37 @@ enum DosageUnit {
 // product). baseDoseValue > 0 is a raw-SQL CHECK. Also the reference data the AI safety-anomaly
 // check (SRS 2.6.2) compares generated dosage advice against.
 model ProductDosageConfig {
-  id            String     @id @default(cuid())
-  tenantId      String
-  productId     String     @unique
-  baseDoseValue Decimal    @db.Decimal(10, 3)
-  baseDoseUnit  DosageUnit
-  description   String     @default("")
-  createdAt     DateTime   @default(now())
-  updatedAt     DateTime   @updatedAt
+  id                       String     @id @default(cuid())
+  tenantId                 String
+  productId                String     @unique
+  baseDoseValue            Decimal    @db.Decimal(10, 3)
+  baseDoseUnit             DosageUnit
+  description              String     @default("")
+  // SF3 optional application guidance (all nullable; CHECK ranges in migration 20261118110000): pack size is in the SAME unit as the base dose.
+  packSizeValue            Decimal?   @db.Decimal(10, 3)
+  waterLitersPerAcre       Decimal?   @db.Decimal(7, 1)
+  sprayCount               Int?
+  sprayIntervalDays        Int?
+  preHarvestDays           Int?
+  ppeNotes                 String?
+  // SF4 verified guidance (migration 20261120100000): the calculator only prints a dose when guidanceVerifiedAt is set (needs source + maxDoseValue).
+  maxDoseValue             Decimal?   @db.Decimal(10, 3)
+  maxApplicationsPerSeason Int?
+  reentryHours             Int?
+  mixingNotes              String?
+  storageNotes             String?
+  restrictedUse            Boolean    @default(false)
+  methods                  String[]   @default(["foliar"])
+  guidanceSource           String?
+  guidanceVersion          String?
+  guidanceVerifiedAt       DateTime?
+  // SF4 round 2 (migration 20261122110000): per-product stage / target multipliers [{name, multiplier, kind?}], seed-treatment rate per 100 kg seed, store-entered tank-mix incompatibilities.
+  stageMultipliers         Json       @default("[]")
+  targetMultipliers        Json       @default("[]")
+  seedDosePer100kg         Decimal?   @db.Decimal(10, 3)
+  incompatibleProductIds   String[]   @default([])
+  createdAt                DateTime   @default(now())
+  updatedAt                DateTime   @updatedAt
 
   tenant  Tenant  @relation(fields: [tenantId], references: [id])
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
@@ -1641,7 +1962,7 @@ model ModerationItem {
 
   tenant      Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   document    TenantDocument? @relation(fields: [documentId], references: [id], onDelete: Cascade)
-  chatMessage ChatMessage?    @relation(fields: [chatMessageId], references: [id], onDelete: Cascade)
+  chatMessage ChatMessage?    @relation(fields: [chatMessageId], references: [id], onDelete: SetNull)
   caseStudy   CaseStudy?      @relation(fields: [caseStudyId], references: [id], onDelete: Cascade)
 
   @@unique([documentId])
@@ -1653,13 +1974,17 @@ model ModerationItem {
 // Module 11.4 - end-of-hour snapshots of the Redis ratelimit:ai-cost counters (which expire at UTC midnight)
 // so the hourly anomaly job has a trailing-7-day history. Platform-context only (RLS in the migration).
 model AiSpendDaily {
-  id        String    @id @default(cuid())
-  tenantId  String
-  vendor    String
-  day       DateTime  @db.Date
-  amount    Decimal   @db.Decimal(14, 6)
-  alertedAt DateTime?
-  updatedAt DateTime  @updatedAt
+  id            String    @id @default(cuid())
+  tenantId      String
+  vendor        String
+  day           DateTime  @db.Date
+  amount        Decimal   @db.Decimal(14, 6)
+  alertedAt     DateTime?
+  // Module 14.3 retro-patch: the trailing-7-day baseline the alert fired against + the observability "mark reviewed" state.
+  alertBaseline Decimal?  @db.Decimal(14, 6)
+  reviewedAt    DateTime?
+  reviewedById  String?
+  updatedAt     DateTime  @updatedAt
 
   @@unique([tenantId, vendor, day])
   @@index([day])
@@ -1738,10 +2063,31 @@ model ProductImportRow {
 }
 
 // Module 12.2 - per-tenant gap-free invoice sequence (allocated under the row lock of the upsert).
+// F-1052: one numbered credit note per confirmed refund increase (see migration 20261130110000_credit_notes).
+model CreditNote {
+  id                 String   @id @default(cuid())
+  tenantId           String
+  orderId            String
+  number             Int
+  amount             Decimal  @db.Decimal(10, 2)
+  cumulativeRefunded Decimal  @db.Decimal(10, 2)
+  currency           String
+  createdAt          DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  order  Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, number])
+  @@unique([orderId, cumulativeRefunded])
+  @@index([tenantId, orderId])
+}
+
 model TenantInvoiceCounter {
-  tenantId   String   @id
-  lastNumber Int      @default(0)
-  updatedAt  DateTime @default(now())
+  tenantId             String   @id
+  lastNumber           Int      @default(0)
+  // F-1052: separate gap-free sequence for credit notes.
+  lastCreditNoteNumber Int      @default(0)
+  updatedAt            DateTime @default(now())
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 }
@@ -1762,4 +2108,562 @@ model LowStockEvent {
   product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
 
   @@index([tenantId, createdAt])
+}
+
+// Module 13.1 - platform-only configuration tables (no tenantId, NO RLS by design, same posture as StripeWebhookEvent's platform rows).
+model Plan {
+  id        String   @id @default(cuid())
+  tier      PlanTier @unique
+  listPrice Decimal  @db.Decimal(10, 2)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model FeatureFlag {
+  id           String   @id @default(cuid())
+  tier         PlanTier
+  featureKey   String
+  enabled      Boolean
+  numericLimit Int?
+  updatedAt    DateTime @updatedAt
+
+  @@unique([tier, featureKey])
+}
+
+model PlatformSettings {
+  id                     String   @id @default("singleton")
+  billingGracePeriodDays Int      @default(7)
+  // Module 13.2 - dormant-tenant rule (SRS 2.4.1 / 5.16). Names fixed by the 13.2/13.3 specs. Owner-editable.
+  dormantOrderThreshold  Int      @default(3)
+  dormantWindowDays      Int      @default(30)
+  updatedAt              DateTime @updatedAt
+}
+
+// Module 13.1 - one row per Stripe invoice on the PLATFORM account. Tenant-scoped RLS (a tenant owner may read only its own rows); platform code uses withPlatformContext.
+model PlatformInvoice {
+  id                    String    @id @default(cuid())
+  tenantId              String
+  stripeInvoiceId       String    @unique
+  status                String
+  amountDueMinor        Int
+  amountPaidMinor       Int       @default(0)
+  expectedAmountMinor   Int?
+  currency              String    @default("usd")
+  periodStart           DateTime?
+  periodEnd             DateTime?
+  firstPaymentFailedAt  DateTime?
+  failedAttempts        Int       @default(0)
+  lastDunningReminderOn String?
+  paidAt                DateTime?
+  lastEventAt           DateTime
+  suspendedAt           DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@index([tenantId, status])
+}
+
+// Module 13.3 - platform settings. PlatformStaffInvite / DefaultContentSeed: platform-context RLS (seed readable in tenant context for onboarding).
+// PlatformAnnouncement: tenants may SELECT (scoped read path), only platform context writes. AnnouncementDismissal: tenant isolation.
+// See migration 20261104180000_platform_settings_13_3.
+enum AnnouncementSeverity {
+  info
+  warning
+  critical
+}
+
+model PlatformStaffInvite {
+  id          String    @id @default(cuid())
+  email       String
+  tokenHash   String    @unique // SHA-256 of the emailed token; the raw token is never stored
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  cancelledAt DateTime?
+  invitedById String
+  createdAt   DateTime  @default(now())
+
+  @@index([email])
+}
+
+model PlatformAnnouncement {
+  id          String               @id @default(cuid())
+  title       String               @db.VarChar(80)
+  body        String
+  severity    AnnouncementSeverity @default(info)
+  startDate   DateTime
+  endDate     DateTime
+  targetPlan  PlanTier?
+  isActive    Boolean              @default(true)
+  createdById String?
+  createdAt   DateTime             @default(now())
+  updatedAt   DateTime             @updatedAt
+
+  dismissals AnnouncementDismissal[]
+
+  @@index([isActive, startDate, endDate], map: "PlatformAnnouncement_active_idx") // parity with migration 20261104180000
+}
+
+model AnnouncementDismissal {
+  id             String   @id @default(cuid())
+  announcementId String
+  userId         String
+  tenantId       String
+  dismissedAt    DateTime @default(now())
+
+  announcement PlatformAnnouncement @relation(fields: [announcementId], references: [id], onDelete: Cascade)
+  tenant       Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([announcementId, userId])
+  @@index([tenantId])
+}
+
+model DefaultContentSeed {
+  id          String   @id @default("singleton")
+  seedVersion Int      @default(1)
+  sections    Json     @default("{}")
+  catalog     Json     @default("{}")
+  updatedAt   DateTime @default(now()) @updatedAt
+}
+
+// Module 14.3 (SRS 5.11) - one row per synthetic check type (checkout | chat | diagnose), upserted every run. The stored
+// prior result + consecutiveFails make the "2 consecutive fails" alert genuinely stateful. Platform-context only.
+model SyntheticCheckStatus {
+  checkType        String    @id
+  lastResult       String?
+  consecutiveFails Int       @default(0)
+  lastCheckedAt    DateTime?
+  lastLatencyMs    Int?
+  lastDetail       String?
+  lastPassedAt     DateTime?
+  lastAlertedAt    DateTime?
+  updatedAt        DateTime  @updatedAt
+}
+
+// Module 14.3 (SRS 5.11.3) - SEV-1/SEV-2 (and optionally SEV-3) incident log shown on /super-admin/observability.
+// Postmortems are Markdown documents; only their link is stored. Platform-context only.
+model Incident {
+  id                String    @id @default(cuid())
+  severity          String
+  status            String    @default("open")
+  title             String
+  summary           String?
+  source            String    @default("manual")
+  checkType         String?
+  startedAt         DateTime  @default(now())
+  resolvedAt        DateTime?
+  postmortemUrl     String?
+  tenantsNotifiedAt DateTime?
+  createdById       String?
+  createdByName     String?
+  updatedAt         DateTime  @updatedAt
+
+  @@index([startedAt])
+  @@index([status, severity])
+}
+
+// Module 14.5 (SRS 5.15.1) - one row per data-retention sweep. results = per-category [{category, action, count, status, error?}].
+// status 'running' doubles as the cross-process lock (partial unique index DataRetentionRun_one_running). Platform-context only.
+model DataRetentionRun {
+  id         String    @id @default(cuid())
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+  status     String    @default("running")
+  dryRun     Boolean   @default(false)
+  trigger    String    @default("cron")
+  results    Json      @default("[]")
+
+  @@index([startedAt])
+}
+
+// Module 14.6 (SRS 5.12): one row per logical backup run. Platform-context only; never holds credentials or URLs.
+model BackupRun {
+  id          String    @id @default(cuid())
+  startedAt   DateTime  @default(now())
+  finishedAt  DateTime?
+  status      String    @default("running")
+  trigger     String    @default("cron")
+  sizeBytes   Int?
+  objectKey   String?
+  checksum    String?
+  verified    Boolean   @default(false)
+  prunedCount Int       @default(0)
+  error       String?
+
+  @@index([startedAt])
+}
+
+// Module 13.3 follow-up - per-tenant override of a feature flag (platform config, no RLS; see the migration). Wins over rollout and tier default.
+model FeatureFlagTenantOverride {
+  id         String    @id @default(cuid())
+  tenantId   String
+  featureKey String
+  enabled    Boolean
+  // F-627: an ON override needs a reason and an expiry; an expired row no longer grants anything.
+  expiresAt  DateTime?
+  reason     String?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  // 15.5 parity: the migration declares this FK (ON DELETE CASCADE); without it `prisma migrate diff` wants to drop it.
+  tenant     Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, featureKey])
+  @@index([featureKey])
+}
+
+// Module 13.3 follow-up - percent of tenants (0..100, deterministic bucket per tenant) that get a feature regardless of tier default.
+model FeatureFlagRollout {
+  featureKey     String   @id
+  rolloutPercent Int
+  updatedAt      DateTime @updatedAt
+}
+
+// Storage accounting: one row per tenant upload whose size was counted into Tenant.storageUsedBytes (URL is the key the
+// owning entity stores). When an asset stops being referenced (entity deleted, image replaced/removed) the row is deleted
+// and its bytes subtracted (clamped at 0). Assets uploaded before this table existed have no row and cannot be decremented.
+model UploadedAsset {
+  id        String   @id @default(cuid())
+  tenantId  String
+  url       String
+  bytes     Int
+  createdAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, url])
+}
+
+// SF3 (decision of the SF3 audit, SRS addendum 3.15): the storefront newsletter. Double opt-in: a row is `pending` until the
+// subscriber clicks the emailed confirm link, `confirmed` afterwards, `unsubscribed` after the footer link. The email is stored
+// lower-cased; consent text + time and a salted IP hash are kept as proof of consent. The confirm token is stored hashed
+// (single use, 48 h); the unsubscribe token is a stateless HMAC of (tenantId, subscriberId), so it can be re-issued in any later mail.
+enum NewsletterStatus {
+  pending
+  confirmed
+  unsubscribed
+}
+
+model NewsletterSubscriber {
+  id               String           @id @default(cuid())
+  tenantId         String
+  email            String
+  status           NewsletterStatus @default(pending)
+  consentText      String
+  consentAt        DateTime         @default(now())
+  ipHash           String?
+  confirmTokenHash String?
+  confirmExpiresAt DateTime?
+  confirmSentAt    DateTime?
+  confirmedAt      DateTime?
+  unsubscribedAt   DateTime?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, email])
+  @@unique([confirmTokenHash])
+  @@index([tenantId, status, createdAt(sort: Desc)])
+}
+
+// SF2 (requirement added by decision): customer address book. One default per customer (partial unique index in the migration).
+model CustomerAddress {
+  id         String   @id @default(cuid())
+  tenantId   String
+  customerId String
+  label      String   @default("")
+  fullName   String
+  phone      String
+  line1      String
+  line2      String   @default("")
+  city       String
+  region     String   @default("")
+  postalCode String   @default("")
+  country    String
+  isDefault  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customer User   @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, customerId])
+}
+
+enum ReturnRequestStatus {
+  new
+  approved
+  rejected
+  refunded
+}
+
+// SF2 (requirement added by decision): customer return / refund request on an order. One open (new/approved) request per order.
+model ReturnRequest {
+  id         String              @id @default(cuid())
+  tenantId   String
+  orderId    String
+  customerId String
+  reason     String
+  note       String              @default("")
+  status     ReturnRequestStatus @default(new)
+  staffNote  String              @default("")
+  resolvedAt DateTime?
+  // F-3604: the order's cumulative refund at the moment the return was approved; "refunded" needs a refund recorded after this.
+  refundedAmountAtApproval Decimal? @db.Decimal(10, 2)
+  createdAt  DateTime            @default(now())
+  updatedAt  DateTime            @updatedAt
+
+  tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  order    Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  customer User   @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, status, createdAt(sort: Desc)])
+  @@index([orderId])
+}
+
+// SA-A-12 - one HMAC seal per completed UTC day of AuditLog, chained to the previous seal (tamper evidence, see the migration).
+// Platform-context RLS, append-only trigger. No tenantId.
+model AuditLogAnchor {
+  day        String   @id // YYYY-MM-DD (UTC)
+  rowCount   Int
+  digest     String // hex HMAC-SHA256
+  prevDigest String?
+  sealedAt   DateTime @default(now())
+}
+
+// Super Admin audit C: one row per paying tenant per UTC day (see lib/billing/mrr-snapshot.ts). Platform-wide, no tenant RLS.
+model PlatformMrrSnapshot {
+  day       DateTime @db.Date
+  tenantRef String
+  plan      PlanTier
+  mrrMinor  Int
+
+  @@id([day, tenantRef])
+  @@index([tenantRef])
+}
+
+// Super Admin audit C: one row per transactional email send (lib/email-log.ts). No body; recipient masked. Platform-wide, no tenant RLS. Pruned at 90 days.
+model PlatformEmailLog {
+  id         String   @id @default(cuid())
+  createdAt  DateTime @default(now())
+  toMasked   String
+  subject    String
+  status     String
+  errorName  String?
+  providerId String?
+
+  @@index([createdAt(sort: Desc), id(sort: Desc)])
+}
+
+// Audit B: background-job health, one row per Inngest function (platform-context RLS only; written by the Inngest middleware).
+model JobHealth {
+  functionId  String    @id
+  lastOkAt    DateTime?
+  lastErrorAt DateTime?
+  lastError   String?
+  okCount     Int       @default(0)
+  errorCount  Int       @default(0)
+}
+
+// Audit B-11: per-customer export link created on tenant soft delete (platform-context RLS only; no Tenant FK so it outlives the hard delete).
+model CustomerExportLink {
+  id           String    @id @default(cuid())
+  tenantId     String
+  customerId   String
+  tokenHash    String    @unique
+  archive      Json
+  status       String    @default("pending")
+  attempts     Int       @default(0)
+  lastError    String?
+  sentAt       DateTime?
+  downloadedAt DateTime?
+  expiresAt    DateTime
+  cancelledAt  DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@unique([tenantId, customerId])
+  @@index([status, expiresAt])
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// AI BYOK (docs/AI-BYOK-MASTER-PROMPT.md section 7). Additive. No FK to Tenant on purpose (rows are purged explicitly by the
+// tenant hard delete); every tenant table has forced RLS (migration 20261129090000_ai_byok_foundation).
+// ---------------------------------------------------------------------------------------------------------------------
+model TenantAiKey {
+  id              String    @id @default(cuid())
+  tenantId        String
+  provider        String // openai | anthropic | kindwise
+  ciphertext      String // AES-256-GCM, tenantId+provider authenticated (lib/ai/byok/key-crypto.ts)
+  keyVersion      Int
+  last4           String
+  status          String    @default("valid") // valid | invalid | out_of_credit
+  statusChangedAt DateTime  @default(now())
+  validatedAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([tenantId, provider])
+  @@index([tenantId])
+}
+
+model TenantAiSettings {
+  tenantId               String    @id
+  chatModel              String?
+  fallbackEnabled        Boolean   @default(false)
+  fallbackAcknowledgedAt DateTime?
+  dailyMessages          Int?
+  monthlyMessages        Int?
+  dailySpendMicro        BigInt?
+  monthlySpendMicro      BigInt?
+  maxOutputTokens        Int       @default(1000)
+  perVisitorPerHour      Int?
+  updatedAt              DateTime  @updatedAt
+}
+
+model AiUsageEvent {
+  id                String    @id @default(cuid())
+  tenantId          String
+  messageId         String?
+  feature           String // chat | embedding | rerank | rewrite | tools | diagnosis
+  provider          String
+  model             String
+  inputTokens       Int?
+  outputTokens      Int?
+  cachedTokens      Int?
+  keySource         String // tenant | trial | demo | platform_legacy
+  priceInMicroPerM  Int?
+  priceOutMicroPerM Int?
+  costMicro         Int? // integer micro-USD; null when unmeasured
+  reservedMicro     Int       @default(0) // kept as the charge for unmeasured calls until the daily reconcile closes it
+  status            String // ok | failed | unmeasured
+  units             Int? // Kindwise credits for diagnosis
+  createdAt         DateTime  @default(now())
+  reconciledAt      DateTime?
+
+  @@index([tenantId, createdAt])
+  @@index([status, createdAt])
+}
+
+model AiUsageMonthly {
+  id           String @id @default(cuid())
+  tenantId     String
+  month        String // YYYY-MM (UTC)
+  feature      String
+  provider     String
+  keySource    String
+  calls        Int    @default(0)
+  inputTokens  BigInt @default(0)
+  outputTokens BigInt @default(0)
+  costMicro    BigInt @default(0)
+  unmeasured   Int    @default(0)
+
+  @@unique([tenantId, month, feature, provider, keySource])
+}
+
+model AiWarningState {
+  id        String   @id @default(cuid())
+  tenantId  String
+  kind      String // limit_80 | limit_100 | key_invalid | out_of_credit | fallback_on | unmeasured_spike
+  period    String // e.g. 2026-11-20, 2026-11, or a state-change counter
+  createdAt DateTime @default(now())
+  // F-3007: set when the e-mail was sent. A row left unset (the send failed) is taken again by the next attempt for the same period.
+  notifiedAt DateTime?
+
+  @@unique([tenantId, kind, period])
+}
+
+model TenantAiTrialUsage {
+  tenantId            String   @id
+  diagnosesUsed       Int      @default(0)
+  embeddingTokensUsed BigInt   @default(0)
+  updatedAt           DateTime @updatedAt
+}
+
+model PlatformAiTrialSettings {
+  id                 String    @id @default("default")
+  weeklyMessages     Int       @default(50)
+  lifetimeDiagnoses  Int       @default(3)
+  embeddingBudget    Int       @default(100000)
+  maxOutputTokens    Int       @default(400)
+  maxToolIterations  Int       @default(3)
+  globalDailyCeiling Int       @default(500)
+  kindwiseReserve    Int       @default(20)
+  killSwitch         Boolean   @default(false)
+  transitionAt       DateTime?
+  updatedAt          DateTime  @updatedAt
+  updatedBy          String?
+}
+
+// F-1306/F-1307: append-only ledger of every change of Product.stock (sale, restore, restock, count, damage, theft, expiry ...).
+model StockMovement {
+  id           String   @id @default(cuid())
+  tenantId     String
+  productId    String
+  delta        Int
+  balanceAfter Int
+  reason       String
+  note         String?
+  orderId      String?
+  actorUserId  String?
+  actorName    String?
+  createdAt    DateTime @default(now())
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, productId, createdAt(sort: Desc)])
+}
+
+// F-1696: addresses that hard-bounced or marked mail as spam. Platform-context RLS only; the send wrapper (lib/resend.ts) skips them.
+model EmailSuppression {
+  email     String   @id
+  reason    String // "bounced" | "complained"
+  source    String   @default("resend_webhook")
+  detail    String?
+  createdAt DateTime @default(now())
+  hits      Int      @default(1)
+}
+
+// F-1318/F-1733: which customers were emailed a recall notice for which lot, and when (the customer id only, never the address).
+model RecallNoticeLog {
+  id         String   @id @default(cuid())
+  tenantId   String
+  lot        String
+  customerId String?
+  ok         Boolean
+  sentAt     DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, lot])
+}
+
+// Demo store only: one free diagnosis per signed-in customer, ever (until the nightly demo reset wipes the customers).
+// The unique pair is the race-safe claim: a second concurrent insert fails with P2002.
+model DemoDiagnosisUse {
+  id                 String   @id @default(cuid())
+  tenantId           String
+  userId             String
+  diagnosisRequestId String?
+  createdAt          DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, userId])
+}
+
+// Demo store only: chat messages used per signed-in customer (cap 10, claimed atomically; wiped by the nightly demo reset).
+model DemoChatUse {
+  id        String   @id @default(cuid())
+  tenantId  String
+  userId    String
+  used      Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, userId])
 }

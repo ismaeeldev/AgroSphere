@@ -1,0 +1,20 @@
+// Audit B phase 4: SD-314 live check - erasure with an in-flight (processing) order. Throwaway tenant cmrc3 only.
+const { prisma } = await import("../lib/prisma");
+const { withTenantContext } = await import("../lib/auth-db");
+const { Client, check } = await import("./audit-b-lib.mts");
+const t = await prisma.tenant.findFirstOrThrow({ where: { subdomain: "cmrc3", isDemo: true }, select: { id: true } });
+const W = async <T,>(f: (tx: any) => Promise<T>): Promise<T> => { for (let i = 0; ; i++) { try { return await withTenantContext(t.id, f); } catch (e) { if (i >= 4) throw e; await new Promise((r) => setTimeout(r, 3000)); } } };
+const base = await W((tx) => tx.user.findFirstOrThrow({ where: { tenantId: t.id, email: "farmer@agrosphere.com" }, select: { passwordHash: true } }));
+const email = "auditb9@example.test";
+let u = await W((tx) => tx.user.findFirst({ where: { tenantId: t.id, email }, select: { id: true } }));
+if (!u) u = await W((tx) => tx.user.create({ data: { tenantId: t.id, roles: ["customer"], name: "Audit Nine", email, passwordHash: base.passwordHash, emailVerified: new Date() }, select: { id: true } }));
+const prod = await W((tx) => tx.product.findFirstOrThrow({ where: { tenantId: t.id, name: "AUDITB happy" }, select: { id: true } }));
+const order = await W((tx) => tx.order.create({ data: { tenantId: t.id, customerId: u!.id, status: "processing", subtotal: 10, tax: 0, total: 10, currency: "USD", applicationFeeAmount: 0, shippingAddress: { fullName: "Audit Nine", phone: "+254700", line1: "9 Ship Rd", city: "Nairobi", country: "Kenya" }, items: { create: [{ productId: prod.id, name: "x", price: 10, quantity: 1 }] } }, select: { id: true } }));
+const c = new Client("cmrc3");
+check("login", (await c.login(email, "AgroDemo2026!")) === 200);
+const r = await c.req("POST", "/api/storefront/profile/delete-account", { confirmation: email });
+console.log("delete status", r.status, r.text.slice(0, 160));
+const after = await W((tx) => tx.order.findUnique({ where: { id: order.id }, select: { status: true, shippingAddress: true } }));
+console.log("order after", JSON.stringify(after));
+check("SD-314: in-flight order must keep a shippable address OR erasure blocked", r.status !== 200 || (after.shippingAddress as any).line1 !== "", `delete=${r.status} line1='${(after.shippingAddress as any).line1}'`);
+await prisma.$disconnect();

@@ -1,6 +1,6 @@
 import { estimateTokens } from "@/lib/ai/resilience";
 import type { LlmMessage } from "./llm";
-import { buildSystemPrompt, type Persona, type RetrievedChunk } from "./prompt";
+import { buildSystemPrompt, type Persona, type PromptOptions, type RetrievedChunk } from "./prompt";
 
 // Hard prompt token budget (system + history + current message). Priority order, highest first:
 //   1. system prompt with disclaimer/persona/grounding rules (never trimmed),
@@ -30,10 +30,12 @@ export function fitPrompt(input: {
   prior: LlmMessage[];
   message: string;
   budget?: number;
+  /** rg1: prompt variant (citations + handoff); default = current prompt. */
+  promptOptions?: PromptOptions;
 }): FittedPrompt {
   const budget = input.budget ?? PROMPT_TOKEN_BUDGET;
   const current: LlmMessage = { role: "user", content: input.message };
-  const base = estimateTokens(buildSystemPrompt(input.persona, [])) + msgTokens(current);
+  const base = estimateTokens(buildSystemPrompt(input.persona, [], input.promptOptions)) + msgTokens(current);
   let remaining = Math.max(0, budget - base);
 
   // 3. newest history first, within its share.
@@ -55,8 +57,8 @@ export function fitPrompt(input: {
 
   // 4. chunks in rank order, measured against the real assembled prompt.
   const chosen: RetrievedChunk[] = [];
-  const baseSystemTokens = estimateTokens(buildSystemPrompt(input.persona, []));
-  const sysTokens = (cs: RetrievedChunk[]) => estimateTokens(buildSystemPrompt(input.persona, cs)) - baseSystemTokens;
+  const baseSystemTokens = estimateTokens(buildSystemPrompt(input.persona, [], input.promptOptions));
+  const sysTokens = (cs: RetrievedChunk[]) => estimateTokens(buildSystemPrompt(input.persona, cs, input.promptOptions)) - baseSystemTokens;
   for (const c of input.chunks) {
     const trial = [...chosen, c];
     if (sysTokens(trial) <= remaining) {
@@ -79,7 +81,7 @@ export function fitPrompt(input: {
     break; // lower-ranked chunks never jump the queue
   }
 
-  const system = buildSystemPrompt(input.persona, chosen);
+  const system = buildSystemPrompt(input.persona, chosen, input.promptOptions);
   const history = [...kept, current];
   const tokens = estimateTokens(system) + history.reduce((n, m) => n + msgTokens(m), 0);
   return {

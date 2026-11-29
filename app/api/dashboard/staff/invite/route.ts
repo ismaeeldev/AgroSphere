@@ -9,6 +9,8 @@ import { AUDIT_ACTIONS } from "@/lib/audit-actions";
 import { isUnderSeatCap, seatLimitMessage } from "@/lib/staff-seats";
 import { sendEmailOrThrow, escapeHtml } from "@/lib/resend";
 import { STAFF_ROLES, ROLE_LABELS } from "@/lib/staff-roles";
+import { withErrorHandling } from "@/lib/with-error-handling";
+import { schemeFor } from "@/lib/tenant-host";
 
 const ROOT_DOMAIN = process.env.ROOT_DOMAIN ?? "localhost:3000";
 
@@ -58,6 +60,13 @@ async function handler(req: NextRequest) {
   }
   const { email, roles } = parsed.data;
 
+  if (roles.includes("tenant_admin") && !actor.roles.includes("tenant_owner")) {
+    return NextResponse.json(
+      { error: "forbidden", message: "Only the store owner can invite an admin.", retryable: false },
+      { status: 403 }
+    );
+  }
+
   // Seat-cap PRE-CHECK — happens strictly BEFORE the invite email sends, per SRS 3.1.2a. This is
   // a pre-check only, not a reservation: the real race-safety boundary is the atomic conditional
   // increment inside accept-invite's own transaction (app/api/dashboard/staff/accept-invite/
@@ -106,6 +115,10 @@ async function handler(req: NextRequest) {
 
   try {
     await withTenantContext(tenantId, async (tx) => {
+      // Serialise concurrent invites for the same tenant+email (no unique index exists):
+      // the xact-scoped advisory lock is released at commit, so the check+create below is atomic.
+      const lockKey = `staff-invite:${tenantId}:${email.toLowerCase()}`;
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`;
       // Resend reuses the same pending row (never creates a second, parallel one) — an existing
       // non-accepted, non-cancelled invite for this email is updated in place. Otherwise a fresh
       // row is created.
@@ -135,18 +148,6 @@ async function handler(req: NextRequest) {
       });
     });
 
-    // Module 6.1 final-audit fix: the link previously used NEXT_PUBLIC_APP_URL (the marketing
-    // root), where no tenant context exists — the accept page bounced to a tenant-less login
-    // that can never succeed. The invitee must land on THIS tenant's subdomain, the same
-    // https://{subdomain}.{ROOT_DOMAIN} convention every other tenant-facing email link uses.
-    const acceptUrl = `${process.env.NODE_ENV === "production" ? "https" : "http"}://${tenant.subdomain}.${ROOT_DOMAIN}/dashboard/accept-invite?token=${rawToken}`;
-    await sendEmailOrThrow({
-      to: email,
-      subject: "You've been invited to join AgroSphere",
-      html: `<p>You've been invited to join the <strong>${escapeHtml(tenant.name)}</strong> dashboard on AgroSphere as: ${escapeHtml(
-        roles.map((r) => ROLE_LABELS[r]).join(", ")
-      )}.</p><p><a href="${acceptUrl}">Accept your invite</a> (expires in 72 hours).</p>`,
-    });
   } catch (err) {
     console.error("Staff invite failed:", err);
     return NextResponse.json(
@@ -155,7 +156,28 @@ async function handler(req: NextRequest) {
     );
   }
 
-  return NextResponse.json({ success: true });
+  // C-005: the invite row is already committed, so an email failure must not look like a failed invite (a 500 left a
+  // live pending row while the UI said it failed). Report success with emailSent:false; the owner uses Resend.
+  let emailSent = true;
+  try {
+    // Module 6.1 final-audit fix: the link previously used NEXT_PUBLIC_APP_URL (the marketing
+    // root), where no tenant context exists — the accept page bounced to a tenant-less login
+    // that can never succeed. The invitee must land on THIS tenant's subdomain, the same
+    // https://{subdomain}.{ROOT_DOMAIN} convention every other tenant-facing email link uses.
+    const acceptUrl = `${schemeFor()}://${tenant.subdomain}.${ROOT_DOMAIN}/dashboard/accept-invite?token=${rawToken}`;
+    await sendEmailOrThrow({
+      to: email,
+      subject: "You've been invited to join AgroSphere",
+      html: `<p>You've been invited to join the <strong>${escapeHtml(tenant.name)}</strong> dashboard on AgroSphere as: ${escapeHtml(
+        roles.map((r) => ROLE_LABELS[r]).join(", ")
+      )}.</p><p><a href="${acceptUrl}">Accept your invite</a> (expires in 72 hours).</p>`,
+    });
+  } catch (err) {
+    console.error("Staff invite email failed (invite saved):", err);
+    emailSent = false;
+  }
+
+  return NextResponse.json(emailSent ? { success: true, emailSent: true } : { success: true, emailSent: false, message: "The invite was saved but the email could not be sent. Use Resend on the pending invite to try again." });
 }
 
-export const POST = withCsrfCheck(tenantSubdomainFromRequest, handler);
+export const POST = withErrorHandling(withCsrfCheck(tenantSubdomainFromRequest, handler));

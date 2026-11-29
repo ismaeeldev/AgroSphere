@@ -4,6 +4,7 @@ import { mergeCartOnLogin } from "@/lib/cart/cart";
 import { ANONYMOUS_ID_COOKIE_NAME, verifyAnonymousIdCookie } from "@/lib/guest-identity";
 import { getStorefrontCustomer } from "@/lib/storefront/customer-session";
 import { apiError, resolveCustomerApiTenant } from "@/lib/storefront/customer-api";
+import { withErrorHandling } from "@/lib/with-error-handling";
 
 // Module 7.5 (SRS 4.1) — the thin route wrapping Module 7.4's mergeCartOnLogin for the LOGIN path.
 //
@@ -31,4 +32,4 @@ async function handler(req: NextRequest) {
   return NextResponse.json({ merged });
 }
 
-export const POST = withCsrfCheck(tenantSubdomainFromRequest, handler);
+export const POST = withErrorHandling(withCsrfCheck(tenantSubdomainFromRequest, handler));

@@ -7,6 +7,13 @@ import {
   refundAndCancelOversoldOrder,
   transitionOrderStatus,
 } from "@/lib/orders/state-machine";
+import { withErrorHandling } from "@/lib/with-error-handling";
+import type { Role } from "@prisma/client";
+import { buildPlanUpgradeErrorResponse, requirePlan } from "@/lib/guards/require-plan";
+import { checkRefundRateLimit } from "@/lib/payments/refund-rate-limit";
+import { rateLimitedResponse } from "@/lib/rate-limit/response";
+
+const REFUND_ROLES: Role[] = ["tenant_owner", "tenant_admin", "finance_manager"];
 
 // POST { action: "refund_and_cancel" | "mark_resolved" | "cancel_no_refund", reason? } — the
 // payment_confirmed_oversold resolution callout's actions (6.5 UI Reference). Deliberately a
@@ -21,7 +28,7 @@ type ResolveAction = "refund_and_cancel" | "mark_resolved" | "cancel_no_refund";
 const ACTIONS: readonly ResolveAction[] = ["refund_and_cancel", "mark_resolved", "cancel_no_refund"];
 
 async function handler(req: NextRequest, ...args: unknown[]) {
-  const guard = await guardOrdersRoute(req, "/dashboard/orders/resolve-oversold");
+  const guard = await guardOrdersRoute(req, "/dashboard/orders/resolve-oversold", undefined, "dashboard-refund");
   if (!guard.ok) return guard.response;
   const { tenantId, actor } = guard;
   const { params } = args[0] as { params: Promise<{ id: string }> };
@@ -31,6 +38,23 @@ async function handler(req: NextRequest, ...args: unknown[]) {
   const action = body?.action as ResolveAction;
   if (!ACTIONS.includes(action)) {
     return apiError(400, "validation_error", "Unknown resolution action.");
+  }
+
+  if (action === "refund_and_cancel") {
+    // Same gates as the staff refund route (POST /orders/[id]/refund): REFUND_ROLES (an
+    // order_manager alone may not move money), the plan gate, and the per-staff refund throttle.
+    if (!actor.roles.some((r) => REFUND_ROLES.includes(r))) {
+      return apiError(403, "forbidden", "You don't have permission to issue refunds.");
+    }
+    const isOwnerOrAdmin = actor.roles.includes("tenant_owner") || actor.roles.includes("tenant_admin");
+    if (!isOwnerOrAdmin && actor.roles.includes("finance_manager") && !(await requirePlan(tenantId, "standard"))) {
+      return NextResponse.json(
+        { ...buildPlanUpgradeErrorResponse("standard"), message: "This feature requires the Standard plan or higher.", retryable: false },
+        { status: 403 }
+      );
+    }
+    const rl = await checkRefundRateLimit(tenantId, actor.id);
+    if (!rl.allowed) return rateLimitedResponse(rl.retryAfterSeconds) as NextResponse;
   }
 
   let result;
@@ -90,4 +114,4 @@ async function handler(req: NextRequest, ...args: unknown[]) {
   return NextResponse.json({ status: result.status });
 }
 
-export const POST = withCsrfCheck(tenantSubdomainFromRequest, handler);
+export const POST = withErrorHandling(withCsrfCheck(tenantSubdomainFromRequest, handler));

@@ -13,7 +13,7 @@ export default async function SupportTicketPage({ params }: { params: Promise<{ 
   const [ticket, staff] = await Promise.all([getStaffTicket(id), listAssignableStaff()]);
   if (!ticket) notFound();
   return (
-    <div className="flex flex-col gap-6 max-w-7xl animate-in fade-in-50 duration-200 motion-reduce:animate-none">
+    <div className="flex max-w-7xl flex-col gap-6">
       <PageHeader title={ticket.subject} breadcrumbs={[{ label: "Platform", href: "/super-admin" }, { label: "Support", href: "/super-admin/support" }, { label: "Ticket" }]} />
       <TicketStaffDetail ticket={ticket} staff={staff} />
     </div>

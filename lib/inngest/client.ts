@@ -1,4 +1,6 @@
 import { Inngest } from "inngest";
+import { ErrorReportingMiddleware } from "./error-middleware";
+import { resolveInngestIsDev } from "./mode";
 
 // Single shared Inngest client (Module 1's stack decision: Inngest for background jobs). First
 // real consumer is Module 5.2's overdue-application reminder; later modules (5.5's hard-delete
@@ -10,5 +12,6 @@ import { Inngest } from "inngest";
 // and requires INNGEST_SIGNING_KEY / INNGEST_EVENT_KEY to be set (Module 15.1/15.3).
 export const inngest = new Inngest({
   id: "agrosphere",
-  isDev: process.env.NODE_ENV !== "production",
+  isDev: resolveInngestIsDev(process.env), // INNGEST_DEV_OVERRIDE=1 + ROOT_DOMAIN=localhost + no signing key allows a local production build (lib/inngest/mode.ts)
+  middleware: [ErrorReportingMiddleware], // Module 14.2: escaped function errors reach the shared reporter
 });

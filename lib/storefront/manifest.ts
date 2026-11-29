@@ -48,7 +48,16 @@ export function buildStorefrontManifest(input: {
     }
   }
   // Bundled fallback (no tenant asset): the platform favicon, so install prompts always have an icon.
-  if (icons.length === 0) icons.push({ src: "/favicon.ico", sizes: "48x48", type: "image/x-icon" });
+  // PNG sizes are what Android install prompts and home-screen icons need; the SVG stays as the scalable entry.
+  if (icons.length === 0) {
+    icons.push(
+      { src: "/brand/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/brand/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/brand/icon-maskable-192.png", sizes: "192x192", type: "image/png", purpose: "maskable" },
+      { src: "/brand/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+      { src: "/brand/agrosphere-favicon.svg", sizes: "any", type: "image/svg+xml", purpose: "any" }
+    );
+  }
   return {
     id: "/",
     name,
@@ -60,6 +69,12 @@ export function buildStorefrontManifest(input: {
     background_color: MANIFEST_BACKGROUND,
     theme_color: input.primaryColor && HEX.test(input.primaryColor) ? input.primaryColor : PLATFORM_PRIMARY,
     icons,
+    categories: ["shopping", "business"],
+    shortcuts: [
+      { name: "Shop products", short_name: "Products", url: "/products" },
+      { name: "My cart", short_name: "Cart", url: "/cart" },
+      { name: "Diagnose a crop problem", short_name: "Diagnose", url: "/diagnose" },
+    ],
   };
 }
 

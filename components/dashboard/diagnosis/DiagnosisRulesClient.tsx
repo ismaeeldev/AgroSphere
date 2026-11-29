@@ -2,15 +2,16 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Info, Loader2, RotateCcw, SlidersHorizontal } from "lucide-react";
-import { DataTable } from "@/components/shared/DataTable";
-import { PageHeader } from "@/components/shared/PageHeader";
+import { DataTable } from "@/components/dashboard/DataTable";
+import { PageHeader } from "@/components/dashboard/PageHeader";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { apiErrorMessage, parseApiError } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
+import { ListErrorPanel } from "@/components/dashboard/lists/ListErrorPanel";
 
 // Module 11.3 (SRS 3.12.2) - Disease to Product Mapping Rules. One row per Kindwise disease category with its
 // default role tag. The mapping control picks a SPECIFIC product or a category override, or "Automatic".
@@ -35,6 +36,8 @@ export function DiagnosisRulesClient() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
 
+  const [loadError, setLoadError] = useState(false);
+
   const load = useCallback(async () => {
     try {
       const res = await fetch("/api/dashboard/ai/diagnosis-rules");
@@ -44,8 +47,10 @@ export function DiagnosisRulesClient() {
       setProducts(body.products ?? []);
       setCategories(body.categories ?? []);
       setThresholdPercent(body.thresholdPercent ?? null);
+      setLoadError(false);
     } catch (err) {
-      toast.error(apiErrorMessage(err, "Could not load the mapping rules - check your connection and try again."));
+      setLoadError(true);
+      toast.error(apiErrorMessage(err, "Could not load the mapping rules. Check your connection and try again."));
     } finally {
       setLoading(false);
     }
@@ -76,7 +81,7 @@ export function DiagnosisRulesClient() {
         toast.success(value === AUTO ? `${row.diseaseLabel} reset to automatic.` : `${row.diseaseLabel} mapping saved.`);
         await load();
       } catch (err) {
-        toast.error(apiErrorMessage(err, "Could not save this mapping - try again."));
+        toast.error(apiErrorMessage(err, "Could not save this mapping. Try again."));
       } finally {
         setBusy(null);
       }
@@ -86,8 +91,8 @@ export function DiagnosisRulesClient() {
 
   const columns = useMemo<ColumnDef<RuleRow, unknown>[]>(
     () => [
-      { accessorKey: "diseaseLabel", header: "Disease category", cell: ({ row }) => <span className="font-medium">{row.original.diseaseLabel}</span> },
-      { accessorKey: "roleTag", header: "Role tag", cell: ({ row }) => <Badge variant="outline" className="capitalize">{row.original.roleTag}</Badge> },
+      { accessorKey: "diseaseLabel", header: "Disease category", cell: ({ row }) => <span className="font-medium tracking-tight text-foreground">{row.original.diseaseLabel}</span> },
+      { accessorKey: "roleTag", header: "Role tag", cell: ({ row }) => <Badge variant="outline" className="capitalize text-xs font-medium border-border/80 bg-muted/40 shadow-2xs text-muted-foreground">{row.original.roleTag}</Badge> },
       {
         id: "mapping",
         header: "Mapping",
@@ -106,7 +111,7 @@ export function DiagnosisRulesClient() {
           return (
             <div className="flex min-w-0 flex-col gap-1">
               <Select value={current} onValueChange={(v) => void save(r, v as string)} items={items} disabled={busy === r.diseaseCategory}>
-                <SelectTrigger aria-label={`Mapping for ${r.diseaseLabel}`} className={cn("min-h-11 w-full min-w-48 md:min-h-8 md:w-72", FOCUS_RING)}>
+                <SelectTrigger aria-label={`Mapping for ${r.diseaseLabel}`} className={cn("min-h-11 w-full md:min-h-8 md:min-w-48 md:w-72 rounded-lg border-input/80 bg-background/80 shadow-2xs transition-colors duration-150 hover:border-foreground/30 motion-reduce:transition-none", FOCUS_RING)}>
                   <SelectValue placeholder="Automatic (by role tag)" />
                 </SelectTrigger>
                 <SelectContent>
@@ -127,7 +132,7 @@ export function DiagnosisRulesClient() {
                 </SelectContent>
               </Select>
               {r.override?.unavailable && (
-                <span className="text-xs text-foreground">This product is archived or inactive, so no product is recommended for this disease.</span>
+                <span className="text-xs text-muted-foreground">This product is archived or inactive, so no product is recommended for this disease.</span>
               )}
             </div>
           );
@@ -135,13 +140,13 @@ export function DiagnosisRulesClient() {
       },
       {
         id: "actions",
-        header: "Actions",
+        header: () => <span className="sr-only">Actions</span>,
         enableSorting: false,
         cell: ({ row }) =>
           row.original.override ? (
-            <Button type="button" variant="ghost" size="sm" disabled={busy === row.original.diseaseCategory} onClick={() => void save(row.original, AUTO)} className={cn("min-h-11 md:min-h-8", FOCUS_RING)}>
-              {busy === row.original.diseaseCategory ? <Loader2 className="mr-1 size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <RotateCcw className="mr-1 size-3.5" aria-hidden="true" />}
-              Reset to Automatic
+            <Button type="button" variant="ghost" size="sm" disabled={busy === row.original.diseaseCategory} onClick={() => void save(row.original, AUTO)} className={cn("min-h-11 rounded-lg border border-transparent hover:border-border/60 hover:bg-muted/60 transition-colors duration-150 motion-reduce:transition-none md:min-h-8", FOCUS_RING)}>
+              {busy === row.original.diseaseCategory ? <Loader2 className="mr-1.5 size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <RotateCcw className="mr-1.5 size-3.5 text-muted-foreground" aria-hidden="true" />}
+              Reset to automatic
             </Button>
           ) : null,
       },
@@ -150,20 +155,26 @@ export function DiagnosisRulesClient() {
   );
 
   return (
-    <div className="flex min-w-0 max-w-5xl flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-4">
       <PageHeader
-        title="Disease to Product Rules"
+        title="Disease to product rules"
         description="Choose which product is recommended for each disease category."
-        breadcrumbs={[{ label: "Dashboard", href: "/dashboard" }, { label: "AI", href: "/dashboard/ai/diagnosis" }, { label: "Disease to Product Rules" }]}
+        backHref="/dashboard/ai/diagnosis"
+        backLabel="Image diagnosis"
         className="pb-0"
       />
-      <div role="note" className="flex items-start gap-3 rounded-lg border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
-        <Info className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
-        <p>
+      <div role="note" className="flex items-start gap-3 rounded-xl border border-warning/30 bg-warning/5 px-4 py-3.5 text-sm shadow-2xs backdrop-blur-xs">
+        <div className="flex size-6 shrink-0 items-center justify-center rounded-md border border-warning/30 bg-warning/10 text-warning-ink shadow-2xs">
+          <Info className="size-3.5" aria-hidden="true" />
+        </div>
+        <p className="leading-relaxed text-foreground">
           Recommendations below the confidence threshold never show a product, regardless of these mapping rules.
-          {thresholdPercent != null && <span className="text-muted-foreground"> (Platform threshold: {thresholdPercent}%.)</span>}
+          {thresholdPercent != null && <span className="font-mono text-xs font-semibold tabular-nums text-muted-foreground"> (Platform threshold: {thresholdPercent}%.)</span>}
         </p>
       </div>
+      {loadError && rows.length === 0 ? (
+        <ListErrorPanel noun="mapping rules" onRetry={() => { setLoading(true); return load(); }} />
+      ) : (
       <DataTable
         columns={columns}
         data={rows}
@@ -172,6 +183,7 @@ export function DiagnosisRulesClient() {
         getRowId={(r) => r.diseaseCategory}
         emptyState={{ icon: SlidersHorizontal, title: "No disease categories", description: "Categories load from the diagnosis vendor's fixed list." }}
       />
+      )}
     </div>
   );
 }

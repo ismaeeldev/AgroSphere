@@ -1,16 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { createHash } from "crypto";
-import bcrypt from "bcryptjs";
+import { hashPassword, isBreachedPassword } from "@/lib/auth/password-hash";
 import { withCsrfCheck, tenantSubdomainFromRequest } from "@/lib/csrf";
 import { prisma } from "@/lib/prisma";
 import { withTenantContext } from "@/lib/auth-db";
 import { AUDIT_ACTIONS } from "@/lib/audit-actions";
 import type { Role } from "@prisma/client";
+import { withErrorHandling } from "@/lib/with-error-handling";
+import { checkNewPasswordPolicy } from "@/lib/password-policy";
 
 const acceptSchema = z.object({
   token: z.string().min(1),
-  password: z.string().min(8),
+  // SD-220 (audit C-001): staff control payouts/PII -> OWASP ASVS V2.1.1 minimum 12, same as the platform policy.
+  password: z.string().min(12).max(128),
 });
 
 class AccountExistsError extends Error {}
@@ -63,7 +66,7 @@ async function handler(req: NextRequest) {
   const parsed = acceptSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: "invalid_input", message: "A valid token and password (min 8 chars) are required.", retryable: false },
+      { error: "invalid_input", message: "A valid token and password (min 12 chars) are required.", retryable: false },
       { status: 400 }
     );
   }
@@ -78,6 +81,23 @@ async function handler(req: NextRequest) {
     return NextResponse.json(
       { error: "invalid_token", message: "This invite link is invalid.", retryable: false },
       { status: 404 }
+    );
+  }
+  // The invite must be redeemed on its own tenant's subdomain.
+  const requestTenantId = req.headers.get("x-tenant-id");
+  if (!requestTenantId || requestTenantId !== rawInvite.tenant_id) {
+    return NextResponse.json(
+      { error: "invalid_token", message: "This invite link is invalid.", retryable: false },
+      { status: 404 }
+    );
+  }
+  const inviteTenant = await withTenantContext(rawInvite.tenant_id, (tx) =>
+    tx.tenant.findUnique({ where: { id: rawInvite.tenant_id }, select: { status: true, deletedAt: true } })
+  );
+  if (!inviteTenant || inviteTenant.deletedAt || inviteTenant.status === "suspended") {
+    return NextResponse.json(
+      { error: "tenant_unavailable", message: "This store is not accepting new staff right now.", retryable: false },
+      { status: 403 }
     );
   }
   if (rawInvite.cancelled_at) {
@@ -111,7 +131,13 @@ async function handler(req: NextRequest) {
     roles: parsePgTextArray(rawInvite.roles as unknown as string) as Role[],
   };
 
-  const passwordHash = await bcrypt.hash(password, 10);
+  const policy = checkNewPasswordPolicy(password, invite.email);
+  if (!policy.ok) return NextResponse.json({ error: "weak_password", message: policy.message, retryable: false }, { status: 400 });
+
+  // F-2020: reject passwords seen in a public breach corpus (fails open if the check is unreachable).
+  if (await isBreachedPassword(password)) return NextResponse.json({ error: "weak_password", message: "This password has appeared in a known data breach. Choose a different one.", retryable: false }, { status: 400 });
+
+  const passwordHash = await hashPassword(password);
 
   try {
     const result = await withTenantContext(invite.tenant_id, async (tx) => {
@@ -234,4 +260,21 @@ async function handler(req: NextRequest) {
   }
 }
 
-export const POST = withCsrfCheck(tenantSubdomainFromRequest, handler);
+// SF-B audit: read-only status of an invite link, so the accept page can say "already used" / "expired" / "cancelled" up front instead of
+// showing the set-password form for a dead link. Same token-possession credential and tenant match as the POST; leaks only the state.
+async function statusHandler(req: NextRequest) {
+  const token = new URL(req.url).searchParams.get("token") ?? "";
+  const respond = (state: string) => NextResponse.json({ state }, { headers: { "Cache-Control": "no-store" } });
+  if (token.length < 8 || token.length > 200) return respond("invalid");
+  const rows = await prisma.$queryRaw<StaffInviteTokenRow[]>`SELECT * FROM lookup_staff_invite(${hashToken(token)})`;
+  const inv = rows[0];
+  const requestTenantId = req.headers.get("x-tenant-id");
+  if (!inv || !requestTenantId || requestTenantId !== inv.tenant_id) return respond("invalid");
+  if (inv.cancelled_at) return respond("cancelled");
+  if (inv.accepted_at) return respond("used");
+  if (inv.expires_at.getTime() < Date.now()) return respond("expired");
+  return respond("valid");
+}
+
+export const GET = withErrorHandling(statusHandler);
+export const POST = withErrorHandling(withCsrfCheck(tenantSubdomainFromRequest, handler));

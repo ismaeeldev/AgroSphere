@@ -12,7 +12,7 @@ function hashDraftToken(rawToken: string): string {
 // 14 days of inactivity, per SRS 1.5. "Inactivity" is measured from lastActivityAt, which every
 // step-save (save-draft route) refreshes — so an applicant actively working through the wizard
 // never has their draft expire mid-session, only a genuinely abandoned one does.
-const DRAFT_EXPIRY_MS = 14 * 24 * 60 * 60 * 1000;
+export const DRAFT_EXPIRY_MS = 14 * 24 * 60 * 60 * 1000;
 
 export function generateDraftToken(): string {
   return randomBytes(32).toString("hex");

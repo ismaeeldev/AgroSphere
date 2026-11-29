@@ -54,13 +54,13 @@ export const FOOTER_COLUMNS: { title: string; links: { href: string; label: stri
   { title: "Product", links: [{ href: "/features", label: "Features" }, { href: "/pricing", label: "Pricing" }, { href: "/integrations", label: "Integrations" }, { href: "/security", label: "Security & trust" }, { href: "/get-started", label: "Start your store" }] },
   { title: "Resources", links: [{ href: "/faq", label: "FAQ" }, { href: "/changelog", label: "What's new" }, { href: "/status", label: "System status" }] },
   { title: "Company", links: [{ href: "/about", label: "About" }, { href: "/demo", label: "Book a demo" }, { href: "/contact", label: "Contact" }] },
-  { title: "Legal", links: [{ href: "/terms", label: "Terms of service" }, { href: "/privacy", label: "Privacy policy" }, { href: "/dpa", label: "Data processing (DPA)" }] },
+  { title: "Legal", links: [{ href: "/terms", label: "Terms of service" }, { href: "/privacy", label: "Privacy policy" }, { href: "/report", label: "Report abuse" }, { href: "/dpa", label: "Data processing (DPA)" }] },
 ];
 
 // Page names for BreadcrumbList structured data.
 export const PAGE_NAMES: Record<string, string> = {
   "/features": "Features", "/pricing": "Pricing", "/faq": "FAQ", "/changelog": "What's new", "/about": "About", "/contact": "Contact", "/demo": "Book a demo", "/integrations": "Integrations",
-  "/security": "Security & trust", "/status": "System status", "/privacy": "Privacy policy", "/terms": "Terms of service", "/dpa": "Data processing agreement",
+  "/security": "Security & trust", "/status": "System status", "/privacy": "Privacy policy", "/terms": "Terms of service", "/report": "Report abuse", "/dpa": "Data processing agreement",
 };
 
 export function allShellHrefs(): string[] {

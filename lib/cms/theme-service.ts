@@ -1,4 +1,7 @@
 import { withTenantContext } from "@/lib/auth-db";
+import { isTenantImageUrl } from "@/lib/case-studies/shared";
+import { releaseAssetsTx, removedUrls } from "@/lib/storage-assets";
+import { purgeCaseStudyImages } from "@/lib/case-studies/service";
 import { invalidateTenantThemeCache, DEFAULT_STOREFRONT_THEME } from "@/lib/storefront/tenant-theme";
 import { invalidateHomeContentCache } from "@/lib/storefront/home-content";
 import { isFontValue } from "@/lib/theme/font-options";
@@ -8,6 +11,7 @@ import {
   TOGGLEABLE_PAGE_KEYS,
   isHexColor,
   isSafeImageUrl,
+  
   isToggleablePageKey,
   PAGE_KEYS,
   type PageConfigDTO,
@@ -52,7 +56,7 @@ export async function readTheme(tenantId: string): Promise<{ theme: ThemeDTO; ha
 
 export type ThemeParse = { ok: true; theme: ThemeDTO } | { ok: false; errors: Record<string, string> };
 
-export function parseThemeInput(input: unknown): ThemeParse {
+export function parseThemeInput(input: unknown, tenantId?: string): ThemeParse {
   const errors: Record<string, string> = {};
   const raw = (typeof input === "object" && input !== null ? input : {}) as Record<string, unknown>;
   const colors = ["primaryColor", "secondaryColor", "accentColor"] as const;
@@ -66,7 +70,7 @@ export function parseThemeInput(input: unknown): ThemeParse {
   for (const k of ["logoUrl", "faviconUrl"] as const) {
     const v = raw[k];
     if (v === null || v === undefined || v === "") out[k] = null;
-    else if (!isSafeImageUrl(v) || v.startsWith("/")) errors[k] = "Upload an image to use here.";
+    else if (!isSafeImageUrl(v) || v.startsWith("/") || (tenantId && !isTenantImageUrl(v, tenantId))) errors[k] = "Upload an image to use here.";
     else out[k] = v as string;
   }
   if (Object.keys(errors).length > 0) return { ok: false, errors };
@@ -81,13 +85,19 @@ export async function saveTheme(tenantId: string, theme: ThemeDTO): Promise<Them
     theme.fontFamily !== DEFAULTS.fontFamily ||
     theme.logoUrl !== null ||
     theme.faviconUrl !== null;
-  await withTenantContext(tenantId, (tx) =>
-    tx.tenantTheme.upsert({
+  let replaced: string[] = [];
+  await withTenantContext(tenantId, async (tx) => {
+    const before = await tx.tenantTheme.findUnique({ where: { tenantId }, select: { logoUrl: true, faviconUrl: true } });
+    await tx.tenantTheme.upsert({
       where: { tenantId },
       create: { tenantId, ...theme, customizedAt: customized ? new Date() : null },
       update: { ...theme, customizedAt: customized ? new Date() : null },
-    })
-  );
+    });
+    // A replaced or removed logo / favicon is no longer referenced: give its bytes back (the file is destroyed after commit).
+    replaced = removedUrls([before?.logoUrl, before?.faviconUrl], [theme.logoUrl, theme.faviconUrl]);
+    await releaseAssetsTx(tx, tenantId, replaced);
+  });
+  if (replaced.length) void purgeCaseStudyImages(tenantId, replaced).catch(() => undefined);
   // BINDING (PROJECT-STATE, Module 7.2): every TenantTheme write invalidates the theme cache.
   invalidateTenantThemeCache(tenantId);
   return theme;
@@ -129,7 +139,7 @@ export type SeoParse =
   | { ok: true; metaTitle: string | null; metaDescription: string | null; ogImage: string | null }
   | { ok: false; errors: Record<string, string> };
 
-export function parseSeoInput(input: unknown): SeoParse {
+export function parseSeoInput(input: unknown, tenantId?: string): SeoParse {
   const errors: Record<string, string> = {};
   const raw = (typeof input === "object" && input !== null ? input : {}) as Record<string, unknown>;
   const str = (v: unknown, max: number, key: string) => {
@@ -148,7 +158,7 @@ export function parseSeoInput(input: unknown): SeoParse {
   const metaDescription = str(raw.metaDescription, META_DESCRIPTION_MAX, "metaDescription");
   let ogImage: string | null = null;
   if (raw.ogImage !== null && raw.ogImage !== undefined && raw.ogImage !== "") {
-    if (!isSafeImageUrl(raw.ogImage)) errors.ogImage = "Upload an image to use here.";
+    if (!isSafeImageUrl(raw.ogImage) || (tenantId && !isTenantImageUrl(raw.ogImage as string, tenantId))) errors.ogImage = "Upload an image to use here.";
     else ogImage = raw.ogImage as string;
   }
   if (Object.keys(errors).length > 0) return { ok: false, errors };

@@ -2,6 +2,7 @@ import { Prisma, type SectionContent } from "@prisma/client";
 import { withTenantContext } from "@/lib/auth-db";
 import { invalidateHomeContentCache } from "@/lib/storefront/home-content";
 import { HOME_SECTION_DEFAULTS, type HomeSectionKey } from "@/lib/storefront/home-content-defaults";
+import { ABOUT_EDITOR_DEFAULTS } from "@/lib/storefront/about-content";
 import {
   CMS_LOCALE,
   SECTION_INVENTORY,
@@ -66,6 +67,11 @@ export async function loadPageEditor(tenantId: string, pageKey: PageKey): Promis
       const d = HOME_SECTION_DEFAULTS[spec.key as HomeSectionKey];
       fallback = { headline: d.headline, subheadline: d.subheadline || null, body: JSON.stringify(d.body), imageUrl: d.imageUrl };
     }
+    if (!live && !draft && pageKey === "about" && spec.key in ABOUT_EDITOR_DEFAULTS) {
+      // SF3: the About page is opt-in. The editor starts from neutral template copy; nothing is published until the owner publishes it.
+      const d = ABOUT_EDITOR_DEFAULTS[spec.key];
+      fallback = { headline: d.headline, subheadline: d.subheadline || null, body: d.body, imageUrl: null };
+    }
     return {
       sectionKey: spec.key,
       order: live?.order ?? draft?.order ?? defaultOrder(pageKey, spec.key, i),
@@ -97,7 +103,12 @@ async function upsertDraft(
 ): Promise<SectionContent> {
   const existing = await tx.sectionContent.findFirst({ where: { ...scope(tenantId, pageKey, sectionKey), publishedAt: null } });
   if (existing) {
-    return tx.sectionContent.update({ where: { id: existing.id }, data: { ...content, revisionOf } });
+    // Guarded on publishedAt IS NULL: a publish that promoted this draft between the read above and this
+    // write must never have its now-LIVE row silently rewritten by a late Save Draft. When the guard
+    // matches nothing, fall through and start a fresh pending draft on top of the new live row.
+    const upd = await tx.sectionContent.updateMany({ where: { id: existing.id, publishedAt: null }, data: { ...content, revisionOf } });
+    if (upd.count === 1) return tx.sectionContent.findUniqueOrThrow({ where: { id: existing.id } });
+    revisionOf = null;
   }
   const live = await tx.sectionContent.findFirst({ where: { ...scope(tenantId, pageKey, sectionKey), ...LIVE } });
   const idx = SECTION_INVENTORY[pageKey].findIndex((s) => s.key === sectionKey);
@@ -203,6 +214,10 @@ export async function reorderSections(tenantId: string, pageKey: PageKey, ordere
     return { kind: "invalid_set" };
   }
   const result = await withTenantContext(tenantId, async (tx): Promise<ReorderResult> => {
+    // Serialize concurrent reorders (two tabs / two editors) on the page's rows, locked in ONE canonical
+    // order (section, then live before draft - the same live->draft order publishDraft uses). Without it two
+    // reorders walking the rows in different orders deadlock and the loser fails with a 500.
+    await tx.$queryRaw`SELECT "id" FROM "SectionContent" WHERE "tenantId" = ${tenantId} AND "pageKey" = ${pageKey} AND "locale" = ${CMS_LOCALE} AND "supersededAt" IS NULL ORDER BY "sectionKey", "publishedAt" ASC NULLS LAST FOR UPDATE`;
     const rows = await tx.sectionContent.findMany({
       where: { tenantId, pageKey, locale: CMS_LOCALE, supersededAt: null },
       select: { sectionKey: true, order: true, publishedAt: true },

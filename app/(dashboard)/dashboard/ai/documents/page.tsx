@@ -1,8 +1,9 @@
 import { FileText } from "lucide-react";
-import { PageHeader } from "@/components/shared/PageHeader";
+import { PageHeader } from "@/components/dashboard/PageHeader";
 import { PlanLockedPreview } from "@/components/dashboard/PlanLockedPreview";
 import { DocumentsClient } from "@/components/dashboard/ai/DocumentsClient";
 import { DOCUMENTS_PATH } from "@/lib/rag/constants";
+import { getTenantTimezone } from "@/lib/tenant-timezone";
 import { guardAiPage } from "@/lib/rag/route-guard";
 
 // Module 11.1 (SRS 3.11.1/3.11.3) - AI knowledge-base documents. tenant_owner / tenant_admin on
@@ -12,24 +13,26 @@ export default async function AiDocumentsPage() {
   if (gate.planRequired) {
     return (
       <div className="flex min-w-0 flex-col gap-6">
-        <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground">AI Documents</h1>
+        <PageHeader title="AI documents" breadcrumbs={[{ label: "Dashboard", href: "/dashboard" }, { label: "AI documents" }]} />
         <PlanLockedPreview
           icon={FileText}
-          featureName="AI Documents"
+          featureName="AI documents"
           requiredPlan="business"
           description="Upload your own policies and product guides so the chatbot answers from your content."
         />
       </div>
     );
   }
+  const timeZone = await getTenantTimezone(gate.tenantId);
   return (
-    <div className="flex min-w-0 max-w-5xl flex-col gap-2">
+    <div className="flex min-w-0 flex-col gap-4">
       <PageHeader
-        title="AI Documents"
+        title="AI documents"
         description="Documents the chatbot can use to answer customer questions. Files are stored privately."
-        breadcrumbs={[{ label: "AI" }, { label: "Documents" }]}
       />
-      <DocumentsClient />
+      <DocumentsClient timeZone={timeZone} />
     </div>
   );
 }
+
+export const metadata = { title: "AI documents | AgroSphere" };

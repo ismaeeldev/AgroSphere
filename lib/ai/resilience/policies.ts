@@ -28,7 +28,7 @@ export const AI_POLICIES = {
   // Timeout applies to the first token; once streaming, rely on the caller's idle/overall guard.
   chatCompletion: { vendor: "openai", timeoutMs: 15_000, retries: 2, baseDelayMs: 300, maxDelayMs: 2_000, maxElapsedMs: 25_000, breaker: breaker(6, 30_000) },
   chatFallbackAnthropic: { vendor: "anthropic", timeoutMs: 15_000, retries: 1, baseDelayMs: 300, maxDelayMs: 2_000, maxElapsedMs: 20_000, breaker: breaker(5, 30_000) },
-  kindwise: { vendor: "kindwise", timeoutMs: 25_000, retries: 2, baseDelayMs: 1_000, maxDelayMs: 6_000, maxElapsedMs: 70_000, breaker: breaker(5, 45_000) },
+  kindwise: { vendor: "kindwise", timeoutMs: 25_000, retries: 2, baseDelayMs: 1_000, maxDelayMs: 6_000, maxElapsedMs: 40_000, breaker: breaker(5, 45_000) },
   cloudinaryUpload: { vendor: "cloudinary", timeoutMs: 60_000, retries: 3, baseDelayMs: 1_000, maxDelayMs: 10_000, maxElapsedMs: 150_000, breaker: breaker(5, 30_000) },
   moderation: { vendor: "openai", timeoutMs: 8_000, retries: 1, baseDelayMs: 250, maxDelayMs: 1_000, maxElapsedMs: 12_000, breaker: breaker(8, 20_000) },
 } as const satisfies Record<string, AiPolicy>;

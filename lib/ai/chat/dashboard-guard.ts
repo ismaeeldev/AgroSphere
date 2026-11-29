@@ -2,10 +2,11 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { NextResponse, type NextRequest } from "next/server";
 import type { Role } from "@prisma/client";
-import { auth } from "@/lib/auth/tenant-auth";
+import { cachedAuth as auth } from "@/lib/auth/tenant-auth";
 import { GuardError, guardDashboardRoute } from "@/lib/guards";
 import { guardErrorToResponse } from "@/lib/guards/guard-error-response";
 import { actorNameSnapshotOf } from "@/lib/orders/notes";
+import { aiPageDenialTarget } from "@/lib/diagnosis/page-guard";
 
 // Module 11.2 - /dashboard/ai/settings and /api/dashboard/ai/settings. tenant_owner / tenant_admin only,
 // Business plan minimum, via Module 3.3's array-based guardDashboardRoute (never a bespoke plan check).
@@ -17,14 +18,14 @@ export type ChatSettingsPageGuard = { tenantId: string; locked: false } | { tena
 /** Server-component gate. Wrong role -> /dashboard/403; no session -> login; wrong plan -> locked preview. */
 export async function guardChatSettingsPage(): Promise<ChatSettingsPageGuard> {
   const session = await auth();
-  if (!session?.user?.id) redirect("/dashboard/login");
+  if (!session?.user?.id) redirect(`/dashboard/login?returnTo=${encodeURIComponent(CHAT_SETTINGS_PATH)}`);
   const tenantId = (await headers()).get("x-tenant-id") ?? session.user.tenantId ?? "";
   try {
     await guardDashboardRoute(CHAT_SETTINGS_ROLES, tenantId, "business", undefined, "GET", CHAT_SETTINGS_PATH);
   } catch (err) {
     if (!(err instanceof GuardError)) throw err;
     if (err.type === "plan_required") return { tenantId, locked: true };
-    redirect(err.type === "forbidden" ? "/dashboard/403" : "/dashboard/login");
+    redirect(aiPageDenialTarget(err, CHAT_SETTINGS_PATH));
   }
   return { tenantId, locked: false };
 }

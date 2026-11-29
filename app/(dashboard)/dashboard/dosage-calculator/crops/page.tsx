@@ -6,3 +6,5 @@ export default async function DosageCropsPage() {
   await guardDosagePage();
   return <CropsClient />;
 }
+
+export const metadata = { title: "Dosage crops | AgroSphere" };

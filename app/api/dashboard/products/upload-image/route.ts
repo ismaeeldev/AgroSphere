@@ -1,10 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
+import { uploadBytesMatchDeclared } from "@/lib/upload-sniff";
+import { auditImageUpload } from "@/lib/audit/write";
+import { recordUploadedAsset } from "@/lib/storage-assets";
 import { v2 as cloudinary } from "cloudinary";
-import { withCsrfCheck } from "@/lib/csrf";
+import { withCsrfCheck, tenantSubdomainFromRequest } from "@/lib/csrf";
 import { guardDashboardRoute, type GuardContext } from "@/lib/guards";
 import { guardErrorToResponse } from "@/lib/guards/guard-error-response";
 import { checkStorageQuota } from "@/lib/storage-quota";
-import { prisma } from "@/lib/prisma";
+import { checkUploadRateLimit, readUploadFormData } from "@/lib/cms/route-guard";
+import { withErrorHandling } from "@/lib/with-error-handling";
 
 cloudinary.config({
   cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
@@ -38,7 +42,12 @@ async function handler(req: NextRequest) {
   }
   const tenantId = guardCtx.resolvedTenantId!;
 
-  const formData = await req.formData();
+  // Module 14 audit: same per-staff upload throttle as the agents / case-study / settings uploads (30 per 10 min), BEFORE any body is read.
+  const limited = await checkUploadRateLimit(tenantId, guardCtx.session?.user.id ?? "unknown");
+  if (limited) return limited as NextResponse;
+
+  const formData = await readUploadFormData(req);
+  if (formData instanceof Response) return formData as NextResponse;
   const file = formData.get("file");
   if (!(file instanceof File)) {
     return NextResponse.json({ error: "invalid_input", message: "No file provided.", retryable: false }, { status: 400 });
@@ -66,6 +75,9 @@ async function handler(req: NextRequest) {
   }
 
   const buffer = Buffer.from(await file.arrayBuffer());
+  if (!uploadBytesMatchDeclared(buffer, file.type)) {
+    return NextResponse.json({ error: "invalid_input", message: "The file contents do not match an allowed image type.", retryable: false }, { status: 400 });
+  }
   const uploadResult = await new Promise<{ secure_url: string; bytes: number }>((resolve, reject) => {
     const stream = cloudinary.uploader.upload_stream(
       { folder: `agrosphere/${tenantId}/products`, resource_type: "image" },
@@ -84,12 +96,10 @@ async function handler(req: NextRequest) {
     return NextResponse.json({ error: "upload_failed", message: "Image upload failed. Please try again.", retryable: true }, { status: 502 });
   }
 
-  await prisma.tenant.update({
-    where: { id: tenantId },
-    data: { storageUsedBytes: { increment: uploadResult.bytes } },
-  });
+  await recordUploadedAsset(tenantId, uploadResult.secure_url, uploadResult.bytes);
+  await auditImageUpload(tenantId, (guardCtx.session?.user.id ?? "unknown"), "products", uploadResult.bytes);
 
   return NextResponse.json({ url: uploadResult.secure_url });
 }
 
-export const POST = withCsrfCheck(null, handler);
+export const POST = withErrorHandling(withCsrfCheck(tenantSubdomainFromRequest, handler));

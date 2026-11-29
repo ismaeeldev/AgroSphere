@@ -1,4 +1,5 @@
 import { isStockExpired } from "@/lib/products/expiry";
+import { dealerLicenceExpired } from "@/lib/store-policies/dealer-licence";
 import { Prisma, type ProductRoleTag } from "@prisma/client";
 import { withTenantContext } from "@/lib/auth-db";
 import { VISIBLE_PRODUCT } from "@/lib/storefront/home-catalog";
@@ -82,6 +83,10 @@ export async function validateProductForCartTx(
   // dashboard enforces this on activation; this is the storefront-side backstop.
   if (product.regulatoryClass === "restricted_use" && !safeImageUrl(product.approvedLabelUrl)) return unavailable;
   if (isStockExpired(product.stockExpiryDate)) return unavailable; // F-1000
+  if (product.regulatoryClass === "restricted_use") {
+    const t = await tx.tenant.findUnique({ where: { id: tenantId }, select: { dealerLicenceExpiry: true } });
+    if (dealerLicenceExpired(t?.dealerLicenceExpiry)) return unavailable; // F-1379: expired dealer licence stops restricted-use sales
+  }
   if (product.stock <= 0) {
     return { ok: false, error: "out_of_stock", message: `${product.name} is out of stock.` };
   }

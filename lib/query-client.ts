@@ -10,7 +10,15 @@ function getRetryDelay(failureCount: number, error: unknown): number {
   return Math.min(1000 * 2 ** failureCount, 30000);
 }
 
-function shouldRetryQuery(failureCount: number, error: unknown): boolean {
+// Module 14.2: a network failure (fetch rejects with a TypeError - no response at all) is retried
+// like a retryable 5xx; it is NOT an ApiError (parseApiError would flatten it to a non-retryable
+// internal_error), so it is recognized before parsing. Mutations never retry (below).
+export function isNetworkFailure(error: unknown): boolean {
+  return error instanceof TypeError;
+}
+
+export function shouldRetryQuery(failureCount: number, error: unknown): boolean {
+  if (isNetworkFailure(error)) return failureCount < 3;
   // retryable is already correctly set per SRS 5.22a.2's error-class table at the
   // API layer — 4xx validation/conflict/auth errors are retryable: false, 5xx/network
   // failures and 429 (rate limit) are retryable: true. No separate status-code check

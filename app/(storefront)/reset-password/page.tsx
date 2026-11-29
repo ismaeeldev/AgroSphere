@@ -40,7 +40,7 @@ export default async function ResetPasswordPage({ searchParams }: { searchParams
             <LinkIcon className="size-6" strokeWidth={1.5} aria-hidden="true" />
           </StateBadge>
           <div className="mt-5">
-            <AuthHeader title="This link is invalid or has expired" description="Ask the store owner or your administrator to send a new link. New store owners can instead open the dashboard sign-in page and choose “Forgot password”." />
+            <AuthHeader title="This link is invalid or has expired" description="Reset links work once and expire after an hour. Request a new one below and we will email it to you. Store staff can ask their administrator for a new link." />
           </div>
           <Link href="/forgot-password" className="auth-btn mt-7">
             Request a new link

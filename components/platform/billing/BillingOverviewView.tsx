@@ -81,7 +81,7 @@ export function BillingOverviewView({ overview, error }: { overview: BillingOver
         {overview.overdue.length === 0 ? (
           <EmptyState icon={CheckCircle2} title="No overdue invoices" description="Every platform invoice is paid or still within its first attempt." />
         ) : (
-          <div className="relative overflow-x-auto rounded-lg border">
+          <div className="relative overflow-x-auto rounded-xl border bg-card shadow-2xs">
             <Table className="min-w-[680px]">
               <caption className="sr-only">Tenants with an unpaid invoice</caption>
               <TableHeader>
@@ -91,18 +91,18 @@ export function BillingOverviewView({ overview, error }: { overview: BillingOver
                   <TableHead scope="col" className="text-right">Amount overdue</TableHead>
                   <TableHead scope="col" className="text-right">Days overdue</TableHead>
                   <TableHead scope="col">Dunning stage</TableHead>
-                  <TableHead scope="col"><span className="sr-only">Invoices</span></TableHead>
+                  <TableHead scope="col" className="text-right"><span className="sr-only">Invoices</span></TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {overview.overdue.map((o) => (
                   <TableRow key={o.invoiceId}>
-                    <TableCell className="max-w-[16rem] whitespace-normal break-words"><Link className="inline-flex min-h-11 items-center underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring" href={`/super-admin/tenants/${o.tenantId}`}>{o.tenantName}</Link></TableCell>
+                    <TableCell className="max-w-[16rem] whitespace-normal break-words"><Link className="inline-flex min-h-11 items-center font-medium underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring" href={`/super-admin/tenants/${o.tenantId}`}>{o.tenantName}</Link></TableCell>
                     <TableCell className="whitespace-normal break-all text-muted-foreground">{o.subdomain}</TableCell>
                     <TableCell className="text-right tabular-nums">{money(o.amountDueMinor)}</TableCell>
                     <TableCell className="text-right tabular-nums">{Number.isFinite(o.daysOverdue) ? o.daysOverdue.toLocaleString("en-US") : "0"}</TableCell>
                     <TableCell>{STAGE_LABEL[o.stage] ?? "Unknown"}</TableCell>
-                    <TableCell><Link className="inline-flex min-h-11 items-center whitespace-nowrap underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring" href={`/super-admin/billing?tenant=${encodeURIComponent(o.tenantId)}#invoices`} aria-label={`Invoice history for ${o.tenantName}`}>Invoice history</Link></TableCell>
+                    <TableCell className="text-right"><Link className="inline-flex min-h-11 items-center whitespace-nowrap underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-ring" href={`/super-admin/billing?tenant=${encodeURIComponent(o.tenantId)}#invoices`} aria-label={`Invoice history for ${o.tenantName}`}>Invoice history</Link></TableCell>
                   </TableRow>
                 ))}
               </TableBody>

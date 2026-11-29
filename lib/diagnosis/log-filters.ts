@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { zonedMidnightUtc } from "@/lib/tz";
 
 // Module 11.3 - pure Diagnosis Log filter parsing / where-building (no framework imports; unit-testable).
 // ---- Diagnosis Log filters (pure; composed with AND) ---------------------------------------------------
@@ -15,19 +16,25 @@ export interface LogFilters {
   outcome: OutcomeFilter;
   page: number;
   pageSize: number;
+  /** Whitelisted sort key (?sort=createdAt|disease) and direction (?dir=asc|desc); newest first by default. */
+  sort: "createdAt" | "disease";
+  dir: "asc" | "desc";
 }
 
-function parseDay(v: string | null): Date | null {
+/** Audit C-011: returns the tenant-local midnight (UTC instant) that STARTS the chosen day; default tz UTC keeps the old behaviour. */
+function parseDay(v: string | null, tz: string, addDays = 0): Date | null {
   if (!v || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return null;
   const d = new Date(`${v}T00:00:00.000Z`);
   // Round-trip check: V8 silently rolls "2026-02-31" over to March 3rd.
-  return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== v ? null : d;
+  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== v) return null;
+  const [y, m, day] = v.split("-").map(Number);
+  return zonedMidnightUtc(y, m, day + addDays, tz);
 }
 
-export function parseLogFilters(sp: URLSearchParams): LogFilters {
+export function parseLogFilters(sp: URLSearchParams, tz: string = "UTC"): LogFilters {
   const disease = sp.get("disease")?.trim().slice(0, 200) || null;
-  const from = parseDay(sp.get("from"));
-  const to = parseDay(sp.get("to"));
+  const from = parseDay(sp.get("from"), tz);
+  const toExclusive = parseDay(sp.get("to"), tz, 1);
   const conf = sp.get("confidence");
   const out = sp.get("outcome");
   // Capped: an absurd page (1e21, Infinity) would overflow the DB offset and 500 instead of returning an empty page.
@@ -36,11 +43,13 @@ export function parseLogFilters(sp: URLSearchParams): LogFilters {
   return {
     disease,
     from,
-    toExclusive: to ? new Date(to.getTime() + 24 * 60 * 60 * 1000) : null,
+    toExclusive,
     confidence: conf === "above" || conf === "below" ? conf : "all",
     outcome: out === "led_to_order" || out === "no_order" ? out : "all",
     page,
     pageSize,
+    sort: sp.get("sort") === "disease" ? "disease" : "createdAt",
+    dir: sp.get("dir") === "asc" ? "asc" : "desc",
   };
 }
 

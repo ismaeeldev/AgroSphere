@@ -22,10 +22,14 @@ export interface PricingLineItem {
   quantity: number;
   /** Module 12.4: the volume-break unit price for this quantity, if one applies. */
   volumeUnitPrice?: number | null;
+  /** Bundle line (Module 12.3): productId carries the bundleId, unitPrice the Bundle.price. Only a
+   *  store-wide code reaches it; a product/category-scoped code never discounts a bundle. */
+  isBundle?: boolean;
 }
 
 export interface PricedLineItem {
   productId: string;
+  isBundle?: boolean;
   quantity: number;
   listTotal: number;
   finalTotal: number;
@@ -48,55 +52,96 @@ export interface PricingResult {
 
 const round2 = (n: number) => Math.round(n * 100) / 100;
 
-export function isLineInDiscountScope(discount: Pick<ValidatedDiscount, "scope" | "scopeIds">, line: Pick<PricingLineItem, "productId" | "categoryId">): boolean {
+export function isLineInDiscountScope(discount: Pick<ValidatedDiscount, "scope" | "scopeIds">, line: Pick<PricingLineItem, "productId" | "categoryId"> & { isBundle?: boolean }): boolean {
   if (discount.scope === "store_wide") return true;
+  if (line.isBundle) return false;
   if (discount.scope === "products") return discount.scopeIds.includes(line.productId);
   return discount.scopeIds.includes(line.categoryId);
+}
+
+/** Sum of the in-scope lines at their volume-resolved unit prices (cents-exact). */
+export function eligibleSubtotal(
+  discount: Pick<ValidatedDiscount, "scope" | "scopeIds">,
+  lines: { productId: string; categoryId: string; price: number; quantity: number; volumeUnitPrice?: number | null }[]
+): number {
+  const cents = lines.filter((l) => isLineInDiscountScope(discount, l)).reduce((sum, l) => sum + Math.round((l.volumeUnitPrice ?? l.price) * 100) * l.quantity, 0);
+  return cents / 100;
+}
+
+/** Largest-remainder split of `pool` minor units across `weights` — the parts always sum to `pool`. */
+function allocateLargestRemainder(pool: number, weights: number[]): number[] {
+  const total = weights.reduce((s, w) => s + w, 0);
+  if (pool <= 0 || total <= 0) return weights.map(() => 0);
+  const exact = weights.map((w) => (pool * w) / total);
+  const parts = exact.map((e) => Math.floor(e));
+  let left = pool - parts.reduce((s, p) => s + p, 0);
+  const order = exact
+    .map((e, i) => ({ i, frac: e - Math.floor(e) }))
+    .sort((x, y) => y.frac - x.frac || x.i - y.i);
+  for (let k = 0; left > 0 && k < order.length; k++, left--) parts[order[k].i] += 1;
+  return parts;
 }
 
 export function applyDiscountToLineItems(
   discount: Pick<ValidatedDiscount, "type" | "value" | "scope" | "scopeIds"> | null,
   items: PricingLineItem[]
 ): PricingResult {
-  const listTotals = items.map((i) => round2(i.unitPrice * i.quantity));
+  // All allocation happens in integer minor units (cents) so a fixed coupon's per-line shares sum
+  // to exactly its (capped) face value.
+  const listCents = items.map((i) => Math.round(round2(i.unitPrice * i.quantity) * 100));
+  const volumeCents = items.map((i) =>
+    i.volumeUnitPrice !== null && i.volumeUnitPrice !== undefined ? Math.round(round2(i.volumeUnitPrice * i.quantity) * 100) : null
+  );
   const inScope = items.map((i) => (discount ? isLineInDiscountScope(discount, i) : false));
-  const eligibleListSubtotal = listTotals.reduce((s, t, idx) => (inScope[idx] ? s + t : s), 0);
 
-  // A fixed-amount coupon applies to the in-scope portion of the cart (capped at it) and is
-  // allocated across in-scope lines proportionally to their list totals, so the per-line
-  // coupon-vs-volume comparison is well-defined for fixed coupons too.
-  const fixedPool = discount && discount.type === "fixed" ? Math.min(discount.value, eligibleListSubtotal) : 0;
+  // couponOff[idx] = cents the coupon takes off line idx if it wins there (0 = not applicable).
+  const couponOff: number[] = items.map(() => 0);
+  if (discount && discount.type === "percentage") {
+    // One rounding on the eligible total, split across lines by largest remainder, so the per-line
+    // shares always sum to exactly the rounded total.
+    const idxs = items.map((_, idx) => idx).filter((idx) => inScope[idx] && listCents[idx] > 0);
+    const exactTotal = idxs.reduce((s, idx) => s + (listCents[idx] * discount.value) / 100, 0);
+    const alloc = allocateLargestRemainder(Math.round(exactTotal), idxs.map((idx) => listCents[idx]));
+    idxs.forEach((idx, k) => (couponOff[idx] = Math.min(alloc[k], listCents[idx])));
+  } else if (discount) {
+    // Fixed coupon: the pool is computed over the lines where the coupon actually beats volume
+    // pricing. Lines where it loses are dropped and the pool re-spread over the rest (repeat until
+    // stable; dropping a line only grows the others' shares, so remaining winners stay winners).
+    const valueCents = Math.round(discount.value * 100);
+    let candidates = items.map((_, idx) => idx).filter((idx) => inScope[idx] && listCents[idx] > 0);
+    while (candidates.length > 0) {
+      const eligible = candidates.reduce((s, idx) => s + listCents[idx], 0);
+      const alloc = allocateLargestRemainder(Math.min(valueCents, eligible), candidates.map((idx) => listCents[idx]));
+      const keep = candidates.filter((idx, k) => {
+        const vc = volumeCents[idx];
+        return vc === null || listCents[idx] - alloc[k] < vc;
+      });
+      if (keep.length === candidates.length) {
+        candidates.forEach((idx, k) => (couponOff[idx] = alloc[k]));
+        break;
+      }
+      candidates = keep;
+    }
+  }
 
   let volumeSupersededCoupon = false;
   const lines: PricedLineItem[] = items.map((item, idx) => {
-    const listTotal = listTotals[idx];
-    let couponTotal: number | null = null;
-    if (discount && inScope[idx]) {
-      const off =
-        discount.type === "percentage"
-          ? listTotal * (discount.value / 100)
-          : eligibleListSubtotal > 0
-            ? fixedPool * (listTotal / eligibleListSubtotal)
-            : 0;
-      couponTotal = round2(Math.max(0, listTotal - off));
-    }
-    const volumeTotal =
-      item.volumeUnitPrice !== null && item.volumeUnitPrice !== undefined
-        ? round2(item.volumeUnitPrice * item.quantity)
-        : null;
+    const listTotal = listCents[idx] / 100;
+    const couponTotalCents = inScope[idx] ? Math.max(0, listCents[idx] - couponOff[idx]) : null;
+    const volumeTotalCents = volumeCents[idx];
 
     // Mutually exclusive: pick the single best reduction, never both.
-    if (couponTotal !== null && (volumeTotal === null || couponTotal < volumeTotal) && couponTotal < listTotal) {
-      return { productId: item.productId, quantity: item.quantity, listTotal, finalTotal: couponTotal, appliedReduction: "coupon", couponAmount: round2(listTotal - couponTotal) };
+    if (couponTotalCents !== null && (volumeTotalCents === null || couponTotalCents < volumeTotalCents) && couponTotalCents < listCents[idx]) {
+      return { productId: item.productId, isBundle: item.isBundle, quantity: item.quantity, listTotal, finalTotal: couponTotalCents / 100, appliedReduction: "coupon", couponAmount: (listCents[idx] - couponTotalCents) / 100 };
     }
-    if (volumeTotal !== null && volumeTotal < listTotal) {
-      if (couponTotal !== null) volumeSupersededCoupon = true;
-      return { productId: item.productId, quantity: item.quantity, listTotal, finalTotal: volumeTotal, appliedReduction: "volume", couponAmount: 0 };
+    if (volumeTotalCents !== null && volumeTotalCents < listCents[idx]) {
+      if (couponTotalCents !== null) volumeSupersededCoupon = true;
+      return { productId: item.productId, isBundle: item.isBundle, quantity: item.quantity, listTotal, finalTotal: volumeTotalCents / 100, appliedReduction: "volume", couponAmount: 0 };
     }
-    return { productId: item.productId, quantity: item.quantity, listTotal, finalTotal: listTotal, appliedReduction: "none", couponAmount: 0 };
+    return { productId: item.productId, isBundle: item.isBundle, quantity: item.quantity, listTotal, finalTotal: listTotal, appliedReduction: "none", couponAmount: 0 };
   });
 
-  const listSubtotal = round2(listTotals.reduce((s, t) => s + t, 0));
+  const listSubtotal = round2(listCents.reduce((s, t) => s + t, 0) / 100);
   const finalSubtotal = round2(lines.reduce((s, l) => s + l.finalTotal, 0));
   const couponDiscountTotal = round2(lines.reduce((s, l) => s + l.couponAmount, 0));
   return {

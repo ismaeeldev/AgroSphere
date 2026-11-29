@@ -20,8 +20,8 @@ export const realClassify: ClassifyFn = (text, context, tenantId) => classifyCon
 // (1) Real-time chat-output anomaly detection (SRS 2.6.2 / 6.12) - runs AFTER the answer has streamed.
 // ---------------------------------------------------------------------------------------------------------------
 
-export const CHAT_RESPONSE_EVENT = "ai/chat.response.saved";
-export const CASE_STUDY_EVENT = "moderation/case-study.published";
+export const CHAT_RESPONSE_EVENT = "ai/chat.response.saved.v1";
+export const CASE_STUDY_EVENT = "moderation/case-study.published.v1";
 
 export type AnomalyOutcome =
   | { checked: false; why: "message_missing" | "not_assistant" }
@@ -88,6 +88,8 @@ export async function runCaseStudyModeration(
   if (!scan.flagged) return { checked: true, flagged: false };
   const created = await withPlatformContext(async (tx) => {
     // One OPEN item per case study at a time: republishing the same flagged content must not stack duplicates.
+    // The advisory lock serializes concurrent events for the same case study so the count-then-create cannot interleave.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"moderation-case-study:" + caseStudyId}))`;
     const open = await tx.moderationItem.count({ where: { caseStudyId, status: { in: ["pending_review", "flagged"] } } });
     if (open > 0) return false;
     return createModerationItemTx(tx, {
@@ -176,7 +178,7 @@ export async function runCostAnomalyScan(deps: CostAnomalyDeps): Promise<CostAno
     const claim = await withPlatformContext((tx) =>
       tx.aiSpendDaily.updateMany({
         where: { tenantId: s.ownerId, vendor: s.vendor, day: dayDate(day), alertedAt: null },
-        data: { alertedAt: claimedAt },
+        data: { alertedAt: claimedAt, alertBaseline: avg }, // Module 14.3 retro-patch: queryable baseline for /super-admin/observability
       }),
     );
     if (claim.count !== 1) continue;
@@ -185,10 +187,15 @@ export async function runCostAnomalyScan(deps: CostAnomalyDeps): Promise<CostAno
       const to = await deps.recipients();
       await deps.send(
         to,
-        `AI spend alert: ${name} (${s.vendor})`,
+        `AI cost anomaly detected: ${name}`,
         `<p>Tenant <strong>${escapeHtml(name)}</strong> has spent <strong>${s.amount.toFixed(3)}</strong> on <strong>${escapeHtml(s.vendor)}</strong> today (UTC),` +
           ` more than ${ANOMALY_MULTIPLIER}x its trailing ${TRAILING_DAYS}-day daily average of ${avg.toFixed(3)}.</p>` +
-          `<p>Tenant id: ${escapeHtml(s.ownerId)}</p>`,
+          `<p>Day: ${escapeHtml(day)} (UTC). Tenant id: ${escapeHtml(s.ownerId)}</p>` +
+          // Module 14.3 spec: direct links to the tenant detail page (5.3) and the observability alert list.
+          (() => {
+            const base = `${process.env.NODE_ENV === "production" ? "https" : "http"}://${process.env.PLATFORM_HOST ?? `admin.${process.env.ROOT_DOMAIN ?? "localhost:3000"}`}`;
+            return `<p><a href="${escapeHtml(`${base}/super-admin/tenants/${s.ownerId}`)}">Open tenant</a> | <a href="${escapeHtml(`${base}/super-admin/observability`)}">Open observability alerts</a></p>`;
+          })(),
       );
       result.alerts.push({ tenantId: s.ownerId, vendor: s.vendor, today: s.amount, average: avg });
     } catch (err) {
@@ -236,7 +243,7 @@ export async function realRecipients(): Promise<string[]> {
   const emails = users.map((u) => u.email);
   if (emails.length === 0) {
     const { PLATFORM_OWNER_NOTIFICATION_EMAIL } = await import("@/lib/notifications/platform");
-    emails.push(PLATFORM_OWNER_NOTIFICATION_EMAIL);
+    if (PLATFORM_OWNER_NOTIFICATION_EMAIL) emails.push(PLATFORM_OWNER_NOTIFICATION_EMAIL);
   }
   return emails;
 }

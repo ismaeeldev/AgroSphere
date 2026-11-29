@@ -8,6 +8,9 @@ import { Container } from "@/components/shared/Container";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ApplicationPendingView } from "@/components/marketing/ApplicationPendingView";
+import { WithdrawApplicationButton } from "@/components/marketing/WithdrawApplicationButton";
+import { EditApplicationForm } from "@/components/marketing/EditApplicationForm";
+import { ResendStatusLinkForm } from "@/components/marketing/ResendStatusLinkForm";
 
 // The URL carries a bearer-style status token: never indexed, never leaked through the Referer header.
 export const metadata: Metadata = {
@@ -49,12 +52,14 @@ export default async function ApplicationStatusPage({
   const { token } = await searchParams;
   const tenantId = token ? verifyStatusToken(token) : null;
 
-  const tenant = tenantId
+  const found = tenantId
     ? await prisma.tenant.findUnique({
         where: { id: tenantId },
-        select: { name: true, status: true, pendingSince: true, rejectionReason: true, subdomain: true, deletedAt: true, ownerEmail: true },
+        select: { name: true, status: true, pendingSince: true, rejectionReason: true, subdomain: true, deletedAt: true, ownerEmail: true, plan: true },
       })
     : null;
+  // F-123: a deleted tenant has no application any more: it must not show its name or an "Approved" status, exactly like an unknown link.
+  const tenant = found && !found.deletedAt ? found : null;
 
   // SRS 2.2.1b: an approved applicant is sent straight to their new dashboard login.
   if (tenant?.status === "active" && !tenant.deletedAt) redirect(`${tenantStoreUrl(tenant.subdomain)}/dashboard/login`);
@@ -72,6 +77,7 @@ export default async function ApplicationStatusPage({
               <Link href="/contact" className="mk-cta mt-6 inline-flex min-h-11 items-center justify-center rounded-full bg-brand-action px-6 text-sm font-semibold text-white outline-none hover:bg-brand-action-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
                 Contact Sales for a new link
               </Link>
+              <ResendStatusLinkForm />
             </>
           ) : (
             <>
@@ -80,7 +86,11 @@ export default async function ApplicationStatusPage({
                 Status: <Badge variant={tenant.status === "active" ? "default" : tenant.status === "rejected" || tenant.status === "suspended" ? "destructive" : "secondary"}>{statusLabel(tenant.status)}</Badge>
               </p>
               {tenant.status === "pending" && (
+                <>
                 <ApplicationPendingView name={tenant.name} ownerEmail={tenant.ownerEmail} submitted={submittedOn(tenant.pendingSince)} />
+                {token && <EditApplicationForm token={token} ownerEmail={tenant.ownerEmail} plan={tenant.plan} />}
+                {token && <WithdrawApplicationButton token={token} />}
+                </>
               )}
               {tenant.status === "active" && (
                 <p className="mt-2 text-sm text-muted-foreground">

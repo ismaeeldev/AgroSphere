@@ -1,0 +1,46 @@
+# F-1685 / F-1686 / F-1650: the pipeline every change must pass before it can be merged or deployed.
+# Needs NO secrets and NO database: it runs the type check, lint, the route/guard/accessibility/dashboard-coverage checks and the
+# fast test suite (`npm test`). Database, Stripe and browser suites need real services and secrets: see docs/CI.md for the nightly job.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Prisma needs a URL to generate the client; nothing connects to it in this job.
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+      DIRECT_URL: postgresql://ci:ci@localhost:5432/ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - name: Type check
+        run: npm run check:types
+      - name: Lint (application code)
+        run: npm run lint:app
+      - name: Route wrapping
+        run: npm run check:routes
+      - name: Route guards (CSRF, auth, rate limits)
+        run: npx tsx scripts/check-route-guards.mts
+      - name: Dashboard coverage manifest
+        run: npm run check:dashboard
+      - name: Accessibility rules (static)
+        run: npm run check:a11y
+      - name: Secrets in repo
+        run: npm run check:secrets
+      - name: Fast tests
+        run: npm test

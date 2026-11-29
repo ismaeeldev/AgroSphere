@@ -1,6 +1,6 @@
 import { Container } from "@/components/shared/Container";
 import Link from "next/link";
-import { ArrowRight, Leaf, Sparkles } from "lucide-react";
+import { ArrowRight, Sparkles } from "lucide-react";
 import { BrandMark } from "./BrandMark";
 import { FooterNewsletter } from "./FooterNewsletter";
 import { InstallAppLink } from "./PwaClient";
@@ -12,6 +12,10 @@ export type StorefrontFooterProps = {
   logoUrl: string | null;
   categories: { id: string; name: string }[];
   support?: { email: string | null; phone: string | null; hours: string | null };
+  /** F-1112: the store's dealer licence line, shown with the legal text. */
+  dealerLicence?: string | null;
+  /** F-2770: registration number and tax ID line. */
+  registrationLine?: string | null;
   platformLegalBaseUrl: string;
   hiddenPageKeys?: string[];
   chatLive?: boolean;
@@ -23,7 +27,7 @@ const FOCUS_RING = "rounded-sm outline-none focus-visible:ring-2 focus-visible:r
 // only guaranteed 4.5:1 against FULL white (lib/theme/contrast.ts glassSurface); translucent white
 // dropped to 3.3:1 on pale tenant primaries.
 const LINK = cn(
-  "inline-flex min-h-11 items-center text-sm text-white underline-offset-4 transition-all duration-300 hover:translate-x-1 hover:underline motion-reduce:hover:translate-x-0 md:min-h-0",
+  "inline-flex min-h-11 items-center text-sm text-white/90 underline-offset-4 decoration-white/50 transition-colors duration-200 hover:text-white hover:underline md:min-h-0",
   FOCUS_RING
 );
 
@@ -55,24 +59,18 @@ const SUPPORT_LINKS_BASE = [
 
 // Every link points at a page that exists; categories are the tenant's live rows; the support
 // block shows only what the tenant has configured. No invented app/social links.
-export function StorefrontFooter({ tenantName, logoUrl, categories, support, platformLegalBaseUrl, hiddenPageKeys = [], chatLive = false, diagnoseLive = false }: StorefrontFooterProps) {
+export function StorefrontFooter({ tenantName, logoUrl, categories, support, dealerLicence, registrationLine, platformLegalBaseUrl, hiddenPageKeys = [], chatLive = false, diagnoseLive = false }: StorefrontFooterProps) {
   const SUPPORT_LINKS = chatLive ? [...SUPPORT_LINKS_BASE, { label: "AI Assistant", href: "/chatbot" }] : SUPPORT_LINKS_BASE;
   const baseExplore = EXPLORE_LINKS.filter((l) => !hiddenPageKeys.includes(l.pageKey));
   const exploreLinks = diagnoseLive ? [...baseExplore, { label: "Diagnose a Crop Problem", href: "/diagnose", pageKey: "diagnose" }] : baseExplore;
   const [wordmarkHead, wordmarkTail] = splitWordmark(tenantName || "Store");
 
   return (
-    <footer className="relative overflow-hidden bg-gradient-to-b from-primary-glass to-[color-mix(in_srgb,var(--primary)_45%,black)] pb-24 pt-16 text-white md:pb-16 md:pt-20">
-      <svg aria-hidden="true" viewBox="0 0 1440 40" preserveAspectRatio="none" className="absolute inset-x-0 top-0 h-6 w-full rotate-180 text-white sm:h-9">
-        <path fill="currentColor" d="M0 40V15C240 -5 480 0 720 12s480 18 720 3v25z" />
-      </svg>
-      <Leaf className="pointer-events-none absolute -bottom-10 -right-6 h-72 w-72 -rotate-12 text-white/[0.04]" aria-hidden="true" />
-
-      <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 bottom-6 select-none truncate text-center text-[15vw] font-black leading-none tracking-tighter text-white/[0.035]">{tenantName.trim()}</span>
+    <footer className="relative overflow-hidden border-t border-white/10 bg-gradient-to-b from-primary-glass to-[color-mix(in_srgb,var(--primary)_45%,black)] pb-24 pt-14 text-white md:pb-14 md:pt-16">
       <Container className="relative">
         {/* SF-C: no scroll reveal on the footer: it sits at the end of every page, so a hidden-until-seen state only produced an empty block in full-page captures and print. */}
         <div>
-          <div className="mb-14 flex flex-col items-start justify-between gap-6 rounded-[2rem] border border-white/15 bg-white/[0.07] p-7 backdrop-blur md:flex-row md:items-center md:p-9">
+          <div className="mb-12 flex flex-col items-start justify-between gap-6 rounded-3xl border border-white/15 bg-white/[0.06] p-6 md:flex-row md:items-center md:p-8">
             <div>
               <h3 className="text-2xl font-extrabold tracking-tight text-white md:text-3xl">Not sure which product fits your crop?</h3>
               <p className="mt-2 max-w-xl text-sm text-white md:text-base">{chatLive ? "Ask our AI crop assistant, or browse the full range and work out the right dose." : "Browse the full range and work out the right dose for your field."}</p>
@@ -99,7 +97,7 @@ export function StorefrontFooter({ tenantName, logoUrl, categories, support, pla
                 ) : (
                   <>
                     <BrandMark tone="glass" className="h-10 w-10" />
-                    <span className="text-2xl font-bold tracking-tight text-white">
+                    <span className="whitespace-nowrap text-xl font-bold tracking-tight text-white">
                       {wordmarkHead}
                       {wordmarkTail && <span className="text-white">{wordmarkTail}</span>}
                     </span>
@@ -113,7 +111,7 @@ export function StorefrontFooter({ tenantName, logoUrl, categories, support, pla
             </div>
 
             <nav aria-label="Explore">
-              <h4 className="mb-4 text-sm font-semibold uppercase tracking-wider text-white md:mb-6">Explore</h4>
+              <h4 className="mb-5 text-xs font-bold uppercase tracking-[0.18em] text-white md:mb-6">Explore</h4>
               <ul className="space-y-3">
                 <li><Link href="/products" className={LINK}>All Products</Link></li>
                 {exploreLinks.map((l) => (
@@ -124,7 +122,7 @@ export function StorefrontFooter({ tenantName, logoUrl, categories, support, pla
 
             {categories.length > 0 && (
               <nav aria-label="Product categories">
-                <h4 className="mb-4 text-sm font-semibold uppercase tracking-wider text-white md:mb-6">Products</h4>
+                <h4 className="mb-5 text-xs font-bold uppercase tracking-[0.18em] text-white md:mb-6">Products</h4>
                 <ul className="space-y-3">
                   {categories.map((c) => (
                     <li key={c.id}>
@@ -136,7 +134,7 @@ export function StorefrontFooter({ tenantName, logoUrl, categories, support, pla
             )}
 
             <div>
-              <h4 className="mb-4 text-sm font-semibold uppercase tracking-wider text-white md:mb-6">Support</h4>
+              <h4 className="mb-5 text-xs font-bold uppercase tracking-[0.18em] text-white md:mb-6">Support</h4>
               <ul className="space-y-3">
                 {SUPPORT_LINKS.map((l) => (
                   <li key={l.href}><Link href={l.href} className={LINK}>{l.label}</Link></li>
@@ -157,18 +155,20 @@ export function StorefrontFooter({ tenantName, logoUrl, categories, support, pla
             </div>
 
             <nav aria-label="Policies">
-              <h4 className="mb-4 text-sm font-semibold uppercase tracking-wider text-white md:mb-6">Policies</h4>
+              <h4 className="mb-5 text-xs font-bold uppercase tracking-[0.18em] text-white md:mb-6">Policies</h4>
               <ul className="space-y-3">
                 {POLICY_LINKS.map((l) => (
                   <li key={l.href}><Link href={l.href} className={LINK}>{l.label}</Link></li>
                 ))}
               </ul>
+              {dealerLicence && <p data-testid="footer-dealer-licence" className="mt-4 max-w-[16rem] text-xs leading-relaxed text-white [overflow-wrap:anywhere]">{dealerLicence}</p>}
+              {registrationLine && <p data-testid="footer-registration" className="mt-2 max-w-[16rem] text-xs leading-relaxed text-white [overflow-wrap:anywhere]">{registrationLine}</p>}
               <p className="mt-4 max-w-[16rem] text-xs leading-relaxed text-white">Only essential cookies (sign-in, cart). No tracking or advertising cookies.</p>
             </nav>
           </div>
         </div>
 
-        <div className="flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-8 text-sm text-white md:flex-row">
+        <div className="flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-6 text-sm text-white/85 md:flex-row">
           <p>© {new Date().getFullYear()} {tenantName.trim()}. All rights reserved. <span className="whitespace-nowrap">Powered by AgroSphere</span></p>
           <div className="flex flex-wrap items-center justify-center gap-x-6">
             <InstallAppLink className={cn("inline-flex min-h-11 items-center underline-offset-4 hover:underline md:min-h-0", FOCUS_RING)} />

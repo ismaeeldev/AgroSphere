@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { CheckCircle2, Loader2, Undo2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { TOAST_DURATION } from "@/lib/toasts";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { REFUND_TIMING_NOTE } from "@/lib/orders/refund-timing";
 import { mapApiErrorToFields } from "@/lib/form-errors";
 import { RETURN_NOTE_MAX, RETURN_REASONS, RETURN_STATUS_LABELS, type ReturnStatus } from "@/lib/store-policies/shared";
 
@@ -77,7 +78,7 @@ export function ReturnRequestCard({ orderId, initial, hasPolicy }: { orderId: st
             <CheckCircle2 className="size-4 text-success-ink" aria-hidden="true" />
             Request {RETURN_STATUS_LABELS[state.status].toLowerCase()}
           </p>
-          <p className="mt-1 text-muted-foreground">Reason: {state.reasonLabel}. The store will email you with the outcome.</p>
+          <p className="mt-1 text-muted-foreground">Reason: {state.reasonLabel}. The store will email you with the outcome. {REFUND_TIMING_NOTE}</p>
           {state.staffNote && <p className="mt-1 text-muted-foreground">Note from the store: {state.staffNote}</p>}
         </div>
       )}
@@ -101,6 +102,7 @@ export function ReturnRequestCard({ orderId, initial, hasPolicy }: { orderId: st
               </Link>
             )}
           </p>
+          <p className="text-sm text-muted-foreground">{REFUND_TIMING_NOTE}</p>
           <fieldset className="grid gap-1" aria-describedby={errors.reason ? "return-reason-err" : undefined}>
             <legend className="text-sm font-medium">Why are you returning it?</legend>
             {RETURN_REASONS.map((r) => (

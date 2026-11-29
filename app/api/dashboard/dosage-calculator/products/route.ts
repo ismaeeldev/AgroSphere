@@ -1,14 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
-import { withCsrfCheck } from "@/lib/csrf";
+import { withCsrfCheck, tenantSubdomainFromRequest } from "@/lib/csrf";
 import { withTenantContext } from "@/lib/auth-db";
 import { dosageApiError, guardDosageRoute } from "@/lib/dosage/route-guard";
-import { listDosageConfigsForDashboard, listUnconfiguredProducts, toConfigDTO } from "@/lib/dosage/queries";
+import { listDosageConfigsForDashboard, listUnconfiguredProducts, toConfigDTO, toConfigWriteData } from "@/lib/dosage/queries";
 import { parseDosageConfigInput } from "@/lib/dosage/shared";
+import { AUDIT_ACTIONS } from "@/lib/audit-actions";
+import { withErrorHandling } from "@/lib/with-error-handling";
 
 const ALREADY_CONFIGURED = "This product already has dosage config — edit the existing entry instead.";
 
 // GET - the configured table rows and the "Products without dosage config" nudge list.
-export async function GET(req: NextRequest) {
+async function GETImpl(req: NextRequest) {
   const guard = await guardDosageRoute(req);
   if (!guard.ok) return guard.response;
   const { tenantId } = guard;
@@ -22,7 +24,7 @@ export async function GET(req: NextRequest) {
 async function postHandler(req: NextRequest) {
   const guard = await guardDosageRoute(req);
   if (!guard.ok) return guard.response;
-  const { tenantId } = guard;
+  const { tenantId, actor } = guard;
   const parsed = parseDosageConfigInput(await req.json().catch(() => null), { requireProductId: true });
   if (!parsed.ok) return dosageApiError(400, "validation_error", parsed.message);
   const input = parsed.value;
@@ -36,8 +38,11 @@ async function postHandler(req: NextRequest) {
       const existing = await tx.productDosageConfig.findFirst({ where: { productId: input.productId }, select: { id: true } });
       if (existing) return { kind: "exists" as const };
       const row = await tx.productDosageConfig.create({
-        data: { tenantId, ...input },
+        data: { tenantId, ...toConfigWriteData(input) },
         include: { product: { select: { id: true, name: true, images: true } } },
+      });
+      await tx.auditLog.create({
+        data: { actorUserId: actor.id, actorNameSnapshot: actor.nameSnapshot, tenantId, action: AUDIT_ACTIONS.DOSAGE_CONFIG_CREATED, targetType: "ProductDosageConfig", targetId: row.id, metadata: { productId: input.productId } },
       });
       return { kind: "ok" as const, row };
     });
@@ -52,4 +57,6 @@ async function postHandler(req: NextRequest) {
   }
 }
 
-export const POST = withCsrfCheck(null, postHandler);
+export const POST = withErrorHandling(withCsrfCheck(tenantSubdomainFromRequest, postHandler));
+
+export const GET = withErrorHandling(GETImpl);

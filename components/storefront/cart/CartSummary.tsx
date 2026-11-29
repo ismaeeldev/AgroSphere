@@ -30,20 +30,21 @@ export function CartSummary({ bundleTotal = 0, bundleCount = 0, bundleBlocked = 
   })();
 
   const overStock = cart.some((i) => i.quantity > i.stock);
+  const hasUnsellable = cart.some((i) => i.sellable === false); // F-2123: checkout would refuse it
   // SF2: the tenant's minimum order (checked again on the server at checkout).
   const cartCurrency = cart[0]?.currency ?? bundleCurrency;
   const netNow = (Math.round(totalPrice * 100) + Math.round(bundleTotal * 100)) / 100;
   const minCheck = belowMinimumOrder(netNow, minimumOrder);
   const minMessage = minCheck.below && minimumOrder ? minimumOrderMessage(minimumOrder, minCheck.shortBy, (n) => formatMoney(n, cartCurrency)) : null;
-  const disabled = (cart.length === 0 && bundleCount === 0) || overStock || bundleBlocked || paymentsPaused || minCheck.below || pendingIds.size > 0; // never head to checkout mid-mutation
+  const disabled = (cart.length === 0 && bundleCount === 0) || overStock || hasUnsellable || bundleBlocked || paymentsPaused || minCheck.below || pendingIds.size > 0; // never head to checkout mid-mutation
   const goToCheckout = () => {
     if (!disabled) router.push("/checkout");
   };
 
   return (
-    <div className="mt-12 flex flex-col gap-4">
+    <div className="flex flex-col gap-4 lg:mt-12">
       {/* Desktop Summary Box (Hidden on mobile sticky) */}
-      <div className="hidden sm:flex flex-col gap-6 p-6 rounded-3xl bg-card border border-border/80 shadow-md relative overflow-hidden">
+      <div className="hidden sm:flex flex-col gap-6 p-6 rounded-[28px] bg-card border border-border/70 shadow-[0_24px_52px_-30px_rgba(15,42,20,0.5)] relative overflow-hidden">
 
         <div className="flex justify-between items-center relative z-10 text-sm">
           <span className="text-muted-foreground font-semibold uppercase tracking-wider text-xs">Items</span>
@@ -56,7 +57,7 @@ export function CartSummary({ bundleTotal = 0, bundleCount = 0, bundleBlocked = 
         <div className="flex flex-col gap-2 relative z-10">
           <div className="flex justify-between items-baseline gap-3">
             <span className="text-muted-foreground font-semibold uppercase tracking-wider text-xs">Estimated total</span>
-            <span className="font-heading text-3xl font-bold tracking-tight text-foreground font-mono">{totalPriceLabel}</span>
+            <span key={totalPriceLabel} className="animate-in fade-in-0 slide-in-from-bottom-1 text-4xl font-extrabold tabular-nums tracking-tight text-foreground duration-300 motion-reduce:animate-none">{totalPriceLabel}</span>
           </div>
           <span className="text-xs text-muted-foreground">Shipping &amp; taxes calculated at checkout</span>
           {leadTime && <span className="text-xs text-muted-foreground" data-testid="cart-lead-time">Delivery: {leadTime}</span>}
@@ -69,7 +70,7 @@ export function CartSummary({ bundleTotal = 0, bundleCount = 0, bundleBlocked = 
             disabled={disabled}
             whileHover={disabled ? undefined : { scale: 1.01 }}
             whileTap={disabled ? undefined : { scale: 0.98 }}
-            className={`relative w-full py-3.5 rounded-xl text-primary-foreground font-semibold text-base overflow-hidden group shadow-md bg-primary hover:bg-primary/95 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none cursor-pointer ${FOCUS_RING}`}
+            className={`relative w-full py-4 rounded-2xl text-primary-foreground font-bold text-base overflow-hidden group shadow-lg shadow-primary/25 bg-primary hover:bg-primary/95 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed disabled:shadow-none cursor-pointer ${FOCUS_RING}`}
           >
             <div className="relative flex items-center justify-center gap-2">
               <Shield className="size-4" aria-hidden="true" />

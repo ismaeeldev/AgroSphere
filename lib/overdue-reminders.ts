@@ -8,7 +8,9 @@ import { notifyPlatformOwner } from "@/lib/notifications/platform";
 //
 // Tenant has no RLS policy (root identity table — Module 2.6), so these are plain Prisma queries.
 
-// De-duplication window. Deliberately a bit SHORTER than 24h: the job is a once-a-day cron, and
+// De-duplication window. The spec (SRS 2.2.1b / master guide 5.2) says to resend when the last
+// reminder is null or older than 24 hours; we DELIBERATELY use 20h instead (not an oversight).
+// It is a bit SHORTER than 24h: the job is a once-a-day cron, and
 // with a strict 24h cutoff a run that fires a few seconds earlier than yesterday's send time
 // (normal scheduler jitter) would see the previous reminder as "only 23h59m old" and skip a whole
 // day — turning a daily reminder into an every-other-day one. 20h still makes a second send on

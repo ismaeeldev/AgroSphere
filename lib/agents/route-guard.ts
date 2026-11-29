@@ -11,7 +11,7 @@ import { AGENTS_PATH, type AgentRowDTO } from "./shared";
 // order_manager and content_manager are rejected server-side. Plan gate: Standard minimum (Module
 // 3.3's PLAN_GATED_ROUTES "/dashboard/agents" row), passed as guardDashboardRoute's minimumPlan so
 // it is a HARD block (page renders the locked preview; API returns 403 plan_upgrade_required).
-export const AGENT_ROLES: Role[] = ["tenant_owner", "tenant_admin", "product_manager"];
+export const AGENT_ROLES: Role[] = ["tenant_owner", "tenant_admin"]; // 16.3: SRS 3.15 route map = owner, admin only
 
 export interface AgentsRouteActor {
   id: string;

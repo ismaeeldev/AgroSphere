@@ -12,7 +12,7 @@ import { UnsavedChangesGuard } from "@/components/shared/UnsavedChangesGuard";
 import { ConfirmPrompt } from "./ConfirmPrompt";
 import type { MarketingSectionDTO } from "@/lib/platform-settings/marketing";
 const MARKETING_PAGES = ["home", "features", "about", "security"] as const; // client-safe copy (the lib module imports the DB client)
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { api, failToast, fmtDate } from "./api";
 
 type Rev = { id: string; headline: string | null; subheadline: string | null; body: string | null; publishedAt: string | null; live: boolean };
@@ -115,10 +115,10 @@ export function MarketingClient() {
       <p className="text-sm text-muted-foreground">Publishing replaces the live text immediately; every earlier version stays restorable. Legal pages are edited under Legal pages (owners only).</p>
       <div role="group" aria-label="Marketing pages" className="flex gap-1 overflow-x-auto">
         {MARKETING_PAGES.map((p) => (
-          <button key={p} type="button" aria-pressed={p === page} onClick={() => requestPage(p)} className={cn("min-h-11 shrink-0 rounded-lg px-4 text-sm font-medium capitalize outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:transition-none", p === page ? "bg-success/15 text-foreground ring-1 ring-success/40" : "text-muted-foreground hover:bg-muted")}>{p}</button>
+          <button key={p} type="button" aria-pressed={p === page} onClick={() => requestPage(p)} className={cn("min-h-11 shrink-0 cursor-pointer rounded-lg px-4 text-sm font-medium capitalize outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:transition-none", p === page ? "bg-success/15 text-foreground ring-1 ring-success/40" : "text-muted-foreground hover:bg-muted")}>{p}</button>
         ))}
       </div>
-      {state === "loading" && <div aria-busy="true" className="flex flex-col gap-3"><ShimmeringSkeleton className="h-40 w-full" /><ShimmeringSkeleton className="h-40 w-full" /></div>}
+      {state === "loading" && <div aria-busy="true" className="flex flex-col gap-4"><ShimmeringSkeleton className="h-64 w-full rounded-xl" /><ShimmeringSkeleton className="h-64 w-full rounded-xl" /></div>}
       {state === "error" && <div className="flex flex-wrap items-center gap-3 text-sm text-destructive" role="alert">Could not load this page&apos;s content.<Button variant="outline" className="min-h-11" onClick={() => void load(page)}>Retry</Button></div>}
       {state === "ready" && (rows.length === 0 ? <p className="text-sm text-muted-foreground">No editable sections on this page yet.</p> : rows.map((s) => <SectionCard key={s.id} s={s} onSaved={() => void load(page)} onDirty={markDirty} />))}
       <ConfirmPrompt

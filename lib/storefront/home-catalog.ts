@@ -32,7 +32,8 @@ export type HomeProduct = {
   categoryName: string;
 };
 
-export type HomeCatalog = { categories: HomeCategory[]; products: HomeProduct[] };
+/** F-2165: totals are counted over the WHOLE store (not the six categories shown): products that are visible, and categories holding one. */
+export type HomeCatalog = { categories: HomeCategory[]; products: HomeProduct[]; totals: { products: number; categories: number } };
 
 // "Visible on the storefront" = active and not archived (Module 6.4's soft-delete), the same
 // definition the category product-count uses below so a card's count matches what a farmer can
@@ -58,7 +59,7 @@ export function formatPrice(amount: string, currency: string): string {
 
 async function readHomeCatalog(tenantId: string): Promise<HomeCatalog> {
   return withTenantContext(tenantId, async (tx) => {
-    const [categories, counts, products] = await Promise.all([
+    const [categories, counts, products, categoryTotal] = await Promise.all([
       tx.category.findMany({
         // Only categories with at least one visible product: an empty card ("0 products") is a dead
         // end, and would also eat one of the HOME_CATEGORY_LIMIT slots from a stocked category.
@@ -79,7 +80,8 @@ async function readHomeCatalog(tenantId: string): Promise<HomeCatalog> {
       // seeded tenant this is exactly prisma/seed/default-catalog.ts's DEFAULT_PRODUCTS order.
       // Not a new "featured"/"recent" rule; a tenant-configurable pick is Module 9's to add.
       tx.product.findMany({
-        where: { tenantId, ...VISIBLE_PRODUCT },
+        // F-2167: the home tiles are buyable now: in stock, and a restricted product only with its label (the cart's sellable rule).
+        where: { tenantId, ...VISIBLE_PRODUCT, stock: { gt: 0 }, OR: [{ regulatoryClass: "general_use" }, { approvedLabelUrl: { not: null } }] },
         select: {
           id: true,
           name: true,
@@ -94,10 +96,13 @@ async function readHomeCatalog(tenantId: string): Promise<HomeCatalog> {
         orderBy: { id: "asc" },
         take: HOME_PRODUCT_LIMIT,
       }),
+      tx.category.count({ where: { tenantId, products: { some: { tenantId, ...VISIBLE_PRODUCT } } } }),
     ]);
 
     const countByCategory = new Map(counts.map((c) => [c.categoryId, c._count._all]));
+    const totals = { products: counts.reduce((n, c) => n + c._count._all, 0), categories: categoryTotal };
     return {
+      totals,
       categories: categories.map((c) => ({
         id: c.id,
         name: c.name,
@@ -129,6 +134,6 @@ export async function getHomeCatalog(tenantId: string): Promise<HomeCatalog> {
     return await readHomeCatalog(tenantId);
   } catch (err) {
     console.error(`[storefront] Home catalog read failed for tenant ${tenantId}; omitting Categories/Products`, err);
-    return { categories: [], products: [] };
+    return { categories: [], products: [], totals: { products: 0, categories: 0 } };
   }
 }

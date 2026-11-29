@@ -1,7 +1,12 @@
 import { Prisma } from "@prisma/client";
-import { withTenantContext } from "@/lib/auth-db";
 import { mapLimit } from "@/lib/ai/resilience";
 import { createProductInTx } from "@/lib/product-create";
+import { logStockMovement } from "@/lib/stock";
+import { pruneTiersForBasePrice } from "@/lib/pricing/volume-pricing";
+import { reconcileLowStockCrossings } from "@/lib/orders/low-stock-crossing";
+import { auditProductEvents } from "@/lib/audit/product-audit";
+import { detectZeroToPositive, signalRestocked } from "@/lib/stock-watch/crossing";
+import { AUDIT_ACTIONS } from "@/lib/audit-actions";
 import { IMPORT_LIMITS } from "./constants";
 import * as db from "./db";
 import { fetchFailure, REASONS, RowFailure } from "./failures";
@@ -84,12 +89,20 @@ async function uploadOne(deps: EngineDeps, tenantId: string, kind: "image" | "la
 }
 
 async function markFailed(tenantId: string, rowId: string, f: RowFailure) {
-  await withTenantContext(tenantId, (tx) =>
+  await db.tenantTx(tenantId, (tx) =>
     tx.productImportRow.updateMany({
       where: { id: rowId, status: "pending" },
       data: { status: "failed", failureCode: f.code, failureReason: f.reason.slice(0, 1000), processedAt: new Date() },
     }),
   );
+}
+
+/** F-2177: an existing, non-archived product with the same name (case and spacing ignored) in the same category. */
+export async function findSameNameInCategory(tenantId: string, name: string, categoryId: string): Promise<boolean> {
+  const hit = await db.tenantTx(tenantId, (tx) =>
+    tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "Product" WHERE "tenantId" = ${tenantId} AND "categoryId" = ${categoryId} AND "archivedAt" IS NULL AND lower(btrim("name")) = lower(btrim(${name})) LIMIT 1`.then((r) => r[0] ?? null)
+  );
+  return hit !== null;
 }
 
 export interface RowRef {
@@ -103,6 +116,12 @@ export interface BatchEnv {
   jobId: string;
   mapping: ColumnMapping;
   ctx: RowContext;
+  /** SD-214: opt-in. A row whose SKU already exists updates that product (name, description, category, price, stock) instead of failing. Default false = create-only. */
+  updateExisting?: boolean;
+  /** F-2109: opt-in on top of updateExisting. Off by default: an update never overwrites live stock with the sheet's (possibly older) count. */
+  updateStock?: boolean;
+  /** F-2108: the user who started the job; price changes made by an import update are audited under them. */
+  actorId?: string | null;
 }
 
 /** Processes one row to a terminal state (imported or failed). Never throws. */
@@ -110,12 +129,67 @@ export async function processRow(row: RowRef, env: BatchEnv, deps: EngineDeps): 
   const { tenantId } = env;
   const uploaded: Uploaded[] = [];
   try {
-    const prepared = prepareRow(extractRecord(row.cells, env.mapping), env.ctx);
+    const record = extractRecord(row.cells, env.mapping);
+    if (env.updateExisting && record.sku.trim() !== "") {
+      const existing = await db.tenantTx(tenantId, (tx) => tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "Product" WHERE "tenantId" = ${tenantId} AND lower(btrim("sku")) = ${record.sku.trim().toLowerCase()} LIMIT 1`.then((r) => r[0] ?? null));
+      if (existing) {
+        // Update path: same schema validation as create, but images/label are not required (never touched) and the
+        // regulatory class is never changed by an import update.
+        const patched = { ...record, imageUrls: record.imageUrls.trim() === "" ? "https://placeholder.invalid/keep.png" : record.imageUrls, labelDocumentUrl: record.labelDocumentUrl.trim() === "" ? "https://placeholder.invalid/keep.pdf" : record.labelDocumentUrl };
+        const up = prepareRow(patched, env.ctx);
+        let backInStock: string[] = [];
+        await db.tenantTx(tenantId, async (tx) => {
+          // F-3622: the stock in the sheet is an absolute value that may be older than the live stock (sales since the export). The change is
+          // taken under a row lock, bumps stockVersion and is written to the stock ledger (reason "count", with the old value), so it is visible
+          // and reversible, and the previous number is never lost silently.
+          const locked = await tx.$queryRaw<{ stock: number; price: Prisma.Decimal; name: string; priceBreaks: unknown }[]>`SELECT stock, price, name, "priceBreaks" FROM "Product" WHERE id = ${existing.id} AND "tenantId" = ${tenantId} FOR UPDATE`;
+          const before = locked[0]?.stock;
+          // F-2109: the sheet's stock is written only when the store opted in; otherwise the live count is kept.
+          const stockTo = env.updateStock === true ? up.draft.stock : (before ?? up.draft.stock);
+          // F-2108: same side effects as the product edit route: volume tiers at/above the new list price are dropped (dead data) and a price change is audited.
+          const pruned = pruneTiersForBasePrice(locked[0]?.priceBreaks, Number(up.draft.price));
+          const res = await tx.product.updateMany({
+            where: { id: existing.id, tenantId },
+            data: { name: up.draft.name, description: up.draft.description, categoryId: up.draft.categoryId, price: up.draft.price, stock: stockTo, stockVersion: { increment: 1 },
+              ...(pruned.dropped > 0 ? { priceBreaks: pruned.kept.length ? (pruned.kept as unknown as Prisma.InputJsonValue) : Prisma.DbNull } : {}),
+              // F-1730: registration / agronomy columns update only when the sheet gives a value (a blank never erases).
+              ...(up.draft.registrationNumber ? { registrationNumber: up.draft.registrationNumber } : {}),
+              ...(up.draft.registrationCountry ? { registrationCountry: up.draft.registrationCountry } : {}),
+              ...(up.draft.activeIngredient ? { activeIngredient: up.draft.activeIngredient } : {}),
+              ...(up.draft.formulation ? { formulation: up.draft.formulation } : {}) },
+          });
+          if (res.count !== 1) throw new RowFailure("internal_error", "product vanished");
+          if (before !== undefined && before !== stockTo) {
+            await logStockMovement(tx, { tenantId, productId: existing.id, delta: stockTo - before, balanceAfter: stockTo, reason: "count", note: `CSV import set stock from ${before} to ${stockTo}`, actorName: "CSV import" });
+          }
+          if (before !== undefined && before !== stockTo) {
+            await reconcileLowStockCrossings(tx, tenantId, [existing.id], { source: "restock", previousStock: new Map([[existing.id, before]]) });
+          }
+          // F-2110: stock 0 -> positive through the sheet alerts back-in-stock watchers like every other restock path (signalled after commit).
+          if (before !== undefined) backInStock = await detectZeroToPositive(tx, tenantId, new Map([[existing.id, before]]), [existing.id]);
+          if (locked[0] && Number(locked[0].price) !== Number(up.draft.price) && env.actorId) {
+            const actor = await tx.user.findFirst({ where: { id: env.actorId, tenantId }, select: { id: true, name: true, email: true } });
+            if (actor) await auditProductEvents(tx, tenantId, actor, AUDIT_ACTIONS.PRODUCT_PRICE_CHANGED, [{ id: existing.id, name: up.draft.name, metadata: { oldPrice: Number(locked[0].price), newPrice: Number(up.draft.price), source: "csv_import" } }]);
+          }
+          const flipped = await tx.productImportRow.updateMany({
+            where: { id: row.id, status: "pending" },
+            data: { status: "imported", productId: existing.id, processedAt: new Date(), failureCode: null, failureReason: null },
+          });
+          if (flipped.count !== 1) throw new RowFailure("internal_error", "row already processed");
+        });
+        await signalRestocked(tenantId, backInStock);
+        deps.onRowDone?.(row.rowNumber, true);
+        return "imported";
+      }
+    }
+    const prepared = prepareRow(record, env.ctx);
 
     // Cheap SKU pre-check BEFORE any download (the insert re-checks and the unique index is the backstop).
     if (prepared.draft.sku) {
-      const dup = await withTenantContext(tenantId, (tx) => tx.product.findFirst({ where: { tenantId, sku: prepared.draft.sku! }, select: { id: true } }));
+      const dup = await db.tenantTx(tenantId, (tx) => tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "Product" WHERE "tenantId" = ${tenantId} AND lower(btrim("sku")) = ${prepared.draft.sku!.trim().toLowerCase()} LIMIT 1`.then((r) => r[0] ?? null));
       if (dup) throw new RowFailure("duplicate_sku", REASONS.duplicate_sku(prepared.draft.sku));
+    } else if (await findSameNameInCategory(tenantId, prepared.draft.name, prepared.draft.categoryId)) {
+      throw new RowFailure("duplicate_name", REASONS.duplicate_name(prepared.draft.name));
     }
 
     // 1. Download everything first (no Cloudinary spend for a row that is going to fail anyway).
@@ -131,7 +205,7 @@ export async function processRow(row: RowRef, env: BatchEnv, deps: EngineDeps): 
 
     // 3. Final validation with the real URLs, then insert + flip the row in ONE transaction.
     const input = finalizeInput(prepared, imageUrls, labelUrl);
-    await withTenantContext(tenantId, async (tx) => {
+    await db.tenantTx(tenantId, async (tx) => {
       const product = await createProductInTx(tx, tenantId, input);
       const flipped = await tx.productImportRow.updateMany({
         where: { id: row.id, status: "pending" },
@@ -146,6 +220,8 @@ export async function processRow(row: RowRef, env: BatchEnv, deps: EngineDeps): 
     let failure: RowFailure;
     if (err instanceof RowFailure) {
       failure = err;
+    } else if (err instanceof Error && (err as { code?: string }).code === "REGULATORY_REVIEW_PENDING") {
+      failure = new RowFailure("invalid_regulatory_class", err.message);
     } else if (err instanceof Error && (err as { code?: string }).code === "DUPLICATE_SKU") {
       failure = new RowFailure("duplicate_sku", REASONS.duplicate_sku(extractRecord(row.cells, env.mapping).sku));
     } else if (err instanceof Error && (err as { code?: string }).code === "INVALID_CATEGORY") {
@@ -199,7 +275,7 @@ export async function processNextBatch(
     return { processed: 0, remaining: c.pending, done: c.pending === 0 };
   }
   const [categories, currency] = await Promise.all([db.categoriesForTenant(tenantId), db.tenantCurrency(tenantId)]);
-  const env: BatchEnv = { tenantId, jobId, mapping, ctx: buildRowContext(categories, currency) };
+  const env: BatchEnv = { tenantId, jobId, mapping, actorId: job.createdById, ctx: buildRowContext(categories, currency), updateExisting: (job.mapping as { __updateExisting?: boolean } | null)?.__updateExisting === true, updateStock: (job.mapping as { __updateStock?: boolean } | null)?.__updateStock === true };
 
   await mapLimit(rows, opts.rowConcurrency ?? IMPORT_LIMITS.rowConcurrency, (r) =>
     processRow({ id: r.id, rowNumber: r.rowNumber, cells: r.cells as string[] }, env, deps),

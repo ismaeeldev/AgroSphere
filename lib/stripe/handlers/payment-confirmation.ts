@@ -1,8 +1,13 @@
+import { clearPurchasedFromCart } from "@/lib/cart/purge-purchased";
+import { customerOrderUrl } from "@/lib/notifications/order-confirmation";
+import { enqueueStaffOrderAlert } from "@/lib/orders/notifications";
 import type Stripe from "stripe";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { withTenantContext } from "@/lib/auth-db";
 import { transitionOrderStatus } from "@/lib/orders/state-machine";
-import { fromMinorUnits } from "@/lib/checkout/take-rate";
+import { fromMinorUnits, toMinorUnits } from "@/lib/checkout/take-rate";
+import { recordWebhookAlert, WEBHOOK_ALERT_ACTIONS } from "../webhook-guards";
 import { redeemDiscountCode } from "@/lib/discounts/redemption";
 import {
   sendOrderConfirmationEmail,
@@ -11,6 +16,10 @@ import {
 } from "@/lib/notifications/order-confirmation";
 import { issueRefund } from "@/lib/payments/issue-refund";
 import { AUDIT_ACTIONS } from "@/lib/audit-actions";
+import { logErr, payLog } from "@/lib/payments/log-err";
+import { reconcileOrderStripeFeeSafe } from "@/lib/payments/fee-reconcile";
+import { inngest } from "@/lib/inngest/client";
+import { writeOutbox } from "@/lib/notifications/outbox";
 
 // Module 8.4 — `checkout.session.completed` handler (registered in lib/stripe/webhook-router.ts).
 // Calls 6.5's transitionOrderStatus (which owns the atomic decrement / oversold branching) and 6.6's
@@ -18,6 +27,43 @@ import { AUDIT_ACTIONS } from "@/lib/audit-actions";
 // No tenant-status (suspension) check, by spec: the farmer already paid.
 
 class NonRetryable extends Error {}
+
+/**
+ * B3: does a settled Session match the stored (pre-tax) order? Stripe Tax is added on top, so
+ * amount_total - amount_tax must equal Order.total (1 minor unit of rounding slack) and the currency
+ * must be the order's. Pure: exported for tests.
+ */
+export function checkSessionAmounts(
+  order: { currency: string; total: number },
+  session: { currency: string | null | undefined; amountTotal: number; amountTax: number }
+): { ok: true } | { ok: false; reason: string } {
+  if ((session.currency ?? "").toUpperCase() !== order.currency.toUpperCase()) {
+    return { ok: false, reason: `currency ${session.currency ?? "?"} vs order ${order.currency}` };
+  }
+  const expectedPreTax = toMinorUnits(order.total, order.currency);
+  const preTax = session.amountTotal - session.amountTax;
+  if (session.amountTax < 0 || Math.abs(preTax - expectedPreTax) > 1) {
+    return { ok: false, reason: `pre-tax ${preTax} vs order ${expectedPreTax} (minor units)` };
+  }
+  return { ok: true };
+}
+
+async function alertSilentFailure(args: {
+  tenantId: string | null;
+  orderId: string | null;
+  eventId: string;
+  sessionId: string;
+  paymentIntentId: string | null;
+  reason: string;
+}): Promise<void> {
+  await recordWebhookAlert({
+    tenantId: args.tenantId,
+    action: WEBHOOK_ALERT_ACTIONS.UNPROCESSABLE,
+    targetType: args.orderId ? "Order" : "StripeEvent",
+    targetId: args.orderId ?? args.eventId,
+    metadata: { stripeEventId: args.eventId, sessionId: args.sessionId, paymentIntentId: args.paymentIntentId, reason: args.reason },
+  });
+}
 
 type Outcome =
   | { kind: "skipped"; reason: string }
@@ -38,19 +84,21 @@ export async function handlePaymentConfirmation(event: Stripe.Event): Promise<vo
   const session = event.data.object as Stripe.Checkout.Session;
   const orderId = session.client_reference_id;
   if (!orderId || typeof orderId !== "string") {
-    console.error(`[payment-confirmation] ${event.id}: Session ${session.id} has no client_reference_id — nothing to confirm.`);
+    payLog.error(`[payment-confirmation] ${event.id}: Session ${session.id} has no client_reference_id — nothing to confirm.`);
+    await alertSilentFailure({ tenantId: null, orderId: null, eventId: event.id, sessionId: session.id, paymentIntentId: typeof session.payment_intent === "string" ? session.payment_intent : (session.payment_intent?.id ?? null), reason: "no_client_reference_id" });
     return;
   }
   // Async payment methods: only a settled Session confirms an order.
   if (session.payment_status !== "paid" && session.payment_status !== "no_payment_required") {
-    console.warn(
+    payLog.warn(
       `[payment-confirmation] ${event.id}: Session ${session.id} payment_status=${session.payment_status} — not confirming order ${orderId}.`
     );
     return;
   }
   const tenantId = await resolveOrderTenant(orderId);
   if (!tenantId) {
-    console.error(`[payment-confirmation] ${event.id}: no Order ${orderId} for Session ${session.id} — ignoring.`);
+    payLog.error(`[payment-confirmation] ${event.id}: no Order ${orderId} for Session ${session.id} — ignoring.`);
+    await alertSilentFailure({ tenantId: null, orderId: null, eventId: event.id, sessionId: session.id, paymentIntentId: typeof session.payment_intent === "string" ? session.payment_intent : (session.payment_intent?.id ?? null), reason: "order_not_found:" + orderId });
     return;
   }
   const paymentIntentId =
@@ -63,9 +111,16 @@ export async function handlePaymentConfirmation(event: Stripe.Event): Promise<vo
       // Lock first so a concurrent/redelivered run serialises here and sees the committed status;
       // redemption is only attempted while the order is still pending (never twice).
       const locked = await tx.$queryRaw<
-        { status: string; discountId: string | null; customerId: string; stripePaymentIntentId: string | null }[]
+        {
+          status: string;
+          discountId: string | null;
+          customerId: string;
+          stripePaymentIntentId: string | null;
+          currency: string;
+          total: Prisma.Decimal;
+        }[]
       >`
-        SELECT status::text AS status, "discountId", "customerId", "stripePaymentIntentId" FROM "Order"
+        SELECT status::text AS status, "discountId", "customerId", "stripePaymentIntentId", currency, total FROM "Order"
         WHERE id = ${orderId} AND "tenantId" = ${tenantId} FOR UPDATE
       `;
       const order = locked[0];
@@ -75,6 +130,16 @@ export async function handlePaymentConfirmation(event: Stripe.Event): Promise<vo
         // Already processed (redelivery / second line of defence): no redemption, no decrement, no
         // notification. Confirmed/oversold go through 6.5's same-status no-op; later statuses
         // (processing, shipped, ...) mean it was long since confirmed.
+        if (
+          paymentIntentId !== null &&
+          order.stripePaymentIntentId !== null &&
+          order.stripePaymentIntentId !== paymentIntentId &&
+          order.status !== "pending"
+        ) {
+          // A DIFFERENT PaymentIntent settled for an order that already carries its own payment
+          // (second Checkout Session paid): the customer was double-charged -> refund this one.
+          return { kind: "late_payment", status: order.status, hasPaymentIntent: true, samePayment: false };
+        }
         if (order.status === "payment_confirmed" || order.status === "payment_confirmed_oversold") {
           const r = await transitionOrderStatus(orderId, "payment_confirmed", { initiator: "system", tenantId }, tx);
           if (!r.success) throw new NonRetryable(`order ${orderId} no-op confirm failed: ${r.error}`);
@@ -91,14 +156,82 @@ export async function handlePaymentConfirmation(event: Stripe.Event): Promise<vo
         return { kind: "done", status: order.status, changed: false };
       }
 
+      // Audit M8-3 B3 / qa8f: a settled Session that does not match the stored order (wrong currency, or
+      // amount_total - tax != order total) must NOT confirm it: stock, discount and fulfilment stay
+      // untouched, staff get ONE note + alert per Session and reconcile in Stripe. The sweep re-runs this
+      // hourly; the audit row below is the dedupe marker.
+      if (typeof session.amount_total === "number") {
+        const check = checkSessionAmounts(
+          { currency: order.currency, total: Number(order.total) },
+          { currency: session.currency, amountTotal: session.amount_total, amountTax: session.total_details?.amount_tax ?? 0 }
+        );
+        if (!check.ok) {
+          payLog.error(`[payment-confirmation] ${event.id}: Session ${session.id} amounts do not match order ${orderId} (${check.reason}) - NOT confirming.`);
+          const seen = await tx.auditLog.findFirst({
+            where: { tenantId, targetType: "Order", targetId: orderId, action: WEBHOOK_ALERT_ACTIONS.AMOUNT_MISMATCH, metadata: { path: ["sessionId"], equals: session.id } },
+            select: { id: true },
+          });
+          if (!seen) {
+            await tx.orderNote.create({
+              data: {
+                orderId,
+                authorUserId: "system",
+                authorNameSnapshot: "System",
+                body: `Stripe settled a payment that does not match this order (${check.reason}). The order was NOT confirmed - please reconcile in Stripe (refund or fix the order).`,
+              },
+            });
+            await tx.auditLog.create({
+              data: {
+                actorNameSnapshot: "system",
+                tenantId,
+                action: WEBHOOK_ALERT_ACTIONS.AMOUNT_MISMATCH,
+                targetType: "Order",
+                targetId: orderId,
+                metadata: {
+                  stripeEventId: event.id,
+                  sessionId: session.id,
+                  paymentIntentId,
+                  reason: check.reason,
+                  sessionCurrency: session.currency ?? null,
+                  amountTotalMinor: session.amount_total,
+                  amountTaxMinor: session.total_details?.amount_tax ?? null,
+                  orderCurrency: order.currency,
+                  orderTotal: Number(order.total),
+                },
+              },
+            });
+          }
+          return { kind: "done", status: "pending", changed: false };
+        }
+      }
+
       if (order.discountId) {
         const redemption = await redeemDiscountCode(order.discountId, order.customerId, orderId, tx);
         if (!redemption.success) {
           // DECISION: the farmer already paid the discounted amount via Stripe; never fail/roll back
           // or recharge. Complete at the charged price and log (platform-absorbed edge case).
-          console.error(
+          payLog.error(
             `[payment-confirmation] Discount ${order.discountId} exhausted (${redemption.reason}) before redemption for order ${orderId} — proceeding without redemption.`
           );
+          // Visible marker for the farmer (staff-only order note) + audit row, same transaction.
+          await tx.orderNote.create({
+            data: {
+              orderId,
+              authorUserId: "system",
+              authorNameSnapshot: "System",
+              body: `Discount code was NOT redeemed (${redemption.reason}): its usage limit was reached before payment completed, but the customer was charged the discounted price.`,
+            },
+          });
+          await tx.auditLog.create({
+            data: {
+              actorNameSnapshot: "system",
+              tenantId,
+              action: AUDIT_ACTIONS.DISCOUNT_REDEMPTION_FAILED,
+              targetType: "Order",
+              targetId: orderId,
+              metadata: { discountId: order.discountId, reason: redemption.reason, stripeEventId: event.id },
+            },
+          });
         }
       }
 
@@ -110,35 +243,33 @@ export async function handlePaymentConfirmation(event: Stripe.Event): Promise<vo
       }
       // 8.2 creates the Order with tax 0 and a pre-tax total (Stripe Tax is added on the Session):
       // record what was actually charged so Order.total/tax reconcile with Session.amount_total.
-      if (typeof session.amount_total === "number" && typeof session.total_details?.amount_tax === "number") {
-        const cur = (session.currency ?? "usd").toUpperCase();
+      // Audit M8-3 B3: never overwrite blindly. The Session must be in the order's currency and
+      // amount_total - tax must equal the stored pre-tax total; otherwise keep the stored figures
+      // and leave a staff-visible note + audit row (the customer's payment is still confirmed).
+      if (typeof session.amount_total === "number") {
+        // (the mismatch case never reaches here: it is parked before the transition above)
+        const cur = order.currency.toUpperCase();
+        const taxMinor = session.total_details?.amount_tax ?? 0;
         await tx.order.updateMany({
           where: { id: orderId, tenantId },
           data: {
-            tax: fromMinorUnits(session.total_details.amount_tax, cur).toFixed(2),
+            tax: fromMinorUnits(taxMinor, cur).toFixed(2),
             total: fromMinorUnits(session.amount_total, cur).toFixed(2),
           },
         });
       }
       // Payment is taken: clear the purchased lines from the customer's cart (7.6 handoff).
-      const items = await tx.orderItem.findMany({ where: { orderId }, select: { productId: true } });
-      await tx.cartItem.deleteMany({
-        where: { productId: { in: items.map((i) => i.productId) }, cart: { tenantId, customerId: order.customerId } },
-      });
-      // Module 12.3: bundle purchases clear their BundleCartItem lines the same way.
-      const bundleIds = (await tx.orderItem.findMany({ where: { orderId, bundleId: { not: null } }, select: { bundleId: true }, distinct: ["bundleId"] }))
-        .map((i) => i.bundleId as string);
-      if (bundleIds.length > 0) {
-        await tx.bundleCartItem.deleteMany({ where: { bundleId: { in: bundleIds }, cart: { tenantId, customerId: order.customerId } } });
-      }
+      // F-2405: only what was ordered leaves the cart (loose lines and bundle lines), never a quantity added afterwards.
+      await clearPurchasedFromCart(tx, tenantId, order.customerId, orderId);
       return { kind: "done", status: result.status ?? "payment_confirmed", changed: result.changed === true };
     });
   } catch (err) {
     if (err instanceof NonRetryable) {
       // Retrying cannot help (e.g. order cancelled before payment landed) — surface loudly, ack.
-      console.error(
+      payLog.error(
         `[payment-confirmation] ${event.id}: ${err.message} (payment captured — needs manual review, e.g. refund).`
       );
+      await alertSilentFailure({ tenantId, orderId, eventId: event.id, sessionId: session.id, paymentIntentId, reason: "non_retryable:" + err.message.slice(0, 200) });
       return;
     }
     throw err; // transient: Inngest retries; the whole tx rolled back (incl. discount redemption)
@@ -149,8 +280,18 @@ export async function handlePaymentConfirmation(event: Stripe.Event): Promise<vo
     return;
   }
   if (outcome.kind === "skipped") {
-    console.error(`[payment-confirmation] ${event.id}: order ${orderId} ${outcome.reason}.`);
+    payLog.error(`[payment-confirmation] ${event.id}: order ${orderId} ${outcome.reason}.`);
+    await alertSilentFailure({ tenantId, orderId, eventId: event.id, sessionId: session.id, paymentIntentId, reason: "skipped:" + outcome.reason });
     return;
+  }
+  // Stripe fee pass-through: swap the estimated application fee for the ACTUAL Stripe fee (idempotent, so it
+  // also runs on a redelivery). Never fails the confirmation: a failure is queued for the Inngest retry job.
+  if (outcome.kind === "done" && paymentIntentId && outcome.status !== "pending") {
+    const rec = await reconcileOrderStripeFeeSafe(tenantId, orderId);
+    if (rec.status === "failed") {
+      payLog.warn(`[payment-confirmation] ${event.id}: fee reconcile for order ${orderId} pending (${rec.reason}) - queued for retry.`);
+      await inngest.send({ id: `fee-reconcile:${orderId}`, name: "order/fee-reconcile.v1", data: { orderId, tenantId } }).catch((e) => logErr(`[payment-confirmation] fee-reconcile enqueue failed for order ${orderId}:`, e));
+    }
   }
   // Redelivery / no-op: no second email.
   if (!outcome.changed) return;
@@ -168,8 +309,8 @@ export async function handlePaymentConfirmation(event: Stripe.Event): Promise<vo
           discountAmount: true,
           tax: true,
           shippingAddress: true,
-          customer: { select: { email: true, name: true } },
-          tenant: { select: { name: true } },
+          customer: { select: { email: true, name: true, emailVerified: true } },
+          tenant: { select: { name: true, subdomain: true } },
           items: { select: { name: true, price: true, quantity: true } },
         },
       });
@@ -183,11 +324,11 @@ export async function handlePaymentConfirmation(event: Stripe.Event): Promise<vo
     });
     if (!ctx.o) return;
     const o = ctx.o;
-    try {
-      await sendOrderConfirmationEmail({
+    const confirmationPayload = {
         orderId,
         customerEmail: o.customer.email,
         customerName: o.customer.name,
+        emailVerified: o.customer.emailVerified !== null, // F-213
         tenantName: o.tenant.name,
         oversold,
         currency: o.currency,
@@ -197,25 +338,29 @@ export async function handlePaymentConfirmation(event: Stripe.Event): Promise<vo
         tax: Number(o.tax),
         total: Number(o.total),
         shippingAddress: (o.shippingAddress ?? {}) as Record<string, unknown>,
-        invoicePdfUrl: undefined, // SRS 3.14.3 integration point
-      });
+        invoicePdfUrl: undefined,
+        orderUrl: customerOrderUrl(o.tenant.subdomain, orderId), // SD-305
+    };
+    try {
+      await sendOrderConfirmationEmail(confirmationPayload);
     } catch (err) {
-      // TODO Module 14.2: Sentry.captureException
-      console.error(`[payment-confirmation] confirmation email failed for order ${orderId}:`, err);
+      // Email failure is non-fatal: logged (redacted) and the order stays confirmed. A-016: parked in the durable outbox (5-minute retry job, backoff, audit row on give-up).
+      logErr(`[payment-confirmation] confirmation email failed for order ${orderId}:`, err);
+      await writeOutbox({ tenantId, kind: "order_confirmation_email", dedupeKey: `order-confirmation:${orderId}`, payload: JSON.parse(JSON.stringify(confirmationPayload)) as Prisma.InputJsonValue, lastError: err instanceof Error ? err.message : String(err) });
     }
+    // F-1354: tell the staff a paid order arrived (oversold orders have their own, more urgent alert below). Once per order.
+    if (!oversold) await enqueueStaffOrderAlert({ orderId, tenantId, kind: "new_order" }).catch(() => false);
     if (oversold) {
+      const alertPayload = { staffEmails: ctx.staff.map((s) => s.email), tenantName: o.tenant.name, orderId };
       try {
-        await sendOversoldStaffAlertEmail({
-          staffEmails: ctx.staff.map((s) => s.email),
-          tenantName: o.tenant.name,
-          orderId,
-        });
+        await sendOversoldStaffAlertEmail(alertPayload);
       } catch (err) {
-        console.error(`[payment-confirmation] oversold staff alert failed for order ${orderId}:`, err);
+        logErr(`[payment-confirmation] oversold staff alert failed for order ${orderId}:`, err);
+        await writeOutbox({ tenantId, kind: "oversold_alert_email", dedupeKey: `oversold-alert:${orderId}`, payload: alertPayload, lastError: err instanceof Error ? err.message : String(err) });
       }
     }
   } catch (err) {
-    console.error(`[payment-confirmation] notification context load failed for order ${orderId}:`, err);
+    logErr(`[payment-confirmation] notification context load failed for order ${orderId}:`, err);
   }
 }
 
@@ -236,11 +381,11 @@ async function handleLatePayment(args: {
   const { event, session, orderId, tenantId, paymentIntentId, outcome } = args;
   const tag = `[payment-confirmation] ${event.id}`;
   if (outcome.samePayment) {
-    console.log(`${tag}: order ${orderId} is "${outcome.status}" but this payment was already confirmed earlier - nothing to do.`);
+    payLog.info(`${tag}: order ${orderId} is "${outcome.status}" but this payment was already confirmed earlier - nothing to do.`);
     return;
   }
   if (!paymentIntentId) {
-    console.error(`${tag}: Session ${session.id} settled with no PaymentIntent for ${outcome.status} order ${orderId} - nothing to refund.`);
+    payLog.error(`${tag}: Session ${session.id} settled with no PaymentIntent for ${outcome.status} order ${orderId} - nothing to refund.`);
     return;
   }
 
@@ -252,7 +397,7 @@ async function handleLatePayment(args: {
       })
     );
   if (await findAudit(AUDIT_ACTIONS.ORDER_LATE_PAYMENT_REFUNDED)) {
-    console.log(`${tag}: late payment for Session ${session.id} already refunded - skipping (redelivery).`);
+    payLog.info(`${tag}: late payment for Session ${session.id} already refunded - skipping (redelivery).`);
     return;
   }
 
@@ -277,7 +422,7 @@ async function handleLatePayment(args: {
   const amount = typeof session.amount_total === "number" ? fromMinorUnits(session.amount_total, currency) : undefined;
 
   if (!refund.success && !alreadyRefunded) {
-    console.error(`${tag}: AUTO-REFUND FAILED for order ${orderId} (${outcome.status}): ${refund.error} - ${refund.message}`);
+    payLog.error(`${tag}: AUTO-REFUND FAILED for order ${orderId} (${outcome.status}): ${refund.error} - ${refund.message}`);
     if (!(await findAudit(AUDIT_ACTIONS.ORDER_LATE_PAYMENT_REFUND_FAILED))) {
       await withTenantContext(tenantId, (tx) =>
         tx.auditLog.create({
@@ -299,7 +444,7 @@ async function handleLatePayment(args: {
         outcome: "refund_failed",
         amount,
         currency,
-      }).catch((e) => console.error(`${tag}: refund-failed alert email failed:`, e));
+      }).catch((e) => logErr(`${tag}: refund-failed alert email failed:`, e));
     }
     // Retried by Inngest: a transient Stripe failure heals; the audit row above keeps the alert single.
     throw new Error(`late-payment auto-refund failed for order ${orderId}: ${refund.error}`);
@@ -332,9 +477,9 @@ async function handleLatePayment(args: {
   if (!outcome.hasPaymentIntent) {
     await withTenantContext(tenantId, (tx) =>
       tx.order.updateMany({ where: { id: orderId, tenantId, stripePaymentIntentId: null }, data: { stripePaymentIntentId: paymentIntentId } })
-    ).catch((e) => console.error(`${tag}: could not store PaymentIntent on order ${orderId}:`, e));
+    ).catch((e) => logErr(`${tag}: could not store PaymentIntent on order ${orderId}:`, e));
   }
-  console.warn(`${tag}: order ${orderId} was "${outcome.status}" when its payment landed - auto-refunded (refund=${refund.refundId ?? "existing"}).`);
+  payLog.warn(`${tag}: order ${orderId} was "${outcome.status}" when its payment landed - auto-refunded (refund=${refund.refundId ?? "existing"}).`);
   try {
     await sendLatePaymentAlertEmail({
       staffEmails: staff.emails,
@@ -346,6 +491,6 @@ async function handleLatePayment(args: {
       currency,
     });
   } catch (err) {
-    console.error(`${tag}: late-payment staff alert failed for order ${orderId}:`, err);
+    logErr(`${tag}: late-payment staff alert failed for order ${orderId}:`, err);
   }
 }

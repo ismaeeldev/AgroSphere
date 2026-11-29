@@ -11,11 +11,11 @@ export function PolicyPage({ eyebrow, title, storeName, text, platformUrl, platf
       <Container>
         <div className="mx-auto max-w-3xl space-y-6">
           {text ? (
-            <section className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
+            <section className="rounded-3xl border bg-card p-5 shadow-lg shadow-primary/5 animate-in fade-in-0 slide-in-from-bottom-3 duration-500 [animation-fill-mode:backwards] motion-reduce:animate-none sm:p-7">
               <p className="whitespace-pre-line text-sm leading-relaxed text-foreground">{text}</p>
             </section>
           ) : (
-            <section className="rounded-2xl border bg-card p-5 text-sm leading-relaxed shadow-sm sm:p-6">
+            <section className="rounded-3xl border bg-card p-5 text-sm leading-relaxed shadow-lg shadow-primary/5 animate-in fade-in-0 slide-in-from-bottom-3 duration-500 [animation-fill-mode:backwards] motion-reduce:animate-none sm:p-7">
               <p className="text-muted-foreground">
                 {storeName} has not published its own text for this page yet. Until it does, the platform default applies:{" "}
                 <a href={platformUrl} className="font-semibold text-primary-ink underline underline-offset-4">{platformLabel}</a>. This is the platform&apos;s standard text, not a statement written by the store.

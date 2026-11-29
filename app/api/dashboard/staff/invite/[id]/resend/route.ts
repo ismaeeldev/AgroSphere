@@ -6,6 +6,8 @@ import { guardErrorToResponse } from "@/lib/guards/guard-error-response";
 import { withTenantContext } from "@/lib/auth-db";
 import { AUDIT_ACTIONS } from "@/lib/audit-actions";
 import { sendEmailOrThrow, escapeHtml } from "@/lib/resend";
+import { withErrorHandling } from "@/lib/with-error-handling";
+import { schemeFor } from "@/lib/tenant-host";
 
 const INVITE_EXPIRY_MS = 72 * 60 * 60 * 1000;
 const ROOT_DOMAIN = process.env.ROOT_DOMAIN ?? "localhost:3000";
@@ -74,10 +76,11 @@ async function handler(req: NextRequest, ...args: unknown[]) {
     );
   }
 
+  let emailSent = true;
   try {
     // Tenant-subdomain link — see the invite route's identical fix for why NEXT_PUBLIC_APP_URL
     // (the marketing root) could never work here.
-    const acceptUrl = `${process.env.NODE_ENV === "production" ? "https" : "http"}://${invite.subdomain}.${ROOT_DOMAIN}/dashboard/accept-invite?token=${rawToken}`;
+    const acceptUrl = `${schemeFor()}://${invite.subdomain}.${ROOT_DOMAIN}/dashboard/accept-invite?token=${rawToken}`;
     await sendEmailOrThrow({
       to: invite.email,
       subject: "Reminder: you've been invited to join AgroSphere",
@@ -85,13 +88,11 @@ async function handler(req: NextRequest, ...args: unknown[]) {
     });
   } catch (err) {
     console.error("Staff invite resend email failed:", err);
-    return NextResponse.json(
-      { error: "resend_failed", message: "The invite was refreshed but the email could not be sent.", retryable: true },
-      { status: 500 }
-    );
+    // C-005: the refreshed invite is committed; report success with emailSent:false instead of a 500.
+    emailSent = false;
   }
 
-  return NextResponse.json({ success: true });
+  return NextResponse.json(emailSent ? { success: true, emailSent: true } : { success: true, emailSent: false, message: "The invite was refreshed but the email could not be sent. Try Resend again." });
 }
 
-export const POST = withCsrfCheck(tenantSubdomainFromRequest, handler);
+export const POST = withErrorHandling(withCsrfCheck(tenantSubdomainFromRequest, handler));

@@ -4,6 +4,7 @@ import { withCsrfCheck, tenantSubdomainFromRequest } from "@/lib/csrf";
 import { encrypt } from "@/lib/encryption";
 import { MFA_PENDING_COOKIE_NAME, MFA_PENDING_COOKIE_OPTIONS } from "@/lib/mfa-pending-cookie";
 import { generateTotpSecret, getTotpQrCodeUrl } from "@/lib/mfa";
+import { withErrorHandling } from "@/lib/with-error-handling";
 
 // Dashboard counterpart to app/api/platform/mfa/setup/route.ts — identical flow, shared
 // lib/mfa.ts functions, different auth config (tenant, not platform).
@@ -22,4 +23,4 @@ async function handler(req: NextRequest) {
   return response;
 }
 
-export const POST = withCsrfCheck(tenantSubdomainFromRequest, handler);
+export const POST = withErrorHandling(withCsrfCheck(tenantSubdomainFromRequest, handler));

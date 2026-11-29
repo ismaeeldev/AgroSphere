@@ -1,13 +1,21 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FilterBar } from "@/components/shared/FilterBar";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Loader2, MoreHorizontal, Plus, TicketPercent } from "lucide-react";
-import { toast } from "sonner";
-import { DataTable } from "@/components/shared/DataTable";
-import { Badge } from "@/components/ui/badge";
+import { Plus, TicketPercent } from "lucide-react";
+import { toast } from "@/lib/toast";
+import { DataTable, type RowAction } from "@/components/dashboard/DataTable";
+import { SavedViews, type ViewPreset } from "@/components/dashboard/lists/SavedViews";
+import { ListErrorPanel } from "@/components/dashboard/lists/ListErrorPanel";
+import { useUrlList } from "@/components/dashboard/lists/useUrlList";
+import { UrlSearchField } from "@/components/dashboard/lists/UrlSearchField";
+import { UrlPagination } from "@/components/dashboard/lists/UrlPagination";
+import { FilterChips } from "@/components/dashboard/lists/FilterChips";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { PageHeader } from "@/components/dashboard/PageHeader";
+import { RevealGroup, RevealItem, StatusPill, type PillTone } from "@/components/dashboard/products/catalog-ui";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -20,7 +28,6 @@ import {
 } from "@/components/ui/alert-dialog";
 import { apiErrorMessage, parseApiError } from "@/lib/api-error";
 import {
-  DISCOUNT_STATUS_BADGE_CLASSES,
   DISCOUNT_STATUS_LABELS,
   formatDiscountUsage,
   formatDiscountValue,
@@ -28,6 +35,7 @@ import {
 import { DiscountFormDialog, type DiscountRow, type ScopeOptions } from "./DiscountFormDialog";
 
 const FOCUS_RING = "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";
+const STATUS_TONE: Record<DiscountRow["status"], PillTone> = { active: "success", scheduled: "info", expired: "neutral", exhausted: "warning", deactivated: "danger" };
 const dateFormatter = new Intl.DateTimeFormat(undefined, { dateStyle: "medium" });
 
 function formatScope(d: DiscountRow): string {
@@ -46,59 +54,25 @@ function formatDates(d: DiscountRow): string {
   return "No end date";
 }
 
-// ---- Row actions ------------------------------------------------------------------------------
-// A module-level component fed by context, NOT a closure over busyId inside the columns memo:
-// TanStack's flexRender mounts a column's `cell` function AS A COMPONENT TYPE, so recreating the
-// columns whenever busyId changed gave every cell a new component identity and React remounted
-// the whole cell — destroying the focused trigger mid-action and dropping keyboard focus to
-// <body> (found in the 6.6 final audit). Keeping the columns stable keeps the trigger mounted.
-interface RowActionsApi {
-  busyId: string | null;
-  onEdit: (d: DiscountRow) => void;
-  onToggle: (d: DiscountRow) => void;
-  onDelete: (d: DiscountRow) => void;
-}
-const RowActionsContext = createContext<RowActionsApi | null>(null);
+const STATUS_KEYS = Object.keys(DISCOUNT_STATUS_LABELS) as DiscountRow["status"][];
 
-function RowActions({ d }: { d: DiscountRow }) {
-  const api = useContext(RowActionsContext)!;
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const busy = api.busyId === d.id;
-  return (
-    <DropdownMenu>
-      {/* Never `disabled` while busy: disabling the focused button would also throw focus to
-          <body>. Busy state disables the mutating menu items instead. */}
-      <DropdownMenuTrigger
-        render={
-          <Button
-            ref={triggerRef}
-            variant="ghost"
-            size="icon-sm"
-            className={FOCUS_RING}
-            aria-label={`Actions for ${d.code}`}
-            aria-busy={busy || undefined}
-          />
-        }
-      >
-        {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <MoreHorizontal className="h-4 w-4" />}
-      </DropdownMenuTrigger>
-      {/* Return focus to this row's trigger after an item is activated by keyboard. */}
-      <DropdownMenuContent finalFocus={triggerRef}>
-        <DropdownMenuItem onClick={() => api.onEdit(d)}>Edit</DropdownMenuItem>
-        <DropdownMenuItem disabled={busy} onClick={() => api.onToggle(d)}>
-          {d.isActive ? "Deactivate" : "Reactivate"}
-        </DropdownMenuItem>
-        {d.redemptionsUsed === 0 && (
-          <DropdownMenuItem variant="destructive" disabled={busy} onClick={() => api.onDelete(d)}>
-            Delete
-          </DropdownMenuItem>
-        )}
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
+// Built-in quick views (a view is just a URL query); named views are saved per browser by SavedViews.
+const VIEW_PRESETS: ViewPreset[] = [
+  { name: "Live now", query: "status=active" },
+  { name: "Scheduled", query: "status=scheduled" },
+  { name: "Used up", query: "status=exhausted" },
+  { name: "Most redeemed", query: "sort=redemptionsUsed&dir=desc" },
+];
 
 export function DiscountsListClient() {
+  // Search, status filter, sort and paging live in the URL (?page=&pageSize=&q=&sort=&dir=&status=).
+  const list = useUrlList({ sorts: ["code", "redemptionsUsed", "status", "createdAt"], statuses: STATUS_KEYS });
+  const statusFilter = list.status ?? "all";
+  const queryRef = useRef(list.queryString);
+  useEffect(() => { queryRef.current = list.queryString; }, [list.queryString]);
+  const [total, setTotal] = useState(0);
+  const [refetching, setRefetching] = useState(false);
+  const optionsLoaded = useRef(false);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [discounts, setDiscounts] = useState<DiscountRow[]>([]);
@@ -119,16 +93,23 @@ export function DiscountsListClient() {
   const load = useCallback(async (opts?: { silent?: boolean }) => {
     const silent = !!opts?.silent;
     const seq = ++loadSeq.current;
-    if (!silent) setLoading(true);
+    // Previous rows stay mounted (dimmed) while the next page / filter loads; the skeleton is first load only.
+    setRefetching(true);
     try {
-      const res = await fetch("/api/dashboard/discounts", { cache: "no-store" });
+      // Scope-picker options only on the first load and after a save (silent refresh), not on every page change.
+      const wantOptions = !optionsLoaded.current || silent;
+      const res = await fetch(`/api/dashboard/discounts?${queryRef.current}${wantOptions ? "&options=1" : ""}`, { cache: "no-store" });
       const body = await res.json().catch(() => null);
       if (!res.ok) throw parseApiError(body);
       // A newer load was started meanwhile (e.g. two quick toggles) — never let an older,
       // slower response overwrite fresher rows.
       if (seq !== loadSeq.current) return;
       setDiscounts(body.discounts ?? []);
-      setScopeOptions(body.scopeOptions ?? { categories: [], products: [] });
+      setTotal(typeof body.total === "number" ? body.total : (body.discounts ?? []).length);
+      if (body.scopeOptions) {
+        setScopeOptions(body.scopeOptions);
+        optionsLoaded.current = true;
+      }
       setCurrency(body.currency ?? "USD");
       setLoadError(false);
     } catch (err) {
@@ -136,14 +117,17 @@ export function DiscountsListClient() {
       if (!silent) setLoadError(true);
       toast.error(apiErrorMessage(err, "Couldn't load discounts — check your connection and try again."));
     } finally {
-      if (!silent) setLoading(false);
+      if (seq === loadSeq.current) {
+        setLoading(false);
+        setRefetching(false);
+      }
     }
   }, []);
 
   useEffect(() => {
-    const t = setTimeout(() => void load(), 0);
+    const t = setTimeout(() => void load({ silent: false }), 0);
     return () => clearTimeout(t);
-  }, [load]);
+  }, [load, list.queryString]);
 
   const openCreate = useCallback(() => {
     setEditing(null);
@@ -205,14 +189,9 @@ export function DiscountsListClient() {
         header: "Code",
         cell: ({ row }) => (
           <div className="flex flex-col items-start gap-1">
-            <span className="font-mono text-sm font-semibold tracking-wide">{row.original.code}</span>
-            {/* Narrow screens only see the first columns before scrolling — repeat status + usage. */}
-            <div className="flex items-center gap-2 sm:hidden">
-              <Badge className={DISCOUNT_STATUS_BADGE_CLASSES[row.original.status]}>{DISCOUNT_STATUS_LABELS[row.original.status]}</Badge>
-              <span className="text-xs tabular-nums text-muted-foreground">
-                {formatDiscountUsage(row.original.redemptionsUsed, row.original.usageLimitGlobal)}
-              </span>
-            </div>
+            <span className="rounded-lg border border-dashed border-border/80 bg-muted/40 px-2.5 py-1 font-mono text-xs font-bold tracking-wider text-foreground uppercase shadow-2xs">
+              {row.original.code}
+            </span>
           </div>
         ),
       },
@@ -220,95 +199,148 @@ export function DiscountsListClient() {
         id: "value",
         header: "Discount",
         enableSorting: false,
-        cell: ({ row }) => <span className="whitespace-nowrap">{formatDiscountValue(row.original.type, row.original.value, currency)}</span>,
+        cell: ({ row }) => <span className="whitespace-nowrap font-mono text-sm font-semibold tabular-nums text-foreground">{formatDiscountValue(row.original.type, row.original.value, currency)}</span>,
       },
       {
         id: "scope",
         header: "Applies to",
         enableSorting: false,
-        cell: ({ row }) => <span className="whitespace-nowrap text-muted-foreground">{formatScope(row.original)}</span>,
+        cell: ({ row }) => <span className="whitespace-nowrap text-xs text-muted-foreground font-medium">{formatScope(row.original)}</span>,
       },
       {
         accessorKey: "redemptionsUsed",
         header: "Usage",
         meta: { numeric: true },
         cell: ({ row }) => (
-          <span className="whitespace-nowrap">{formatDiscountUsage(row.original.redemptionsUsed, row.original.usageLimitGlobal)}</span>
+          <span className="whitespace-nowrap font-mono text-xs tabular-nums text-muted-foreground">{formatDiscountUsage(row.original.redemptionsUsed, row.original.usageLimitGlobal)}</span>
         ),
       },
       {
         accessorKey: "status",
         header: "Status",
         cell: ({ row }) => (
-          <Badge className={DISCOUNT_STATUS_BADGE_CLASSES[row.original.status]}>{DISCOUNT_STATUS_LABELS[row.original.status]}</Badge>
+          <button
+            type="button"
+            aria-pressed={statusFilter === row.original.status}
+            aria-label={`Filter by status: ${DISCOUNT_STATUS_LABELS[row.original.status]}`}
+            title={statusFilter === row.original.status ? "Clear this status filter" : `Show only ${DISCOUNT_STATUS_LABELS[row.original.status].toLowerCase()} codes`}
+            onClick={() => list.set({ status: statusFilter === row.original.status ? null : row.original.status })}
+            className={`inline-flex items-center rounded-full outline-none transition-shadow motion-reduce:transition-none hover:ring-2 hover:ring-foreground/15 focus-visible:ring-2 focus-visible:ring-ring max-md:-my-2.5 max-md:py-2.5 ${statusFilter === row.original.status ? "ring-2 ring-primary-ink/40" : ""}`}
+          >
+            <StatusPill tone={STATUS_TONE[row.original.status]}>{DISCOUNT_STATUS_LABELS[row.original.status]}</StatusPill>
+          </button>
         ),
       },
       {
         id: "dates",
         header: "Dates",
         enableSorting: false,
-        cell: ({ row }) => <span className="whitespace-nowrap text-sm text-muted-foreground">{formatDates(row.original)}</span>,
-      },
-      {
-        id: "actions",
-        header: () => <span className="sr-only">Actions</span>,
-        enableSorting: false,
-        // Pinned to the right edge so Edit/Deactivate stay reachable at 390px without first
-        // scrolling the table sideways. bg-card keeps scrolled cells from showing through.
-        meta: { className: "sticky right-0 bg-card px-2 sm:px-4" },
-        // Busy state + handlers arrive via RowActionsContext, so this memo does NOT depend on
-        // busyId (see RowActions above for why that matters).
-        cell: ({ row }) => <RowActions d={row.original} />,
+        cell: ({ row }) => <span className="whitespace-nowrap text-xs text-muted-foreground">{formatDates(row.original)}</span>,
       },
     ],
-    [currency]
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- list.set is stable per URL
+    [currency, statusFilter, list.set]
   );
 
-  const rowActionsApi = useMemo<RowActionsApi>(
-    () => ({
-      busyId,
-      onEdit: (d) => {
-        setEditing(d);
-        setDialogOpen(true);
-      },
-      onToggle: (d) => void toggleActive(d),
-      onDelete: (d) => setPendingDelete(d),
-    }),
-    [busyId, toggleActive]
-  );
+  const copyCode = useCallback(async (code: string) => {
+    try {
+      await navigator.clipboard.writeText(code);
+      toast.success("Code copied");
+    } catch {
+      toast.error("Couldn't copy the code.");
+    }
+  }, []);
+  const rowActions = (d: DiscountRow): RowAction[] => {
+    const busy = busyId === d.id;
+    return [
+      { label: "Edit", onSelect: () => { setEditing(d); setDialogOpen(true); } },
+      { label: "Copy code", onSelect: () => void copyCode(d.code) },
+      { label: d.isActive ? "Deactivate" : "Reactivate", disabled: busy, onSelect: () => void toggleActive(d), separatorBefore: true },
+      ...(d.redemptionsUsed === 0 ? [{ label: "Delete", destructive: true, disabled: busy, onSelect: () => setPendingDelete(d) }] : []),
+    ];
+  };
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground">Discounts &amp; Coupons</h1>
-          <p className="text-sm text-muted-foreground">Codes farmers can enter at checkout. Used codes stay counted even if the order is refunded.</p>
-        </div>
-        <Button onClick={openCreate} className={FOCUS_RING}>
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          New discount
-        </Button>
-      </div>
+    <RevealGroup className="flex min-w-0 flex-col gap-4">
+      <RevealItem>
+        <PageHeader
+          className="pb-0"
+          title="Discounts & Coupons"
+          description="Codes farmers can enter at checkout. Used codes stay counted even if the order is refunded."
+          actions={
+            <Button onClick={openCreate} className={`min-h-11 ${FOCUS_RING}`}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              New discount
+            </Button>
+          }
+        />
+      </RevealItem>
 
-      <RowActionsContext.Provider value={rowActionsApi}>
+      {/* Error panel directly under the header so it is never below the fold on a phone. */}
+      {loadError && !loading ? <ListErrorPanel noun="discounts" onRetry={() => load()} /> : null}
+
+      <RevealItem className="flex flex-col gap-3">
+        <FilterBar aria-label="Discount filters" className="items-center rounded-xl border border-border/80 bg-card/70 p-3 shadow-2xs backdrop-blur-xs">
+          <div className="min-w-[14rem] flex-1 sm:max-w-xs">
+            <UrlSearchField list={list} label="Search discount codes" placeholder="Search by code…" />
+          </div>
+          <Select
+            value={list.status ?? "all"}
+            onValueChange={(v) => list.set({ status: v === "all" ? null : (v as string) })}
+            items={[{ value: "all", label: "All statuses" }, ...STATUS_KEYS.map((s) => ({ value: s, label: DISCOUNT_STATUS_LABELS[s] }))]}
+          >
+            <SelectTrigger aria-label="Status filter" className={`min-h-11 sm:min-h-9 rounded-lg border-border/80 shadow-2xs ${FOCUS_RING}`}>
+              <SelectValue placeholder="Status" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All statuses</SelectItem>
+              {STATUS_KEYS.map((s) => (
+                <SelectItem key={s} value={s}>{DISCOUNT_STATUS_LABELS[s]}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </FilterBar>
+        <FilterChips
+          chips={[
+            ...(list.q ? [{ key: "q", label: "Search", value: list.q }] : []),
+            ...(list.status ? [{ key: "status", label: "Status", value: DISCOUNT_STATUS_LABELS[list.status as DiscountRow["status"]] }] : []),
+          ]}
+          onRemove={(k) => list.set({ [k]: null })}
+          onClearAll={() => list.clearFilters()}
+        />
+      </RevealItem>
+
+      {loadError && !loading ? null : (
+      <RevealItem>
         <DataTable
           columns={columns}
           data={discounts}
           isLoading={loading}
           getRowId={(d) => d.id}
-          pageSize={20}
-          emptyState={
-            loadError
-              ? { icon: TicketPercent, title: "Couldn't load discounts", description: "Check your connection and try again.", action: { label: "Retry", onClick: () => void load() } }
-              : {
-                  icon: TicketPercent,
-                  title: "No discount codes yet",
-                  description: "Create a code like HARVEST10 to reward loyal farmers or run a seasonal promotion.",
-                  action: { label: "Create your first code", onClick: openCreate },
-                }
-          }
+          pageSize={list.pageSize}
+          totalCount={total}
+          aria-label="Discounts"
+          toolbar
+          rowActions={rowActions}
+          rowLabel={(d) => `code ${d.code}`}
+          toolbarStart={<SavedViews storageKey="discounts" presets={VIEW_PRESETS} apply={list.apply} />}
+          isFiltered={!!(list.q || list.status)}
+          onClearFilters={() => list.clearFilters()}
+          server={{
+            footer: <UrlPagination total={total} page={list.page} pageSize={list.pageSize} busy={refetching || list.pending} />,
+            sort: list.sorting,
+            onSortChange: list.setSorting,
+            busy: refetching || list.pending,
+          }}
+          emptyState={{
+            icon: TicketPercent,
+            title: "No discount codes yet",
+            description: "Create a code like HARVEST10 to reward loyal farmers or run a seasonal promotion.",
+            action: { label: "Create your first code", onClick: openCreate },
+          }}
         />
-      </RowActionsContext.Provider>
+      </RevealItem>
+      )}
 
       <DiscountFormDialog
         open={dialogOpen}
@@ -335,6 +367,6 @@ export function DiscountsListClient() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
+    </RevealGroup>
   );
 }

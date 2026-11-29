@@ -2,11 +2,12 @@ import { NextRequest } from "next/server";
 import { rejectedCsvStream } from "@/lib/product-import/csv-out";
 import * as db from "@/lib/product-import/db";
 import { apiError, guardImportRoute } from "@/lib/product-import/route-guard";
+import { withErrorHandling } from "@/lib/with-error-handling";
 
 type Ctx = { params: Promise<{ id: string }> };
 
 // Module 12.1 - rejected-rows CSV: original columns + failureReason, streamed by keyset pages.
-export async function GET(req: NextRequest, { params }: Ctx) {
+async function GETImpl(req: NextRequest, { params }: Ctx) {
   const g = await guardImportRoute(req);
   if (!g.ok) return g.response;
   const { id } = await params;
@@ -16,3 +17,5 @@ export async function GET(req: NextRequest, { params }: Ctx) {
     headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": 'attachment; filename="rejected-rows.csv"', "Cache-Control": "no-store" },
   });
 }
+
+export const GET = withErrorHandling(GETImpl);

@@ -3,7 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Container } from "@/components/shared/Container";
 import { Reveal } from "@/components/shared/Reveal";
-import { ChevronLeft, ChevronRight, Quote, TrendingUp } from "lucide-react";
+import { ChevronLeft, ChevronRight, TrendingUp } from "lucide-react";
 import type { ResolvedSection } from "@/lib/storefront/home-content";
 import { Highlighted } from "./Highlighted";
 
@@ -95,7 +95,6 @@ export function Testimonials({ content }: { content: ResolvedSection<"testimonia
                 <div key={i} className="shrink-0 px-2.5" style={{ width: `${100 / perView}%` }} aria-hidden={i < safe || i >= safe + perView}>
                   <article className="group relative flex h-full flex-col overflow-hidden rounded-3xl border border-border/60 bg-card p-7 shadow-[0_14px_36px_-26px_rgba(17,59,19,0.45)] transition-all duration-500 hover:-translate-y-2 hover:border-primary/25 hover:shadow-[0_32px_56px_-26px_rgba(17,59,19,0.55)]">
                     <span aria-hidden="true" className="absolute inset-x-0 top-0 h-1 origin-left scale-x-0 bg-gradient-to-r from-secondary via-primary-mid to-primary transition-transform duration-700 group-hover:scale-x-100" />
-                    <Quote className="absolute right-6 top-6 h-14 w-14 text-primary/[0.07] transition-colors duration-500 group-hover:text-primary/[0.14]" aria-hidden="true" />
                     {(s.resultValue || s.resultLabel) && (
                       <div className="mb-5">
                         <p className="text-4xl font-black tracking-tight text-primary-ink">{s.resultValue}</p>

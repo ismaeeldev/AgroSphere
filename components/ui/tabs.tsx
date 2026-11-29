@@ -14,7 +14,11 @@ function TabsList({ className, ...props }: TabsPrimitive.List.Props) {
       data-slot="tabs-list"
       className={cn("flex w-full gap-1 overflow-x-auto border-b", className)}
       {...props}
-    />
+    >
+      {props.children}
+      {/* Hidden everywhere except the dashboard surface (globals.css), where it slides between tabs. */}
+      <TabsPrimitive.Indicator data-slot="tabs-indicator" aria-hidden="true" />
+    </TabsPrimitive.List>
   )
 }
 
@@ -23,7 +27,7 @@ function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {
     <TabsPrimitive.Tab
       data-slot="tabs-trigger"
       className={cn(
-        "-mb-px inline-flex shrink-0 items-center gap-1.5 border-b-2 border-transparent px-3 py-2 text-sm font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 data-[active]:border-primary data-[active]:text-foreground",
+        "-mb-px inline-flex shrink-0 items-center max-md:min-h-11 gap-1.5 border-b-2 border-transparent px-3 py-2 text-sm font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring motion-reduce:transition-none data-[active]:border-primary-ink data-[active]:text-foreground",
         className
       )}
       {...props}

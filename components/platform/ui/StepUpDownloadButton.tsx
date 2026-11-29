@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { Download, Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { stepUpFetch } from "@/components/platform/step-up";
+import { TOAST_DURATION } from "@/lib/toasts";
 
 /** Download from a step-up-gated GET route. A plain <a href> would land the operator on a raw JSON 403 when the 10-minute
  *  step-up has lapsed; this goes through stepUpFetch (StepUpHost dialog, one retry) and saves the blob. */
@@ -26,15 +27,15 @@ export function StepUpDownloadButton({ href, filename, label = "Export CSV" }: {
       a.click();
       a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
-      toast.success("Export downloaded.");
+      toast.success("Export downloaded.", { duration: TOAST_DURATION.success });
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Could not export. Try again.");
+      toast.error(e instanceof Error ? e.message : "Could not export. Try again.", { duration: TOAST_DURATION.error });
     } finally {
       setBusy(false);
     }
   }
   return (
-    <button type="button" onClick={() => void run()} disabled={busy} className="inline-flex min-h-11 items-center gap-2 rounded-md border px-4 text-sm font-medium outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60">
+    <button type="button" onClick={() => void run()} disabled={busy} className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-md border bg-background px-4 text-sm font-medium outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60">
       {busy ? <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Download className="size-4" aria-hidden="true" />}
       {label}
     </button>

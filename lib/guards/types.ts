@@ -29,7 +29,10 @@ export class GuardError extends Error {
   }
 }
 
-export type MfaContext = "super-admin" | "dashboard-billing" | "dashboard-staff-removal";
+/** How long a platform session's TOTP proof (Session.mfaVerifiedAt) counts for enrolled accounts; afterwards a fresh login with a code is required. */
+export const PLATFORM_MFA_SESSION_TTL_SECONDS = 24 * 60 * 60;
+
+export type MfaContext = "super-admin" | "dashboard-billing" | "dashboard-staff-removal" | "dashboard-refund";
 
 // The context every GuardStep in a pipeline array receives. Individual fields are populated by
 // the composed guardXRoute() functions (lib/guards/index.ts) before the pipeline runs.
@@ -45,6 +48,8 @@ export type GuardContext = {
   // can reuse mfaEnabled without a second database round-trip.
   session?: Session;
   freshMfaEnabled?: boolean;
+  // Platform sessions: this session completed TOTP (Session.mfaVerifiedAt within PLATFORM_MFA_SESSION_TTL_SECONDS).
+  mfaVerified?: boolean;
   // Module 5.4 — the current request's HTTP method. guardDashboardRoute defaults this to "GET"
   // when the caller omits it (e.g. a Server Component layout/page render, which has no real HTTP
   // verb the way a Route Handler's `req.method` does) — a fail-SAFE default, never fail-open:

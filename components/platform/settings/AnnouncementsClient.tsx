@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { NativeSelect } from "@/components/shared/NativeSelect";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Loader2, Megaphone } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { DataTable } from "@/components/shared/DataTable";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -252,8 +252,8 @@ export function AnnouncementsClient() {
               <option value="business">Business</option>
             </NativeSelect>
           </div>
-          <label className="flex min-h-11 items-center gap-2 text-sm">
-            <input type="checkbox" checked={form.isActive} onChange={(e) => set({ isActive: e.target.checked })} className="h-5 w-5" />
+          <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm">
+            <input type="checkbox" checked={form.isActive} onChange={(e) => set({ isActive: e.target.checked })} className="h-5 w-5 cursor-pointer accent-primary" />
             Active (untick to pull the banner early)
           </label>
           {err && (

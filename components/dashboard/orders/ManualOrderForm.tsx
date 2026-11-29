@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { SafeImg } from "@/components/dashboard/SafeImg";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { ArrowLeft, Loader2, Minus, Plus, Search, TriangleAlert, UserPlus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { apiErrorMessage, parseApiError } from "@/lib/api-error";
 import { ORDER_NOTE_MAX_LENGTH, ORDER_NOTE_COUNTER_THRESHOLD } from "@/lib/orders/notes";
+import { formatMinor, formatMoney, lineTotalMinor, fromMinor } from "@/lib/orders/money";
 
 // Module 6.5 (SRS 3.5.1d) — SRS 0.3a's ManualOrderForm. Creates a normal `pending` order through
 // POST /api/dashboard/orders; it never bypasses the state machine. The stock warning here is a
@@ -42,14 +44,6 @@ interface LineItem {
 
 const FOCUS_RING = "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";
 
-function formatMoney(amount: number, currency: string) {
-  try {
-    return new Intl.NumberFormat(undefined, { style: "currency", currency }).format(amount);
-  } catch {
-    return `${currency} ${amount.toFixed(2)}`;
-  }
-}
-
 // Network failures (fetch TypeError) show the specific fallback, never "Failed to fetch".
 const errorMessage = apiErrorMessage;
 
@@ -64,9 +58,9 @@ function useDebounced<T>(value: T, ms: number): T {
 
 function FormSection({ step, title, children }: { step: number; title: string; children: React.ReactNode }) {
   return (
-    <section className="flex flex-col gap-4 rounded-lg border bg-card p-4 sm:p-5">
-      <h2 className="flex items-center gap-2 text-base font-semibold">
-        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
+    <section className="flex flex-col gap-4 rounded-xl border border-border/80 bg-card p-5 shadow-xs sm:p-6">
+      <h2 className="flex items-center gap-2.5 text-base font-semibold tracking-tight text-foreground">
+        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary-ink">
           {step}
         </span>
         {title}
@@ -138,12 +132,12 @@ function CustomerPicker({
 
   if (selected) {
     return (
-      <div className="flex items-center justify-between gap-3 rounded-md border bg-muted/30 px-3 py-2">
+      <div className="flex items-center justify-between gap-3 rounded-xl border border-border/80 bg-muted/20 px-3.5 py-2.5">
         <div className="min-w-0">
-          <p className="truncate text-sm font-medium">{selected.name}</p>
+          <p className="truncate text-sm font-medium text-foreground">{selected.name}</p>
           <p className="truncate text-xs text-muted-foreground">{selected.email}</p>
         </div>
-        <Button variant="ghost" size="sm" onClick={() => onSelect(null)} className={FOCUS_RING}>
+        <Button variant="ghost" size="sm" onClick={() => onSelect(null)} className={cn("text-xs text-muted-foreground hover:text-foreground", FOCUS_RING)}>
           Change
         </Button>
       </div>
@@ -152,10 +146,10 @@ function CustomerPicker({
 
   if (creating) {
     return (
-      <div className="flex flex-col gap-3 rounded-md border border-dashed p-3">
+      <div className="flex flex-col gap-3.5 rounded-xl border border-dashed border-border p-4 bg-muted/10">
         <div className="flex items-center justify-between">
-          <p className="text-sm font-medium">New customer</p>
-          <Button variant="ghost" size="sm" onClick={() => onCreatingChange(false)} className={FOCUS_RING}>
+          <p className="text-sm font-medium text-foreground">New customer</p>
+          <Button variant="ghost" size="sm" onClick={() => onCreatingChange(false)} className={cn("text-xs text-muted-foreground hover:text-foreground", FOCUS_RING)}>
             Search existing instead
           </Button>
         </div>
@@ -229,7 +223,7 @@ function CustomerPicker({
         <ul
           id={listId}
           role="listbox"
-          className="absolute z-20 mt-1 max-h-72 w-full overflow-auto rounded-md border bg-popover p-1 shadow-md"
+          className="absolute z-20 mt-1.5 max-h-72 w-full overflow-auto rounded-xl border border-border/80 bg-popover/95 p-1.5 shadow-xl backdrop-blur-md"
         >
           {searching && results.length === 0 && (
             <li className="px-3 py-2 text-sm text-muted-foreground" aria-hidden="true">
@@ -252,7 +246,7 @@ function CustomerPicker({
                 choose(i);
               }}
               onMouseEnter={() => setActive(i)}
-              className={cn("cursor-pointer rounded-sm px-3 py-2", active === i && "bg-muted")}
+              className={cn("cursor-pointer rounded-lg px-3 py-2 transition-colors motion-reduce:transition-none", active === i ? "bg-primary/10 text-primary-ink" : "hover:bg-muted/60")}
             >
               <p className="text-sm font-medium">{c.name}</p>
               <p className="text-xs text-muted-foreground">{c.email}</p>
@@ -268,8 +262,8 @@ function CustomerPicker({
             }}
             onMouseEnter={() => setActive(results.length)}
             className={cn(
-              "flex cursor-pointer items-center gap-2 rounded-sm border-t px-3 py-2 text-sm font-medium text-primary",
-              active === results.length && "bg-muted"
+              "flex cursor-pointer items-center gap-2 rounded-lg border-t border-border/60 mt-1 px-3 py-2 text-sm font-medium text-primary-ink transition-colors motion-reduce:transition-none",
+              active === results.length ? "bg-primary/15" : "hover:bg-primary/10"
             )}
           >
             <UserPlus className="h-4 w-4" aria-hidden="true" /> Create new customer
@@ -331,13 +325,13 @@ function ProductAdder({ onAdd, excludeIds }: { onAdd: (p: ProductOption) => void
       {/* Dimmed while a new search is in flight so the previous query's results never read as the
           answer to the text now in the box. */}
       <ul
-        className={cn("flex max-h-56 flex-col divide-y overflow-auto rounded-md border transition-opacity", pending && visible.length > 0 && "opacity-50")}
+        className={cn("flex max-h-56 flex-col divide-y divide-border/60 overflow-auto rounded-xl border border-border/80 bg-card/60 transition-opacity motion-reduce:transition-none", pending && visible.length > 0 && "opacity-50")}
         aria-label="Products"
         aria-busy={pending}
       >
         {pending && visible.length === 0 ? (
           <li className="flex items-center gap-2 px-3 py-3 text-sm text-muted-foreground">
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Loading products…
+            <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> Loading products…
           </li>
         ) : visible.length === 0 ? (
           <li className="px-3 py-3 text-sm text-muted-foreground">
@@ -345,16 +339,11 @@ function ProductAdder({ onAdd, excludeIds }: { onAdd: (p: ProductOption) => void
           </li>
         ) : (
           visible.map((p) => (
-            <li key={p.id} className="flex items-center justify-between gap-3 px-3 py-2">
+            <li key={p.id} className="flex items-center justify-between gap-3 px-3 py-2.5 hover:bg-muted/30 transition-colors motion-reduce:transition-none">
               <div className="flex min-w-0 items-center gap-3">
-                {p.image ? (
-                  // eslint-disable-next-line @next/next/no-img-element -- remote Cloudinary origin
-                  <img src={p.image} alt="" className="h-8 w-8 shrink-0 rounded object-cover" />
-                ) : (
-                  <div className="h-8 w-8 shrink-0 rounded bg-muted" aria-hidden="true" />
-                )}
+                <SafeImg src={p.image} deliveryWidth={36} className="h-9 w-9 shrink-0 rounded-lg border border-border/50 object-cover" fallback={<div className="h-9 w-9 shrink-0 rounded-lg border border-border/50 bg-muted/60" aria-hidden="true" />} />
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">{p.name}</p>
+                  <p className="truncate text-sm font-medium text-foreground">{p.name}</p>
                   <p className="text-xs text-muted-foreground">
                     {formatMoney(p.price, p.currency)} · {p.stock} in stock
                   </p>
@@ -370,10 +359,10 @@ function ProductAdder({ onAdd, excludeIds }: { onAdd: (p: ProductOption) => void
                   setQuery("");
                   inputRef.current?.focus();
                 }}
-                className={FOCUS_RING}
+                className={cn("h-8 rounded-lg border-border/80 text-xs font-medium", FOCUS_RING)}
                 aria-label={`Add ${p.name}`}
               >
-                <Plus className="h-4 w-4" aria-hidden="true" /> Add
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Add
               </Button>
             </li>
           ))
@@ -392,15 +381,32 @@ export function ManualOrderForm() {
   const [lines, setLines] = useState<LineItem[]>([]);
   const [address, setAddress] = useState({ line1: "", line2: "", city: "", region: "", postalCode: "", country: "", phone: "" });
   const [applicatorRef, setApplicatorRef] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState<"payment_link" | "off_platform">("payment_link");
+  const [paymentMethod, setPaymentMethod] = useState<"payment_link" | "off_platform">("off_platform");
+  // One key per form mount: a double submit / retried request is deduped server-side.
+  const [idempotencyKey] = useState(() => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`));
   const [paymentNote, setPaymentNote] = useState("");
+  const [taxText, setTaxText] = useState(""); // F-1401: staff-entered tax
+  const [receivedText, setReceivedText] = useState(""); // F-1334: empty = paid in full
+  const [discountText, setDiscountText] = useState("");
+  const [discountReason, setDiscountReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [attempted, setAttempted] = useState(false);
   const paymentNoteRef = useRef<HTMLTextAreaElement>(null);
 
+  // Unsaved-changes guard: warn before the tab closes/reloads once anything has been entered (off after submit).
+  const dirty = !submitting && (lines.length > 0 || !!customer || !!newCustomer.name.trim() || !!newCustomer.email.trim() || !!address.line1.trim() || !!paymentNote.trim());
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
   const currency = lines[0]?.product.currency ?? "USD";
   const subtotal = useMemo(
-    () => lines.reduce((sum, l) => sum + l.product.price * (Number.parseInt(l.quantity, 10) || 0), 0),
+    () => fromMinor(lines.reduce((sum, l) => sum + lineTotalMinor(l.product.price, Number.parseInt(l.quantity, 10) || 0, l.product.currency), 0), lines[0]?.product.currency ?? "USD"),
     [lines]
   );
   const needsApplicator = lines.some((l) => l.product.requiresApplicatorCredential);
@@ -445,7 +451,7 @@ export function ManualOrderForm() {
     try {
       const res = await fetch("/api/dashboard/orders", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "Idempotency-Key": idempotencyKey },
         body: JSON.stringify({
           customer: customer
             ? { mode: "existing", customerId: customer.id }
@@ -455,6 +461,10 @@ export function ManualOrderForm() {
           applicatorCredentialRef: applicatorRef.trim(),
           paymentMethod,
           paymentNote: paymentMethod === "off_platform" ? paymentNote.trim() : "",
+          taxAmount: Number(taxText) > 0 ? Number(taxText) : 0,
+          ...(paymentMethod === "off_platform" && receivedText.trim() !== "" ? { amountReceived: Number(receivedText) } : {}),
+          discountAmount: Number(discountText) > 0 ? Number(discountText) : 0,
+          discountReason: Number(discountText) > 0 ? discountReason.trim() : "",
         }),
       });
       const body = await res.json().catch(() => null);
@@ -489,7 +499,7 @@ export function ManualOrderForm() {
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Orders
         </Link>
-        <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground">New manual order</h1>
+        <h1 className="font-heading mb-1 text-xl font-semibold tracking-tight text-foreground">New manual order</h1>
         <p className="text-sm text-muted-foreground">For phone or in-person orders placed on a customer&apos;s behalf.</p>
       </div>
 
@@ -514,26 +524,26 @@ export function ManualOrderForm() {
 
           <FormSection step={2} title="Products">
             {lines.length > 0 && (
-              <ul className="flex flex-col divide-y rounded-md border" aria-label="Order line items">
+              <ul className="flex flex-col divide-y divide-border/60 rounded-xl border border-border/80 bg-card/60" aria-label="Order line items">
                 {lines.map((l) => {
                   const qty = Number.parseInt(l.quantity, 10) || 0;
                   const exceeds = qty > l.product.stock;
                   return (
-                    <li key={l.product.id} className="flex flex-col gap-2 px-3 py-3">
+                    <li key={l.product.id} className="flex flex-col gap-2 p-3 sm:p-3.5">
                       <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
                         {/* Full-width name row on phones (the controls wrap below it); inline on sm+.
                             Without this the name was squeezed to "A.." at 390px. */}
                         <div className="w-full min-w-0 sm:w-auto sm:flex-1">
-                          <p className="truncate text-sm font-medium">{l.product.name}</p>
+                          <p className="truncate text-sm font-medium text-foreground">{l.product.name}</p>
                           <p className="text-xs text-muted-foreground">{formatMoney(l.product.price, l.product.currency)} each</p>
                         </div>
-                        <div className="flex items-center gap-1">
+                        <div className="flex items-center gap-1.5 rounded-lg border border-border/80 bg-background/50 p-0.5">
                           <Button
                             size="icon-sm"
-                            variant="outline"
+                            variant="ghost"
                             aria-label={`Decrease quantity of ${l.product.name}`}
                             onClick={() => setQty(l.product.id, String(Math.max(1, qty - 1)))}
-                            className={FOCUS_RING}
+                            className={cn("h-7 w-7 rounded-md", FOCUS_RING)}
                           >
                             <Minus className="h-3.5 w-3.5" />
                           </Button>
@@ -549,31 +559,31 @@ export function ManualOrderForm() {
                             value={l.quantity}
                             onChange={(e) => setQty(l.product.id, e.target.value)}
                             aria-invalid={exceeds || undefined}
-                            className={cn("w-20 text-center font-mono", FOCUS_RING)}
+                            className={cn("h-7 w-16 border-0 bg-transparent text-center font-mono text-sm focus-visible:ring-0", FOCUS_RING)}
                           />
                           <Button
                             size="icon-sm"
-                            variant="outline"
+                            variant="ghost"
                             aria-label={`Increase quantity of ${l.product.name}`}
                             onClick={() => setQty(l.product.id, String(qty + 1))}
-                            className={FOCUS_RING}
+                            className={cn("h-7 w-7 rounded-md", FOCUS_RING)}
                           >
                             <Plus className="h-3.5 w-3.5" />
                           </Button>
                         </div>
-                        <span className="ml-auto text-right font-mono text-sm sm:ml-0 sm:w-24">{formatMoney(l.product.price * qty, l.product.currency)}</span>
+                        <span className="ml-auto text-right font-mono text-sm font-medium tabular-nums sm:ml-0 sm:w-24 text-foreground">{formatMinor(lineTotalMinor(l.product.price, qty, l.product.currency), l.product.currency)}</span>
                         <Button
                           size="icon-sm"
                           variant="ghost"
                           aria-label={`Remove ${l.product.name}`}
                           onClick={() => setLines((ls) => ls.filter((x) => x.product.id !== l.product.id))}
-                          className={FOCUS_RING}
+                          className={cn("h-8 w-8 text-muted-foreground hover:text-destructive", FOCUS_RING)}
                         >
                           <X className="h-4 w-4" />
                         </Button>
                       </div>
                       {exceeds && (
-                        <p className="flex items-center gap-1.5 text-xs text-warning" role="status">
+                        <p className="flex items-center gap-1.5 text-xs text-warning-ink" role="status">
                           <TriangleAlert className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                           Only {l.product.stock} in stock. You can still place the order, but it will be flagged as
                           oversold when payment is confirmed.
@@ -614,6 +624,28 @@ export function ManualOrderForm() {
                 </div>
               ))}
             </div>
+            {paymentMethod === "off_platform" && (
+              <div className="flex flex-col gap-1.5 border-t pt-4">
+                <Label htmlFor="manual-received">Amount received now (optional)</Label>
+                <Input id="manual-received" inputMode="decimal" value={receivedText} onChange={(e) => setReceivedText(e.target.value.replace(/[^d.]/g, ""))} placeholder="Leave empty if paid in full" className={cn("tabular-nums sm:max-w-xs", FOCUS_RING)} />
+                <p className="text-xs text-muted-foreground">For a deposit or a sale on credit: the rest stays as a balance due on the order until you record it.</p>
+              </div>
+            )}
+            <div className="grid gap-3 border-t pt-4 sm:grid-cols-3">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="manual-tax">Tax amount (optional)</Label>
+                <Input id="manual-tax" inputMode="decimal" value={taxText} onChange={(e) => setTaxText(e.target.value.replace(/[^\d.]/g, ""))} placeholder="0.00" className={cn("tabular-nums", FOCUS_RING)} />
+                <p className="text-xs text-muted-foreground">Phone and counter orders do not run Stripe Tax: enter the tax due on this sale.</p>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="manual-discount">Discount (optional)</Label>
+                <Input id="manual-discount" inputMode="decimal" value={discountText} onChange={(e) => setDiscountText(e.target.value.replace(/[^\d.]/g, ""))} placeholder="0.00" className={cn("tabular-nums", FOCUS_RING)} />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="manual-discount-reason">Discount reason</Label>
+                <Input id="manual-discount-reason" value={discountReason} maxLength={200} onChange={(e) => setDiscountReason(e.target.value)} disabled={!(Number(discountText) > 0)} className={FOCUS_RING} />
+              </div>
+            </div>
             {needsApplicator && (
               <div className="flex flex-col gap-1.5 border-t pt-4">
                 <Label htmlFor="applicator-ref">Applicator license reference</Label>
@@ -631,19 +663,20 @@ export function ManualOrderForm() {
           </FormSection>
 
           <FormSection step={4} title="Payment">
-            <fieldset className="flex flex-col gap-2">
+            <fieldset className="flex flex-col gap-2.5">
               <legend className="sr-only">Payment method</legend>
               {(
                 [
-                  ["payment_link", "Send payment link", "The order stays pending until the customer pays online."],
+                  ["payment_link", "Send payment link (coming soon)", "Not available yet - online payment links are not implemented. Record the payment off-platform instead."],
                   ["off_platform", "Mark as paid (off-platform)", "Cash, bank transfer or another arrangement outside the store."],
                 ] as const
               ).map(([value, label, hint]) => (
                 <label
                   key={value}
                   className={cn(
-                    "flex cursor-pointer items-start gap-3 rounded-md border p-3 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2",
-                    paymentMethod === value ? "border-primary bg-primary/5" : "hover:bg-muted/40"
+                    "flex cursor-pointer items-start gap-3 rounded-xl border border-border/80 p-3.5 transition-colors motion-reduce:transition-none has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-offset-2",
+                    paymentMethod === value ? "border-primary/60 bg-primary/5 shadow-xs" : "hover:bg-muted/40",
+                    value === "payment_link" && "cursor-not-allowed opacity-60 hover:bg-transparent"
                   )}
                 >
                   <input
@@ -651,18 +684,19 @@ export function ManualOrderForm() {
                     name="payment-method"
                     value={value}
                     checked={paymentMethod === value}
+                    disabled={value === "payment_link"}
                     onChange={() => setPaymentMethod(value)}
                     className="mt-1 accent-primary"
                   />
                   <span className="flex flex-col">
-                    <span className="text-sm font-medium">{label}</span>
+                    <span className="text-sm font-medium text-foreground">{label}</span>
                     <span className="text-xs text-muted-foreground">{hint}</span>
                   </span>
                 </label>
               ))}
             </fieldset>
             {paymentMethod === "payment_link" && (
-              <p className="rounded-md bg-muted px-3 py-2 text-xs text-muted-foreground">
+              <p className="rounded-xl border border-border/60 bg-muted/30 px-3.5 py-2.5 text-xs text-muted-foreground">
                 Online payment links aren&apos;t available yet — they&apos;ll be sent automatically once Stripe payments are
                 connected for your store. The order will be created as <strong>pending</strong>.
               </p>
@@ -698,30 +732,30 @@ export function ManualOrderForm() {
         </div>
 
         <aside className="lg:col-span-1">
-          <div className="flex flex-col gap-4 rounded-lg border bg-card p-4 lg:sticky lg:top-6">
-            <h2 className="text-base font-semibold">Summary</h2>
-            <dl className="flex flex-col gap-1.5 text-sm">
+          <div className="flex flex-col gap-4 rounded-xl border border-border/80 bg-card p-5 shadow-xs lg:sticky lg:top-6">
+            <h2 className="text-base font-semibold tracking-tight text-foreground">Summary</h2>
+            <dl className="flex flex-col gap-2 text-sm">
               <div className="flex justify-between">
                 <dt className="text-muted-foreground">Items</dt>
-                <dd className="font-mono">{lines.reduce((s, l) => s + (Number.parseInt(l.quantity, 10) || 0), 0)}</dd>
+                <dd className="font-mono tabular-nums text-foreground">{lines.reduce((s, l) => s + (Number.parseInt(l.quantity, 10) || 0), 0)}</dd>
               </div>
               <div className="flex justify-between">
                 <dt className="text-muted-foreground">Subtotal</dt>
-                <dd className="font-mono">{formatMoney(subtotal, currency)}</dd>
+                <dd className="font-mono tabular-nums text-foreground">{formatMoney(subtotal, currency)}</dd>
               </div>
               <div className="flex justify-between text-xs text-muted-foreground">
                 <dt>Tax</dt>
                 <dd>Not applied to manual orders</dd>
               </div>
-              <div className="mt-1 flex justify-between border-t pt-2 font-semibold">
-                <dt>Total</dt>
-                <dd className="font-mono">{formatMoney(subtotal, currency)}</dd>
+              <div className="mt-1 flex justify-between border-t border-border/80 pt-2.5 font-semibold">
+                <dt className="text-foreground">Total</dt>
+                <dd className="font-mono tabular-nums text-foreground">{formatMoney(subtotal, currency)}</dd>
               </div>
             </dl>
-            <Button onClick={() => void submit()} disabled={submitting} className={cn("w-full", FOCUS_RING)}>
+            <Button onClick={() => void submit()} disabled={submitting} className={cn("w-full h-10 shadow-xs", FOCUS_RING)}>
               {submitting ? (
                 <>
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Creating order…
+                  <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> Creating order…
                 </>
               ) : paymentMethod === "off_platform" ? (
                 "Create paid order"

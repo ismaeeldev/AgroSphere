@@ -32,6 +32,7 @@ export type FailureCode =
   | "too_many_images"
   | "missing_label"
   | "duplicate_sku"
+  | "duplicate_name"
   | "quota_exceeded"
   | "upload_failed"
   | "invalid_row"
@@ -82,6 +83,8 @@ export const REASONS = {
   too_many_images: (n: number, max: number) => `Too many images: ${n} links given, the limit is ${max} per product.`,
   missing_label: () => "Restricted-use product missing labelDocumentUrl: restricted-use products need an approved label document link.",
   duplicate_sku: (sku: string) => `Duplicate SKU: '${sku}' already exists for this tenant.`,
+  // F-2177: a row without a SKU cannot be matched on re-import, so an identical name in the same category is refused instead of creating a twin.
+  duplicate_name: (name: string) => `A product named '${name}' already exists in this category. Add a SKU to this row to update that product instead.`,
   quota_exceeded: () => "Storage limit reached: your plan's storage is full. Remove unused images or upgrade your plan, then re-upload this row.",
   upload_failed: () => "Upload failed: the file could not be stored right now. Re-upload this row later.",
   invalid_row: (msg: string) => msg,

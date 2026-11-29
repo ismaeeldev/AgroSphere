@@ -6,6 +6,8 @@ import {
   HOME_SECTION_KEYS,
 } from "@/lib/storefront/home-content-defaults";
 
+import { applySectionOverrides, readMasterSeed } from "@/lib/platform-settings/seeds";
+
 type Tx = Omit<PrismaClient, "$connect" | "$disconnect" | "$on" | "$transaction" | "$use" | "$extends">;
 
 // SRS 2.2.1 step 5's approval seeding is NOT limited to the Category/Product catalog — it also
@@ -49,7 +51,9 @@ export function defaultHomeSectionRows(tenantId: string, publishedAt: Date): Pri
 }
 
 export async function seedDefaultTenantContent(tx: Tx, tenantId: string): Promise<void> {
-  await tx.sectionContent.createMany({ data: defaultHomeSectionRows(tenantId, new Date()) });
+  // Module 13.3: master Default Content Seed overrides apply to NEW tenants only (this runs once, in the approval transaction).
+  const master = await readMasterSeed(tx);
+  await tx.sectionContent.createMany({ data: applySectionOverrides(defaultHomeSectionRows(tenantId, new Date()), master.sections) });
 }
 
 // Module 7.2 — one-off backfill for tenants approved BEFORE the seed above was extended (they got

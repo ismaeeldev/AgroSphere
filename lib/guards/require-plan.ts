@@ -1,5 +1,8 @@
 import type { PlanTier } from "@prisma/client";
 import { prisma } from "../prisma";
+import { getFeatureFlag } from "../billing/feature-flags";
+import { resolveTenantFlagOverride } from "../platform-settings/flag-overrides";
+import { memoFlag } from "./flag-memo";
 
 // Seventh dimension of SRS 5.1.2's pipeline. Ordered comparison (startup < standard < business),
 // not equality — a business-tier tenant checked against a "standard" minimum must pass.
@@ -23,9 +26,21 @@ const PLAN_RANK: Record<PlanTier, number> = {
 // pages vs. a JSON error for API routes); see buildPlanUpgradeErrorResponse below for the
 // API-route shape, and lib/guards/index.ts's requirePlanStep for the pipeline-composition
 // normalization into a thrown GuardError.
-export async function requirePlan(tenantId: string, minimumPlan: PlanTier): Promise<boolean> {
-  const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { plan: true } });
+//
+// Module 13.1: when `featureKey` is given, the editable Feature Gating Matrix (FeatureFlag, read through the global-per-tier
+// `featureFlag:{tier}:{featureKey}` cache that every matrix write invalidates) is authoritative for the TENANT'S OWN tier; the plan-rank
+// comparison is only the fallback when no flag row exists. The tenant's tier itself is still read fresh here on every call.
+export async function requirePlan(tenantId: string, minimumPlan: PlanTier, featureKey?: string, knownPlan?: PlanTier): Promise<boolean> {
+  // knownPlan = the live plan already read for this request's session (same query as the revocation check); otherwise read it here.
+  const tenant = knownPlan ? { plan: knownPlan } : await prisma.tenant.findUnique({ where: { id: tenantId }, select: { plan: true } });
   if (!tenant) return false;
+  if (featureKey) {
+    // Module 13.3 follow-up: a per-tenant override, else a rollout percent, wins over the tier default (null = neither is set).
+    // Independent reads started together (override/rollout and the tier flag): the flag read does not depend on the override result.
+    const [ov, flag] = await memoFlag(`${tenantId}:${tenant.plan}:${featureKey}`, () => Promise.all([resolveTenantFlagOverride(tenantId, featureKey), getFeatureFlag(tenant.plan, featureKey)]));
+    if (ov) return ov.enabled;
+    if (flag) return flag.enabled;
+  }
   return PLAN_RANK[tenant.plan] >= PLAN_RANK[minimumPlan];
 }
 

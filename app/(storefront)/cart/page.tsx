@@ -2,13 +2,14 @@ import type { Metadata } from "next";
 import { buildPageMetadata } from "@/lib/storefront/page-config";
 import { CartView } from "@/components/storefront/cart/CartView";
 import type { CartItem } from "@/context/CartContext";
-import { getCart, getCartRecommendations, removeStaleCartItems, type CartWithItems, cartPriceNotices } from "@/lib/cart/cart";
+import { getCart, getCartRecommendations, peekCart, removeStaleCartItems, type CartWithItems, cartPriceNotices } from "@/lib/cart/cart";
 import { resolveStorefrontCartContext } from "@/lib/cart/cart-owner";
 import { getCartBundleViews, removeStaleBundleLines } from "@/lib/bundles/server";
 import { getPaymentReadiness } from "@/lib/checkout/readiness";
 import { getStorePolicies } from "@/lib/store-policies/server";
 import { getStorefrontChromeData } from "@/lib/storefront/chrome-data";
 import { resolveStorefrontTenant } from "@/lib/storefront/resolve-tenant";
+import { formatPrice } from "@/lib/storefront/home-catalog";
 
 // Module 7.4 — /cart is now a Server Component over the server-persisted cart (it was a
 // "use client" page over the client-only CartContext; that markup now lives, unchanged in
@@ -36,6 +37,7 @@ function toCartItems(cart: CartWithItems): CartItem[] {
     category: l.category,
     quantity: l.quantity,
     stock: l.stock,
+    sellable: l.sellable,
     volumeUnitPrice: l.volumeUnitPrice,
     volumeTiers: l.volumeTiers,
     role: l.role,
@@ -49,6 +51,10 @@ export default async function CartPage() {
   // The layout already rendered the suspended/unknown-tenant block; a guest without a cookie
   // (proxy.ts sets it on the first Storefront request, so this is not expected) sees an empty cart.
   if (!ctx || !ctx.owner) {
+    return <CartView items={[]} currency="USD" recommendations={[]} removedProductNames={[]} />;
+  }
+  // F-2127: a read must not write. A visitor with no cart yet gets the empty cart without a Cart row being created (getCart upserts).
+  if (!(await peekCart(ctx.tenantId, ctx.owner))) {
     return <CartView items={[]} currency="USD" recommendations={[]} removedProductNames={[]} />;
   }
 
@@ -68,24 +74,30 @@ export default async function CartPage() {
     removeStaleBundleLines(ctx.tenantId, cart0.id),
   ]);
   const removedProductNames = [...removedProducts, ...removedBundles].sort((x, y) => x.localeCompare(y));
-  const paymentsPaused = readiness.ready
+  // The demo store has payments off by design but lets visitors walk through checkout, so its cart is not "paused" (its checkout page explains it).
+  const paymentsPaused = readiness.ready || readiness.isDemo
     ? null
     : { storeName: chrome.tenantName || "This store", support: readiness.support, nearbyHelp: resolved.kind === "active" && resolved.tenant.plan !== "startup" };
 
-  const [cart, bundleLines, recommendations] = await Promise.all([
+  const [cart, bundleLines] = await Promise.all([
     removedProducts.length > 0 ? getCart(ctx.tenantId, ctx.owner) : Promise.resolve(cart0),
     getCartBundleViews(ctx.tenantId, cart0.id),
-    getCartRecommendations(
-      ctx.tenantId,
-      cart0.items.map((i) => i.productId),
-      4 // a couple of spares so the strip can still show 2 after an in-page add
-    ),
   ]);
+  // F-2132: never suggest a product already in the cart or inside a bundle in the cart.
+  const recommendations = await getCartRecommendations(
+    ctx.tenantId,
+    [...cart.items.map((i) => i.productId), ...bundleLines.flatMap((b) => b.constituents.map((c) => c.productId))],
+    4 // a couple of spares so the strip can still show 2 after an in-page add
+  );
 
   return (
     <CartView
       items={toCartItems(cart)}
-      priceNotices={cartPriceNotices(cart.items)}
+      // F-2144: a bundle line whose price moved since it was added gets the same notice as a product line.
+      priceNotices={[
+        ...cartPriceNotices(cart.items),
+        ...bundleLines.flatMap((b) => (b.priceChanged && b.addedPrice !== null ? [{ productId: b.bundleId, name: b.name, from: formatPrice(b.addedPrice.toFixed(2), b.currency), to: formatPrice(b.unitPrice.toFixed(2), b.currency) }] : [])),
+      ]}
       currency={cart.currency}
       recommendations={recommendations}
       removedProductNames={removedProductNames}

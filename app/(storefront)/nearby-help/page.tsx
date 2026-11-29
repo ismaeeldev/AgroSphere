@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import { resolveNearbyHelpGate } from "@/lib/nearby-help/gate";
 import { checkNearbyRateLimit, nearbyClientIp, RATE_LIMIT_MESSAGES } from "@/lib/nearby-help/rate-limit";
 import { NearbyHelpClient } from "@/components/storefront/nearby-help/NearbyHelpClient";
+import { prisma } from "@/lib/prisma";
 
 // Module 10.3 - Nearby Help. The visibility 404 and the Standard+ locked Card are resolved by this route's
 // layout BEFORE this page renders (gate order). No officer data (and no contact value) is embedded in this
@@ -20,5 +21,7 @@ export default async function NearbyHelpPage() {
       );
     }
   }
-  return <NearbyHelpClient />;
+  // F-2779: the store's country biases the place search
+  const country = gate.state === "open" ? (await prisma.tenant.findUnique({ where: { id: gate.tenantId }, select: { country: true } }).catch(() => null))?.country ?? null : null;
+  return <NearbyHelpClient country={country} />;
 }

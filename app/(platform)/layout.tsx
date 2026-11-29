@@ -83,11 +83,11 @@ export default async function PlatformLayout({
       <script nonce={requestHeaders.get("x-nonce") ?? undefined} dangerouslySetInnerHTML={{ __html: DASH_THEME_SCRIPT }} />
       <PlatformThemeBoot />
       <PlatformSessionExpiryGuard />
-      <div className="flex h-screen overflow-hidden bg-background">
+      <div className="relative flex h-dvh overflow-hidden bg-background">
         <PlatformSidebar />
-        <div className="flex flex-1 flex-col overflow-hidden">
+        <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
           <PlatformTopbar />
-          <main id="main-content" tabIndex={-1} className="flex-1 overflow-y-auto p-6 outline-none lg:p-8"><ErrorBoundary><PageTransition>{children}</PageTransition></ErrorBoundary></main>
+          <main id="main-content" tabIndex={-1} className="relative flex-1 overflow-y-auto p-4 outline-none will-change-scroll sm:p-6 lg:p-8 [overflow-anchor:none]"><ErrorBoundary><PageTransition>{children}</PageTransition></ErrorBoundary></main>
         </div>
       </div>
     </>

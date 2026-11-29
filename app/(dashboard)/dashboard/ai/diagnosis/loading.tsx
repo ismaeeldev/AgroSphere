@@ -3,7 +3,8 @@ import { CardSkeleton, PageHeaderSkeleton, StatGridSkeleton } from "@/components
 // Mirrors the settings hub: header, 3 stat cards, the confidence-floor card, 2 link cards.
 export default function DiagnosisLoading() {
   return (
-    <div className="flex min-w-0 max-w-5xl flex-col gap-6 animate-in fade-in-50 duration-200">
+    <div role="status" aria-busy="true" className="flex min-w-0 max-w-5xl flex-col gap-6 animate-in fade-in-50 duration-200 motion-reduce:animate-none">
+      <span className="sr-only">Loading…</span>
       <PageHeaderSkeleton hasBreadcrumbs={true} hasActions={false} />
       <StatGridSkeleton count={3} />
       <CardSkeleton />

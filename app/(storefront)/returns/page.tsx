@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { LifeBuoy, PackageCheck, RotateCcw, Truck } from "lucide-react";
 import { Container } from "@/components/shared/Container";
 import { PageBanner } from "@/components/storefront/layout/PageBanner";
 import { resolveStorefrontTenant } from "@/lib/storefront/resolve-tenant";
@@ -32,10 +33,8 @@ export default async function ReturnsPolicyPage() {
       <Container>
         <div className="mx-auto max-w-3xl space-y-6">
           {policies.deliveryLeadTime || policies.minimumOrderAmount ? (
-            <section aria-labelledby="delivery-heading" className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
-              <h2 id="delivery-heading" className="text-lg font-semibold">
-                Delivery
-              </h2>
+            <section aria-labelledby="delivery-heading" className="rounded-3xl border bg-card p-5 shadow-lg shadow-primary/5 animate-in fade-in-0 slide-in-from-bottom-3 duration-500 [animation-fill-mode:backwards] motion-reduce:animate-none sm:p-7">
+              <h2 id="delivery-heading" className="flex items-center gap-3 text-xl font-bold tracking-tight"><span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary-ink" aria-hidden="true"><Truck className="size-5" /></span>Delivery</h2>
               <ul className="mt-2 space-y-1 text-sm text-muted-foreground">
                 {policies.deliveryLeadTime && <li>{policies.deliveryLeadTime}</li>}
                 {policies.minimumOrderAmount ? <li>Minimum order: {formatMinimumOrder(policies.minimumOrderAmount, currency)} before tax.</li> : null}
@@ -43,31 +42,25 @@ export default async function ReturnsPolicyPage() {
             </section>
           ) : null}
           {policies.shippingPolicy && (
-            <section aria-labelledby="shipping-heading" className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
-              <h2 id="shipping-heading" className="text-lg font-semibold">
-                Shipping policy
-              </h2>
+            <section aria-labelledby="shipping-heading" className="rounded-3xl border bg-card p-5 shadow-lg shadow-primary/5 animate-in fade-in-0 slide-in-from-bottom-3 duration-500 [animation-fill-mode:backwards] motion-reduce:animate-none sm:p-7">
+              <h2 id="shipping-heading" className="flex items-center gap-3 text-xl font-bold tracking-tight"><span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary-ink" aria-hidden="true"><PackageCheck className="size-5" /></span>Shipping policy</h2>
               <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-muted-foreground">{policies.shippingPolicy}</p>
             </section>
           )}
           {policies.returnsPolicy && (
-            <section aria-labelledby="returns-heading" className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
-              <h2 id="returns-heading" className="text-lg font-semibold">
-                Returns and refunds
-              </h2>
+            <section aria-labelledby="returns-heading" className="rounded-3xl border bg-card p-5 shadow-lg shadow-primary/5 animate-in fade-in-0 slide-in-from-bottom-3 duration-500 [animation-fill-mode:backwards] motion-reduce:animate-none sm:p-7">
+              <h2 id="returns-heading" className="flex items-center gap-3 text-xl font-bold tracking-tight"><span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary-ink" aria-hidden="true"><RotateCcw className="size-5" /></span>Returns and refunds</h2>
               <p className="mt-2 whitespace-pre-line text-sm leading-relaxed text-muted-foreground">{policies.returnsPolicy}</p>
-              {window > 0 && <p className="mt-3 text-sm font-medium">You can ask for a return within {window} days of ordering, from the order page in your account.</p>}
+              {window > 0 && <p className="mt-4 rounded-xl bg-primary/5 px-4 py-3 text-sm font-medium text-foreground">You can ask for a return within {window} days of delivery, from the order page in your account.</p>}
             </section>
           )}
           {!hasAnything && (
-            <section className="rounded-2xl border bg-card p-5 text-sm text-muted-foreground shadow-sm sm:p-6">
+            <section className="rounded-3xl border bg-card p-5 text-sm text-muted-foreground shadow-lg shadow-primary/5 animate-in fade-in-0 slide-in-from-bottom-3 duration-500 [animation-fill-mode:backwards] motion-reduce:animate-none sm:p-7">
               <p>This store has not published a shipping or returns policy yet. Please ask the store before you order.</p>
             </section>
           )}
-          <section aria-labelledby="contact-heading" className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
-            <h2 id="contact-heading" className="text-lg font-semibold">
-              Questions?
-            </h2>
+          <section aria-labelledby="contact-heading" className="rounded-3xl border bg-card p-5 shadow-lg shadow-primary/5 animate-in fade-in-0 slide-in-from-bottom-3 duration-500 [animation-fill-mode:backwards] motion-reduce:animate-none sm:p-7">
+            <h2 id="contact-heading" className="flex items-center gap-3 text-xl font-bold tracking-tight"><span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary-ink" aria-hidden="true"><LifeBuoy className="size-5" /></span>Questions?</h2>
             <div className="mt-2 flex flex-col items-start gap-1 text-sm">
               {support.phone && (
                 <a href={`tel:${support.phone.replace(/[^+\d]/g, "")}`} className="inline-flex min-h-11 items-center font-semibold text-primary-ink underline underline-offset-4">

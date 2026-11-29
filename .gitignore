@@ -47,3 +47,17 @@ docs/
 
 # but keep the committed template
 !.env.example
+
+# local debug output
+debug-log.txt
+
+# Windows artifact
+nul
+*.pulled
+.env.*.pulled
+*.log
+scratch/
+*.bak
+prod.log
+prod.err.log
+/x

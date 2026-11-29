@@ -1,6 +1,8 @@
 import { Prisma, type OrderStatus } from "@prisma/client";
 import { withTenantContext } from "@/lib/auth-db";
+import { fromMinorUnits } from "@/lib/checkout/take-rate";
 import type { FinanceRange } from "./ranges";
+import { localYmd, normalizeTimeZone, zonedMidnightUtc } from "@/lib/tz";
 
 export { FINANCE_RANGES, parseFinanceRange, type FinanceRange } from "./ranges";
 
@@ -32,8 +34,32 @@ export const REVENUE_STATUSES: OrderStatus[] = [
 ];
 
 /** SQL predicate for "this order's money counts as revenue". `o` = the Order alias. */
-const revenuePredicate = Prisma.sql`(o.status = ANY(CAST(${REVENUE_STATUSES} AS "OrderStatus"[])) OR (o.status = 'disputed' AND o."disputeOutcome" = 'won'))`;
+/**
+ * Money-bearing predicate for the revenue SUM: revenuePredicate plus lost disputes. A lost dispute
+ * keeps the order's revenue minus ONLY the disputed amount (Stripe withdrew just that), so a
+ * partially disputed order still contributes the rest. Order COUNTS keep using revenuePredicate.
+ */
+const lostDisputePredicate = Prisma.sql`(o."disputeOutcome" = 'lost')`;
+export const revenueAmountPredicate = Prisma.sql`(o.status = ANY(CAST(${REVENUE_STATUSES} AS "OrderStatus"[])) OR (o.status = 'disputed' AND o."disputeOutcome" IN ('won', 'lost')))`;
+/** Net revenue of one order: total - refunded - (disputed amount when the dispute was lost). */
+export const revenueNetExpr = Prisma.sql`(o.total - o."refundedAmount" - CASE WHEN ${lostDisputePredicate} THEN LEAST(COALESCE(o."disputeAmount", o.total), o.total - o."refundedAmount") ELSE 0 END)`;
 
+/**
+ * Orders whose Stripe processing fee was really paid: every captured payment, INCLUDING refunded and disputed ones
+ * (Stripe never returns its processing fee on a refund, so the company bears it - docs/STRIPE-FEE-PASSTHROUGH.md).
+ * Order.applicationFeeAmount IS that fee (estimate at checkout, replaced by the actual once reconciled).
+ */
+// A-012: a PAID order the customer cancelled (refunded in full, status `cancelled`, PaymentIntent on file) kept Stripe's fee with the company as well.
+export const feeBearingPredicate = Prisma.sql`(o.status = ANY(CAST(${REVENUE_STATUSES} AS "OrderStatus"[])) OR o.status IN ('refunded', 'disputed') OR (o.status = 'cancelled' AND o."stripePaymentIntentId" IS NOT NULL))`;
+
+export const revenuePredicate = Prisma.sql`(o.status = ANY(CAST(${REVENUE_STATUSES} AS "OrderStatus"[])) OR (o.status = 'disputed' AND o."disputeOutcome" = 'won'))`;
+
+/**
+ * "Counts as a paid order" for order COUNTS / AOV. = revenuePredicate PLUS a lost dispute that still kept money
+ * (Stripe withdrew only disputeAmount, so net > 0). Without this, such an order contributed revenue to the SUM but not
+ * to the count, which inflated AOV (revenue / orders). A fully lost dispute (net 0) is still not an order.
+ */
+export const orderCountPredicate = Prisma.sql`(${revenuePredicate} OR (o.status = 'disputed' AND o."disputeOutcome" = 'lost' AND (o.total - o."refundedAmount") - LEAST(COALESCE(o."disputeAmount", o.total), o.total - o."refundedAmount") > 0))`;
 
 interface RangeWindow {
   start: Date;
@@ -43,21 +69,25 @@ interface RangeWindow {
   prevEnd: Date;
 }
 
-/** UTC calendar buckets. "Nd" = the last N days including today; "ytd" = Jan 1 (UTC) to now, monthly. */
-export function rangeWindow(range: FinanceRange, now: Date = new Date()): RangeWindow {
-  const todayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-  const end = new Date(todayStart.getTime() + 86_400_000);
+/**
+ * Tenant-local calendar buckets (`tz` = Tenant.timezone, default UTC). "Nd" = the last N local days
+ * including today; "ytd" = Jan 1 (local) to now, monthly. For tz "UTC" this is identical to the
+ * original UTC behaviour.
+ */
+export function rangeWindow(range: FinanceRange, now: Date = new Date(), tz: string = "UTC"): RangeWindow {
+  const { y, m, d } = localYmd(now, tz);
+  const end = zonedMidnightUtc(y, m, d + 1, tz);
   if (range === "ytd") {
-    const start = new Date(Date.UTC(now.getUTCFullYear(), 0, 1));
+    const start = zonedMidnightUtc(y, 1, 1, tz);
     // Same year-to-date span LAST year (Jan 1 -> this calendar day, last year) — comparing a
     // partial year against a whole previous year would bias every trend downwards.
-    const prevStart = new Date(Date.UTC(now.getUTCFullYear() - 1, 0, 1));
-    const prevEnd = new Date(Date.UTC(now.getUTCFullYear() - 1, now.getUTCMonth(), now.getUTCDate() + 1));
+    const prevStart = zonedMidnightUtc(y - 1, 1, 1, tz);
+    const prevEnd = zonedMidnightUtc(y - 1, m, d + 1, tz);
     return { start, end, unit: "month", prevStart, prevEnd };
   }
   const days = range === "7d" ? 7 : range === "30d" ? 30 : 90;
-  const start = new Date(end.getTime() - days * 86_400_000);
-  return { start, end, unit: "day", prevStart: new Date(start.getTime() - days * 86_400_000), prevEnd: start };
+  const start = zonedMidnightUtc(y, m, d + 1 - days, tz);
+  return { start, end, unit: "day", prevStart: zonedMidnightUtc(y, m, d + 1 - 2 * days, tz), prevEnd: start };
 }
 
 export interface RevenuePoint {
@@ -72,6 +102,10 @@ export interface FinanceSummary {
   averageOrderValue: number;
   refundedAmount: number;
   refundedCount: number;
+  /** Stripe processing fees paid on the period's orders (passed through at cost; NOT an AgroSphere fee). */
+  stripeFees: number;
+  /** revenue - stripeFees: what the company actually keeps. */
+  netToYou: number;
 }
 
 export interface TopProductRow {
@@ -93,13 +127,19 @@ export interface FinanceOverview {
   hasAnySales: boolean;
   /** Only populated for Standard+ (the caller decides — see includeTopProducts). */
   topProducts: TopProductRow[] | null;
+  /** IANA timezone the windows/buckets were computed in (Tenant.timezone). */
+  timezone: string;
 }
 
-function fillSeries(window: RangeWindow, rows: { bucket: Date; revenue: Prisma.Decimal | null; orders: number }[]): RevenuePoint[] {
+/** `rows[].bucket` are tenant-local naive timestamps (read back as UTC), so their ISO date IS the local date. */
+function fillSeries(window: RangeWindow, rows: { bucket: Date; revenue: Prisma.Decimal | null; orders: number }[], tz: string = "UTC"): RevenuePoint[] {
   const byKey = new Map(rows.map((r) => [r.bucket.toISOString().slice(0, 10), r]));
   const points: RevenuePoint[] = [];
-  const cursor = new Date(window.start);
-  while (cursor < window.end) {
+  const s = localYmd(window.start, tz);
+  const e = localYmd(window.end, tz);
+  const cursor = new Date(Date.UTC(s.y, s.m - 1, s.d));
+  const endCursor = new Date(Date.UTC(e.y, e.m - 1, e.d));
+  while (cursor < endCursor) {
     const key = cursor.toISOString().slice(0, 10);
     const row = byKey.get(key);
     points.push({ bucket: key, revenue: row ? Number(row.revenue ?? 0) : 0, orders: row ? row.orders : 0 });
@@ -112,10 +152,15 @@ function fillSeries(window: RangeWindow, rows: { bucket: Date; revenue: Prisma.D
 export async function getFinanceOverview(
   tenantId: string,
   range: FinanceRange,
-  options: { includeTopProducts: boolean }
+  options: { includeTopProducts: boolean; timezone?: string }
 ): Promise<FinanceOverview> {
-  const w = rangeWindow(range);
   return withTenantContext(tenantId, async (tx) => {
+    // Tenant-local windows/buckets: read Tenant.timezone unless the caller supplied one (tests).
+    const tz =
+      options.timezone !== undefined
+        ? normalizeTimeZone(options.timezone)
+        : normalizeTimeZone((await tx.tenant.findUnique({ where: { id: tenantId }, select: { timezone: true } }))?.timezone);
+    const w = rangeWindow(range, new Date(), tz);
     // One round trip for the tiles + currency + the all-time "has ever sold" flag. "No sales yet"
     // means never ANY paid order — a tenant whose only order was later refunded or disputed has
     // had a sale, so it gets the (flat) chart, not the brand-new-tenant EmptyState.
@@ -125,15 +170,17 @@ export async function getFinanceOverview(
         orders: number;
         refunded: Prisma.Decimal | null;
         refundedCount: number;
+        fees: Prisma.Decimal | null;
         currency: string | null;
         anySale: boolean;
       }[]
     >`
       SELECT
-        COALESCE(SUM(o.total - o."refundedAmount") FILTER (WHERE ${revenuePredicate}), 0) AS revenue,
-        (COUNT(*) FILTER (WHERE ${revenuePredicate}))::int AS orders,
+        COALESCE(SUM(${revenueNetExpr}) FILTER (WHERE ${revenueAmountPredicate}), 0) AS revenue,
+        (COUNT(*) FILTER (WHERE ${orderCountPredicate}))::int AS orders,
         COALESCE(SUM(CASE WHEN o.status = 'refunded' THEN o.total ELSE o."refundedAmount" END), 0) AS refunded,
-        (COUNT(*) FILTER (WHERE o.status = 'refunded'))::int AS "refundedCount",
+        (COUNT(*) FILTER (WHERE o.status = 'refunded' OR o."refundedAmount" > 0))::int AS "refundedCount",
+        COALESCE(SUM(o."applicationFeeAmount") FILTER (WHERE ${feeBearingPredicate}), 0) AS fees,
         (SELECT t."defaultCurrency" FROM "Tenant" t WHERE t.id = ${tenantId}) AS currency,
         EXISTS (
           SELECT 1 FROM "Order" o
@@ -146,11 +193,12 @@ export async function getFinanceOverview(
     const s = summaryRows[0];
     const revenue = Number(s?.revenue ?? 0);
     const orderCount = s?.orders ?? 0;
+    const stripeFees = Number(s?.fees ?? 0);
 
     const seriesRows = await tx.$queryRaw<{ bucket: Date; revenue: Prisma.Decimal | null; orders: number }[]>`
-      SELECT date_trunc(${w.unit}, o."createdAt") AS bucket, SUM(o.total - o."refundedAmount") AS revenue, COUNT(*)::int AS orders
+      SELECT date_trunc(${w.unit}, (o."createdAt" AT TIME ZONE 'UTC') AT TIME ZONE ${tz}) AS bucket, SUM(${revenueNetExpr}) AS revenue, (COUNT(*) FILTER (WHERE ${orderCountPredicate}))::int AS orders
       FROM "Order" o
-      WHERE o."tenantId" = ${tenantId} AND o."createdAt" >= ${w.start} AND o."createdAt" < ${w.end} AND ${revenuePredicate}
+      WHERE o."tenantId" = ${tenantId} AND o."createdAt" >= ${w.start} AND o."createdAt" < ${w.end} AND ${revenueAmountPredicate}
       GROUP BY 1
       ORDER BY 1
     `;
@@ -169,10 +217,13 @@ export async function getFinanceOverview(
         averageOrderValue: orderCount > 0 ? Math.round((revenue / orderCount) * 100) / 100 : 0,
         refundedAmount: Number(s?.refunded ?? 0),
         refundedCount: s?.refundedCount ?? 0,
+        stripeFees,
+        netToYou: Math.round((revenue - stripeFees) * 100) / 100,
       },
-      series: fillSeries(w, seriesRows),
+      series: fillSeries(w, seriesRows, tz),
       hasAnySales: !!s?.anySale,
       topProducts,
+      timezone: tz,
     };
   });
 }
@@ -194,7 +245,7 @@ async function queryTopProducts(tx: Prisma.TransactionClient, tenantId: string, 
     JOIN "OrderItem" oi ON oi."orderId" = o.id
     WHERE o."tenantId" = ${tenantId} AND o."createdAt" >= ${w.start} AND o."createdAt" < ${w.end} AND ${revenuePredicate}
     GROUP BY oi."productId"
-    ORDER BY units DESC, revenue DESC
+    ORDER BY units DESC, revenue DESC, oi."productId"
     LIMIT 10
   `;
   if (rows.length === 0) return [];
@@ -314,13 +365,88 @@ export interface PayoutRow {
   linkedOrderIds: string[];
 }
 
+/** Minimal Stripe surface used by getPayouts (injectable for tests). */
+export interface PayoutStripeLike {
+  payouts: { list(p: { limit: number }, o: { stripeAccount: string }): Promise<{ data: { id: string; arrival_date: number; amount: number; currency: string; status: string }[] }> };
+  balanceTransactions: { list(p: { payout: string; limit: number; expand: string[]; starting_after?: string }, o: { stripeAccount: string }): Promise<{ data: { id?: string; type: string; source: unknown }[]; has_more?: boolean }> };
+}
+
 /**
- * MODULE 8 SEAM — payout reconciliation needs the tenant's Stripe Connect payouts + balance
- * transactions (stripe.payouts.list / balanceTransactions.list with {payout} on the connected
- * account), which don't exist until Module 8. Returns [] so the table renders its empty state;
- * Module 8 replaces this one function body and keeps the PayoutRow shape.
+ * SD-205: payout reconciliation from the tenant's Stripe Connect account (stripe.payouts.list, then the balance
+ * transactions of each payout; a charge-type transaction links to an Order through its PaymentIntent). Graceful:
+ * no Connect account, or any Stripe error, returns [] (the panel shows its empty state); the error is logged by name only.
  */
-export async function getPayouts(tenantId: string): Promise<PayoutRow[]> {
-  void tenantId;
-  return [];
+export async function getPayouts(tenantId: string, stripeOverride?: PayoutStripeLike): Promise<PayoutRow[]> {
+  const t = await withTenantContext(tenantId, (tx) => tx.tenant.findUnique({ where: { id: tenantId }, select: { stripeConnectAccountId: true } }));
+  const acct = t?.stripeConnectAccountId;
+  if (!acct) return [];
+  try {
+    const stripe: PayoutStripeLike = stripeOverride ?? ((await import("@/lib/stripe/client")).getStripe() as unknown as PayoutStripeLike);
+    const list = await stripe.payouts.list({ limit: 10 }, { stripeAccount: acct });
+    const rows: PayoutRow[] = [];
+    for (const p of list.data) {
+      // F-3614: every page of the payout's transactions, not just the first 100 (a payout can carry 150+ charges).
+      const piIds = new Set<string>();
+      let startingAfter: string | undefined;
+      for (let page = 0; page < 50; page++) {
+        const txns: { data: { id?: string; type: string; source: unknown }[]; has_more?: boolean } = await stripe.balanceTransactions.list({ payout: p.id, limit: 100, expand: ["data.source"], ...(startingAfter ? { starting_after: startingAfter } : {}) }, { stripeAccount: acct });
+        for (const bt of txns.data) {
+          if (bt.type !== "charge" && bt.type !== "payment") continue;
+          const src = bt.source as { payment_intent?: string | { id: string } | null } | string | null;
+          if (!src || typeof src === "string") continue;
+          const pi = typeof src.payment_intent === "string" ? src.payment_intent : src.payment_intent?.id;
+          if (pi) piIds.add(pi);
+        }
+        if (!txns.has_more || txns.data.length === 0) break;
+        startingAfter = txns.data[txns.data.length - 1].id;
+        if (!startingAfter) break;
+      }
+      const orders = piIds.size === 0 ? [] : await withTenantContext(tenantId, (tx) => tx.order.findMany({ where: { tenantId, stripePaymentIntentId: { in: [...piIds] } }, select: { id: true } }));
+      rows.push({ payoutId: p.id, arrivalDate: new Date(p.arrival_date * 1000).toISOString(), amount: fromMinorUnits(p.amount, p.currency), currency: p.currency.toUpperCase(), status: p.status, linkedOrderIds: orders.map((o) => o.id) });
+    }
+    return rows;
+  } catch (err) {
+    console.warn("[finance] getPayouts failed:", err instanceof Error ? err.name : "error");
+    return [];
+  }
+}
+
+// ---- Module 12.6 named exports (extracted for the Dashboard Home composition layer) -----------
+// Behavior-preserving: both reuse the EXACT predicates above (revenuePredicate / the dispute-log
+// "open" definition) so the Dashboard Home can never drift from the Finance page.
+
+export interface RevenueWindowTotals {
+  /** Integer minor units (cents) of SUM(total - refundedAmount) over revenue orders in [start, end). */
+  revenueMinor: number;
+  orderCount: number;
+  currency: string;
+}
+
+/** Revenue for an arbitrary UTC window, computed in SQL with Module 6.6's revenuePredicate + refund netting. */
+export async function getRevenueForWindow(tenantId: string, start: Date, end: Date): Promise<RevenueWindowTotals> {
+  return withTenantContext(tenantId, async (tx) => {
+    const rows = await tx.$queryRaw<{ revenueMinor: number; orders: number; currency: string | null }[]>`
+      SELECT
+        COALESCE(SUM(ROUND(${revenueNetExpr} * 100)) FILTER (WHERE ${revenueAmountPredicate}), 0)::float8 AS "revenueMinor",
+        (COUNT(*) FILTER (WHERE ${orderCountPredicate}))::int AS orders,
+        (SELECT t."defaultCurrency" FROM "Tenant" t WHERE t.id = ${tenantId}) AS currency
+      FROM "Order" o
+      WHERE o."tenantId" = ${tenantId} AND o."createdAt" >= ${start} AND o."createdAt" < ${end}
+    `;
+    const r = rows[0];
+    return { revenueMinor: Number(r?.revenueMinor ?? 0), orderCount: r?.orders ?? 0, currency: r?.currency ?? "USD" };
+  });
+}
+
+/**
+ * Open disputes = the rows getDisputes() lists with `disputeOutcome IS NULL` (same OR-filter as the
+ * dispute log: status disputed, or a reason recorded). Count only; the Finance log has the rows.
+ */
+export async function getOpenDisputeCount(tenantId: string): Promise<number> {
+  return withTenantContext(tenantId, (tx) =>
+    tx.order.count({
+      // Same OR-filter as getDisputes(): a disputed order whose reason has not been recorded yet is still open.
+      where: { tenantId, disputeOutcome: null, OR: [{ status: "disputed" }, { disputeReason: { not: null } }] },
+    })
+  );
 }

@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { Check, ChevronsUpDown, Loader2, X } from "lucide-react";
-import { toast } from "sonner";
+import { Check, ChevronsUpDown, X } from "lucide-react";
+import { toast } from "@/lib/toast";
+import { FieldError } from "@/components/dashboard/forms/FormCards";
 import {
   Dialog,
   DialogClose,
@@ -18,9 +19,11 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { CurrencyInput } from "@/components/dashboard/ui/CurrencyInput";
+import { formatMinor as formatMinorMoney, toMinor } from "@/lib/orders/money";
+import { minorToPayload, previewDiscount } from "@/lib/discounts/preview";
 import { apiErrorMessage, parseApiError } from "@/lib/api-error";
 import {
-  currencySymbol,
   parseDiscountInput,
   type DiscountInputField,
   type DiscountScopeValue,
@@ -133,18 +136,18 @@ function ScopeMultiSelect({
           </span>
           <ChevronsUpDown className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         </PopoverTrigger>
-        <PopoverContent className="w-(--anchor-width) min-w-64 p-0">
-          <div className="border-b p-2">
+        <PopoverContent className="w-(--anchor-width) min-w-64 rounded-xl border border-border/80 bg-popover/95 p-0 shadow-xl backdrop-blur-md">
+          <div className="border-b border-border/80 p-2">
             <Input
               autoFocus
               placeholder={`Search ${plural}…`}
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               aria-label={`Search ${plural}`}
-              className={FOCUS_RING}
+              className={cn("rounded-lg border-border/80 text-sm", FOCUS_RING)}
             />
           </div>
-          <ul id={listId} role="listbox" aria-multiselectable="true" className="max-h-60 overflow-auto p-1">
+          <ul id={listId} role="listbox" aria-multiselectable="true" className="max-h-60 overflow-auto p-1.5 flex flex-col gap-0.5">
             {options.length === 0 && (
               <li className="px-3 py-2 text-sm text-muted-foreground">No {plural} yet — add some first.</li>
             )}
@@ -159,7 +162,8 @@ function ScopeMultiSelect({
                     type="button"
                     onClick={() => toggle(o.id)}
                     className={cn(
-                      "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted",
+                      "flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-sm transition-colors motion-reduce:transition-none hover:bg-muted/60",
+                      isSelected && "bg-primary/10 text-primary-ink font-medium",
                       FOCUS_RING
                     )}
                   >
@@ -183,13 +187,13 @@ function ScopeMultiSelect({
       {selected.length > 0 && (
         <ul className="flex flex-wrap gap-1.5" aria-label={`Selected ${plural}`}>
           {selected.map((id) => (
-            <li key={id} className="inline-flex max-w-full items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-xs">
-              <span className="truncate">{byId.get(id) ?? "Unavailable item"}</span>
+            <li key={id} className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-border/60 bg-muted/40 px-2.5 py-1 text-xs">
+              <span className="truncate font-medium text-foreground">{byId.get(id) ?? "Unavailable item"}</span>
               <button
                 type="button"
                 onClick={() => toggle(id)}
                 aria-label={`Remove ${byId.get(id) ?? "item"}`}
-                className={cn("rounded-sm text-muted-foreground hover:text-foreground", FOCUS_RING)}
+                className={cn("rounded-sm text-muted-foreground hover:text-destructive transition-colors motion-reduce:transition-none", FOCUS_RING)}
               >
                 <X className="h-3 w-3" />
               </button>
@@ -212,7 +216,10 @@ export function DiscountFormDialog({ open, onOpenChange, discount, scopeOptions,
   const [value, setValue] = useState("");
   const [usageLimitGlobal, setUsageLimitGlobal] = useState("");
   const [usageLimitPerCustomer, setUsageLimitPerCustomer] = useState("1");
-  const [minimumOrderValue, setMinimumOrderValue] = useState("");
+  // Fixed value and minimum order are INTEGER minor units (CurrencyInput); a percentage stays a plain decimal string.
+  const [valueMinor, setValueMinor] = useState<number | null>(null);
+  const [minimumMinor, setMinimumMinor] = useState<number | null>(null);
+  const [moneyBad, setMoneyBad] = useState<{ value: boolean; minimum: boolean }>({ value: false, minimum: false });
   const [scope, setScope] = useState<DiscountScopeValue>("store_wide");
   const [productIds, setProductIds] = useState<string[]>([]);
   const [categoryIds, setCategoryIds] = useState<string[]>([]);
@@ -229,10 +236,12 @@ export function DiscountFormDialog({ open, onOpenChange, discount, scopeOptions,
     const t = setTimeout(() => {
       setCode(discount?.code ?? "");
       setType(discount?.type ?? "percentage");
-      setValue(discount ? String(discount.value) : "");
+      setValue(discount && discount.type === "percentage" ? String(discount.value) : "");
+      setValueMinor(discount && discount.type === "fixed" ? toMinor(discount.value, currency) : null);
+      setMoneyBad({ value: false, minimum: false });
       setUsageLimitGlobal(discount?.usageLimitGlobal != null ? String(discount.usageLimitGlobal) : "");
       setUsageLimitPerCustomer(discount ? (discount.usageLimitPerCustomer != null ? String(discount.usageLimitPerCustomer) : "") : "1");
-      setMinimumOrderValue(discount?.minimumOrderValue != null ? String(discount.minimumOrderValue) : "");
+      setMinimumMinor(discount?.minimumOrderValue != null ? toMinor(discount.minimumOrderValue, currency) : null);
       setScope(discount?.scope ?? "store_wide");
       setProductIds(discount?.scope === "products" ? discount.scopeIds : []);
       setCategoryIds(discount?.scope === "categories" ? discount.scopeIds : []);
@@ -242,19 +251,22 @@ export function DiscountFormDialog({ open, onOpenChange, discount, scopeOptions,
       setFieldError(null);
     }, 0);
     return () => clearTimeout(t);
-  }, [open, discount]);
+  }, [open, discount, currency]);
 
-  const symbol = currencySymbol(currency);
   const scopeIds = scope === "products" ? productIds : scope === "categories" ? categoryIds : [];
+
+  // Live example on a 100.00 order, in minor units (same rounding as checkout, see lib/discounts/preview.ts).
+  const sampleValue = type === "fixed" ? (valueMinor === null || moneyBad.value ? null : minorToPayload(valueMinor, currency)) : value.trim() === "" || !Number.isFinite(Number(value)) ? null : Number(value);
+  const sample = sampleValue !== null && sampleValue > 0 ? previewDiscount(type, sampleValue, toMinor(100, currency), currency, moneyBad.minimum ? null : minimumMinor) : null;
 
   function buildPayload() {
     return {
       code,
       type,
-      value: value.trim() === "" ? null : Number(value),
+      value: type === "fixed" ? (moneyBad.value ? Number.NaN : minorToPayload(valueMinor, currency)) : value.trim() === "" ? null : Number(value),
       usageLimitGlobal: usageLimitGlobal.trim() === "" ? null : Number(usageLimitGlobal),
       usageLimitPerCustomer: usageLimitPerCustomer.trim() === "" ? null : Number(usageLimitPerCustomer),
-      minimumOrderValue: minimumOrderValue.trim() === "" ? null : Number(minimumOrderValue),
+      minimumOrderValue: moneyBad.minimum ? Number.NaN : minorToPayload(minimumMinor, currency),
       scope,
       scopeIds,
       startDate: dateInputToIso(startDate, false),
@@ -348,7 +360,7 @@ export function DiscountFormDialog({ open, onOpenChange, discount, scopeOptions,
               className={cn("font-mono uppercase tracking-wide", fieldClass("code"))}
             />
             {errorFor("code") ? (
-              <p id="discount-code-help" className="text-sm text-destructive">{errorFor("code")}</p>
+              <FieldError id="discount-code-help" message={errorFor("code")} />
             ) : (
               <p id="discount-code-help" className="text-xs text-muted-foreground">Not case-sensitive for farmers — saved in capitals.</p>
             )}
@@ -387,36 +399,46 @@ export function DiscountFormDialog({ open, onOpenChange, discount, scopeOptions,
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="discount-value">Value</Label>
-              <div className="relative">
-                {type === "fixed" && (
-                  <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-sm text-muted-foreground" aria-hidden="true">
-                    {symbol}
-                  </span>
-                )}
-                <Input
+              {type === "fixed" ? (
+                <CurrencyInput
                   id="discount-value"
-                  type="number"
-                  inputMode="decimal"
-                  min="0"
-                  step="0.01"
-                  max={type === "percentage" ? 100 : undefined}
-                  value={value}
-                  onChange={(e) => {
-                    setValue(e.target.value);
+                  currency={currency}
+                  value={valueMinor}
+                  onValueChange={(m, ok) => {
+                    setValueMinor(m);
+                    setMoneyBad((b) => ({ ...b, value: !ok }));
                     clearErrorFor("value");
                   }}
-                  placeholder={type === "percentage" ? "10" : "5.00"}
-                  aria-invalid={!!errorFor("value") || undefined}
+                  placeholder="5.00"
+                  aria-invalid={errorFor("value") || moneyBad.value ? true : undefined}
                   aria-describedby={errorFor("value") ? "discount-value-error" : undefined}
-                  className={cn(type === "fixed" ? "pl-7" : "pr-8", fieldClass("value"))}
                 />
-                {type === "percentage" && (
+              ) : (
+                <div className="relative">
+                  <Input
+                    id="discount-value"
+                    type="number"
+                    inputMode="decimal"
+                    min="0"
+                    step="0.01"
+                    max={100}
+                    value={value}
+                    onChange={(e) => {
+                      setValue(e.target.value);
+                      clearErrorFor("value");
+                    }}
+                    placeholder="10"
+                    aria-invalid={!!errorFor("value") || undefined}
+                    aria-describedby={errorFor("value") ? "discount-value-error" : undefined}
+                    className={cn("pr-8", fieldClass("value"))}
+                  />
                   <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-sm text-muted-foreground" aria-hidden="true">
                     %
                   </span>
-                )}
-              </div>
-              {errorFor("value") && <p id="discount-value-error" className="text-sm text-destructive">{errorFor("value")}</p>}
+                </div>
+              )}
+              {moneyBad.value && !errorFor("value") && <FieldError id="discount-value-error" message="Enter a valid amount." />}
+              {errorFor("value") && <FieldError id="discount-value-error" message={errorFor("value")} />}
             </div>
           </div>
 
@@ -440,7 +462,7 @@ export function DiscountFormDialog({ open, onOpenChange, discount, scopeOptions,
                 className={fieldClass("usageLimitGlobal")}
               />
               {errorFor("usageLimitGlobal") ? (
-                <p className="text-sm text-destructive">{errorFor("usageLimitGlobal")}</p>
+                <FieldError id="discount-usageLimitGlobal-error" message={errorFor("usageLimitGlobal")} />
               ) : (
                 <p className="text-xs text-muted-foreground">Turns off automatically once reached.</p>
               )}
@@ -463,7 +485,7 @@ export function DiscountFormDialog({ open, onOpenChange, discount, scopeOptions,
                 className={fieldClass("usageLimitPerCustomer")}
               />
               {errorFor("usageLimitPerCustomer") ? (
-                <p className="text-sm text-destructive">{errorFor("usageLimitPerCustomer")}</p>
+                <FieldError id="discount-usageLimitPerCustomer-error" message={errorFor("usageLimitPerCustomer")} />
               ) : (
                 <p className="text-xs text-muted-foreground">Refunded orders still count.</p>
               )}
@@ -473,28 +495,36 @@ export function DiscountFormDialog({ open, onOpenChange, discount, scopeOptions,
           {/* minimum order value */}
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="discount-minimum">Minimum order value</Label>
-            <div className="relative">
-              <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-sm text-muted-foreground" aria-hidden="true">
-                {symbol}
-              </span>
-              <Input
-                id="discount-minimum"
-                type="number"
-                inputMode="decimal"
-                min="0"
-                step="0.01"
-                value={minimumOrderValue}
-                onChange={(e) => {
-                  setMinimumOrderValue(e.target.value);
-                  clearErrorFor("minimumOrderValue");
-                }}
-                placeholder="No minimum"
-                aria-invalid={!!errorFor("minimumOrderValue") || undefined}
-                className={cn("pl-7", fieldClass("minimumOrderValue"))}
-              />
-            </div>
-            {errorFor("minimumOrderValue") && <p className="text-sm text-destructive">{errorFor("minimumOrderValue")}</p>}
+            <CurrencyInput
+              id="discount-minimum"
+              currency={currency}
+              value={minimumMinor}
+              onValueChange={(m, ok) => {
+                setMinimumMinor(m);
+                setMoneyBad((b) => ({ ...b, minimum: !ok }));
+                clearErrorFor("minimumOrderValue");
+              }}
+              placeholder="No minimum"
+              aria-invalid={errorFor("minimumOrderValue") || moneyBad.minimum ? true : undefined}
+            />
+            <p className="text-xs text-muted-foreground">For a code limited to products or categories, only those items count toward the minimum.</p>
+            {moneyBad.minimum && !errorFor("minimumOrderValue") && <FieldError id="discount-minimumOrderValue-error" message="Enter a valid amount." />}
+            {errorFor("minimumOrderValue") && <FieldError id="discount-minimumOrderValue-error" message={errorFor("minimumOrderValue")} />}
           </div>
+
+          {sample && (
+            <p className="rounded-xl border border-border/70 bg-muted/30 px-3.5 py-2.5 text-xs tabular-nums text-muted-foreground shadow-2xs" aria-live="polite">
+              {sample.meetsMinimum ? (
+                <>
+                  Example: on a <strong className="font-semibold text-foreground">{formatMinorMoney(sample.baseMinor, currency)}</strong> order the customer saves{" "}
+                  <strong className="font-semibold text-primary-ink">{formatMinorMoney(sample.offMinor, currency)}</strong> and pays{" "}
+                  <strong className="font-semibold text-foreground">{formatMinorMoney(sample.totalMinor, currency)}</strong>.
+                </>
+              ) : (
+                <>A {formatMinorMoney(sample.baseMinor, currency)} order is below the minimum, so this code would not apply.</>
+              )}
+            </p>
+          )}
 
           {/* scope */}
           <div className="flex flex-col gap-1.5">
@@ -550,7 +580,7 @@ export function DiscountFormDialog({ open, onOpenChange, discount, scopeOptions,
                 invalid={!!errorFor("scopeIds")}
               />
             )}
-            {errorFor("scopeIds") && <p className="text-sm text-destructive">{errorFor("scopeIds")}</p>}
+            {errorFor("scopeIds") && <FieldError id="discount-scopeIds-error" message={errorFor("scopeIds")} />}
           </div>
 
           {/* dates */}
@@ -571,7 +601,7 @@ export function DiscountFormDialog({ open, onOpenChange, discount, scopeOptions,
                 className={cn(fieldClass("startDate"), DATE_FOCUS_RING)}
               />
               {errorFor("startDate") ? (
-                <p className="text-sm text-destructive">{errorFor("startDate")}</p>
+                <FieldError id="discount-startDate-error" message={errorFor("startDate")} />
               ) : (
                 <p className="text-xs text-muted-foreground">Blank = usable immediately.</p>
               )}
@@ -591,7 +621,7 @@ export function DiscountFormDialog({ open, onOpenChange, discount, scopeOptions,
                 className={cn(fieldClass("expiryDate"), DATE_FOCUS_RING)}
               />
               {errorFor("expiryDate") ? (
-                <p className="text-sm text-destructive">{errorFor("expiryDate")}</p>
+                <FieldError id="discount-expiryDate-error" message={errorFor("expiryDate")} />
               ) : (
                 <p className="text-xs text-muted-foreground">Works through the end of this day.</p>
               )}
@@ -609,17 +639,8 @@ export function DiscountFormDialog({ open, onOpenChange, discount, scopeOptions,
 
           <DialogFooter>
             <DialogClose render={<Button type="button" variant="ghost" className={FOCUS_RING} />}>Cancel</DialogClose>
-            <Button type="submit" disabled={submitting} className={FOCUS_RING}>
-              {submitting ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                  Saving…
-                </>
-              ) : isEdit ? (
-                "Save changes"
-              ) : (
-                "Create discount"
-              )}
+            <Button type="submit" loading={submitting} className={FOCUS_RING}>
+              {isEdit ? "Save changes" : "Create discount"}
             </Button>
           </DialogFooter>
         </form>

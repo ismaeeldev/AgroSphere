@@ -1,9 +1,13 @@
 import type { Prisma, OrderStatus } from "@prisma/client";
 import { withTenantContext, resolveUserTenantId } from "@/lib/auth-db";
 import { decrementStock, restoreStock } from "@/lib/stock";
-import { lockProductStocks, reconcileLowStockCrossings } from "./low-stock-crossing";
+import { lockProductStocks, reconcileLowStockCrossings, runBookkeepingIsolated } from "./low-stock-crossing";
+import { releaseDiscountRedemption } from "@/lib/discounts/redemption";
+import { getStripe } from "@/lib/stripe/client";
+import { detectZeroToPositive, signalRestocked } from "@/lib/stock-watch/crossing";
 import { AUDIT_ACTIONS } from "@/lib/audit-actions";
 import { issueRefund } from "@/lib/payments/issue-refund";
+import { expireOpenCheckoutSession } from "./expire-session";
 import { isAllowedTransition, type TransitionInitiator } from "./transitions";
 import { enqueueOrderStatusNotification, enqueueStaffOrderAlert } from "./notifications";
 
@@ -65,6 +69,8 @@ interface LockedOrderRow {
   stockDecrementedAt: Date | null;
   stockRestoredAt: Date | null;
   stripePaymentIntentId: string | null;
+  total: string | number;
+  refundedAmount: string | number;
 }
 
 /**
@@ -76,7 +82,8 @@ interface LockedOrderRow {
 async function lockOrder(tx: Prisma.TransactionClient, orderId: string): Promise<LockedOrderRow | null> {
   const rows = await tx.$queryRaw<LockedOrderRow[]>`
     SELECT id, "tenantId", "customerId", status::text AS status, "cancelledBy"::text AS "cancelledBy",
-           "stockDecrementedAt", "stockRestoredAt", "stripePaymentIntentId"
+           "stockDecrementedAt", "stockRestoredAt", "stripePaymentIntentId",
+           total::text AS total, "refundedAmount"::text AS "refundedAmount"
     FROM "Order"
     WHERE id = ${orderId}
     FOR UPDATE
@@ -98,7 +105,7 @@ async function writeStatus(
 ): Promise<void> {
   const result = await tx.order.updateMany({
     where: { id: orderId, status: from },
-    data: { ...extra, status: to },
+    data: { ...extra, status: to, ...(to === "delivered" ? { deliveredAt: new Date() } : {}) },
   });
   if (result.count !== 1) {
     throw new Error(`Order ${orderId} status write ${from} -> ${to} matched ${result.count} rows (concurrent change?)`);
@@ -124,11 +131,18 @@ async function restoreOrderStockOnce(tx: Prisma.TransactionClient, orderId: stri
     select: { productId: true, quantity: true },
     orderBy: { productId: "asc" },
   });
+  // Module 12.5: capture pre-restore stock under the row lock (caller-level, not inside restoreStock).
+  // Module 8.4 (B2): the lock-for-detection and both bookkeeping hooks are isolated in savepoints - a
+  // failure there must never block the restore itself (or the cancellation/refund it belongs to).
+  const productIds = items.map((i) => i.productId);
+  const watchBefore = await runBookkeepingIsolated(tx, "lock stock before restore", () => lockProductStocks(tx, tenantId, productIds), new Map<string, number>());
   for (const item of items) {
-    await restoreStock(tx, item.productId, item.quantity);
+    await restoreStock(tx, item.productId, item.quantity, { orderId });
   }
+  const crossed = await runBookkeepingIsolated(tx, "detect back-in-stock", () => detectZeroToPositive(tx, tenantId, watchBefore, productIds), [] as string[]);
+  await signalRestocked(tenantId, crossed); // fire-and-forget (never throws); also covers bundle constituents (OrderItem rows)
   // Module 12.2: caller-level hook (NOT inside restoreStock) - stock went UP, so close any open low-stock event.
-  await reconcileLowStockCrossings(tx, tenantId, items.map((i) => i.productId), { source: "order_restored", resolveOnly: true });
+  await runBookkeepingIsolated(tx, "resolve low-stock events", () => reconcileLowStockCrossings(tx, tenantId, productIds, { source: "order_restored", resolveOnly: true }), null);
   return { restored: true };
 }
 
@@ -161,7 +175,7 @@ async function runTransition(
   orderId: string,
   toStatus: OrderStatus,
   context: TransitionContext,
-  internal: { refundIssuedByCaller?: boolean } = {}
+  internal: { refundIssuedByCaller?: boolean; disputeWonRestore?: boolean } = {}
 ): Promise<TransitionResult & { tenantId?: string }> {
   const order = await lockOrder(tx, orderId);
   // RLS makes another tenant's order invisible — "not found" is the correct, non-leaking answer.
@@ -178,7 +192,9 @@ async function runTransition(
   }
   // A repeated confirmation attempt (e.g. a re-delivered payment webhook) for an order whose
   // confirmation already resolved to oversold is the same no-op: the attempt already happened.
-  if (toStatus === "payment_confirmed" && from === "payment_confirmed_oversold") {
+  // A-011: only for the system caller that re-delivers a confirmation. A STAFF request for oversold -> payment_confirmed is an illegal jump (SRS 3.5.1a)
+  // and must be rejected like every other one, not acknowledged with a 200 that reports the unchanged "oversold" status.
+  if (toStatus === "payment_confirmed" && from === "payment_confirmed_oversold" && context.initiator !== "staff") {
     return { success: true, status: from, changed: false, tenantId: order.tenantId };
   }
 
@@ -186,6 +202,15 @@ async function runTransition(
   // payment_confirmed_oversold is never a directly-requestable target: it is only ever entered
   // by THIS function, instead of payment_confirmed, when the stock check fails.
   if (toStatus === "payment_confirmed_oversold" || !isAllowedTransition(from, toStatus, context.initiator)) {
+    return {
+      success: false,
+      error: "invalid_transition",
+      message: `An order can't move from "${from}" to "${toStatus}".`,
+      status: from,
+    };
+  }
+  // disputed -> <pre-dispute status> exists only for a won/closed dispute (restoreOrderAfterDisputeWon).
+  if (from === "disputed" && !internal.disputeWonRestore) {
     return {
       success: false,
       error: "invalid_transition",
@@ -218,6 +243,23 @@ async function runTransition(
     };
   }
 
+  // Staff cancel of a Stripe-paid order would strand the customer's money (cancelled is not a
+  // refundable status). Refuse until the payment is refunded; pending/off-platform orders pass.
+  if (
+    toStatus === "cancelled" &&
+    from !== "pending" &&
+    from !== "payment_confirmed_oversold" &&
+    order.stripePaymentIntentId &&
+    Number(order.refundedAmount) < Number(order.total)
+  ) {
+    return {
+      success: false,
+      error: "refund_required",
+      message: "This order was paid through Stripe — refund the payment first (Issue Refund), then cancel the order.",
+      status: from,
+    };
+  }
+
   let finalStatus: OrderStatus = toStatus;
 
   if (from === "pending" && toStatus === "payment_confirmed") {
@@ -235,11 +277,11 @@ async function runTransition(
     });
     // Module 12.2: lock + read pre-decrement stock (productId order, same as the decrements) so a
     // threshold crossing can be detected as previous > threshold >= new, serialised per product.
-    const stockBefore = await lockProductStocks(tx, order.tenantId, items.map((i) => i.productId));
+    const stockBefore = await runBookkeepingIsolated(tx, "lock stock before decrement", () => lockProductStocks(tx, order.tenantId, items.map((i) => i.productId)), new Map<string, number>());
     await tx.$executeRaw`SAVEPOINT order_stock_decrement`;
     let allDecremented = items.length > 0;
     for (const item of items) {
-      const { success } = await decrementStock(tx, item.productId, item.quantity);
+      const { success } = await decrementStock(tx, item.productId, item.quantity, { orderId: order.id });
       if (!success) {
         allDecremented = false;
         break;
@@ -250,10 +292,11 @@ async function runTransition(
       await writeStatus(tx, orderId, from, "payment_confirmed", { stockDecrementedAt: new Date() });
       finalStatus = "payment_confirmed";
       // Module 12.2 (caller-level wrapper, NOT inside decrementStock): record threshold crossings.
-      await reconcileLowStockCrossings(tx, order.tenantId, items.map((i) => i.productId), {
+      // Module 8.4 (B2): isolated - a bookkeeping failure must never roll back a paid confirmation.
+      await runBookkeepingIsolated(tx, "record low-stock crossings", () => reconcileLowStockCrossings(tx, order.tenantId, items.map((i) => i.productId), {
         source: "order_confirmed",
         previousStock: stockBefore,
-      });
+      }), null);
     } else {
       await tx.$executeRaw`ROLLBACK TO SAVEPOINT order_stock_decrement`;
       await tx.$executeRaw`RELEASE SAVEPOINT order_stock_decrement`;
@@ -268,9 +311,20 @@ async function runTransition(
     await restoreOrderStockOnce(tx, orderId, order.tenantId);
   } else if (toStatus === "refunded") {
     await writeStatus(tx, orderId, from, "refunded");
-    await restoreOrderStockOnce(tx, orderId, order.tenantId);
+    // Goods that already shipped are not coming back to the shelf: restore stock only for a
+    // full refund of a pre-ship order.
+    if (from === "payment_confirmed" || from === "processing") {
+      await restoreOrderStockOnce(tx, orderId, order.tenantId);
+    }
   } else {
     await writeStatus(tx, orderId, from, toStatus);
+  }
+
+  // Module 8.4 (B3): an oversold order was paid but never fulfillable; closing it (cancel / refund)
+  // returns the discount redemption the payment handler consumed before the stock check.
+  let discountReleased = false;
+  if (from === "payment_confirmed_oversold" && (finalStatus === "cancelled" || finalStatus === "refunded")) {
+    discountReleased = await runBookkeepingIsolated(tx, "release discount redemption", async () => (await releaseDiscountRedemption(orderId, tx)).released, false);
   }
 
   await writeOrderAudit(tx, {
@@ -279,7 +333,7 @@ async function runTransition(
     action: AUDIT_ACTIONS.ORDER_STATUS_CHANGED,
     actorUserId: context.actorUserId,
     actorNameSnapshot: context.actorNameSnapshot ?? (context.initiator === "system" ? "system" : "staff"),
-    metadata: { from, to: finalStatus, requested: toStatus },
+    metadata: { from, to: finalStatus, requested: toStatus, ...(discountReleased ? { discountReleased: true } : {}) },
   });
 
   return { success: true, status: finalStatus, changed: true, tenantId: order.tenantId };
@@ -358,6 +412,28 @@ export async function markOrderRefundedFromWebhook(
   return result;
 }
 
+/**
+ * A dispute closed in the merchant's favour: put the order back to the status it had before the
+ * dispute opened (recorded in the ORDER_DISPUTE_OPENED audit metadata as `preDisputeStatus`) so
+ * staff can resume fulfilment. Runs on the caller's tx; only legal from `disputed`.
+ */
+export async function restoreOrderAfterDisputeWon(
+  tx: Prisma.TransactionClient,
+  orderId: string,
+  tenantId: string,
+  restoreTo: OrderStatus
+): Promise<TransitionResult> {
+  const { tenantId: _t, ...result } = await runTransition(
+    tx,
+    orderId,
+    restoreTo,
+    { initiator: "system", tenantId, actorNameSnapshot: "stripe" },
+    { disputeWonRestore: true }
+  );
+  void _t;
+  return result;
+}
+
 /** Private: undo a refund-bearing function's own Phase 1 when the Stripe refund fails. */
 async function revertStatusAfterFailedRefund(
   tx: Prisma.TransactionClient,
@@ -403,6 +479,23 @@ export async function attemptCustomerCancellation(
   const tenantId = await resolveUserTenantId(customerId);
   if (!tenantId) return { success: false, error: "not_found", message: "Order not found." };
 
+  // F-2417: a paid Checkout Session whose webhook has not arrived yet leaves the order "pending". Cancelling then would refund a payment the
+  // customer just made (and the Stripe fee is lost), so ask Stripe first and refuse while the payment is being confirmed. Best effort: a Stripe
+  // read error falls through to the normal flow (the late-payment auto-refund remains the safety net).
+  const pre = await withTenantContext(tenantId, (tx) =>
+    tx.order.findFirst({ where: { id: orderId, tenantId, customerId }, select: { status: true, stripeCheckoutSessionId: true } })
+  );
+  if (pre?.status === "pending" && pre.stripeCheckoutSessionId) {
+    try {
+      const session = await getStripe().checkout.sessions.retrieve(pre.stripeCheckoutSessionId);
+      if (session.status === "complete") {
+        return { success: false, error: "payment_processing", message: "Your payment is being confirmed. Please check this order again in a minute; if you still want to cancel, you can then." };
+      }
+    } catch {
+      /* unreachable Stripe: continue with the normal cancellation */
+    }
+  }
+
   // ---- Phase 1 -------------------------------------------------------------------------
   const phase1 = await withTenantContext(tenantId, async (tx) => {
     // Lock first so the status we record as "previous" is exactly the one the guarded UPDATE
@@ -424,6 +517,20 @@ export async function attemptCustomerCancellation(
       where: { id: orderId },
       select: { stripePaymentIntentId: true, total: true, currency: true },
     });
+    // Status is committed BEFORE the Stripe refund: leave a durable refund_pending marker so a
+    // crash between phases is visible (a reconciliation sweep can find cancelled + pending rows).
+    if (order.status === "payment_confirmed" && details?.stripePaymentIntentId) {
+      // Durable marker the reconciliation sweep reads (cancelled + refundPendingAt + refundedAmount < total).
+      await tx.order.update({ where: { id: orderId }, data: { refundPendingAt: new Date() } });
+      await writeOrderAudit(tx, {
+        tenantId,
+        orderId,
+        action: AUDIT_ACTIONS.ORDER_REFUND_INITIATED,
+        actorUserId: customerId,
+        actorNameSnapshot: "customer",
+        metadata: { flow: "customer_cancellation", phase: "refund_pending", amount: "full" },
+      });
+    }
     return {
       kind: "cancelled" as const,
       previousStatus: order.status,
@@ -438,52 +545,217 @@ export async function attemptCustomerCancellation(
     if (phase1.status === "cancelled" && phase1.cancelledBy === "customer") {
       return { success: false, error: "already_cancelled", message: "This order has already been cancelled." };
     }
+    // Audit B (SD-311): the generic "already begun processing" text was shown for every non-cancellable status, which is false for these.
+    const s = phase1.status as string;
+    if (s === "payment_confirmed_oversold") return { success: false, error: "already_processing", message: "There was an availability problem with this order. The store has been alerted and will contact you about a refund. You do not need to cancel it yourself." };
+    if (s === "cancelled" || s === "refunded") return { success: false, error: "already_processing", message: "This order has already been cancelled or refunded." };
+    if (s === "delivered") return { success: false, error: "already_processing", message: "This order has been delivered. If there is a problem, request a return from the order page." };
+    if (s === "shipped") return { success: false, error: "already_processing", message: "This order has already shipped. Once it arrives you can request a return, or contact support." };
+    if (s === "disputed") return { success: false, error: "already_processing", message: "This order is under a payment dispute and cannot be cancelled here. Please contact support." };
     return { success: false, error: "already_processing", message: ALREADY_PROCESSING_MESSAGE };
   }
 
+  // A-014: a cancelled PENDING order must not stay payable: retire its open Stripe Checkout Session (best effort, outside any transaction).
+  if (phase1.previousStatus === "pending") await expireOpenCheckoutSession(tenantId, orderId);
+
   // ---- Phase 2 (outside any transaction) -----------------------------------------------
-  if (phase1.previousStatus === "payment_confirmed") {
+  // No PaymentIntent = paid off-platform: nothing to refund through Stripe (staff settle it).
+  if (phase1.previousStatus === "payment_confirmed" && phase1.stripePaymentIntentId) {
     let refundError: string | null = null;
     try {
       // Module 8.5: the single shared refund function (replaces the 6.5 unwired call).
-      const result = await issueRefund({ tenantId, orderId, amount: "full", initiatedBy: "customer", actorUserId: customerId });
-      if (!result.success) refundError = result.error ?? "refund_failed";
+      // Stripe replays a cached failure for the same key for 24h: a retry after a failed attempt (the
+      // customer cancelled, the refund failed, the order reverted, they cancel again) moves to a new key
+      // generation = failed customer-cancellation refunds already audited.
+      const keyVersion = await withTenantContext(tenantId, (tx) =>
+        tx.auditLog.count({
+          where: { tenantId, targetType: "Order", targetId: orderId, action: AUDIT_ACTIONS.ORDER_REFUND_FAILED, metadata: { path: ["flow"], equals: "customer_cancellation" } },
+        })
+      ).catch(() => 0);
+      const result = await issueRefund({ tenantId, orderId, amount: "full", initiatedBy: "customer", actorUserId: customerId, keyVersion });
+      if (!result.success && result.error !== "already_fully_refunded") refundError = result.error ?? "refund_failed";
     } catch (err) {
       refundError = err instanceof Error ? err.message : String(err);
     }
 
     if (refundError !== null) {
-      await withTenantContext(tenantId, async (tx) => {
-        await revertStatusAfterFailedRefund(tx, orderId, "cancelled", "payment_confirmed", { cancelledBy: null });
+      // Module 8.4 (B3b/B13): a "failed" refund may really have succeeded (lost response, webhook won
+      // the race). Resolve the truth BEFORE reverting.
+      const truth = await resolveAmbiguousRefundFailure(tenantId, orderId, phase1.stripePaymentIntentId);
+      if (truth === "refunded") {
+        refundError = null;
+      } else if (truth === "unknown") {
+        // Could not verify: do NOT revert (could strand a refunded customer on an active order). Keep
+        // cancelled + refundPendingAt; the reconciliation sweep retries/validates the refund.
+        await withTenantContext(tenantId, (tx) =>
+          writeOrderAudit(tx, {
+            tenantId,
+            orderId,
+            action: AUDIT_ACTIONS.ORDER_REFUND_FAILED,
+            actorUserId: customerId,
+            actorNameSnapshot: "customer",
+            metadata: { flow: "customer_cancellation", error: refundError, revertedTo: null, needsManualReview: false, outcome: "unverified_left_cancelled_pending" },
+          })
+        );
+        await enqueueStaffOrderAlert({ orderId, tenantId, kind: "refund_failed", detail: `unverified: ${refundError}` });
+        return { success: false, error: "refund_unverified", message: REFUND_UNVERIFIED_MESSAGE };
+      }
+    }
+
+    if (refundError !== null) {
+      const reverted = await withTenantContext(tenantId, async (tx) => {
+        // Re-read under the lock: a charge.refunded webhook may have fully refunded it meanwhile.
+        const locked = await lockOrder(tx, orderId);
+        if (locked && Number(locked.refundedAmount) >= Number(locked.total)) return "refunded_meanwhile" as const;
+        const ok = await revertStatusAfterFailedRefund(tx, orderId, "cancelled", "payment_confirmed", { cancelledBy: null, refundPendingAt: null });
         await writeOrderAudit(tx, {
           tenantId,
           orderId,
           action: AUDIT_ACTIONS.ORDER_REFUND_FAILED,
           actorUserId: customerId,
           actorNameSnapshot: "customer",
-          metadata: { flow: "customer_cancellation", error: refundError, revertedTo: "payment_confirmed" },
+          metadata: { flow: "customer_cancellation", error: refundError, revertedTo: ok ? "payment_confirmed" : null, needsManualReview: !ok },
         });
+        return ok ? ("reverted" as const) : ("not_reverted" as const);
       });
-      await enqueueStaffOrderAlert({ orderId, tenantId, kind: "refund_failed", detail: refundError });
-      return { success: false, error: "refund_failed", message: REFUND_FAILED_MESSAGE };
+      if (reverted !== "refunded_meanwhile") {
+        await enqueueStaffOrderAlert({ orderId, tenantId, kind: "refund_failed", detail: refundError });
+        return { success: false, error: "refund_failed", message: REFUND_FAILED_MESSAGE };
+      }
     }
   }
 
   // ---- Phase 3 -------------------------------------------------------------------------
-  await withTenantContext(tenantId, async (tx) => {
-    await restoreOrderStockOnce(tx, orderId, tenantId);
-    await writeOrderAudit(tx, {
-      tenantId,
-      orderId,
-      action: AUDIT_ACTIONS.ORDER_CUSTOMER_CANCELLED,
-      actorUserId: customerId,
-      actorNameSnapshot: "customer",
-      metadata: { from: phase1.previousStatus, refunded: phase1.previousStatus === "payment_confirmed" },
-    });
-  });
-  await enqueueStaffOrderAlert({ orderId, tenantId, kind: "customer_cancelled" });
-  await enqueueOrderStatusNotification({ orderId, tenantId, status: "cancelled" });
+  // Refund succeeded (or none was owed). A failure here must not undo the cancellation: the order is
+  // already cancelled and refunded, and finalizeCustomerCancellation is idempotent, so the
+  // reconciliation sweep recovers any crash/throw (Module 8.4 B1).
+  const refunded = phase1.previousStatus === "payment_confirmed" && !!phase1.stripePaymentIntentId;
+  try {
+    await finalizeCustomerCancellation(orderId, tenantId, { force: true, customerId, previousStatus: phase1.previousStatus, refunded });
+  } catch (err) {
+    console.error(`[customer-cancel] phase 3 failed for order ${orderId}; the reconciliation sweep will finish it:`, err);
+  }
   return { success: true };
+}
+
+export const REFUND_UNVERIFIED_MESSAGE =
+  "Your order is cancelled and we are confirming your refund with the payment provider. You will get an email once it is done - no need to try again.";
+
+/**
+ * Module 8.4 (B3b): mockable seam. Given the order's PaymentIntent, reports whether Stripe says it is
+ * already fully refunded ("refunded"), definitely not ("not_refunded"), or could not be determined
+ * ("unknown"). Tests replace it with setRefundStateCheckerForTests; production reads Stripe.
+ */
+export type RefundStateChecker = (paymentIntentId: string) => Promise<"refunded" | "not_refunded" | "unknown">;
+
+const defaultRefundStateChecker: RefundStateChecker = async (paymentIntentId) => {
+  try {
+    const pi = await getStripe().paymentIntents.retrieve(paymentIntentId, { expand: ["latest_charge"] });
+    const charge = pi.latest_charge;
+    if (!charge || typeof charge === "string") return "unknown";
+    return charge.amount > 0 && charge.amount_refunded >= charge.amount ? "refunded" : "not_refunded";
+  } catch {
+    return "unknown";
+  }
+};
+
+let refundStateChecker: RefundStateChecker = defaultRefundStateChecker;
+
+/** Test seam only. Pass null to restore the real Stripe-backed checker. */
+export function setRefundStateCheckerForTests(checker: RefundStateChecker | null): void {
+  refundStateChecker = checker ?? defaultRefundStateChecker;
+}
+
+/** DB (webhook-confirmed) first, then Stripe: is this order's payment already fully refunded? */
+async function resolveAmbiguousRefundFailure(
+  tenantId: string,
+  orderId: string,
+  paymentIntentId: string
+): Promise<"refunded" | "not_refunded" | "unknown"> {
+  const row = await withTenantContext(tenantId, (tx) =>
+    tx.order.findFirst({ where: { id: orderId, tenantId }, select: { total: true, refundedAmount: true } })
+  );
+  if (row && Number(row.refundedAmount) >= Number(row.total) && Number(row.total) > 0) return "refunded";
+  try {
+    return await refundStateChecker(paymentIntentId);
+  } catch {
+    return "unknown";
+  }
+}
+
+/**
+ * Phase 3 of a customer cancellation as a standalone, IDEMPOTENT, crash-recoverable step (Module 8.4
+ * B1 / 8.5 B4). Safe to call any number of times and from any caller - the sweep, a refund webhook:
+ * clears the refund-pending marker, restores stock at most once (stockRestoredAt claim), writes the
+ * ORDER_CUSTOMER_CANCELLED audit row once, then (after commit) enqueues the deduplicated staff alert
+ * and customer notification.
+ *
+ * Only acts on a customer-cancelled order. Unless `force` (the caller just saw the refund succeed),
+ * an order whose stock had been decremented and that has a PaymentIntent is finalized only once the
+ * webhook-confirmed refundedAmount covers the total - stock must not return to the shelf before the
+ * money has gone back.
+ *
+ * RECONCILIATION HOOK (lib/reconciliation is not edited here): after a successful refund retry, or for
+ * every id from findCustomerCancellationsNeedingFinalize(tenantId), call
+ * finalizeCustomerCancellation(orderId, tenantId).
+ */
+export async function finalizeCustomerCancellation(
+  orderId: string,
+  tenantId: string,
+  opts: { force?: boolean; customerId?: string; previousStatus?: OrderStatus; refunded?: boolean } = {}
+): Promise<{ finalized: boolean; restored: boolean }> {
+  const out = await withTenantContext(tenantId, async (tx) => {
+    const order = await lockOrder(tx, orderId);
+    if (!order || order.tenantId !== tenantId) return { finalized: false, restored: false };
+    if (order.status !== "cancelled" || order.cancelledBy !== "customer") return { finalized: false, restored: false };
+    const refundOwed = order.stockDecrementedAt !== null && !!order.stripePaymentIntentId;
+    if (!opts.force && refundOwed && !(Number(order.refundedAmount) >= Number(order.total))) {
+      return { finalized: false, restored: false };
+    }
+    await tx.order.updateMany({ where: { id: orderId, refundPendingAt: { not: null } }, data: { refundPendingAt: null } });
+    const { restored } = await restoreOrderStockOnce(tx, orderId, tenantId);
+    const already = await tx.auditLog.findFirst({
+      where: { tenantId, targetType: "Order", targetId: orderId, action: AUDIT_ACTIONS.ORDER_CUSTOMER_CANCELLED },
+      select: { id: true },
+    });
+    if (!already) {
+      await writeOrderAudit(tx, {
+        tenantId,
+        orderId,
+        action: AUDIT_ACTIONS.ORDER_CUSTOMER_CANCELLED,
+        actorUserId: opts.customerId ?? order.customerId,
+        actorNameSnapshot: "customer",
+        metadata: {
+          from: opts.previousStatus ?? (order.stockDecrementedAt ? "payment_confirmed" : "pending"),
+          refunded: opts.refunded ?? refundOwed,
+        },
+      });
+    }
+    return { finalized: true, restored };
+  });
+  if (out.finalized) {
+    // Both carry deterministic dedup ids, so a replay never double-sends.
+    await enqueueStaffOrderAlert({ orderId, tenantId, kind: "customer_cancelled" });
+    await enqueueOrderStatusNotification({ orderId, tenantId, status: "cancelled" });
+  }
+  return out;
+}
+
+/**
+ * For the reconciliation sweep: customer-cancelled orders whose stock was decremented but never
+ * restored (Phase 3 never ran). Feed each id to finalizeCustomerCancellation, which holds back any
+ * whose refund has not actually landed yet.
+ */
+export async function findCustomerCancellationsNeedingFinalize(tenantId: string, limit = 50): Promise<string[]> {
+  return withTenantContext(tenantId, async (tx) => {
+    const rows = await tx.order.findMany({
+      where: { tenantId, status: "cancelled", cancelledBy: "customer", stockDecrementedAt: { not: null }, stockRestoredAt: null },
+      select: { id: true },
+      orderBy: { createdAt: "asc" },
+      take: limit,
+    });
+    return rows.map((r) => r.id);
+  });
 }
 
 /**
@@ -555,6 +827,17 @@ export async function refundAndCancelOversoldOrder(
       where: { id: orderId },
       select: { stripePaymentIntentId: true, total: true, currency: true },
     });
+    if (result.success) {
+      await tx.order.update({ where: { id: orderId }, data: { refundPendingAt: new Date() } });
+      await writeOrderAudit(tx, {
+        tenantId,
+        orderId,
+        action: AUDIT_ACTIONS.ORDER_REFUND_INITIATED,
+        actorUserId: context.actorUserId,
+        actorNameSnapshot: context.actorNameSnapshot ?? "staff",
+        metadata: { flow: "oversold_refund_and_cancel", phase: "refund_pending", amount: "full" },
+      });
+    }
     return { result, details };
   });
   if (!phase1.result.success || !phase1.details) return phase1.result;
@@ -569,21 +852,38 @@ export async function refundAndCancelOversoldOrder(
       actorUserId: context.actorUserId,
       actorName: context.actorNameSnapshot,
     });
-    if (!refund.success) refundError = refund.error ?? "refund_failed";
+    // Already fully refunded (e.g. a retry after a webhook lag, or a Stripe-dashboard refund) is the
+    // outcome we wanted: keep the order refunded instead of reverting it to oversold.
+    if (!refund.success && refund.error !== "already_fully_refunded") refundError = refund.error ?? "refund_failed";
   } catch (err) {
     refundError = err instanceof Error ? err.message : String(err);
   }
 
+  // Module 8.4 (B13): a "failed" refund may really have gone through - check before reverting.
+  if (refundError !== null && phase1.details.stripePaymentIntentId) {
+    const truth = await resolveAmbiguousRefundFailure(tenantId, orderId, phase1.details.stripePaymentIntentId);
+    if (truth === "refunded") refundError = null;
+    else if (truth === "unknown") {
+      await enqueueStaffOrderAlert({ orderId, tenantId, kind: "refund_failed", detail: `unverified: ${refundError}` });
+      return {
+        success: false,
+        error: "refund_unverified",
+        message: "The refund could not be confirmed yet. The order stays marked refunded while it is verified - do not retry; check again shortly.",
+        status: "refunded",
+      };
+    }
+  }
+
   if (refundError !== null) {
     await withTenantContext(tenantId, async (tx) => {
-      await revertStatusAfterFailedRefund(tx, orderId, "refunded", "payment_confirmed_oversold");
+      const reverted = await revertStatusAfterFailedRefund(tx, orderId, "refunded", "payment_confirmed_oversold", { refundPendingAt: null });
       await writeOrderAudit(tx, {
         tenantId,
         orderId,
         action: AUDIT_ACTIONS.ORDER_REFUND_FAILED,
         actorUserId: context.actorUserId,
         actorNameSnapshot: context.actorNameSnapshot ?? "staff",
-        metadata: { flow: "oversold_refund_and_cancel", error: refundError, revertedTo: "payment_confirmed_oversold" },
+        metadata: { flow: "oversold_refund_and_cancel", error: refundError, revertedTo: reverted ? "payment_confirmed_oversold" : null, needsManualReview: !reverted },
       });
     });
     await enqueueStaffOrderAlert({ orderId, tenantId, kind: "refund_failed", detail: refundError });
@@ -595,6 +895,9 @@ export async function refundAndCancelOversoldOrder(
     };
   }
 
+  await withTenantContext(tenantId, (tx) =>
+    tx.order.updateMany({ where: { id: orderId, refundPendingAt: { not: null } }, data: { refundPendingAt: null } })
+  );
   await enqueueOrderStatusNotification({ orderId, tenantId, status: "refunded" });
   return { success: true, status: "refunded", changed: true };
 }

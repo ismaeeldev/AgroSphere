@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
+import { motion, useReducedMotion } from "framer-motion";
 import { WizardStepIndicator } from "@/components/marketing/WizardStepIndicator";
 import { ShimmeringSkeleton } from "@/components/shared/LoadingSkeleton";
 import {
@@ -95,8 +96,11 @@ export function ImportWizardClient() {
         const res = await fetch(`${BASE}/${jobId}`);
         const body = await res.json().catch(() => null);
         if (alive && res.ok && body?.job) {
-          apply(body.job as ImportJobDTO);
+          const next = body.job as ImportJobDTO;
+          apply(next);
           pollDelay.current = POLL_MS;
+          if (next.status === "completed") toast.success("Import finished.");
+          else if (next.status === "failed") toast.error("The import failed. See the details below.");
         }
       } catch {
         pollDelay.current = Math.min(pollDelay.current * 2, POLL_MAX_MS);
@@ -112,8 +116,14 @@ export function ImportWizardClient() {
 
   async function upload(file: File) {
     setError(null);
-    if (!/\.csv$/i.test(file.name) && file.type !== "text/csv") return setError("Please choose a .csv file. In Excel use Save As, then CSV (Comma delimited).");
-    if (file.size > IMPORT_LIMITS.maxFileBytes) return setError(`That file is too large. CSV files must be ${IMPORT_LIMITS.maxFileBytes / (1024 * 1024)} MB or smaller.`);
+    const reject = (m: string) => {
+      setError(m);
+      toast.error(m);
+    };
+    if (busy) return;
+    if (!/\.csv$/i.test(file.name) && file.type !== "text/csv") return reject("Please choose a .csv file. In Excel use Save As, then CSV (Comma delimited).");
+    if (file.size === 0) return reject("That file is empty. Download the template and fill it in.");
+    if (file.size > IMPORT_LIMITS.maxFileBytes) return reject(`That file is too large. CSV files must be ${IMPORT_LIMITS.maxFileBytes / (1024 * 1024)} MB or smaller.`);
     setBusy(true);
     try {
       const res = await fetch(BASE, { method: "POST", headers: { "Content-Type": "text/csv", "x-file-name": encodeURIComponent(file.name) }, body: file });
@@ -122,27 +132,52 @@ export function ImportWizardClient() {
       setData({ preview: body.preview, mapping: body.suggestedMapping });
       setJob(body.job);
       setPhase("preview");
+      toast.success(`File read: ${Number(body.job.totalRows).toLocaleString("en-US")} ${body.job.totalRows === 1 ? "row" : "rows"} ready to preview.`);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Upload failed. Please try again.");
+      const m = e instanceof Error ? e.message : "Upload failed. Please try again.";
+      setError(m);
+      toast.error(m);
     } finally {
       setBusy(false);
     }
   }
 
+  const [updateExisting, setUpdateExisting] = useState(false);
+  // F-2109: overwriting stock with the sheet is a separate, off-by-default choice.
+  const [updateStock, setUpdateStock] = useState(false);
+  // F-3622: preview of the stock changes an update-by-SKU import would make, shown before Start.
+  type StockPreview = { changes: { rowNumber: number; sku: string; name: string; current: number; sheet: number; delta: number }[]; unchanged: number; totalMatched: number; truncated: boolean };
+  const [stockRes, setStockRes] = useState<{ key: string; data: StockPreview | null } | null>(null);
+  const stockKey = job && data ? job.id + JSON.stringify(data.mapping) : "";
+  const wantPreview = confirmOpen && updateExisting && updateStock && stockKey !== "";
+  useEffect(() => {
+    if (!wantPreview || !job || !data) return;
+    let cancelled = false;
+    const key = stockKey;
+    fetch(`${BASE}/${job.id}/stock-preview`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mapping: data.mapping }) })
+      .then(async (r) => { const b = await r.json().catch(() => null); if (!r.ok) throw new Error("preview_failed"); if (!cancelled) setStockRes({ key, data: b }); })
+      .catch(() => { if (!cancelled) setStockRes({ key, data: null }); });
+    return () => { cancelled = true; };
+  }, [wantPreview, stockKey, job, data]);
+  const stockPrev = stockRes && stockRes.key === stockKey ? stockRes.data : null;
+  const stockPrevState: "idle" | "loading" | "error" = !wantPreview ? "idle" : stockRes && stockRes.key === stockKey ? (stockRes.data ? "idle" : "error") : "loading";
+
   async function start() {
-    if (!job || !data) return;
+    if (!job || !data || busy) return;
     setConfirmOpen(false);
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch(`${BASE}/${job.id}/start`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mapping: data.mapping }) });
+      const res = await fetch(`${BASE}/${job.id}/start`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ mapping: data.mapping, updateExisting, updateStock: updateExisting && updateStock }) });
       const body = await res.json().catch(() => null);
       if (!res.ok) throw new Error(parseApiError(body).message);
       pollDelay.current = POLL_MS;
       apply(body.job);
       toast.info("Import started. You can leave this page.");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not start the import.");
+      const m = e instanceof Error ? e.message : "Could not start the import.";
+      setError(m);
+      toast.error(m);
     } finally {
       setBusy(false);
     }
@@ -151,7 +186,15 @@ export function ImportWizardClient() {
   async function discard() {
     if (!job) return;
     setDiscardOpen(false);
-    await fetch(`${BASE}/${job.id}`, { method: "DELETE" }).catch(() => undefined);
+    try {
+      const res = await fetch(`${BASE}/${job.id}`, { method: "DELETE" });
+      if (!res.ok && res.status !== 404) throw new Error("discard_failed"); // 404: already gone, so the preview is stale
+    } catch {
+      // Keep the preview so the job is not orphaned silently; the user can retry.
+      toast.error("Couldn't discard the file. Try again.");
+      return;
+    }
+    toast.success("File discarded.");
     reset();
   }
 
@@ -162,11 +205,26 @@ export function ImportWizardClient() {
     setPhase("upload");
   }
 
+  const reduce = useReducedMotion();
+  // After a step change (upload to preview, preview to progress, ...) move focus to the new step heading so keyboard and
+  // screen-reader users land on the new content instead of on a button that no longer exists.
+  const stepRegion = useRef<HTMLDivElement>(null);
+  const prevPhase = useRef<Phase>("loading");
+  useEffect(() => {
+    const before = prevPhase.current;
+    prevPhase.current = phase;
+    if (before === "loading" || before === phase || phase === "loading") return;
+    const h = stepRegion.current?.querySelector<HTMLElement>("h2");
+    if (h) {
+      h.tabIndex = -1;
+      h.focus();
+    }
+  }, [phase]);
   const step = phase === "upload" || phase === "loading" ? 1 : phase === "preview" ? 2 : 3;
   const missing = data ? missingRequired(data.mapping) : [];
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 px-4 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-4xl space-y-6">
       <div className="space-y-2">
         <WizardStepIndicator currentStep={step} labels={STEP_LABELS} />
         <p className="text-sm text-muted-foreground sm:hidden" aria-hidden="true">
@@ -174,10 +232,12 @@ export function ImportWizardClient() {
         </p>
       </div>
 
+      <motion.div key={phase} ref={stepRegion} className="space-y-6" initial={reduce ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduce ? 0 : 0.6, ease: [0.22, 1, 0.36, 1] }}>
       {phase === "loading" && (
-        <div className="space-y-4" aria-busy="true" aria-label="Loading import">
+        <div className="space-y-4" role="status" aria-busy="true">
+          <span className="sr-only">Loading import</span>
           <ShimmeringSkeleton className="h-6 w-56" />
-          <ShimmeringSkeleton className="h-44 w-full rounded-xl" />
+          <ShimmeringSkeleton className="h-44 w-full rounded-lg" />
         </div>
       )}
       {phase === "upload" && (
@@ -201,8 +261,44 @@ export function ImportWizardClient() {
           <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
             <AlertDialogContent>
               <AlertDialogHeader>
-                <AlertDialogTitle>Start importing {job.totalRows} rows?</AlertDialogTitle>
+                <AlertDialogTitle>Start importing {job.totalRows.toLocaleString("en-US")} {job.totalRows === 1 ? "row" : "rows"}?</AlertDialogTitle>
                 <AlertDialogDescription>Valid products are added right away. Rows with problems are skipped and listed in a report you can download.</AlertDialogDescription>
+                <label className="mt-3 flex items-start gap-2 text-sm">
+                  <input type="checkbox" checked={updateExisting} onChange={(e) => setUpdateExisting(e.target.checked)} className="mt-1" />
+                  <span>Update existing products with the same SKU (name, description, category and price; images are kept). Off by default: rows with an existing SKU are rejected.</span>
+                </label>
+                {updateExisting && (
+                  <label className="mt-2 flex items-start gap-2 text-sm">
+                    <input type="checkbox" checked={updateStock} onChange={(e) => setUpdateStock(e.target.checked)} className="mt-1" />
+                    <span>Also overwrite the current stock with the sheet numbers. Off by default: the live stock is kept, because the sheet may be older than recent sales.</span>
+                  </label>
+                )}
+                {updateExisting && updateStock && (
+                  <div className="mt-3 text-sm" aria-live="polite">
+                    {stockPrevState === "loading" && <p className="text-muted-foreground">Checking which stock numbers would change...</p>}
+                    {stockPrevState === "error" && <p className="text-destructive">Could not load the stock preview. You can still start the import; every stock change is recorded in the stock history.</p>}
+                    {stockPrev && stockPrevState === "idle" && (
+                      stockPrev.changes.length === 0 ? (
+                        <p className="text-muted-foreground">No stock numbers would change ({stockPrev.totalMatched} matching {stockPrev.totalMatched === 1 ? "product" : "products"}).</p>
+                      ) : (
+                        <div>
+                          <p className="font-medium">{stockPrev.changes.length} stock {stockPrev.changes.length === 1 ? "number" : "numbers"} will be overwritten by the sheet value. Check these are not older than recent sales:</p>
+                          <div className="mt-2 max-h-48 overflow-auto rounded border">
+                            <ul className="divide-y text-xs">
+                              {stockPrev.changes.map((c) => (
+                                <li key={c.rowNumber} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 p-1.5">
+                                  <span className="min-w-0 break-words"><span className="font-medium">{c.sku}</span> {c.name}</span>
+                                  <span className="whitespace-nowrap">{c.current} to {c.sheet} ({c.delta > 0 ? "+" : ""}{c.delta})</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                          {stockPrev.truncated && <p className="mt-1 text-xs text-muted-foreground">Showing the first 200 changes.</p>}
+                        </div>
+                      )
+                    )}
+                  </div>
+                )}
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>Cancel</AlertDialogCancel>
@@ -218,7 +314,7 @@ export function ImportWizardClient() {
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>Keep this file</AlertDialogCancel>
-                <AlertDialogAction onClick={() => void discard()}>Discard</AlertDialogAction>
+                <AlertDialogAction variant="destructive" onClick={() => void discard()}>Discard file</AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
@@ -227,6 +323,7 @@ export function ImportWizardClient() {
       {phase === "processing" && job && <ProcessingProgress job={job} />}
       {phase === "done" && job && <ResultsSummary job={job} onAgain={reset} />}
       {phase === "crashed" && job && <ProcessingError job={job} onAgain={reset} />}
+      </motion.div>
     </div>
   );
 }

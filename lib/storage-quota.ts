@@ -1,5 +1,6 @@
 import type { PlanTier } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { getFeatureFlag } from "@/lib/billing/feature-flags";
 
 // Module 6.3 (Category Management) builds this helper FIRST, ahead of Module 6.4 (Product
 // Management) in build order, because 6.3's own image upload needs the same storage-quota gate
@@ -20,9 +21,10 @@ import { prisma } from "@/lib/prisma";
 // without duplicating this table — the enforcement itself still only ever happens inside
 // checkStorageQuota below, this export is read-only reporting.
 export const PLAN_STORAGE_CAP_BYTES: Record<PlanTier, number> = {
-  startup: 500 * 1024 * 1024, // 500 MB
-  standard: 2 * 1024 * 1024 * 1024, // 2 GB
-  business: 10 * 1024 * 1024 * 1024, // 10 GB
+  // SRS 2.3.1a: 2 GB / 10 GB / 50 GB (the seeded `storage-gb` FeatureFlag rows say the same; this table is only the no-flag fallback).
+  startup: 2 * 1024 * 1024 * 1024,
+  standard: 10 * 1024 * 1024 * 1024,
+  business: 50 * 1024 * 1024 * 1024,
 };
 
 export interface StorageQuotaStatus {
@@ -42,7 +44,10 @@ export async function getStorageQuotaStatus(tenantId: string, incomingBytes: num
     select: { storageUsedBytes: true, plan: true },
   });
   if (!tenant) return { allowed: false, usedBytes: 0, capBytes: 0 };
-  const capBytes = PLAN_STORAGE_CAP_BYTES[tenant.plan];
+  // Module 13.1: the editable Feature Gating Matrix (storage-gb) is the source of truth; the table above is only the fallback when
+  // no flag row exists. A blank (null) limit = unlimited. Lowering a cap only blocks NEW uploads, never touches stored data.
+  const flag = await getFeatureFlag(tenant.plan, "storage-gb");
+  const capBytes = flag ? (flag.numericLimit === null ? Number.MAX_SAFE_INTEGER : flag.numericLimit * 1024 ** 3) : PLAN_STORAGE_CAP_BYTES[tenant.plan];
   const usedBytes = Number(tenant.storageUsedBytes);
   return { allowed: usedBytes + incomingBytes <= capBytes, usedBytes, capBytes };
 }
@@ -55,4 +60,12 @@ export async function getStorageQuotaStatus(tenantId: string, incomingBytes: num
  */
 export async function checkStorageQuota(tenantId: string, incomingBytes: number): Promise<boolean> {
   return (await getStorageQuotaStatus(tenantId, incomingBytes)).allowed;
+}
+
+/** The tenant's storage cap in bytes (feature-matrix `storage-gb`, plan table fallback, null limit = unlimited). Same rule as getStorageQuotaStatus. */
+export async function resolveStorageCapBytes(tenantId: string): Promise<number | null> {
+  const tenant = await prisma.tenant.findUnique({ where: { id: tenantId }, select: { plan: true } });
+  if (!tenant) return null;
+  const flag = await getFeatureFlag(tenant.plan, "storage-gb");
+  return flag ? (flag.numericLimit === null ? Number.MAX_SAFE_INTEGER : flag.numericLimit * 1024 ** 3) : PLAN_STORAGE_CAP_BYTES[tenant.plan];
 }

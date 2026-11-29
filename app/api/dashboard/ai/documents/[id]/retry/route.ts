@@ -1,9 +1,12 @@
 import { encodeFailure } from "@/lib/rag/errors";
 import { NextRequest, NextResponse } from "next/server";
-import { withCsrfCheck } from "@/lib/csrf";
+import { withCsrfCheck, tenantSubdomainFromRequest } from "@/lib/csrf";
 import { markFailed, markProcessingForRetry } from "@/lib/rag/db";
 import { enqueueDocumentProcessing } from "@/lib/rag/enqueue";
+import { writeTenantAudit } from "@/lib/audit/write";
+import { AUDIT_ACTIONS } from "@/lib/audit-actions";
 import { apiError, guardAiRoute } from "@/lib/rag/route-guard";
+import { withErrorHandling } from "@/lib/with-error-handling";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -25,7 +28,8 @@ async function postHandler(req: NextRequest, ...args: unknown[]) {
     await markFailed(guard.tenantId, id, encodeFailure("enqueue"));
     return apiError(502, "enqueue_failed", "Could not start processing. Please try again.", true);
   }
+  await writeTenantAudit(guard.tenantId, { id: guard.userId, name: guard.actorName }, AUDIT_ACTIONS.AI_DOCUMENT_RETRIED, { type: "TenantDocument", id }, {});
   return NextResponse.json({ id, status: "processing" });
 }
 
-export const POST = withCsrfCheck(null, postHandler);
+export const POST = withErrorHandling(withCsrfCheck(tenantSubdomainFromRequest, postHandler));

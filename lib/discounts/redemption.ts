@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { customerEmailKey } from "./email-key";
 
 // ============================================================================================
 // Module 6.6 (SRS 3.5.4) — the ATOMIC, race-safe discount redemption.
@@ -78,8 +79,10 @@ export async function redeemDiscountCode(
     SELECT "usageLimitPerCustomer" FROM "Discount" WHERE id = ${discountId}
   `;
   const perCustomerLimit = limitRows[0]?.usageLimitPerCustomer ?? null;
+  // F-2117: the same mailbox under another account counts as the same customer.
+  const emailKey = customerEmailKey((await tx.user.findUnique({ where: { id: customerId }, select: { email: true } }))?.email);
   if (perCustomerLimit !== null) {
-    const used = await tx.discountRedemption.count({ where: { discountId, customerId } });
+    const used = await tx.discountRedemption.count({ where: { discountId, OR: [{ customerId }, ...(emailKey ? [{ emailKey }] : [])] } });
     if (used >= perCustomerLimit) {
       // Undo only our own uncommitted increment — this is not a "reversal" of a consumed
       // redemption (nothing was ever consumed); the savepoint restores the row byte-for-byte.
@@ -90,7 +93,53 @@ export async function redeemDiscountCode(
   }
 
   // (3) Only after the conditional update succeeded: the permanent redemption record, same tx.
-  await tx.discountRedemption.create({ data: { discountId, customerId, orderId } });
+  await tx.discountRedemption.create({ data: { discountId, customerId, orderId, emailKey } });
   await tx.$executeRaw`RELEASE SAVEPOINT redeem_discount`;
   return { success: true };
+}
+
+/**
+ * Module 8.2 hardening (abandoned-order hold release). An UNPAID order (never confirmed: no
+ * PaymentIntent, no stock taken, status pending/cancelled) that is being abandoned must not keep a
+ * consumed use. Normally the hold is just the pending Order row (not a redemption) and cancelling
+ * it frees the use; this also returns any stray redemption row (e.g. a free-order confirmation that
+ * was rolled back after redeeming). Never touches a paid / fulfilled order (permanence rule).
+ * Idempotent and concurrency-safe: one DELETE ... RETURNING row-locks, a second call finds nothing.
+ */
+export async function releaseUnpaidOrderRedemption(orderId: string, tx: Prisma.TransactionClient): Promise<{ released: boolean }> {
+  const rows = await tx.$queryRaw<{ discountId: string }[]>`
+    DELETE FROM "DiscountRedemption" dr USING "Order" o
+    WHERE dr."orderId" = ${orderId} AND o.id = dr."orderId"
+      AND o."stockDecrementedAt" IS NULL AND o."stripePaymentIntentId" IS NULL
+      AND o.status::text IN ('pending', 'cancelled')
+    RETURNING dr."discountId"
+  `;
+  for (const row of rows) {
+    await tx.$executeRaw`
+      UPDATE "Discount" SET "redemptionsUsed" = GREATEST("redemptionsUsed" - 1, 0) WHERE id = ${row.discountId}
+    `;
+  }
+  return { released: rows.length > 0 };
+}
+
+/**
+ * Module 8.4 (B3): returns a redemption to the pool for an order that NEVER shipped through no fault
+ * of the customer - today only an oversold order (payment taken, stock short) that staff then
+ * cancel/refund. Ordinary cancel/refund of a fulfilled-or-fulfillable order does NOT call this
+ * (the permanence rule above still stands: no redemption cycling). Idempotent: a second call finds no
+ * row and does nothing. Runs on the caller's tx (tenant context required, same as redeemDiscountCode).
+ */
+export async function releaseDiscountRedemption(
+  orderId: string,
+  tx: Prisma.TransactionClient
+): Promise<{ released: boolean }> {
+  const rows = await tx.$queryRaw<{ discountId: string }[]>`
+    DELETE FROM "DiscountRedemption" WHERE "orderId" = ${orderId} RETURNING "discountId"
+  `;
+  for (const row of rows) {
+    await tx.$executeRaw`
+      UPDATE "Discount" SET "redemptionsUsed" = GREATEST("redemptionsUsed" - 1, 0) WHERE id = ${row.discountId}
+    `;
+  }
+  return { released: rows.length > 0 };
 }

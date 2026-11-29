@@ -38,9 +38,14 @@ export async function linkDiagnosisToOrder(tx: Prisma.TransactionClient, p: Link
     select: { id: true, resultingOrderId: true },
   });
   if (!match) return null;
-  if (match.resultingOrderId && match.resultingOrderId !== p.orderId) return null;
-  if (!match.resultingOrderId) {
-    await tx.diagnosisRequest.updateMany({ where: { id: match.id, tenantId: p.tenantId, resultingOrderId: null }, data: { resultingOrderId: p.orderId } });
+  if (match.resultingOrderId === p.orderId) return match.id;
+  const previous = match.resultingOrderId;
+  if (previous) {
+    // 16.1 sweep: a previous link to an order that was abandoned/never paid must not block a later real order.
+    const prev = await tx.order.findFirst({ where: { id: previous, tenantId: p.tenantId }, select: { status: true, stockDecrementedAt: true } });
+    const unpaid = !prev || prev.status === "pending" || prev.status === "payment_failed" || (prev.status === "cancelled" && !prev.stockDecrementedAt);
+    if (!unpaid) return null;
   }
+  await tx.diagnosisRequest.updateMany({ where: { id: match.id, tenantId: p.tenantId, resultingOrderId: previous }, data: { resultingOrderId: p.orderId } });
   return match.id;
 }

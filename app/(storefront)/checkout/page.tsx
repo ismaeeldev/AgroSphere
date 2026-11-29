@@ -5,6 +5,7 @@ import { getStorefrontCustomer } from "@/lib/storefront/customer-session";
 import { getCart, removeStaleCartItems, cartPriceNotices } from "@/lib/cart/cart";
 import { getCartBundleViews, removeStaleBundleLines } from "@/lib/bundles/server";
 import { readCheckoutCart } from "@/lib/checkout/cart";
+import { releaseCancelledCheckout } from "@/lib/checkout/stripe-session";
 import { EMPTY_SHIPPING_ADDRESS, shippingAddressSchema, type ShippingAddress } from "@/lib/checkout/shared";
 import { withTenantContext } from "@/lib/auth-db";
 import { getPaymentReadiness } from "@/lib/checkout/readiness";
@@ -12,6 +13,8 @@ import { getStorefrontChromeData } from "@/lib/storefront/chrome-data";
 import { listAddresses } from "@/lib/addresses/server";
 import { getStorePolicies } from "@/lib/store-policies/server";
 import { CheckoutView, type CheckoutLineProp } from "@/components/storefront/checkout/CheckoutView";
+import { CheckoutSteps } from "@/components/storefront/checkout/CheckoutExtras";
+import { readRememberedLicence } from "@/lib/checkout/last-licence";
 
 // Module 7.6 (SRS 4.3.4) — /checkout. A genuinely new page (no pre-existing codebase precedent).
 //
@@ -30,7 +33,7 @@ export const metadata: Metadata = { title: "Checkout", robots: { index: false, f
 
 const LOGIN_REDIRECT = "/login?returnTo=/checkout";
 
-export default async function CheckoutPage({ searchParams }: { searchParams: Promise<{ payment?: string | string[] }> }) {
+export default async function CheckoutPage({ searchParams }: { searchParams: Promise<{ payment?: string | string[]; order?: string | string[] }> }) {
   const resolved = await resolveStorefrontTenant();
   // The layout already rendered the not-found / suspended block for these.
   if (resolved.kind !== "active") return null;
@@ -39,10 +42,18 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
   const customer = await getStorefrontCustomer(tenantId);
   if (!customer) redirect(LOGIN_REDIRECT);
 
+  // F-2401: "Back to store" on Stripe is an abandonment signal: release that pending attempt (idempotent; a paid or unknown one is kept).
+  const back = await searchParams;
+  const backOrder = typeof back.order === "string" && back.payment === "cancelled" ? back.order : null;
+  if (backOrder && /^[A-Za-z0-9_-]{1,64}$/.test(backOrder)) {
+    await releaseCancelledCheckout(tenantId, customer.id, backOrder).catch((err) => console.error("[checkout] release on cancel failed", err));
+  }
+
   const owner = { customerId: customer.id };
+  const savedTaxId = (await withTenantContext(tenantId, (tx) => tx.user.findFirst({ where: { id: customer.id, tenantId }, select: { taxId: true } })).catch(() => null))?.taxId ?? "";
   // SF2 perf: stage 1 runs every read that does not depend on the cart together (it used to be ~10 sequential Neon transactions);
   // stage 2 cleans stale product/bundle lines in parallel; stage 3 re-reads the cart (only if something was removed) beside the bundle views.
-  const [cart0, readiness, chrome, sp, savedAddresses, policies, details] = await Promise.all([
+  const [cart0, readiness, chrome, sp, savedAddresses, policies, details, rememberedLicence] = await Promise.all([
     getCart(tenantId, owner),
     getPaymentReadiness(tenantId),
     getStorefrontChromeData(tenantId),
@@ -50,6 +61,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
     listAddresses(tenantId, customer.id),
     getStorePolicies(tenantId),
     readCheckoutCart(tenantId, customer.id),
+    readRememberedLicence(tenantId, customer.id).catch(() => null), // F-1009
   ]);
   const [{ removedProductNames }, { removedNames: removedBundleNames }] = await Promise.all([
     removeStaleCartItems(tenantId, cart0.id),
@@ -68,7 +80,9 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
     storeName: chrome.tenantName || "This store",
     support: readiness.ready ? chrome.support : readiness.support,
     nearbyHelp: resolved.tenant.plan !== "startup",
+    isDemo: !readiness.ready && readiness.isDemo === true,
   };
+  const hazardous = new Set(details?.lines.filter((l) => l.dangerousGoods).map((l) => l.productId));
   const restricted = new Set(details?.lines.filter((l) => l.requiresApplicatorCredential).map((l) => l.productId));
 
   const lines: CheckoutLineProp[] = cart.items.map((l) => ({
@@ -82,6 +96,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
     volumeUnitPrice: l.volumeUnitPrice,
     tiers: l.volumeTiers,
     requiresApplicatorCredential: restricted.has(l.productId),
+    dangerousGoods: hazardous.has(l.productId),
   }));
 
   // Pre-fill: the address last used on this cart if it still parses; else the address of the customer's most recent order
@@ -104,11 +119,12 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
   }
 
   return (
-    <div className="mx-auto w-full max-w-6xl px-4 pb-16 pt-28 sm:px-6 lg:pt-32">
+    <div className="mx-auto w-full max-w-6xl px-4 pb-16 pt-28 max-lg:pb-36 sm:px-6 lg:pt-32">
       {(lines.length > 0 || bundleViews.length > 0) && (
-        <header className="page-rise mb-6 lg:mb-8">
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Checkout</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Signed in as {customer.email}</p>
+        <header className="page-rise mb-2 lg:mb-3">
+          <CheckoutSteps />
+          <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">Checkout</h1>
+          <p className="mt-1.5 text-sm text-muted-foreground">Signed in as {customer.email}</p>
         </header>
       )}
       <CheckoutView
@@ -124,6 +140,8 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
         policies={{ minimumOrderAmount: policies.minimumOrderAmount, deliveryLeadTime: policies.deliveryLeadTime, shippingPolicy: policies.shippingPolicy, hasReturnsPolicy: !!policies.returnsPolicy }}
         priceNotices={cartPriceNotices(cart.items)}
         emailVerified={customer.emailVerified}
+        rememberedLicence={rememberedLicence}
+        initialTaxId={savedTaxId}
         cancelled={sp.payment === "cancelled"}
       />
     </div>

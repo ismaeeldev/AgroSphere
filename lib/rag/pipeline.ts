@@ -1,3 +1,4 @@
+import { EMBEDDING_MODEL } from "@/lib/rag/constants";
 import {
   ALLOWED_DOCUMENT_TYPES,
   CHUNK_INSERT_BATCH,
@@ -10,6 +11,7 @@ import {
   type PipelineStep,
 } from "./constants";
 import { chunkPages, estimateTokens } from "./chunking";
+import { buildChunkMetadata } from "./metadata";
 import { sniffDocumentMime } from "./validate-upload";
 import * as db from "./db";
 import { estimateEmbeddingCost, type Embedder } from "./embeddings";
@@ -47,10 +49,12 @@ export interface PipelineDeps {
   embedder: Embedder;
   classify: ClassifyFn;
   reserveBudget: (tenantId: string, estimatedCost: number) => Promise<{ allowed: boolean }>;
+  /** Optional give-back of a reservation when the embedding call failed before spending (11.2 R2.16 parity). */
+  releaseBudget?: (tenantId: string, estimatedCost: number) => Promise<void>;
 }
 
 export interface PipelineResult {
-  skipped?: "not_processing" | "missing";
+  skipped?: "not_processing" | "missing" | "claimed_elsewhere";
   startedAfter: PipelineStep | null;
   finalStatus?: string;
   chunks?: number;
@@ -88,7 +92,7 @@ async function fetchCached(deps: PipelineDeps, url: string): Promise<Buffer> {
 export function mapEmbeddingError(err: unknown): Error {
   if (err instanceof RagFailure) return err;
   if (isAiError(err)) {
-    if (err.code === "ai_budget_exhausted") return new RagFailure("budget", err.message);
+    if (err.code === "ai_budget_exhausted") return new RagFailure(/trial/i.test(err.message) ? "trial_budget" : "budget", err.message);
     if (err.retryable || err.code === "ai_circuit_open") return new Error(encodeFailure("ai_unavailable", err.code));
     return new RagFailure("ai_rejected", err.code);
   }
@@ -143,6 +147,7 @@ export async function runDocumentPipeline(
               sectionTitle: c.sectionTitle,
               hash: c.hash,
               tokenCount: c.tokenCount,
+              metadata: buildChunkMetadata({ fileName: doc.fileName, content: c.content, sectionTitle: c.sectionTitle }), // rg1: title + crop/product keywords
             })),
           );
         }
@@ -171,7 +176,8 @@ export async function runDocumentPipeline(
   if (start <= PIPELINE_STEPS.indexOf("embedChunks")) {
     for (let i = 0; ; i++) {
       const left = await step.run(`embedChunks:${i}`, async () => {
-        const pending = await db.pendingChunks(tenantId, documentId, EMBED_BATCH_SIZE);
+        // CLAIM (not just read) the rows: a re-queued/concurrent run for this document gets different rows or none.
+        const pending = [...(await db.claimPendingChunks(tenantId, documentId, EMBED_BATCH_SIZE))].sort((a, b) => a.chunkIndex - b.chunkIndex);
         const take: typeof pending = [];
         let tokens = 0;
         for (const p of pending) {
@@ -180,24 +186,45 @@ export async function runDocumentPipeline(
           take.push(p);
           tokens += t;
         }
+        if (take.length < pending.length) await db.releaseChunkClaims(tenantId, documentId, pending.slice(take.length).map((p) => p.id));
+        if (!take.length) {
+          const c = await db.countChunks(tenantId, documentId);
+          return { left: c.unembedded, blocked: c.unembedded > 0 };
+        }
         if (take.length) {
           const inputs = take.map((p) => p.content);
           // Budget is reserved BEFORE any spend. Exhausted -> final "budget" failure; every finished
           // batch is already persisted, so Retry resumes without re-billing.
-          const budget = await deps.reserveBudget(tenantId, estimateEmbeddingCost(inputs));
-          if (!budget.allowed) throw new RagFailure("budget", "daily AI budget reached");
+          const cost = estimateEmbeddingCost(inputs);
+          const budget = await deps.reserveBudget(tenantId, cost);
+          if (!budget.allowed) {
+            await db.releaseChunkClaims(tenantId, documentId, take.map((p) => p.id)).catch(() => undefined);
+            throw new RagFailure("budget", "daily AI budget reached");
+          }
           let vectors: number[][];
           try {
-            vectors = await deps.embedder.embed(inputs);
+            vectors = await deps.embedder.embed(inputs, { tenantId });
           } catch (err) {
+            // Nothing was embedded or stored: give the reservation back so a vendor outage (and every Inngest
+            // step retry that re-reserves) cannot drain the tenant's daily budget. Best effort, never masks the error.
+            await deps.releaseBudget?.(tenantId, cost).catch(() => undefined);
+            await db.releaseChunkClaims(tenantId, documentId, take.map((p) => p.id)).catch(() => undefined);
             throw mapEmbeddingError(err);
           }
-          if (vectors.length !== take.length) throw new Error(encodeFailure("ai_unavailable", "embedding count mismatch"));
-          await db.saveEmbeddings(tenantId, documentId, take.map((p, k) => ({ id: p.id, vector: vectors[k] })));
+          try {
+            if (vectors.length !== take.length) throw new Error(encodeFailure("ai_unavailable", "embedding count mismatch"));
+            await db.saveEmbeddings(tenantId, documentId, take.map((p, k) => ({ id: p.id, vector: vectors[k] })));
+          } catch (err) {
+            await db.releaseChunkClaims(tenantId, documentId, take.map((p) => p.id)).catch(() => undefined);
+            throw err;
+          }
         }
-        return (await db.countChunks(tenantId, documentId)).unembedded;
+        return { left: (await db.countChunks(tenantId, documentId)).unembedded, blocked: false };
       });
-      if (left === 0) break;
+      // Every remaining chunk is under another run's live claim: that run owns the (single) paid call and will finish
+      // the document; if it died, the lease expires and the stuck-document sweeper re-queues us. Never embed twice.
+      if (left.blocked) return { skipped: "claimed_elsewhere", startedAfter: doc.last };
+      if (left.left === 0) break;
       if (i >= MAX_CHUNKS_PER_DOCUMENT) throw new Error(encodeFailure("unknown", "embedding loop did not converge"));
     }
     await step.run("embedChunks:mark", () => db.setLastStep(tenantId, documentId, "embedChunks"));
@@ -212,6 +239,7 @@ export async function runDocumentPipeline(
         throw new Error(encodeFailure("unknown", `Storage check failed: ${c.unembedded} of ${c.total} sections have no embedding.`));
       }
       await db.setLastStep(tenantId, documentId, "storeChunks");
+      await db.stampEmbeddingModel(tenantId, documentId, EMBEDDING_MODEL); // R-12: each document records the model its vectors came from
       return c.total;
     });
   }

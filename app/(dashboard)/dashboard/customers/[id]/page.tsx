@@ -8,3 +8,5 @@ export default async function CustomerDetailPage({ params }: { params: Promise<{
   const { id } = await params;
   return <CustomerDetailClient customerId={id} />;
 }
+
+export const metadata = { title: "Customer | AgroSphere" };

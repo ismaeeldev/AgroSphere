@@ -2,6 +2,7 @@ import { inngest } from "@/lib/inngest/client";
 import { DOCUMENT_EVENT_NAME, GLOBAL_PROCESSING_CONCURRENCY, TENANT_PROCESSING_CONCURRENCY } from "@/lib/rag/constants";
 import { sweepStuckDocuments } from "@/lib/rag/sweeper";
 import { handlePipelineFailure, runDocumentPipeline } from "@/lib/rag/pipeline";
+import { recoverOrphanedDocumentDecisions } from "@/lib/moderation/queue";
 import { realPipelineDeps } from "@/lib/rag/real-deps";
 
 // Module 11.1 (SRS 3.11.2) - multi-step embedding pipeline. Every batch is its own step.run so
@@ -38,5 +39,10 @@ export const embedDocument = inngest.createFunction(
 // Re-queues documents stuck in `processing` without progress and fails ones that are hopelessly stalled.
 export const sweepStuckDocumentsFn = inngest.createFunction(
   { id: "rag-sweep-stuck-documents", name: "RAG - stuck document sweeper", triggers: [{ cron: "TZ=UTC */10 * * * *" }], concurrency: { limit: 1 } },
-  async ({ step }) => step.run("sweep", () => sweepStuckDocuments()),
+  async ({ step }) => {
+    const swept = await step.run("sweep", () => sweepStuckDocuments());
+    // 11.4: finish moderation decisions interrupted between the item claim and the document update.
+    const recovered = await step.run("recover-moderation", () => recoverOrphanedDocumentDecisions());
+    return { ...swept, recovered };
+  },
 );

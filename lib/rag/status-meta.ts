@@ -14,12 +14,12 @@ export interface StatusMeta {
 }
 
 export const DOCUMENT_STATUS_META: Record<DocumentStatus, StatusMeta> = {
-  processing: { label: "Processing", className: "bg-secondary/20 text-foreground", iconClassName: "text-secondary", icon: Loader2, spin: true },
-  ready: { label: "Ready", className: "bg-success/20 text-foreground", iconClassName: "text-success", icon: CheckCircle2 },
-  pending_review: { label: "Pending review", className: "bg-warning/20 text-foreground", iconClassName: "text-warning", icon: Clock },
-  flagged: { label: "Flagged", className: "bg-warning/20 text-foreground", iconClassName: "text-warning", icon: Flag },
+  processing: { label: "Processing", className: "bg-secondary/20 text-foreground", iconClassName: "text-primary-ink", icon: Loader2, spin: true },
+  ready: { label: "Ready", className: "bg-success/20 text-foreground", iconClassName: "text-success-ink", icon: CheckCircle2 },
+  pending_review: { label: "Pending review", className: "bg-warning/20 text-foreground", iconClassName: "text-warning-ink", icon: Clock },
+  flagged: { label: "Flagged", className: "bg-warning/20 text-foreground", iconClassName: "text-warning-ink", icon: Flag },
   failed: { label: "Failed", className: "bg-destructive/20 text-foreground", iconClassName: "text-destructive", icon: TriangleAlert },
-  rejected: { label: "Rejected", className: "bg-destructive/10 text-foreground/80", iconClassName: "text-destructive/70", icon: OctagonX },
+  rejected: { label: "Rejected", className: "bg-destructive/10 text-foreground", iconClassName: "text-destructive", icon: OctagonX },
 };
 
 export const PENDING_REVIEW_NOTE = "Under platform review — typically completed within 1 business day";

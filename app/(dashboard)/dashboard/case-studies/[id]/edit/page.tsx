@@ -12,3 +12,5 @@ export default async function EditCaseStudyPage({ params }: { params: Promise<{ 
   // key forces a fresh editor (and fresh form state) when navigating between two case studies.
   return <CaseStudyEditorClient key={row.id} initial={toDetailDTO(row)} />;
 }
+
+export const metadata = { title: "Edit case study | AgroSphere" };

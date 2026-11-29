@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useForm, FormProvider } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { CheckCircle2, ShieldCheck, TriangleAlert } from "lucide-react";
 import { Turnstile } from "@marsidev/react-turnstile";
 import { TOAST_DURATION, rateLimitMessage } from "@/lib/toasts";
@@ -105,23 +105,23 @@ export function ContactForm({ topic, messagePlaceholder, submitLabel = "Send mes
   }
 
   return (
-    <Card className="w-full p-6 sm:p-8">
+    <Card className="w-full rounded-2xl border border-border/80 bg-card/70 p-6 shadow-2xs backdrop-blur-xs sm:p-8">
       <FormProvider {...form}>
         <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
           <FormField name="name" label="Name" required>
-            <Input id="name" {...form.register("name")} />
+            <Input id="name" {...form.register("name")} className="rounded-xl border-border/80 bg-background/80 shadow-2xs transition-colors focus:bg-background" />
           </FormField>
 
           <FormField name="company" label="Company">
-            <Input id="company" {...form.register("company")} />
+            <Input id="company" {...form.register("company")} className="rounded-xl border-border/80 bg-background/80 shadow-2xs transition-colors focus:bg-background" />
           </FormField>
 
           <FormField name="email" label="Email" required>
-            <Input id="email" type="email" {...form.register("email")} />
+            <Input id="email" type="email" {...form.register("email")} className="rounded-xl border-border/80 bg-background/80 shadow-2xs transition-colors focus:bg-background" />
           </FormField>
 
           <FormField name="message" label="Message" required>
-            <Textarea id="message" rows={5} placeholder={messagePlaceholder} {...form.register("message")} />
+            <Textarea id="message" rows={5} placeholder={messagePlaceholder} {...form.register("message")} className="rounded-xl border-border/80 bg-background/80 shadow-2xs transition-colors focus:bg-background" />
           </FormField>
 
           {/* CLS: the Cloudflare widget iframe (65px tall) mounts asynchronously; reserve its box so the footer never jumps. */}
@@ -142,7 +142,7 @@ export function ContactForm({ topic, messagePlaceholder, submitLabel = "Send mes
             disabled={!turnstileToken || submitting}
             aria-describedby={!turnstileToken && !submitting ? "contact-verify-hint" : undefined}
             className={cn(
-              "mk-cta h-12 w-full rounded-full text-base",
+              "mk-cta h-12 w-full rounded-full text-base active:scale-[0.98] transition-all duration-150 motion-reduce:transition-none motion-reduce:transform-none",
               (!turnstileToken || submitting) && "cursor-not-allowed opacity-50"
             )}
           >

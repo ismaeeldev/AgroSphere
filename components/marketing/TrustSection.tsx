@@ -6,14 +6,16 @@ import { Reveal } from "@/components/marketing/motion";
 import Link from "next/link";
 import { Container } from "@/components/shared/Container";
 import { KeyRound, Copy, Check, ArrowRight, ShieldCheck, Sparkles } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
-import { DEMO_OWNER_EMAIL, DEMO_PASSWORD as DEMO_PASSWORD_PUBLISHED, DEMO_CUSTOMER_EMAIL } from "@/lib/demo/constants";
+import { DEMO_PASSWORD as DEMO_PASSWORD_PUBLISHED, DEMO_CUSTOMER_EMAIL, DEMO_STAFF } from "@/lib/demo/constants";
 
 // SRS 5.22's demo tenant subdomain — both this section's "browse as a farmer" link and the
 // Hero's sub-headline/CTA links share this exact target, kept consistent across the page.
 // Single source of truth shared with the provisioning script (lib/demo): the published credentials can never drift from the seeded ones.
-const DEMO_EMAIL = DEMO_OWNER_EMAIL;
+// The OWNER account is deliberately NOT published: on a production deployment its password is a secret (F-811), so the published pair would fail.
+// The tenant-admin staff account uses the published password in every environment, so what this card shows always signs in.
+const DEMO_EMAIL = DEMO_STAFF.find((s) => s.key === "admin")!.email;
 const DEMO_PASSWORD = DEMO_PASSWORD_PUBLISHED;
 
 function CopyButton({ label, copied, onCopy }: { label: string; copied: boolean; onCopy: () => void }) {

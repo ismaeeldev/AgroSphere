@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 
 export const ACCOUNT_DELETED_FLAG = "agrosphere.account-deleted";
 

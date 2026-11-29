@@ -17,6 +17,12 @@ import { Prisma } from "@prisma/client";
 // order. Every function below is written so that never happens: it only ever runs raw SQL
 // against the caller's `tx`.
 
+function assertPositiveIntQty(qty: number): void {
+  if (!Number.isSafeInteger(qty) || qty <= 0 || qty > 2_147_483_647) {
+    throw new Error(`Invalid stock quantity: ${qty} (must be a positive integer)`);
+  }
+}
+
 /**
  * Atomically decrements `Product.stock` by `qty` and bumps `stockVersion`, but ONLY if sufficient
  * stock exists at the moment the UPDATE actually runs — a single conditional
@@ -37,14 +43,18 @@ import { Prisma } from "@prisma/client";
 export async function decrementStock(
   tx: Prisma.TransactionClient,
   productId: string,
-  qty: number
+  qty: number,
+  meta: StockMeta = {}
 ): Promise<{ success: boolean }> {
-  const affected = await tx.$executeRaw`
+  assertPositiveIntQty(qty);
+  const rows = await tx.$queryRaw<{ tenantId: string; stock: number }[]>`
     UPDATE "Product"
     SET stock = stock - ${qty}, "stockVersion" = "stockVersion" + 1
     WHERE id = ${productId} AND stock >= ${qty}
+    RETURNING "tenantId", stock
   `;
-  return { success: affected === 1 };
+  if (rows.length === 1) await logStockMovement(tx, { tenantId: rows[0].tenantId, productId, delta: -qty, balanceAfter: rows[0].stock, reason: meta.reason ?? "sale", orderId: meta.orderId });
+  return { success: rows.length === 1 };
 }
 
 /**
@@ -60,13 +70,35 @@ export async function decrementStock(
 export async function restoreStock(
   tx: Prisma.TransactionClient,
   productId: string,
-  qty: number
+  qty: number,
+  meta: StockMeta = {}
 ): Promise<void> {
-  await tx.$executeRaw`
+  assertPositiveIntQty(qty);
+  const rows = await tx.$queryRaw<{ tenantId: string; stock: number }[]>`
     UPDATE "Product"
     SET stock = stock + ${qty}, "stockVersion" = "stockVersion" + 1
     WHERE id = ${productId}
+    RETURNING "tenantId", stock
   `;
+  if (rows.length !== 1) {
+    throw new Error(`restoreStock: product ${productId} not found (affected ${rows.length} rows)`);
+  }
+  await logStockMovement(tx, { tenantId: rows[0].tenantId, productId, delta: qty, balanceAfter: rows[0].stock, reason: meta.reason ?? "order_restored", orderId: meta.orderId });
+}
+
+/** F-1306: what caused a stock change (kept optional so every existing caller still works; unknown cause is recorded as sale / order_restored). */
+export type StockReason = "sale" | "order_restored" | "restock" | "count" | "correction" | "damage" | "theft" | "expired" | "returned" | "other";
+export interface StockMeta { orderId?: string; reason?: StockReason }
+export const MANUAL_STOCK_REASONS: readonly StockReason[] = ["restock", "count", "correction", "damage", "theft", "expired", "returned", "other"];
+
+/** Appends one ledger row in the caller's transaction (RLS-scoped). Never throws away a stock change: a failed ledger write rolls the whole transaction back. */
+export async function logStockMovement(
+  tx: Prisma.TransactionClient,
+  m: { tenantId: string; productId: string; delta: number; balanceAfter: number; reason: StockReason; orderId?: string; note?: string | null; actorUserId?: string | null; actorName?: string | null }
+): Promise<void> {
+  await tx.$executeRaw`
+    INSERT INTO "StockMovement" ("id","tenantId","productId","delta","balanceAfter","reason","note","orderId","actorUserId","actorName","createdAt")
+    VALUES (gen_random_uuid()::text, ${m.tenantId}, ${m.productId}, ${m.delta}, ${m.balanceAfter}, ${m.reason}, ${m.note ?? null}, ${m.orderId ?? null}, ${m.actorUserId ?? null}, ${m.actorName ?? null}, clock_timestamp())`; // clock_timestamp: rows of one transaction keep their order
 }
 
 /**

@@ -44,7 +44,7 @@ export default async function SystemPage() {
     safe(getJobHealth),
   ]);
   return (
-    <div className="flex max-w-6xl animate-in flex-col gap-8 duration-200 fade-in-50 motion-reduce:animate-none">
+    <div className="flex max-w-6xl flex-col gap-8">
       <PageHeader
         title="System"
         description="Live dependency checks, Stripe Connect health, background jobs, backups and the deletion queue."
@@ -66,10 +66,10 @@ export default async function SystemPage() {
         <p className="text-sm text-muted-foreground">Registered Inngest functions. Last healthy run is the last handler invocation that did not throw (recorded by the Inngest middleware); full per-run history lives in the Inngest dashboard.</p>
         <div className={`${TABLE_SHELL} outline-none focus-visible:ring-2 focus-visible:ring-ring`} tabIndex={0}>
           <table className="w-full text-sm">
-            <thead><tr className={TABLE_HEAD_ROW}><th className="px-3">Function</th><th className="px-3">Area</th><th className="px-3">Schedule</th><th className="px-3">Last healthy run</th><th className="px-3">Status</th><th className="px-3">Last error</th></tr></thead>
+            <thead><tr className={TABLE_HEAD_ROW}><th className="px-3 py-2.5 text-start">Function</th><th className="px-3 py-2.5 text-start">Area</th><th className="px-3 py-2.5 text-start">Schedule</th><th className="px-3 py-2.5 text-start">Last healthy run</th><th className="px-3 py-2.5 text-start">Status</th><th className="px-3 py-2.5 text-start">Last error</th></tr></thead>
             <tbody>
               {PLATFORM_JOBS.map((j) => (
-                <tr key={j.id} className={TABLE_ROW}><td className="px-3 py-2 font-mono text-xs">{j.id}</td><td className="px-3">{j.area}</td><td className="px-3">{j.schedule}</td><JobCells jobs={jobs} id={j.id} schedule={j.schedule} /></tr>
+                <tr key={j.id} className={TABLE_ROW}><td className="px-3 py-2.5 font-mono text-xs">{j.id}</td><td className="px-3 py-2.5">{j.area}</td><td className="px-3 py-2.5">{j.schedule}</td><JobCells jobs={jobs} id={j.id} schedule={j.schedule} /></tr>
               ))}
             </tbody>
           </table>
@@ -85,13 +85,13 @@ export default async function SystemPage() {
         ) : (
           <div className={`${TABLE_SHELL} outline-none focus-visible:ring-2 focus-visible:ring-ring`} tabIndex={0}>
             <table className="w-full text-sm">
-              <thead><tr className={TABLE_HEAD_ROW}><th className="px-3">Started</th><th className="px-3">Status</th><th className="px-3">Trigger</th><th className="px-3">Size</th><th className="px-3">Verified</th><th className="px-3">Error</th></tr></thead>
+              <thead><tr className={TABLE_HEAD_ROW}><th className="px-3 py-2.5 text-start">Started</th><th className="px-3 py-2.5 text-start">Status</th><th className="px-3 py-2.5 text-start">Trigger</th><th className="px-3 py-2.5 text-end">Size</th><th className="px-3 py-2.5 text-start">Verified</th><th className="px-3 py-2.5 text-start">Error</th></tr></thead>
               <tbody>
                 {backups.map((b) => (
                   <tr key={b.id} className={TABLE_ROW}>
-                    <td className="px-3 py-2">{fmt(b.startedAt)}</td><td className="px-3">{b.status}</td><td className="px-3">{b.trigger}</td>
-                    <td className="px-3">{b.sizeBytes != null ? `${(b.sizeBytes / 1048576).toFixed(1)} MB` : "—"}</td>
-                    <td className="px-3">{b.verified ? "Yes" : "No"}</td><td className="px-3 text-xs text-muted-foreground">{b.error ?? "—"}</td>
+                    <td className="px-3 py-2.5 tabular-nums">{fmt(b.startedAt)}</td><td className="px-3 py-2.5">{b.status}</td><td className="px-3 py-2.5">{b.trigger}</td>
+                    <td className="px-3 py-2.5 text-end tabular-nums">{b.sizeBytes != null ? `${(b.sizeBytes / 1048576).toFixed(1)} MB` : "—"}</td>
+                    <td className="px-3 py-2.5">{b.verified ? "Yes" : "No"}</td><td className="px-3 py-2.5 text-xs text-muted-foreground">{b.error ?? "—"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -110,13 +110,13 @@ export default async function SystemPage() {
         ) : (
           <div className={`${TABLE_SHELL} outline-none focus-visible:ring-2 focus-visible:ring-ring`} tabIndex={0}>
             <table className="w-full text-sm">
-              <thead><tr className={TABLE_HEAD_ROW}><th className="px-3">Tenant</th><th className="px-3">Deleted</th><th className="px-3">Recoverable until</th><th className="px-3">State</th></tr></thead>
+              <thead><tr className={TABLE_HEAD_ROW}><th className="px-3 py-2.5 text-start">Tenant</th><th className="px-3 py-2.5 text-start">Deleted</th><th className="px-3 py-2.5 text-start">Recoverable until</th><th className="px-3 py-2.5 text-start">State</th></tr></thead>
               <tbody>
                 {deletions.map((t) => (
                   <tr key={t.id} className={TABLE_ROW}>
-                    <td className="px-3 py-2"><Link className="underline underline-offset-4" href={`/super-admin/tenants/${t.id}`}>{t.name}</Link> <span className="text-xs text-muted-foreground">{t.subdomain}</span></td>
-                    <td className="px-3">{fmt(t.deletedAt)}</td><td className="px-3">{fmt(t.deletionRecoveryExpiresAt)}</td>
-                    <td className="px-3">{t.hardDeletedAt ? `Purged ${fmt(t.hardDeletedAt)}` : "In recovery window"}</td>
+                    <td className="px-3 py-2.5"><Link className="underline underline-offset-4" href={`/super-admin/tenants/${t.id}`}>{t.name}</Link> <span className="text-xs text-muted-foreground">{t.subdomain}</span></td>
+                    <td className="px-3 py-2.5 tabular-nums">{fmt(t.deletedAt)}</td><td className="px-3 py-2.5 tabular-nums">{fmt(t.deletionRecoveryExpiresAt)}</td>
+                    <td className="px-3 py-2.5">{t.hardDeletedAt ? `Purged ${fmt(t.hardDeletedAt)}` : "In recovery window"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -129,16 +129,16 @@ export default async function SystemPage() {
 }
 
 function JobCells({ jobs, id, schedule }: { jobs: Record<string, import("@/lib/job-health").JobHealthRow> | null; id: string; schedule: string }) {
-  if (!jobs) return <td className="px-3 text-muted-foreground" colSpan={3}>Job health unavailable</td>;
+  if (!jobs) return <td className="px-3 py-2.5 text-muted-foreground" colSpan={3}>Job health unavailable</td>;
   const key = Object.keys(jobs).find((k) => k === id || k.endsWith("-" + id));
   const row = key ? jobs[key] : undefined;
   const st = jobStatus(row, maxGapMs(schedule));
   const label = { never_ran: "No run recorded", failing: "Failing", stale: "Overdue", healthy: "Healthy" }[st];
   return (
     <>
-      <td className="px-3">{fmt(row?.lastOkAt)}</td>
-      <td className="px-3"><span className={`inline-flex rounded-md border px-2 py-0.5 text-xs font-semibold ${st === "healthy" ? STATUS_STYLE.ok : st === "never_ran" ? STATUS_STYLE.not_configured : st === "stale" ? STATUS_STYLE.degraded : STATUS_STYLE.down}`}>{label}</span></td>
-      <td className="px-3 text-xs text-muted-foreground" title={row?.lastError ?? undefined}>{row?.lastError ? `${fmt(row.lastErrorAt)}: ${row.lastError.slice(0, 80)}` : "—"}</td>
+      <td className="px-3 py-2.5 tabular-nums">{fmt(row?.lastOkAt)}</td>
+      <td className="px-3 py-2.5"><span className={`inline-flex rounded-md border px-2 py-0.5 text-xs font-semibold ${st === "healthy" ? STATUS_STYLE.ok : st === "never_ran" ? STATUS_STYLE.not_configured : st === "stale" ? STATUS_STYLE.degraded : STATUS_STYLE.down}`}>{label}</span></td>
+      <td className="px-3 py-2.5 text-xs text-muted-foreground" title={row?.lastError ?? undefined}>{row?.lastError ? `${fmt(row.lastErrorAt)}: ${row.lastError.slice(0, 80)}` : "—"}</td>
     </>
   );
 }
@@ -147,14 +147,14 @@ function DepsTable({ deps }: { deps: DepResult[] }) {
   return (
     <div className={`${TABLE_SHELL} outline-none focus-visible:ring-2 focus-visible:ring-ring`} tabIndex={0}>
       <table className="w-full text-sm">
-        <thead><tr className={TABLE_HEAD_ROW}><th className="px-3">Dependency</th><th className="px-3">Status</th><th className="px-3">Latency</th><th className="px-3">Detail</th></tr></thead>
+        <thead><tr className={TABLE_HEAD_ROW}><th className="px-3 py-2.5 text-start">Dependency</th><th className="px-3 py-2.5 text-start">Status</th><th className="px-3 py-2.5 text-end">Latency</th><th className="px-3 py-2.5 text-start">Detail</th></tr></thead>
         <tbody>
           {deps.map((d) => (
             <tr key={d.name} className={TABLE_ROW}>
-              <td className="px-3 py-2 font-medium capitalize">{d.name}</td>
-              <td className="px-3"><span className={`inline-flex rounded-md border px-2 py-0.5 text-xs font-semibold ${STATUS_STYLE[d.status]}`}>{d.status.replace("_", " ")}</span></td>
-              <td className="px-3">{d.latencyMs != null ? `${d.latencyMs} ms` : "—"}</td>
-              <td className="px-3 text-xs text-muted-foreground">{d.detail}</td>
+              <td className="px-3 py-2.5 font-medium capitalize">{d.name}</td>
+              <td className="px-3 py-2.5"><span className={`inline-flex rounded-md border px-2 py-0.5 text-xs font-semibold ${STATUS_STYLE[d.status]}`}>{d.status.replace("_", " ")}</span></td>
+              <td className="px-3 py-2.5 text-end tabular-nums">{d.latencyMs != null ? `${d.latencyMs} ms` : "—"}</td>
+              <td className="px-3 py-2.5 text-xs text-muted-foreground">{d.detail}</td>
             </tr>
           ))}
         </tbody>
@@ -168,7 +168,7 @@ function ConnectBlock({ c }: { c: ConnectHealth }) {
     <>
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {(Object.keys(c.counts) as (keyof typeof c.counts)[]).map((k) => (
-          <div key={k} className="rounded-xl border bg-card p-3"><dt className="text-xs text-muted-foreground">{CONNECT_LABEL[k]}</dt><dd className="text-2xl font-semibold">{c.counts[k]}</dd></div>
+          <div key={k} className="rounded-xl border bg-card p-3 shadow-2xs"><dt className="text-xs text-muted-foreground">{CONNECT_LABEL[k]}</dt><dd className="text-2xl font-semibold tabular-nums">{c.counts[k]}</dd></div>
         ))}
       </dl>
       {c.attention.length > 0 && (
@@ -176,14 +176,14 @@ function ConnectBlock({ c }: { c: ConnectHealth }) {
           <summary className="min-h-11 cursor-pointer text-sm font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring">{c.attention.length} tenant{c.attention.length === 1 ? "" : "s"} not in a healthy Stripe state (show or hide list)</summary>
         <div className={`${TABLE_SHELL} outline-none focus-visible:ring-2 focus-visible:ring-ring`} tabIndex={0}>
           <table className="w-full text-sm">
-            <thead><tr className={TABLE_HEAD_ROW}><th className="px-3">Tenant</th><th className="px-3">State</th><th className="px-3">Disabled reason</th><th className="px-3">Last Stripe event</th></tr></thead>
+            <thead><tr className={TABLE_HEAD_ROW}><th className="px-3 py-2.5 text-start">Tenant</th><th className="px-3 py-2.5 text-start">State</th><th className="px-3 py-2.5 text-start">Disabled reason</th><th className="px-3 py-2.5 text-start">Last Stripe event</th></tr></thead>
             <tbody>
               {c.attention.map((a) => (
                 <tr key={a.id} className={TABLE_ROW}>
-                  <td className="px-3 py-2"><Link className="underline underline-offset-4" href={`/super-admin/tenants/${a.id}`}>{a.name}</Link> <span className="text-xs text-muted-foreground">{a.subdomain}</span></td>
-                  <td className="px-3">{CONNECT_LABEL[a.state]}</td>
-                  <td className="px-3 text-xs">{a.disabledReason ?? "—"}</td>
-                  <td className="px-3 text-xs">{fmt(a.lastEventAt)}</td>
+                  <td className="px-3 py-2.5"><Link className="underline underline-offset-4" href={`/super-admin/tenants/${a.id}`}>{a.name}</Link> <span className="text-xs text-muted-foreground">{a.subdomain}</span></td>
+                  <td className="px-3 py-2.5">{CONNECT_LABEL[a.state]}</td>
+                  <td className="px-3 py-2.5 text-xs">{a.disabledReason ?? "—"}</td>
+                  <td className="px-3 py-2.5 text-xs tabular-nums">{fmt(a.lastEventAt)}</td>
                 </tr>
               ))}
             </tbody>

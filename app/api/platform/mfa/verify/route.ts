@@ -1,31 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth as platformAuth } from "@/lib/auth/platform-auth";
-import { withCsrfCheck } from "@/lib/csrf";
+import { platformSessionCookie } from "@/lib/auth/platform-auth";
+import { requirePlatformSessionApi } from "@/lib/guards/require-platform-session";
+import { rotatePlatformSessions } from "@/lib/auth/platform-session-revocation";
+import { withCsrfCheck, PLATFORM_ONLY } from "@/lib/csrf";
 import { withPlatformContext } from "@/lib/auth-db";
 import { encrypt, decrypt } from "@/lib/encryption";
 import { MFA_PENDING_COOKIE_NAME } from "@/lib/mfa-pending-cookie";
-import { checkMfaVerifyRateLimit, verifyTotpCode } from "@/lib/mfa";
+import { checkMfaVerifyRateLimit, mfaRateLimitedResponse, totpGuardResponse, verifyTotpGuarded } from "@/lib/mfa";
+import { AUDIT_ACTIONS } from "@/lib/audit-actions";
+import { replaceRecoveryCodes } from "@/lib/mfa-recovery";
+import { withErrorHandling } from "@/lib/with-error-handling";
 
 async function handler(req: NextRequest) {
-  const session = await platformAuth();
-  if (!session?.user?.id) {
-    return NextResponse.json(
-      { error: "unauthenticated", message: "Not signed in.", retryable: false },
-      { status: 401 }
-    );
-  }
+  const guard = await requirePlatformSessionApi();
+  if (!guard.ok) return guard.response;
+  const session = guard.session;
 
   const rateLimit = await checkMfaVerifyRateLimit(session.user.id);
   if (!rateLimit.allowed) {
-    return NextResponse.json(
-      {
-        error: "rate_limited",
-        message: "Too many attempts. Try again later.",
-        retryable: true,
-        retryAfterSeconds: rateLimit.retryAfterSeconds,
-      },
-      { status: 429 }
-    );
+    return mfaRateLimitedResponse(rateLimit) as NextResponse;
   }
 
   const body = await req.json().catch(() => null);
@@ -59,7 +52,10 @@ async function handler(req: NextRequest) {
     );
   }
 
-  const valid = await verifyTotpCode(secret, token, session.user.id);
+  const guard14 = await verifyTotpGuarded(secret, token, session.user.id);
+  const throttled14 = totpGuardResponse(guard14);
+  if (throttled14) return throttled14 as NextResponse;
+  const valid = guard14.status === "ok";
   if (!valid) {
     // Deliberately does NOT clear/regenerate the pending-secret cookie — the user should be able
     // to retry against the SAME secret they just scanned, not be forced to re-scan a new QR code
@@ -74,12 +70,31 @@ async function handler(req: NextRequest) {
   // re-auth first" rule (previously UI-only: a direct /setup + /verify call overwrote an existing
   // secret). Only a not-yet-enrolled account is enrolled here; re-enrollment goes through the
   // password-gated /api/platform/mfa/reset first. Same fix as app/api/dashboard/mfa/verify.
-  const enrolled = await withPlatformContext((tx) =>
-    tx.user.updateMany({
+  let recoveryCodes: string[] = [];
+  const enrolled = await withPlatformContext(async (tx) => {
+    const r = await tx.user.updateMany({
       where: { id: session.user.id, mfaEnabled: false },
       data: { mfaEnabled: true, mfaSecret: encrypt(secret) },
-    })
-  );
+    });
+    if (r.count === 1) {
+      // DEC-2: 10 single-use recovery codes, atomic with the enrolment; shown to the user ONCE in this response.
+      recoveryCodes = await replaceRecoveryCodes(session.user.id, tx);
+      // SA-012: enrolment is a credential-class change: kill every other session, keep (and MFA-stamp) this one.
+      await rotatePlatformSessions(tx, session.user.id, req.cookies.get(platformSessionCookie.name)?.value, { mfaVerifiedNow: true });
+      await tx.auditLog.create({
+        data: {
+          actorUserId: session.user.id,
+          actorNameSnapshot: session.user.name ?? session.user.email ?? "platform-admin",
+          tenantId: null,
+          action: AUDIT_ACTIONS.ACCOUNT_MFA_ENROLLED,
+          targetType: "User",
+          targetId: session.user.id,
+          metadata: {},
+        },
+      });
+    }
+    return r;
+  });
   if (enrolled.count !== 1) {
     return NextResponse.json(
       {
@@ -91,9 +106,9 @@ async function handler(req: NextRequest) {
     );
   }
 
-  const response = NextResponse.json({ ok: true });
+  const response = NextResponse.json({ ok: true, recoveryCodes }, { headers: { "Cache-Control": "no-store" } });
   response.cookies.delete(MFA_PENDING_COOKIE_NAME);
   return response;
 }
 
-export const POST = withCsrfCheck(null, handler);
+export const POST = withErrorHandling(withCsrfCheck(PLATFORM_ONLY, handler));

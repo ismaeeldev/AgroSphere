@@ -5,7 +5,7 @@ export type PipelineStep = (typeof PIPELINE_STEPS)[number];
 
 export const DOCUMENTS_PATH = "/dashboard/ai/documents";
 export const CHAT_LOGS_PATH = "/dashboard/ai/chat-logs";
-export const DOCUMENT_EVENT_NAME = "rag/document.process";
+export const DOCUMENT_EVENT_NAME = "rag/document.process.v1";
 
 export const AI_DOCUMENT_ROLES = ["tenant_owner", "tenant_admin"] as const;
 
@@ -14,6 +14,9 @@ export const ALLOWED_DOCUMENT_TYPES: Record<string, { ext: string; label: string
   "application/pdf": { ext: "pdf", label: "PDF" },
   "application/msword": { ext: "doc", label: "DOC" },
   "application/vnd.openxmlformats-officedocument.wordprocessingml.document": { ext: "docx", label: "DOCX" },
+  // F-3019: plain text and CSV (a price list or a label note saved as text). Scanned PDFs (OCR) and spreadsheets (xlsx) are not supported.
+  "text/plain": { ext: "txt", label: "TXT" },
+  "text/csv": { ext: "csv", label: "CSV" },
 };
 
 export const PDF_PAGES_PER_BATCH = 20;
@@ -53,6 +56,6 @@ export const PLAN_LIMITS = {
 } as const;
 export type LimitedPlan = keyof typeof PLAN_LIMITS;
 export function planLimits(plan: string | null | undefined) {
-  return PLAN_LIMITS[(plan as LimitedPlan) in PLAN_LIMITS ? (plan as LimitedPlan) : "startup"];
+  return PLAN_LIMITS[typeof plan === "string" && Object.hasOwn(PLAN_LIMITS, plan) ? (plan as LimitedPlan) : "startup"];
 }
 export const mbText = (bytes: number) => `${Math.round(bytes / (1024 * 1024))} MB`;

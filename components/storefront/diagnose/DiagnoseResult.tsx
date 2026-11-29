@@ -5,7 +5,7 @@ import Link from "next/link";
 import { AlertTriangle, CheckCircle2, ChevronRight, Clock, Leaf, PackageSearch, RefreshCcw, ShieldCheck } from "lucide-react";
 import { AddToCartButton } from "@/components/storefront/catalog/AddToCartButton";
 import { DEMO_AI_CAP_MESSAGE } from "@/lib/demo/constants";
-import { DIAGNOSIS_MESSAGES } from "@/lib/diagnosis/config";
+import { DIAGNOSIS_DISCLAIMER_TEXT, DIAGNOSIS_MESSAGES } from "@/lib/diagnosis/config";
 import type { FieldOfficerCta } from "@/lib/diagnosis/cta";
 import type { DiagnosisAboveResponse, DiagnosisBelowResponse, DiagnosisTreatmentDTO } from "@/lib/diagnosis/service";
 import type { DiagnosisProductDTO } from "@/lib/diagnosis/match";
@@ -28,22 +28,27 @@ function Treatment({ t }: { t: DiagnosisTreatmentDTO }) {
   ];
   const any = t.description || groups.some(([, l]) => l.length > 0);
   return (
-    <section aria-label="Treatment guidance" className="rounded-2xl border border-border bg-card p-4">
-      <h3 className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
-        <ShieldCheck className="size-3.5" aria-hidden="true" /> Guidance
+    <section aria-label="Treatment guidance" className="rounded-2xl border border-border/80 bg-card/80 p-5 shadow-2xs backdrop-blur-xs">
+      <h3 className="mb-2.5 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+        <div className="flex size-5 items-center justify-center rounded-md border border-primary/20 bg-primary/10 text-primary-ink shadow-2xs">
+          <ShieldCheck className="size-3.5" aria-hidden="true" />
+        </div>
+        Guidance
       </h3>
       {!any && <p className="text-sm text-muted-foreground">No treatment guidance is available for this result. A field officer can advise you.</p>}
       {t.description && <p className="text-sm leading-relaxed text-foreground">{t.description}</p>}
       {groups.map(([title, list]) =>
         list.length > 0 ? (
-          <div key={title} className="mt-3">
-            <p className="text-xs font-semibold text-muted-foreground">{title}</p>
-            <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-foreground">
+          <div key={title} className="mt-3.5 rounded-xl border border-border/60 bg-muted/30 p-3.5">
+            <p className="text-xs font-semibold text-foreground">{title}</p>
+            <ul className="mt-1.5 list-disc space-y-1 pl-5 text-sm leading-relaxed text-muted-foreground">
               {list.map((l, i) => <li key={i}>{l}</li>)}
             </ul>
           </div>
         ) : null,
       )}
+      {/* F-2731: shown with EVERY result (not once per session), so a screenshot of the treatment list always carries it. */}
+      <p data-testid="diagnosis-result-disclaimer" className="mt-4 border-t border-border/80 pt-3 text-xs leading-relaxed text-muted-foreground">{DIAGNOSIS_DISCLAIMER_TEXT}</p>
     </section>
   );
 }
@@ -57,35 +62,38 @@ function ProductCard({ p }: { p: DiagnosisProductDTO }) {
     /* unknown currency code: keep the plain form */
   }
   return (
-    <div className="rounded-2xl border border-accent/30 bg-card p-3 shadow-xs">
+    <div className="rounded-2xl border border-border/80 bg-card/80 p-4 shadow-2xs backdrop-blur-xs transition-all duration-150 hover:border-primary/40 hover:shadow-xs motion-reduce:transition-none">
       <Link href={`/products/${p.id}`} className={cn("group flex items-center gap-4 rounded-xl", FOCUS_RING)}>
-        <div className="relative size-16 shrink-0 overflow-hidden rounded-xl bg-muted">
+        <div className="relative size-16 shrink-0 overflow-hidden rounded-xl border border-border/70 bg-muted/60 shadow-2xs">
           {p.image ? (
             // eslint-disable-next-line @next/next/no-img-element -- remote tenant product image
-            <img src={p.image} alt="" width={64} height={64} loading="lazy" className="size-full object-cover" />
+            <img src={p.image} alt="" width={64} height={64} loading="lazy" className="size-full object-cover transition-transform duration-200 group-hover:scale-105 motion-reduce:transition-none" />
           ) : (
             <Leaf className="absolute inset-0 m-auto size-6 text-muted-foreground/40" aria-hidden="true" />
           )}
         </div>
         <div className="min-w-0 flex-1">
-          <h4 className="truncate text-sm font-bold text-foreground">{p.name}</h4>
+          <h4 className="truncate text-sm font-bold text-foreground transition-colors duration-150 group-hover:text-primary-ink motion-reduce:transition-none">{p.name}</h4>
           <p className="line-clamp-1 text-xs text-muted-foreground">{p.categoryName}</p>
-          <p className="mt-1 text-sm font-extrabold tabular-nums text-foreground">{price}</p>
+          <p className="mt-1 font-mono text-sm font-extrabold tabular-nums text-foreground">{price}</p>
         </div>
-        <ChevronRight className="size-4 shrink-0 text-muted-foreground group-hover:text-foreground" aria-hidden="true" />
+        <ChevronRight className="size-4 shrink-0 text-muted-foreground transition-transform duration-150 group-hover:translate-x-0.5 group-hover:text-foreground motion-reduce:transition-none" aria-hidden="true" />
       </Link>
-      <AddToCartButton productId={p.id} variant="hero" showViewCart className="mt-3 h-12 w-full text-base" />
+      <AddToCartButton productId={p.id} variant="hero" showViewCart className="mt-3.5 h-12 w-full text-base font-semibold shadow-xs" />
     </div>
   );
 }
 
 function Header({ name, children }: { name: string | null; children?: React.ReactNode }) {
   return (
-    <div className="rounded-2xl border border-border bg-card p-4">
-      <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
-        <AlertTriangle className="size-3.5" aria-hidden="true" /> Detected issue
+    <div className="rounded-2xl border border-border/80 bg-card/80 p-5 shadow-2xs backdrop-blur-xs">
+      <h3 className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+        <div className="flex size-5 items-center justify-center rounded-md border border-warning/30 bg-warning/10 text-warning-ink shadow-2xs">
+          <AlertTriangle className="size-3.5" aria-hidden="true" />
+        </div>
+        Detected issue
       </h3>
-      <p className="mt-2 break-words text-xl font-extrabold text-foreground">{name ?? "No specific disease identified"}</p>
+      <p className="mt-2.5 break-words text-xl font-extrabold tracking-tight text-foreground">{name ?? "No specific disease identified"}</p>
       {children}
     </div>
   );
@@ -125,6 +133,9 @@ export function DiagnoseResultAbove({ result, cta, onReset }: { result: Diagnosi
           </button>
           {showScore && <span className="text-xs tabular-nums text-muted-foreground">{result.confidence.percent}% match</span>}
         </div>
+        {result.confidence.label === "Possible match" && (
+          <p className="mt-2 text-sm text-warning-ink">This is a possible match, not a certain one. Several results like this are wrong, so check with a field officer before you spray.</p>
+        )}
       </Header>
       <Treatment t={result.treatment} />
       {hasMatch ? (
@@ -187,7 +198,7 @@ export function DiagnoseErrorCard({ message, cta, onReset, errorKind = "generic"
   const limit = errorKind === "limit";
   return (
     <div className="space-y-4">
-      <div role="alert" className={cn("rounded-2xl border bg-card p-5", limit ? "border-warning/40" : "border-destructive/40")}>
+      <div role="alert" className={cn("rounded-2xl border bg-card/80 p-5 shadow-2xs backdrop-blur-xs", limit ? "border-warning/40" : "border-destructive/40")}>
         <p className={cn("flex items-center gap-2 text-base font-semibold", limit ? "text-foreground" : "text-destructive")}>
           {notPlant ? <Leaf className="size-5" aria-hidden="true" /> : limit ? <Clock className="size-5" aria-hidden="true" /> : <AlertTriangle className="size-5" aria-hidden="true" />}
           {notPlant ? DIAGNOSE_NOT_PLANT_COPY.title : limit ? DIAGNOSE_LIMIT_TITLE : "We could not complete the scan"}
@@ -195,13 +206,13 @@ export function DiagnoseErrorCard({ message, cta, onReset, errorKind = "generic"
         <p className="mt-2 text-sm leading-relaxed text-foreground">{notPlant ? DIAGNOSE_NOT_PLANT_COPY.body : <DiagnoseMessage message={message} />}</p>
         <div className="mt-4 flex flex-wrap gap-3">
           {!limit && (
-            <button type="button" onClick={onReset} className={cn("inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground hover:bg-primary/90", FOCUS_RING)}>
+            <button type="button" onClick={onReset} className={cn("inline-flex min-h-11 items-center gap-2 rounded-full bg-primary px-6 text-sm font-semibold text-primary-foreground shadow-2xs transition-all duration-150 hover:bg-primary/90 hover:shadow-xs active:scale-[0.98] motion-reduce:transition-none", FOCUS_RING)}>
               <RefreshCcw className="size-4" aria-hidden="true" /> {notPlant ? "Take another photo" : "Try again"}
             </button>
           )}
           <FieldOfficerButton cta={cta} prominent={limit} />
           {limit && (
-            <button type="button" onClick={onReset} className={cn("inline-flex min-h-11 items-center gap-2 rounded-full border border-border bg-background px-6 text-sm font-semibold text-foreground hover:border-primary/50", FOCUS_RING)}>
+            <button type="button" onClick={onReset} className={cn("inline-flex min-h-11 items-center gap-2 rounded-full border border-border/80 bg-background/80 px-6 text-sm font-semibold text-foreground shadow-2xs backdrop-blur-xs transition-all duration-150 hover:border-primary/50 hover:text-primary-ink hover:shadow-xs active:scale-[0.98] motion-reduce:transition-none", FOCUS_RING)}>
               Back
             </button>
           )}
@@ -217,7 +228,7 @@ function Actions({ onReset }: { onReset: () => void }) {
       <button
         type="button"
         onClick={onReset}
-        className={cn("inline-flex min-h-11 items-center gap-2 rounded-full border border-border bg-background px-6 text-sm font-semibold text-foreground hover:border-primary/50", FOCUS_RING)}
+        className={cn("inline-flex min-h-11 items-center gap-2 rounded-full border border-border/80 bg-background/80 px-6 text-sm font-semibold text-foreground shadow-2xs backdrop-blur-xs transition-all duration-150 hover:border-primary/50 hover:text-primary-ink hover:shadow-xs active:scale-[0.98] motion-reduce:transition-none", FOCUS_RING)}
       >
         <RefreshCcw className="size-4" aria-hidden="true" /> Scan another photo
       </button>

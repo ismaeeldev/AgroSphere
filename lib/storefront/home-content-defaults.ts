@@ -136,7 +136,7 @@ export const HOME_SECTION_DEFAULTS: HomeSectionDefaults = {
       eyebrow: "Our Guarantee",
       highlight: "{{storeName}}",
       items: [
-        { icon: "ShieldCheck", title: "Clear product information", description: "Labels, usage guidance and safety details on every product page." },
+        { icon: "ShieldCheck", title: "Clear product information", description: "Labels, usage guidance and safety details are shown for every product that needs them." },
         { icon: "Truck", title: "Delivery you can plan around", description: "See the store's delivery time and minimum order before you check out." },
         { icon: "Headphones", title: "Help when you need it", description: "Contact the store, or use the dose calculator, to choose and measure the right amount." },
         { icon: "Users", title: "Made for growers", description: "Browse by crop need and compare products side by side." },

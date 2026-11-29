@@ -1,55 +1,50 @@
-import { NextRequest, NextResponse } from "next/server";
-import { createTenantResetToken } from "@/lib/password-reset";
-import { checkResetRateLimit } from "@/lib/reset-rate-limit";
-import { resend, FROM_ADDRESS } from "@/lib/resend";
+import { clientIp } from "@/lib/rate-limit/ip";
+import { NextRequest, NextResponse, after } from "next/server";
+import { normalizeEmail } from "@/lib/storefront/customer-api";
+import { processTenantResetRequest } from "@/lib/password-reset-service";
+import { checkResetRateLimit, checkResetTenantLimit, RESET_RATE_WINDOW_SECONDS } from "@/lib/reset-rate-limit";
+import { rateLimitedResponse } from "@/lib/rate-limit/response";
 import { withCsrfCheck } from "@/lib/csrf";
 import { getCachedTenant } from "@/lib/tenant-cache";
+import { withErrorHandling } from "@/lib/with-error-handling";
 
-// Tenant-scoped (storefront/dashboard) password-reset request — SRS 5.1.9 point 1. Scoped to
-// (email, tenantId-from-current-subdomain): a request on bayer.agrosphere.com can only ever
-// target a Bayer-tenant account with that email.
+// Tenant-scoped (storefront + dashboard staff) password-reset request, SRS 5.1.9 point 1. Scoped to (email, tenant resolved from
+// the current subdomain): a request on bayer.agrosphere.com can only ever target a Bayer account with that email.
 //
-// withCsrfCheck wraps OUTSIDE this handler, per lib/csrf.ts's fixed composition order — a forged
-// cross-origin request is rejected before any database work runs.
+// The response is generic AND produced before any account lookup: the lookup, token insert, audit row and email all run in after(),
+// so neither the body, the status, the headers nor the latency can tell an existing account from an unknown one.
+//
+// withCsrfCheck wraps OUTSIDE this handler (lib/csrf.ts's fixed composition order): a forged cross-origin request is rejected first.
 async function handler(req: NextRequest) {
   const body = await req.json().catch(() => null);
-  const email = typeof body?.email === "string" ? body.email : undefined;
-  const subdomain = req.headers.get("x-tenant-subdomain"); // set by proxy.ts step 7, NOT trusted as authoritative — re-resolve below
+  // Emails are stored trimmed + lower-cased + NFKC (signup/login normalise): match and rate-limit on the same form.
+  const email = normalizeEmail(body?.email) ?? undefined;
+  const subdomain = req.headers.get("x-tenant-subdomain"); // set by proxy.ts, NOT trusted as authoritative: re-resolved below
 
   if (!email || !subdomain) {
-    return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+    return NextResponse.json({ error: "Invalid request", message: "Invalid request", retryable: false }, { status: 400 });
   }
 
-  // Re-resolve the tenant independently rather than trusting the proxy-attached header as
-  // authoritative, per SRS 5.1.5's defense-in-depth principle (the same discipline every guard
-  // in Module 3.3 follows).
+  // Re-resolve the tenant independently (SRS 5.1.5 defence in depth).
   const tenant = await getCachedTenant(subdomain);
   if (!tenant) {
-    return NextResponse.json({ error: "Invalid request" }, { status: 400 });
+    return NextResponse.json({ error: "Invalid request", message: "Invalid request", retryable: false }, { status: 400 });
   }
 
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
-  const withinLimit = await checkResetRateLimit(ip, email);
+  const withinLimit = (await checkResetRateLimit(clientIp(req.headers), email)) && (await checkResetTenantLimit(tenant.tenantId));
   if (!withinLimit) {
-    return NextResponse.json({ error: "Too many requests" }, { status: 429 });
+    return rateLimitedResponse(RESET_RATE_WINDOW_SECONDS, "Too many requests. Please try again later.") as NextResponse;
   }
 
-  const result = await createTenantResetToken(email, tenant.tenantId);
-
-  // Deliberately generic response regardless of whether a matching user was found — SRS 5.1.9's
-  // account-enumeration protection. Never reveal via response shape/timing whether this email
-  // exists on this tenant, a different tenant, or at all.
-  if (result) {
-    const resetUrl = `https://${subdomain}.${process.env.ROOT_DOMAIN ?? "localhost:3000"}/reset-password?token=${result.rawToken}`;
-    await resend.emails.send({
-      from: FROM_ADDRESS,
-      to: email,
-      subject: "Reset your AgroSphere password",
-      html: `<p>Click the link below to reset your password. This link expires in 1 hour.</p><p><a href="${resetUrl}">${resetUrl}</a></p>`,
-    });
-  }
+  after(async () => {
+    try {
+      await processTenantResetRequest(email, { tenantId: tenant.tenantId, subdomain, status: tenant.status, isDeleted: tenant.isDeleted });
+    } catch (err) {
+      console.error("[reset-password/request] failed", err instanceof Error ? err.name : "unknown");
+    }
+  });
 
   return NextResponse.json({ message: "If an account exists, a reset link has been sent." });
 }
 
-export const POST = withCsrfCheck((req) => req.headers.get("x-tenant-subdomain"), handler);
+export const POST = withErrorHandling(withCsrfCheck((req) => req.headers.get("x-tenant-subdomain"), handler));

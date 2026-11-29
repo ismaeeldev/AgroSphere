@@ -7,6 +7,7 @@ import {
   RefreshCw,
   Sparkles,
   HelpCircle,
+  Circle,
   type LucideIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -21,16 +22,16 @@ import { cn } from "@/lib/utils";
  */
 
 export const statusBadgeVariants = cva(
-  "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium border transition-colors select-none",
+  "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium whitespace-nowrap border transition-colors motion-reduce:transition-none select-none [&>svg]:shrink-0",
   {
     variants: {
       status: {
         // Success / Active / Approved / Verified / Completed
         success:
-          "bg-emerald-500/10 text-emerald-700 border-emerald-500/20 dark:bg-emerald-500/20 dark:text-emerald-300 dark:border-emerald-500/30",
+          "bg-success/10 text-success-ink border-success/30 dark:bg-success/20",
         // Warning / Pending / Under Review / Low Stock / Action Needed
         warning:
-          "bg-amber-500/10 text-amber-700 border-amber-500/20 dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-500/30",
+          "bg-warning/15 text-warning-ink border-warning/40 dark:bg-warning/20",
         // Destructive / Suspended / Rejected / Out of Stock / Cancelled / Failed
         destructive:
           "bg-destructive/10 text-destructive border-destructive/20 dark:bg-destructive/20 dark:text-destructive dark:border-destructive/30",
@@ -42,10 +43,10 @@ export const statusBadgeVariants = cva(
           "bg-sky-500/10 text-sky-700 border-sky-500/20 dark:bg-sky-500/20 dark:text-sky-300 dark:border-sky-500/30",
         // Primary / Featured / Pro Plan / Verified Enterprise
         primary:
-          "bg-primary/10 text-primary border-primary/20 dark:bg-primary/20 dark:text-primary dark:border-primary/30",
+          "bg-primary/10 text-primary-ink border-primary/20 dark:bg-primary/20 dark:text-primary-ink dark:border-primary/30",
       },
       size: {
-        sm: "h-5 px-2 text-[11px] [&>svg]:size-3",
+        sm: "h-5 px-2 text-xs [&>svg]:size-3",
         default: "h-6 px-2.5 text-xs [&>svg]:size-3.5",
         lg: "h-7 px-3 text-sm [&>svg]:size-4",
       },
@@ -64,6 +65,15 @@ export type StatusCategory =
   | "neutral"
   | "info"
   | "primary";
+
+// Raw enum values (PENDING_VERIFICATION) are never shown to users: humanise to sentence case.
+function humanizeStatus(raw: string): string {
+  const t = (raw || "").trim();
+  if (!t) return "Unknown";
+  if (!/^[A-Z0-9_ ]+$/.test(t) && !/^[a-z0-9_ ]+$/.test(t)) return t;
+  const l = t.replace(/_/g, " ").toLowerCase();
+  return l.charAt(0).toUpperCase() + l.slice(1);
+}
 
 // Mapping dictionary for recognized system statuses across modules 5, 6, 7, 9, 10
 export function resolveStatusCategory(rawStatus: string): {
@@ -84,7 +94,13 @@ export function resolveStatusCategory(rawStatus: string): {
     case "COMPLETED":
     case "DELIVERED":
     case "RESOLVED":
-      return { category: "success", defaultIcon: CheckCircle2, label: rawStatus };
+    case "PAYMENT_CONFIRMED":
+    case "READY":
+    case "COMPLETE":
+    case "AVAILABLE":
+    case "IMPORTED":
+    case "WON":
+      return { category: "success", defaultIcon: CheckCircle2, label: humanizeStatus(rawStatus) };
 
     case "PENDING":
     case "UNDER_REVIEW":
@@ -94,7 +110,14 @@ export function resolveStatusCategory(rawStatus: string): {
     case "PARTIALLY_REFUNDED":
     case "PROCESSING":
     case "ON_HOLD":
-      return { category: "warning", defaultIcon: Clock, label: rawStatus.replace(/_/g, " ") };
+    case "PAYMENT_CONFIRMED_OVERSOLD":
+    case "PENDING_REVIEW":
+    case "FLAGGED":
+    case "OPEN":
+    case "REOPENED":
+    case "BUSY":
+    case "WARNING":
+      return { category: "warning", defaultIcon: Clock, label: humanizeStatus(rawStatus) };
 
     case "SUSPENDED":
     case "DELETED":
@@ -104,19 +127,30 @@ export function resolveStatusCategory(rawStatus: string): {
     case "FAILED":
     case "DISPUTED":
     case "EXPIRED":
-      return { category: "destructive", defaultIcon: Ban, label: rawStatus.replace(/_/g, " ") };
+    case "PAYMENT_FAILED":
+    case "LOST":
+    case "CRITICAL":
+      return { category: "destructive", defaultIcon: Ban, label: humanizeStatus(rawStatus) };
 
     case "SHIPPED":
     case "CONFIRMED":
     case "IN_TRANSIT":
     case "REFUNDING":
-      return { category: "info", defaultIcon: RefreshCw, label: rawStatus.replace(/_/g, " ") };
+    case "REFUNDED":
+    case "IN_PROGRESS":
+    case "ACKNOWLEDGED":
+    case "UPLOADED":
+    case "QUEUED":
+    case "INFO":
+      return { category: "info", defaultIcon: RefreshCw, label: humanizeStatus(rawStatus) };
 
     case "PRO":
     case "ENTERPRISE":
     case "FEATURED":
     case "AI_POWERED":
-      return { category: "primary", defaultIcon: Sparkles, label: rawStatus };
+    case "BUSINESS":
+    case "PRIORITY":
+      return { category: "primary", defaultIcon: Sparkles, label: humanizeStatus(rawStatus) };
 
     case "DRAFT":
     case "INACTIVE":
@@ -124,8 +158,18 @@ export function resolveStatusCategory(rawStatus: string): {
     case "STARTER":
     case "STANDARD":
     case "ARCHIVED":
+    case "CLOSED":
+    case "OFFLINE":
+    case "DISMISSED":
+    case "NORMAL":
+    case "STARTUP":
+    case "NOT_REQUIRED":
+    case "NEUTRAL":
+      // Known-neutral states get a plain dot; only a genuinely unrecognised value shows the "?" icon.
+      return { category: "neutral", defaultIcon: Circle, label: humanizeStatus(rawStatus) };
+
     default:
-      return { category: "neutral", defaultIcon: HelpCircle, label: rawStatus || "Unknown" };
+      return { category: "neutral", defaultIcon: HelpCircle, label: humanizeStatus(rawStatus) };
   }
 }
 
@@ -149,7 +193,7 @@ export function StatusBadge({
 }: StatusBadgeProps) {
   const resolved = React.useMemo(() => resolveStatusCategory(status), [status]);
   const Icon = CustomIcon !== undefined ? CustomIcon : resolved.defaultIcon;
-  const statusCategory = (status in { success: 1, warning: 1, destructive: 1, neutral: 1, info: 1, primary: 1 }
+  const statusCategory = (["success", "warning", "destructive", "neutral", "info", "primary"].includes(status)
     ? status
     : resolved.category) as StatusCategory;
 
@@ -158,7 +202,12 @@ export function StatusBadge({
       className={cn(statusBadgeVariants({ status: statusCategory, size }), className)}
       {...props}
     >
-      {showIcon && Icon && <Icon aria-hidden="true" />}
+      {showIcon && CustomIcon ? (
+        <CustomIcon aria-hidden="true" />
+      ) : showIcon && Icon ? (
+        // Default marker is a status dot (the label already carries the meaning); a custom icon still wins.
+        <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-current opacity-80" />
+      ) : null}
       <span>{children ?? resolved.label}</span>
     </span>
   );

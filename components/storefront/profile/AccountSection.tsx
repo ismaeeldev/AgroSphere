@@ -1,8 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, Mail, Pencil } from "lucide-react";
-import { toast } from "sonner";
+import { Check, Loader2, Mail, MailCheck, Pencil, ShieldAlert, UserX } from "lucide-react";
+import { ModalHero } from "@/components/storefront/ui/ModalHero";
+import { toast } from "@/lib/toast";
 import { TOAST_DURATION } from "@/lib/toasts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -104,22 +105,14 @@ function EmailChange() {
         <DialogContent>
           {sentTo ? (
             <>
-              <DialogHeader>
-                <DialogTitle>Check your inbox</DialogTitle>
-                <DialogDescription>
-                  We&apos;ve sent a verification link to {sentTo}. Your current email remains active until you confirm.
-                </DialogDescription>
-              </DialogHeader>
+              <ModalHero tone="success" icon={<MailCheck />} title="Check your inbox" description={<>We&apos;ve sent a verification link to <span className="font-semibold text-foreground">{sentTo}</span>. Your current email stays active until you confirm.</>} />
               <DialogFooter>
-                <Button type="button" onClick={() => onOpenChange(false)}>Done</Button>
+                <Button type="button" className="min-h-11 md:min-h-10" onClick={() => onOpenChange(false)}>Done</Button>
               </DialogFooter>
             </>
           ) : (
             <form onSubmit={submit} className="grid gap-4">
-              <DialogHeader>
-                <DialogTitle>Change your email</DialogTitle>
-                <DialogDescription>We&apos;ll email a link to the new address. Nothing changes until you click it.</DialogDescription>
-              </DialogHeader>
+              <ModalHero icon={<Mail />} title="Change your email" description="We'll email a link to the new address. Nothing changes until you click it." />
               <div className="grid gap-1.5">
                 <Label htmlFor="new-email">New email</Label>
                 <Input id="new-email" type="email" required autoComplete="email" value={value} onChange={(e) => setValue(e.target.value)} aria-invalid={!!error} aria-describedby={error ? "new-email-error" : undefined} />
@@ -130,9 +123,9 @@ function EmailChange() {
                 <Input id="email-change-password" type="password" required autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
               </div>
               <DialogFooter>
-                <Button type="submit" className="min-h-11 md:min-h-0" disabled={busy || value.trim().length === 0 || password.length === 0}>
-                  {busy && <Loader2 className="animate-spin" aria-hidden="true" />}
-                  Send Verification
+                <Button type="submit" className="min-h-11 md:min-h-10" disabled={busy || value.trim().length === 0 || password.length === 0} aria-busy={busy}>
+                  {busy && <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}
+                  {busy ? "Sending..." : "Send verification link"}
                 </Button>
               </DialogFooter>
             </form>
@@ -242,24 +235,27 @@ function DeleteAccount({ email }: { email: string }) {
         }}
       >
         <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Delete my account</DialogTitle>
-            <DialogDescription>
-              This permanently removes your personal information. Your past orders remain on record for the seller&apos;s legal/accounting purposes, but will no longer be linked to your identity. This cannot be undone.
-            </DialogDescription>
-          </DialogHeader>
+          <ModalHero tone="danger" icon={<UserX />} title="Delete your account?" description="This can't be undone. Here is exactly what happens:" />
+          <ul className="grid gap-2.5 rounded-2xl border border-destructive/15 bg-destructive/5 p-4 text-sm text-foreground/85">
+            <li className="flex items-start gap-2.5"><ShieldAlert className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden="true" />Your personal information is permanently removed.</li>
+            <li className="flex items-start gap-2.5"><ShieldAlert className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden="true" />Past orders stay on record for the seller&apos;s legal and accounting needs, no longer linked to you.</li>
+            <li className="flex items-start gap-2.5"><ShieldAlert className="mt-0.5 size-4 shrink-0 text-destructive" aria-hidden="true" />You will be signed out on every device.</li>
+          </ul>
           <div className="grid gap-1.5">
             <Label htmlFor="delete-confirm">
-              Type <span className="font-mono break-all">{email}</span> to confirm
+              Type <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[0.8125rem] break-all">{email}</span> to confirm
             </Label>
-            <Input id="delete-confirm" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} />
+            <div className="relative">
+              <Input id="delete-confirm" type="email" inputMode="email" autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={typed} onChange={(e) => setTyped(e.target.value)} className="pe-10" />
+              <Check className={`pointer-events-none absolute end-3 top-1/2 size-5 -translate-y-1/2 text-success-ink transition-[opacity,scale] duration-200 motion-reduce:transition-none ${typed === email ? "scale-100 opacity-100" : "scale-50 opacity-0"}`} aria-hidden="true" />
+            </div>
             {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
           </div>
           <DialogFooter>
-            <Button type="button" variant="outline" className="min-h-11 md:min-h-0" disabled={busy} onClick={() => setOpen(false)}>Keep my account</Button>
-            <Button type="button" variant="destructive" className="min-h-11 md:min-h-0" disabled={busy || typed !== email} onClick={confirm}>
-              {busy && <Loader2 className="animate-spin" aria-hidden="true" />}
-              Delete my account
+            <Button type="button" variant="outline" className="min-h-11 md:min-h-10" disabled={busy} onClick={() => setOpen(false)}>Keep my account</Button>
+            <Button type="button" variant="destructive" className="min-h-11 bg-destructive text-white hover:bg-destructive/90 disabled:bg-destructive/10 disabled:text-destructive/60 md:min-h-10" disabled={busy || typed !== email} aria-busy={busy} onClick={confirm}>
+              {busy && <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}
+              {busy ? "Deleting..." : "Delete my account"}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -7,3 +7,6 @@ export const FINANCE_PATH = "/dashboard/finance";
 
 /** Stripe's own Express dashboard login — payout schedule is managed THERE, not in AgroSphere. */
 export const STRIPE_EXPRESS_DASHBOARD_URL = "https://connect.stripe.com/express_login";
+
+/** Module 8 audit B2 — owner-only route that redirects to the tenant's OWN Stripe Express dashboard (per-account login link). */
+export const STRIPE_DASHBOARD_LINK_PATH = "/api/dashboard/billing/stripe/dashboard";

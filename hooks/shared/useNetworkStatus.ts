@@ -16,6 +16,8 @@ export function useNetworkStatus(): { isOnline: boolean } {
     // listeners below only fire on a STATE CHANGE, not on initial load, so a page
     // loaded while already offline needs this explicit check.
     if (!navigator.onLine) {
+      // Intentional: reading navigator.onLine during render would mismatch SSR (hydration error), so it is read here.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setIsOnline(false);
     }
 

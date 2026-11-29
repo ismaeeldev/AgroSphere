@@ -30,13 +30,12 @@ export async function getCartItemCount(
       : null;
   if (!cartWhere) return 0;
   try {
-    const agg = await withTenantContext(tenantId, (tx) =>
-      tx.cartItem.aggregate({
-        _sum: { quantity: true },
-        where: { cart: cartWhere, product: VISIBLE_PRODUCT },
-      })
-    );
-    return agg._sum.quantity ?? 0;
+    // F-2121: the badge counts bundle lines too (the cart page shows them). F-2124: sold-out lines are not purchasable, so they are not counted.
+    const [agg, bundles] = await withTenantContext(tenantId, async (tx) => [
+      await tx.cartItem.aggregate({ _sum: { quantity: true }, where: { cart: cartWhere, product: { ...VISIBLE_PRODUCT, stock: { gt: 0 } } } }),
+      await tx.bundleCartItem.aggregate({ _sum: { quantity: true }, where: { cart: cartWhere, bundle: { isActive: true } } }),
+    ]);
+    return (agg._sum.quantity ?? 0) + (bundles._sum.quantity ?? 0);
   } catch (err) {
     console.error("[cart] getCartItemCount failed; rendering badge as 0", err);
     return 0;

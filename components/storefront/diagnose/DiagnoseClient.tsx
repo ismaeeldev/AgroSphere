@@ -2,8 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { PageBanner } from "@/components/storefront/layout/PageBanner";
-import { toast } from "sonner";
-import { Loader2, ShieldAlert } from "lucide-react";
+import { toast } from "@/lib/toast";
+import { Check, Loader2, LockKeyhole, ScanSearch, ShieldAlert } from "lucide-react";
 import { DiagnoseUploadZone } from "./DiagnoseUploadZone";
 import { DiagnoseErrorCard, DiagnoseMessage, DiagnoseResultAbove, DiagnoseResultBelow } from "./DiagnoseResult";
 import { DIAGNOSIS_MAX_IMAGE_BYTES } from "@/lib/diagnosis/config";
@@ -11,6 +11,7 @@ import { prepareDiagnosisImage, rawPhotoTooLarge, stillTooLarge } from "@/lib/di
 import { ANALYZING_STAGES, createScanAbort, diagnoseErrorKind, diagnoseFailureMessage, type DiagnoseErrorKind, scanThrownMessage, shouldShowDisclaimer, validateClientFile } from "@/lib/diagnosis/client-state";
 import { DIAGNOSIS_DISCLAIMER_STORAGE_KEY, DIAGNOSIS_DISCLAIMER_TEXT } from "@/lib/diagnosis/config";
 import type { FieldOfficerCta } from "@/lib/diagnosis/cta";
+import type { DemoGate } from "@/lib/diagnosis/demo-limit";
 import type { DiagnosisAboveResponse, DiagnosisBelowResponse } from "@/lib/diagnosis/service";
 
 // Module 11.3 (SRS 4.9) - the /diagnose page state machine:
@@ -26,7 +27,39 @@ type Phase =
 
 const FOCUS_RING = "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";
 
-export function DiagnoseClient({ cta, capMessage = null }: { cta: FieldOfficerCta; capMessage?: string | null }) {
+const DEMO_SIGNUP_HREF = process.env.NEXT_PUBLIC_MARKETING_URL ? `${process.env.NEXT_PUBLIC_MARKETING_URL}/get-started` : "/get-started";
+const GATE_CARD = "mb-7 flex min-h-[22rem] flex-col items-center justify-center gap-4 rounded-[28px] border border-border/70 bg-gradient-to-br from-primary/8 via-card to-secondary/8 p-8 text-center shadow-xl shadow-primary/10 animate-in fade-in-0 slide-in-from-bottom-3 duration-500 motion-reduce:animate-none";
+const GATE_ICON = "flex size-16 items-center justify-center rounded-2xl bg-primary/10 text-primary-ink ring-1 ring-primary/20 animate-in zoom-in-50 fade-in-0 duration-500 [animation-timing-function:cubic-bezier(0.34,1.56,0.64,1)] motion-reduce:animate-none [&>svg]:size-8";
+const GATE_PRIMARY = `inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-8 text-sm font-semibold text-primary-foreground shadow-xs transition-all duration-150 hover:bg-primary/90 active:scale-[0.98] motion-reduce:transition-none ${FOCUS_RING}`;
+const GATE_SECONDARY = `inline-flex min-h-11 items-center justify-center rounded-full border border-border bg-background px-8 text-sm font-semibold text-foreground transition-colors hover:bg-muted ${FOCUS_RING}`;
+
+function DemoGateCard({ gate }: { gate: Exclude<DemoGate, { kind: "open" }> }) {
+  if (gate.kind === "sign_in_required") {
+    const back = encodeURIComponent("/diagnose");
+    return (
+      <section aria-labelledby="diag-demo-title" className={GATE_CARD}>
+        <span className={GATE_ICON} aria-hidden="true"><LockKeyhole /></span>
+        <h2 id="diag-demo-title" className="text-xl font-bold tracking-tight text-foreground">Sign in to try the diagnosis</h2>
+        <p className="max-w-md text-sm leading-relaxed text-muted-foreground">On this demo store, the crop diagnosis is available to signed-in customers. Each account gets one free scan.</p>
+        <div className="flex flex-wrap justify-center gap-3">
+          <a href={`/login?returnTo=${back}`} className={GATE_PRIMARY}>Sign in</a>
+          <a href={`/signup?returnTo=${back}`} className={GATE_SECONDARY}>Create an account</a>
+        </div>
+      </section>
+    );
+  }
+  return (
+    <section aria-labelledby="diag-demo-title" className={GATE_CARD}>
+      <span className={GATE_ICON} aria-hidden="true"><ScanSearch /></span>
+      <h2 id="diag-demo-title" className="text-xl font-bold tracking-tight text-foreground">You have used your free demo scan</h2>
+      <p className="max-w-md text-sm leading-relaxed text-muted-foreground">The demo store allows one diagnosis per account. Your scan was saved on {new Date(gate.usedAt).toLocaleDateString("en", { dateStyle: "medium" })}{gate.disease ? <>, and it suggested: {gate.disease}</> : null}. Demo accounts are reset daily, so a new scan becomes available after the reset.</p>
+      <p className="max-w-md text-sm leading-relaxed text-muted-foreground">Want diagnosis for your own store? Set up your own AgroSphere store.</p>
+      <a href={DEMO_SIGNUP_HREF} className={GATE_PRIMARY}>Get your own store</a>
+    </section>
+  );
+}
+
+export function DiagnoseClient({ cta, capMessage = null, demoGate = null }: { cta: FieldOfficerCta; capMessage?: string | null; demoGate?: DemoGate | null }) {
   // null until mounted: avoids a server/client mismatch and a flash of the wrong gate state.
   const [needsDisclaimer, setNeedsDisclaimer] = useState<boolean | null>(null);
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
@@ -164,42 +197,55 @@ export function DiagnoseClient({ cta, capMessage = null }: { cta: FieldOfficerCt
       </div>
 
       <div ref={regionRef} tabIndex={-1} className="outline-none">
-      {needsDisclaimer === null && <div className="mb-7 h-[22rem] w-full animate-pulse rounded-3xl bg-muted motion-reduce:animate-none" aria-hidden="true" />}
+      {demoGate && demoGate.kind !== "open" && <DemoGateCard gate={demoGate} />}
+      {(!demoGate || demoGate.kind === "open") && needsDisclaimer === null && <div className="mb-7 h-[22rem] w-full animate-pulse rounded-3xl bg-muted motion-reduce:animate-none" aria-hidden="true" />}
 
-      {needsDisclaimer === true && (
-        <section aria-labelledby="diag-disclaimer-title" className="mb-7 flex min-h-[22rem] flex-col items-center justify-center gap-4 rounded-3xl border border-border bg-card p-6 text-center">
-          <ShieldAlert className="size-10 text-warning-ink" aria-hidden="true" />
-          <h2 id="diag-disclaimer-title" className="text-lg font-semibold text-foreground">Before you scan</h2>
+      {(!demoGate || demoGate.kind === "open") && needsDisclaimer === true && (
+        <section aria-labelledby="diag-disclaimer-title" className={GATE_CARD}>
+          <div className="flex size-16 items-center justify-center rounded-2xl bg-warning/15 text-warning-ink ring-1 ring-warning/30 animate-in zoom-in-50 fade-in-0 duration-500 [animation-timing-function:cubic-bezier(0.34,1.56,0.64,1)] motion-reduce:animate-none" aria-hidden="true">
+            <ShieldAlert className="size-8" />
+          </div>
+          <h2 id="diag-disclaimer-title" className="text-xl font-bold tracking-tight text-foreground">Before you scan</h2>
           <p className="max-w-md text-sm leading-relaxed text-muted-foreground">{DIAGNOSIS_DISCLAIMER_TEXT}</p>
           <button
             type="button"
             onClick={acknowledge}
-            className={`inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-8 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90 motion-reduce:transition-none ${FOCUS_RING}`}
+            className={`inline-flex min-h-11 items-center justify-center rounded-full bg-primary px-8 text-sm font-semibold text-primary-foreground shadow-xs transition-all duration-150 hover:bg-primary/90 hover:shadow-sm active:scale-[0.98] motion-reduce:transition-none ${FOCUS_RING}`}
           >
             I understand
           </button>
         </section>
       )}
 
-      {needsDisclaimer === false && (
+      {(!demoGate || demoGate.kind === "open") && needsDisclaimer === false && (
         <>
           {phase.kind === "idle" && capMessage && (
-            <p role="status" className="mb-4 rounded-2xl border border-warning/40 bg-warning/10 px-4 py-3 text-sm text-foreground"><DiagnoseMessage message={capMessage} /></p>
+            <p role="status" className="mb-4 rounded-2xl border border-warning/30 bg-warning/5 px-4 py-3 text-sm text-foreground shadow-2xs backdrop-blur-xs"><DiagnoseMessage message={capMessage} /></p>
           )}
           {phase.kind === "idle" && <DiagnoseUploadZone onFile={(f) => void onFile(f)} error={fileError} disabled={busy || !!capMessage} />}
 
           {phase.kind === "analyzing" && (
-            <div className="flex min-h-[22rem] flex-col items-center justify-center gap-5 rounded-3xl border border-border bg-card p-6">
-              <div className="relative size-48 overflow-hidden rounded-2xl border border-border bg-muted">
+            <div className="flex min-h-[22rem] flex-col items-center justify-center gap-5 rounded-3xl border border-border/80 bg-card/80 p-6 shadow-2xs backdrop-blur-xs">
+              <div className="relative size-56 overflow-hidden rounded-3xl border border-border/70 bg-muted/50 shadow-lg">
                 {/* eslint-disable-next-line @next/next/no-img-element -- local object URL preview */}
                 <img src={phase.previewUrl} alt="The photo you uploaded" className="size-full object-cover" />
-                <div className="absolute inset-0 flex items-center justify-center bg-background/55">
-                  <Loader2 className="size-9 animate-spin text-primary-ink motion-reduce:animate-none" aria-hidden="true" />
-                </div>
+                <div className="absolute inset-0 bg-gradient-to-b from-transparent via-primary/10 to-transparent" aria-hidden="true" />
+                {/* the scanning beam */}
+                <span aria-hidden="true" className="agro-scan-beam pointer-events-none absolute inset-x-0 h-14 bg-gradient-to-b from-transparent via-emerald-300/50 to-transparent motion-reduce:hidden" />
+                <span aria-hidden="true" className="absolute inset-3 rounded-2xl ring-1 ring-white/50" />
               </div>
               <div className="text-center">
-                <p className="text-base font-semibold text-foreground">Analyzing your photo...</p>
-                <p className="mt-1 min-h-5 text-xs text-muted-foreground">{ANALYZING_STAGES[stage]}</p>
+                <p className="text-lg font-bold tracking-tight text-foreground">Analyzing your photo...</p>
+                <ul className="mx-auto mt-3 flex max-w-xs flex-col gap-2 text-left text-sm">
+                  {ANALYZING_STAGES.map((label, i) => (
+                    <li key={label} className={`flex items-center gap-2.5 transition-opacity duration-300 ${i > stage ? "opacity-40" : "opacity-100"}`}>
+                      <span className={`flex size-5 shrink-0 items-center justify-center rounded-full ${i < stage ? "bg-primary text-primary-foreground" : "bg-primary/10 text-primary-ink"}`}>
+                        {i < stage ? <Check className="size-3" aria-hidden="true" /> : i === stage ? <Loader2 className="size-3 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : null}
+                      </span>
+                      <span className={i === stage ? "font-semibold text-foreground" : "text-muted-foreground"}>{label}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
             </div>
           )}

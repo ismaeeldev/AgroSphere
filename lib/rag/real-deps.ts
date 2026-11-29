@@ -1,5 +1,5 @@
 import { classifyContent } from "@/lib/moderation/classify-content";
-import { checkAndReserveAiCostBudget } from "@/lib/ai/cost-budget";
+import { checkAndReserveAiCostBudget, releaseAiCostBudget } from "@/lib/ai/cost-budget";
 import { signedDeliveryUrl } from "@/lib/cloudinary/signed-delivery";
 import { AI_POLICIES, withRetry, withTimeout, retryOptionsFor, NonRetryableAiError } from "@/lib/ai/resilience";
 import { openAiEmbedder } from "./embeddings";
@@ -38,4 +38,5 @@ export const realPipelineDeps: PipelineDeps = {
   embedder: openAiEmbedder,
   classify: (text, context, tenantId) => classifyContent(text, context, { tenantId }),
   reserveBudget: (tenantId, cost) => checkAndReserveAiCostBudget(tenantId, "openai", cost),
+  releaseBudget: (tenantId, cost) => releaseAiCostBudget(tenantId, "openai", cost),
 };

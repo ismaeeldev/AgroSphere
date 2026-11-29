@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { FileText, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 // Module 12.2 (SRS 3.14.3) - the ONE invoice-download control, used by the Dashboard order detail
 // page and the Storefront /profile InvoiceDownloadButton. Both post to a route that calls the same
@@ -30,7 +31,7 @@ function defaultOpen(url: string) {
   a.remove();
 }
 
-export function InvoiceDownload({ endpoint, label = "Download Invoice", ariaLabel = "Download invoice", className, fetchImpl, open }: InvoiceDownloadProps) {
+export function InvoiceDownload({ endpoint, label = "Download invoice", ariaLabel = "Download invoice", className, fetchImpl, open }: InvoiceDownloadProps) {
   const [state, setState] = useState<"idle" | "loading" | "error" | "ready">("idle");
   const [message, setMessage] = useState(INVOICE_ERROR_TEXT);
   const [url, setUrl] = useState<string | null>(null);
@@ -65,18 +66,18 @@ export function InvoiceDownload({ endpoint, label = "Download Invoice", ariaLabe
         type="button"
         variant="outline"
         size="sm"
-        className={className ?? "min-h-11 md:min-h-0"}
+        className={cn(className ?? "min-h-11 md:min-h-0", "rounded-lg border-border/80 text-xs font-medium hover:bg-muted/40 transition-colors motion-reduce:transition-none shadow-2xs")}
         onClick={run}
         disabled={state === "loading"}
         aria-busy={state === "loading"}
         aria-label={ariaLabel}
       >
-        {state === "loading" ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <FileText aria-hidden="true" />}
-        {state === "loading" ? "Preparing..." : label}
+        {state === "loading" ? <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <FileText className="h-3.5 w-3.5" aria-hidden="true" />}
+        {state === "loading" ? "Preparing…" : label}
       </Button>
       <div aria-live="polite" className="text-sm">
         {state === "error" && (
-          <p role="alert" className="text-destructive">
+          <p role="alert" className="text-xs text-destructive">
             {message}
           </p>
         )}
@@ -85,7 +86,7 @@ export function InvoiceDownload({ endpoint, label = "Download Invoice", ariaLabe
             href={url}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex min-h-11 items-center rounded-sm text-primary underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring md:min-h-0"
+            className="inline-flex min-h-11 items-center rounded-md font-medium text-xs text-primary-ink underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring md:min-h-0"
           >
             Open invoice
           </a>

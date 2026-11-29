@@ -99,17 +99,20 @@ export function FollowUpCard({ requestId, cta, post = defaultPost }: { requestId
   if (s.state === "done") return <FollowUpResultView result={s.result} cta={cta} headingRef={headingRef} />;
 
   return (
-    <section aria-labelledby="followup-title" className="rounded-2xl border border-primary/30 bg-card p-4" data-testid="followup-card">
-      <p id="followup-title" className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
-        <HelpCircle className="size-3.5" aria-hidden="true" /> Help us help you
+    <section aria-labelledby="followup-title" className="rounded-2xl border border-border/80 bg-card/80 p-5 shadow-2xs backdrop-blur-xs" data-testid="followup-card">
+      <p id="followup-title" className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+        <div className="flex size-5 items-center justify-center rounded-md border border-primary/20 bg-primary/10 text-primary-ink shadow-2xs">
+          <HelpCircle className="size-3.5" aria-hidden="true" />
+        </div>
+        Help us help you
       </p>
-      <p className="mt-1 text-xs text-muted-foreground" role="status" aria-live="polite">
-        Question {s.step} of {s.total}
+      <p className="mt-2 text-xs font-medium text-muted-foreground" role="status" aria-live="polite">
+        Question <span className="font-mono font-semibold tabular-nums text-foreground">{s.step}</span> of <span className="font-mono font-semibold tabular-nums text-foreground">{s.total}</span>
       </p>
-      <h3 ref={headingRef} tabIndex={-1} className={cn("mt-2 text-lg font-extrabold text-foreground", FOCUS)}>
+      <h3 ref={headingRef} tabIndex={-1} className={cn("mt-2 text-lg font-extrabold tracking-tight text-foreground", FOCUS)}>
         {s.question.text}
       </h3>
-      <div role="group" aria-labelledby="followup-title" className="mt-3 grid gap-2">
+      <div role="group" aria-labelledby="followup-title" className="mt-3.5 grid gap-2.5">
         {s.question.options.map((o) => (
           <button
             key={o.value}
@@ -117,7 +120,7 @@ export function FollowUpCard({ requestId, cta, post = defaultPost }: { requestId
             disabled={busy}
             onClick={() => void answer(s.question.id, o.value, s.nonce)}
             className={cn(
-              "flex min-h-12 w-full items-center justify-center rounded-xl border border-border bg-background px-4 py-2 text-base font-semibold text-foreground transition-colors hover:border-primary hover:bg-primary/5 disabled:opacity-60 motion-reduce:transition-none",
+              "flex min-h-12 w-full items-center justify-center rounded-xl border border-border/80 bg-background/80 px-4 py-2.5 text-base font-semibold text-foreground shadow-2xs backdrop-blur-xs transition-all duration-150 hover:border-primary/60 hover:bg-primary/5 hover:text-primary-ink hover:shadow-xs active:scale-[0.99] disabled:opacity-60 motion-reduce:transition-none",
               FOCUS,
             )}
           >
@@ -130,40 +133,43 @@ export function FollowUpCard({ requestId, cta, post = defaultPost }: { requestId
           <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden="true" /> {error}
         </p>
       )}
-      <div className="mt-3"><FieldOfficerButton cta={cta} /></div>
+      <div className="mt-4"><FieldOfficerButton cta={cta} /></div>
     </section>
   );
 }
 
 export function FollowUpResultView({ result, cta, headingRef }: { result: FollowupResult; cta: FieldOfficerCta; headingRef?: React.RefObject<HTMLHeadingElement | null> }) {
   return (
-    <section aria-labelledby="followup-result-title" className="rounded-2xl border border-primary/30 bg-card p-4" data-testid="followup-result">
-      <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
-        <ClipboardCheck className="size-3.5" aria-hidden="true" /> Advice for your field
+    <section aria-labelledby="followup-result-title" className="rounded-2xl border border-border/80 bg-card/80 p-5 shadow-2xs backdrop-blur-xs" data-testid="followup-result">
+      <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+        <div className="flex size-5 items-center justify-center rounded-md border border-primary/20 bg-primary/10 text-primary-ink shadow-2xs">
+          <ClipboardCheck className="size-3.5" aria-hidden="true" />
+        </div>
+        Advice for your field
       </p>
-      <h3 id="followup-result-title" ref={headingRef} tabIndex={-1} className={cn("mt-2 break-words text-lg font-extrabold text-foreground", FOCUS)}>
+      <h3 id="followup-result-title" ref={headingRef} tabIndex={-1} className={cn("mt-2.5 break-words text-lg font-extrabold tracking-tight text-foreground", FOCUS)}>
         {result.headline}
       </h3>
       {result.products.length > 0 && (
-        <ul className="mt-3 space-y-3">
+        <ul className="mt-3.5 space-y-3">
           {result.products.map((p) => (
-            <li key={p.id} className="rounded-xl border border-border p-3">
-              <Link href={`/products/${p.id}`} className={cn("block rounded-md text-base font-bold text-foreground underline-offset-2 hover:underline", FOCUS)}>
+            <li key={p.id} className="rounded-xl border border-border/70 bg-card/70 p-4 shadow-2xs backdrop-blur-xs">
+              <Link href={`/products/${p.id}`} className={cn("block rounded-md text-base font-bold text-foreground underline-offset-2 hover:underline hover:text-primary-ink transition-colors duration-150 motion-reduce:transition-none", FOCUS)}>
                 {p.name}
               </Link>
               {p.dose ? (
-                <p className="mt-1 text-sm text-foreground">
+                <p className="mt-1.5 text-sm text-foreground">
                   <span className="font-semibold">How much:</span> {p.dose}
                 </p>
               ) : (
-                <p className="mt-1 text-sm text-muted-foreground">This store has not set a dose. Ask a field officer.</p>
+                <p className="mt-1.5 text-sm text-muted-foreground">This store has not set a dose. Ask a field officer.</p>
               )}
               {p.doseBasis && <p className="text-xs text-muted-foreground">{p.doseBasis}</p>}
               <p className="mt-1 text-sm text-foreground">
                 <span className="font-semibold">Wait before harvest:</span> {p.safetyInterval ?? SAFETY_INTERVAL_FALLBACK}
               </p>
               {p.calculatorHref && (
-                <Link href={p.calculatorHref} className={cn("mt-1 inline-flex min-h-11 items-center rounded-md text-sm font-semibold text-primary-ink underline underline-offset-2", FOCUS)}>
+                <Link href={p.calculatorHref} className={cn("mt-2 inline-flex min-h-11 items-center rounded-md text-sm font-semibold text-primary-ink underline underline-offset-2 hover:opacity-80 transition-opacity motion-reduce:transition-none", FOCUS)}>
                   Work out the exact amount
                 </Link>
               )}
@@ -172,16 +178,16 @@ export function FollowUpResultView({ result, cta, headingRef }: { result: Follow
         </ul>
       )}
       {result.safetyNotes.length > 0 && (
-        <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-foreground" aria-label="Safety notes">
+        <ul className="mt-3 list-disc space-y-1 pl-5 text-sm leading-relaxed text-foreground" aria-label="Safety notes">
           {result.safetyNotes.map((n) => (
             <li key={n}>{n}</li>
           ))}
         </ul>
       )}
-      <p role="note" className="mt-3 rounded-lg bg-warning/10 p-3 text-sm text-foreground">
+      <p role="note" className="mt-3.5 rounded-xl border border-warning/30 bg-warning/10 p-3.5 text-sm text-foreground shadow-2xs">
         {result.reminder}
       </p>
-      <div className="mt-3"><FieldOfficerButton cta={cta} prominent /></div>
+      <div className="mt-4"><FieldOfficerButton cta={cta} prominent /></div>
     </section>
   );
 }

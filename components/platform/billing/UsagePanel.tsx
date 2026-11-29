@@ -59,8 +59,11 @@ export function UsagePanel({ tenants, initialTenantId }: { tenants: { id: string
   }, [run]);
   useEffect(() => { if (startId) run(startId); }, [startId, run]);
   return (
-    <section aria-labelledby="usage-h" className="flex flex-col gap-3">
-      <h2 id="usage-h" className="font-heading text-base font-semibold">Usage metering</h2>
+    <section aria-labelledby="usage-h" className="flex flex-col gap-4 rounded-xl border bg-card p-5 shadow-2xs">
+      <div className="flex flex-col gap-1">
+        <h2 id="usage-h" className="font-heading text-base font-semibold">Usage metering</h2>
+        <p className="text-xs text-muted-foreground">Inspect per-tenant quota consumption, Stripe fee pass-through and invoice history.</p>
+      </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor="usage-tenant">Tenant</Label>
         <NativeSelect id="usage-tenant" wrapperClassName="w-full max-w-sm" value={id} onChange={(e) => { setId(e.target.value); load(e.target.value); }}>
@@ -69,7 +72,13 @@ export function UsagePanel({ tenants, initialTenantId }: { tenants: { id: string
         </NativeSelect>
       </div>
       {state.kind === "idle" && <p className="text-sm text-muted-foreground">{tenants.length === 0 ? "No active or suspended tenants to show." : "Select a tenant to see its usage and invoice history."}</p>}
-      {state.kind === "loading" && <div className="h-40 animate-pulse motion-reduce:animate-none rounded-xl bg-muted" role="status" aria-busy="true" aria-label="Loading usage" />}
+      {state.kind === "loading" && (
+        <div className="grid gap-3 sm:grid-cols-2" role="status" aria-busy="true" aria-label="Loading usage">
+          {Array.from({ length: 7 }).map((_, i) => (
+            <div key={i} className="h-[5.25rem] animate-pulse rounded-lg border bg-muted/60 p-3 motion-reduce:animate-none" />
+          ))}
+        </div>
+      )}
       {state.kind === "error" && (
         <div className="flex flex-col items-start gap-2" role="alert">
           <p className="text-sm text-destructive">Could not load usage for this tenant. Try again.</p>

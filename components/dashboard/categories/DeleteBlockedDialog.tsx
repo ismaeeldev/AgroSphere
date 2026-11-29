@@ -17,20 +17,23 @@ interface DeleteBlockedDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   productCount: number;
+  /** How many of those are archived (they still block deletion but are hidden from the default product list). */
+  archivedCount?: number;
   categoryId: string;
 }
 
 // Module 6.3 — reads productCount/categoryId from the 409 response's `meta` field (not a second
 // round-trip) per the spec. A Dialog, not a toast — needs a persistent, clickable link.
-export function DeleteBlockedDialog({ open, onOpenChange, productCount, categoryId }: DeleteBlockedDialogProps) {
+export function DeleteBlockedDialog({ open, onOpenChange, productCount, archivedCount = 0, categoryId }: DeleteBlockedDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Category in use</DialogTitle>
           <DialogDescription>
-            {productCount === 1 ? "1 product uses" : `${productCount} products use`} this category — reassign
-            or archive {productCount === 1 ? "it" : "them"} first before deleting it.
+            {productCount === 1 ? "1 product uses" : `${productCount} products use`} this category
+            {archivedCount > 0 ? ` (including ${archivedCount} archived)` : ""}. Reassign or permanently delete {productCount === 1 ? "it" : `the ${productCount} products`} before deleting this category
+            {archivedCount > 0 ? " — archived products still count; find them under the Archived tab." : "."}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>

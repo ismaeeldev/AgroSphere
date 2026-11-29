@@ -15,9 +15,8 @@ export function PlatformNavList({ isOwner }: { isOwner: boolean }) {
   const pathname = usePathname() ?? "";
   const navRef = useRef<HTMLElement>(null);
   useSlidingPill(navRef, pathname);
-  const onSettings = pathname === "/super-admin/settings" || pathname.startsWith("/super-admin/settings/");
-  const [settingsOpen, setSettingsOpen] = useState(onSettings);
-  const showChildren = onSettings || settingsOpen;
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const showChildren = settingsOpen;
 
   return (
     <nav ref={navRef} aria-label="Platform" className="sh-scroll">
@@ -32,7 +31,7 @@ export function PlatformNavList({ isOwner }: { isOwner: boolean }) {
               <p className="sh-glabel sh-hide-rail-strict">{group.label}</p>
               <span aria-hidden="true" className="sh-gdiv sh-rail-only" />
             </div>
-            <div className="flex flex-col gap-px">
+            <div className="flex flex-col gap-1">
               {items.map((item) => {
                 const disabled = item.ownerOnly && !isOwner;
                 const isActive = isPlatformNavActive(pathname, item.href);
@@ -71,34 +70,37 @@ export function PlatformNavList({ isOwner }: { isOwner: boolean }) {
                           type="button"
                           aria-expanded={showChildren}
                           aria-controls="sh-settings-sub"
-                          tabIndex={onSettings ? -1 : 0}
-                          onClick={() => !onSettings && setSettingsOpen((o) => !o)}
-                          className={cn("sh-hide-rail-strict sh-subtoggle", onSettings && "pointer-events-none opacity-0")}
+                          onClick={() => setSettingsOpen((o) => !o)}
+                          className="sh-hide-rail-strict sh-subtoggle cursor-pointer"
                           aria-label={showChildren ? "Hide settings sections" : "Show settings sections"}
                         >
                           <ChevronDown className={cn("size-3.5 transition-transform duration-200", !showChildren && "-rotate-90")} aria-hidden="true" />
                         </button>
-                        <ul id="sh-settings-sub" aria-label="Settings sections" className={cn("sh-sublist sh-hide-rail-strict", !showChildren && "hidden")}>
-                          {PLATFORM_SETTINGS_CHILDREN.map((c) => {
-                            const off = c.ownerOnly && !isOwner;
-                            const cur = pathname === c.href;
-                            return (
-                              <li key={c.href}>
-                                {off ? (
-                                  <span role="link" aria-disabled="true" tabIndex={0} title="Restricted to Platform Owner" className="sh-subitem cursor-not-allowed opacity-55">
-                                    {c.label}
-                                    <span className="sh-owner">Owner</span>
-                                  </span>
-                                ) : (
-                                  <Link href={c.href} aria-current={cur ? "page" : undefined} className="sh-subitem">
-                                    {c.label}
-                                    {c.ownerOnly && <span className="sh-owner">Owner</span>}
-                                  </Link>
-                                )}
-                              </li>
-                            );
-                          })}
-                        </ul>
+                        <div className="sh-gbody sh-hide-rail-strict" data-closed={!showChildren ? "true" : "false"}>
+                          <div>
+                            <ul id="sh-settings-sub" aria-label="Settings sections" className="sh-sublist">
+                              {PLATFORM_SETTINGS_CHILDREN.map((c) => {
+                                const off = c.ownerOnly && !isOwner;
+                                const cur = pathname === c.href;
+                                return (
+                                  <li key={c.href}>
+                                    {off ? (
+                                      <span role="link" aria-disabled="true" tabIndex={0} title="Restricted to Platform Owner" className="sh-subitem cursor-not-allowed opacity-55">
+                                        {c.label}
+                                        <span className="sh-owner">Owner</span>
+                                      </span>
+                                    ) : (
+                                      <Link href={c.href} aria-current={cur ? "page" : undefined} className="sh-subitem cursor-pointer">
+                                        {c.label}
+                                        {c.ownerOnly && <span className="sh-owner">Owner</span>}
+                                      </Link>
+                                    )}
+                                  </li>
+                                );
+                              })}
+                            </ul>
+                          </div>
+                        </div>
                       </>
                     )}
                   </div>

@@ -1,0 +1,46 @@
+# F-1650: nightly tenant-isolation checks against a DEDICATED Neon test branch (never the production database).
+# Needs two repository secrets (see docs/MY-TODO.md): NEON_TEST_DATABASE_URL (app role, pooled) and NEON_TEST_DIRECT_URL (owner role, direct).
+# The job applies the checked-in migrations to that branch, then runs the RLS coverage and cross-module consistency tests.
+name: Nightly tenant isolation
+
+on:
+  schedule:
+    - cron: "30 2 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: nightly-isolation
+  cancel-in-progress: false
+
+jobs:
+  isolation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      DATABASE_URL: ${{ secrets.NEON_TEST_DATABASE_URL }}
+      DIRECT_URL: ${{ secrets.NEON_TEST_DIRECT_URL }}
+    steps:
+      - name: Skip when the test-branch secrets are not set
+        id: gate
+        run: |
+          if [ -z "$DATABASE_URL" ] || [ -z "$DIRECT_URL" ]; then echo "run=false" >> "$GITHUB_OUTPUT"; echo "NEON_TEST_* secrets not set; skipping."; else echo "run=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.run == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.gate.outputs.run == 'true'
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.gate.outputs.run == 'true'
+        run: npm ci
+      - if: steps.gate.outputs.run == 'true'
+        run: npx prisma generate
+      - name: Apply migrations to the test branch
+        if: steps.gate.outputs.run == 'true'
+        run: npx tsx scripts/apply-pending-migrations.mts
+      - name: Tenant RLS coverage
+        if: steps.gate.outputs.run == 'true'
+        run: npx tsx --test --test-force-exit tests/tenant-rls-coverage.test.mts
+      - name: Cross-module consistency
+        if: steps.gate.outputs.run == 'true'
+        run: npx tsx --test --test-force-exit tests/cross-module-consistency.test.mts

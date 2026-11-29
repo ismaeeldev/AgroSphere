@@ -1,0 +1,12 @@
+const { prisma } = await import("../lib/prisma");
+const { withTenantContext } = await import("../lib/auth-db");
+const { Client } = await import("./audit-b-lib.mts");
+const t = await prisma.tenant.findFirstOrThrow({ where: { subdomain: "cmrc3" }, select: { id: true } });
+const o = await withTenantContext(t.id, (tx) => tx.order.findFirst({ where: { tenantId: t.id, shippingAddress: { path: ["line1"], equals: "ZZMARKER-ADDR-9731" }, customer: { email: "auditb2@example.test" } }, select: { id: true } }));
+const c = new Client("cmrc3"); await c.login("auditb1@example.test", "AgroDemo2026!");
+const r = await c.req("GET", `/profile/orders/${o!.id}`);
+const txt = r.text.replace(/<script[\s\S]*?<\/script>/g, "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+console.log("status", r.status, "BODY:", txt.slice(0, 500));
+const inv = await c.req("POST", `/api/storefront/profile/orders/${o!.id}/invoice`, {});
+console.log("foreign invoice POST", inv.status, inv.text.slice(0, 100));
+await prisma.$disconnect();

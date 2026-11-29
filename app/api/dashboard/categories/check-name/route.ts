@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { guardDashboardRoute, type GuardContext } from "@/lib/guards";
 import { guardErrorToResponse } from "@/lib/guards/guard-error-response";
 import { withTenantContext } from "@/lib/auth-db";
+import { withErrorHandling } from "@/lib/with-error-handling";
+import { normalizeCategoryName } from "@/lib/categories/normalize-name";
 
 const ALLOWED_ROLES = ["product_manager", "tenant_owner", "tenant_admin"] as const;
 
@@ -10,7 +12,7 @@ const ALLOWED_ROLES = ["product_manager", "tenant_owner", "tenant_admin"] as con
 // a UX convenience only; the actual enforcement is the DB-level functional unique index plus the
 // same check re-run inside POST/PATCH's own transaction (see those routes) — a bypass of this
 // endpoint can never create a real duplicate.
-export async function GET(req: NextRequest) {
+async function GETImpl(req: NextRequest) {
   let guardCtx: GuardContext;
   try {
     guardCtx = await guardDashboardRoute(
@@ -28,7 +30,7 @@ export async function GET(req: NextRequest) {
   }
   const tenantId = guardCtx.resolvedTenantId!;
 
-  const name = req.nextUrl.searchParams.get("name")?.trim() ?? "";
+  const name = normalizeCategoryName(req.nextUrl.searchParams.get("name") ?? "");
   const excludeId = req.nextUrl.searchParams.get("excludeId") ?? undefined;
 
   if (!name) {
@@ -48,3 +50,5 @@ export async function GET(req: NextRequest) {
 
   return NextResponse.json({ isDuplicate: !!existing });
 }
+
+export const GET = withErrorHandling(GETImpl);

@@ -98,8 +98,8 @@ export function TicketQueueClient({ initialRows, initialCursor, loadError, staff
             <option value="">Anyone</option><option value="unassigned">Unassigned</option>{staff.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
           </NativeSelect>
         </label>
-        <label className="flex min-h-11 items-center gap-2 text-sm text-foreground">
-          <input type="checkbox" className="size-5" checked={f.breached} onChange={(e) => change({ breached: e.target.checked })} />
+        <label className="flex min-h-11 cursor-pointer items-center gap-2 self-end rounded-lg border border-transparent px-2 text-sm text-foreground sm:min-h-9">
+          <input type="checkbox" className="size-4 cursor-pointer accent-primary" checked={f.breached} onChange={(e) => change({ breached: e.target.checked })} />
           SLA breached only
         </label>
         {filtered && <Button type="button" variant="ghost" className="min-h-11" onClick={() => change(EMPTY)}>Clear filters</Button>}

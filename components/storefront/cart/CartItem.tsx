@@ -3,13 +3,15 @@
 import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import Link from "next/link";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Minus, Plus, Trash2, ShieldCheck, Zap, Droplets, Bug, Leaf, Heart } from "lucide-react";
 import { TOAST_DURATION } from "@/lib/toasts";
 import { toggleWishlistAction } from "@/app/(storefront)/products/actions";
 import { useCart, formatMoney, CartItem } from "@/context/CartContext";
 import { describeVolumeResolution } from "@/lib/pricing/volume-pricing";
+import { shouldOfferQuote, quoteRequestHref } from "@/lib/support-inbox/quote";
 import { deliveryImageUrl } from "@/lib/storefront/image-delivery";
+import { SafeImg } from "@/components/storefront/sections/SafeImg";
 
 // Module 7.4: markup preserved from the original client-only cart; what changed is what backs it
 // (useCart() is now a view over the server-persisted cart) plus the spec'd stock-ceiling
@@ -99,8 +101,8 @@ export function CartItemCard({ item }: { item: CartItem }) {
             <div className="absolute inset-0 bg-gradient-to-br from-muted to-transparent z-0" />
             <div className="relative z-10 w-full h-full flex items-center justify-center">
               {item.image ? (
-                // eslint-disable-next-line @next/next/no-img-element -- tenant product images are remote (Cloudinary) and next.config has no remotePatterns (same as 7.3's ProductCard)
-                <img src={deliveryImageUrl(item.image, 80) ?? item.image} alt={item.name} width={80} height={80} loading="lazy" className="object-contain drop-shadow-sm mix-blend-multiply max-h-20" />
+                // F-2178: a broken image shows the leaf placeholder instead of the browser's broken-image icon (SafeImg, no bare img).
+                <SafeImg fallback={<Leaf className="size-10 text-muted-foreground/40" aria-hidden="true" />} src={deliveryImageUrl(item.image, 80) ?? item.image} alt={item.name} width={80} height={80} loading="lazy" className="object-contain drop-shadow-sm mix-blend-multiply max-h-20" />
               ) : (
                 <Leaf className="w-10 h-10 text-[color:var(--secondary)]/40" aria-hidden="true" />
               )}
@@ -177,6 +179,15 @@ export function CartItemCard({ item }: { item: CartItem }) {
                     <Plus className="w-4 h-4" aria-hidden="true" />
                   </button>
                 </div>
+                {shouldOfferQuote(item.quantity) && (
+                  <p className="text-xs">
+                    Need more than {item.quantity}?{" "}
+                    <Link href={quoteRequestHref(item.name, item.quantity)} className="font-semibold text-primary-ink underline underline-offset-4">Request a quote</Link>
+                  </p>
+                )}
+                {item.sellable === false && (
+                  <p className="text-xs font-semibold text-destructive">No longer available. Remove it to check out.</p>
+                )}
                 {atMax && (
                   <p className={`text-xs font-semibold ${overStock ?"text-destructive":"text-foreground"}`}>
                     Max available: {item.stock}

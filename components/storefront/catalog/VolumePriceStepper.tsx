@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { TOAST_DURATION } from "@/lib/toasts";
 import { quoteVolumePriceAction } from "@/app/(storefront)/products/[id]/actions";
 import { Minus, Plus } from "lucide-react";
@@ -67,8 +67,14 @@ export function VolumePriceStepper({
   const unit = fromCents(unitCents);
   const atTier = unitCents < toCents(basePrice);
   const save = atTier ? savingsPercent(basePrice, unit) : 0;
-  const nudge = nextTierNudge(tiers, quantity);
+  // F-2148: never nudge towards a tier the stock cannot reach (the stepper's ceiling is the stock).
+  const nudge = (() => {
+    const n = nextTierNudge(tiers, quantity);
+    return n && n.minQty <= max ? n : null;
+  })();
   const clamp = (n: number) => Math.min(max, Math.max(1, Math.trunc(n) || 1));
+  // While the field is focused it shows what the shopper is typing (so it can be emptied and retyped); the quantity itself is only ever a valid number.
+  const [draft, setDraft] = useState<string | null>(null);
   const btn =
     "flex size-11 items-center justify-center rounded-full border border-border bg-card text-foreground hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";
   return (
@@ -84,15 +90,27 @@ export function VolumePriceStepper({
           <input
             id={`${id}-q`}
             inputMode="numeric"
-            value={quantity}
-            onChange={(e) => onQuantityChange(clamp(Number(e.target.value.replace(/\D/g, ""))))}
-            className="h-11 w-16 rounded-lg border border-input bg-background text-center text-base tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            autoComplete="off"
+            maxLength={3}
+            value={draft ?? String(quantity)}
+            onFocus={(e) => e.currentTarget.select()}
+            onChange={(e) => {
+              const digits = e.target.value.replace(/\D/g, "").slice(0, 3);
+              setDraft(digits);
+              if (digits !== "") onQuantityChange(clamp(Number(digits)));
+            }}
+            onBlur={() => setDraft(null)}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowUp") { e.preventDefault(); setDraft(null); onQuantityChange(clamp(quantity + 1)); }
+              if (e.key === "ArrowDown") { e.preventDefault(); setDraft(null); onQuantityChange(clamp(quantity - 1)); }
+            }}
+            className="h-11 w-16 rounded-lg border border-input bg-background text-center text-base tabular-nums outline-none transition-shadow focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
           />
           <button type="button" className={btn} aria-label="Increase quantity" disabled={quantity >= max} onClick={() => onQuantityChange(clamp(quantity + 1))}>
             <Plus className="size-4" aria-hidden="true" />
           </button>
         </div>
-        <p className={`text-base font-semibold tabular-nums text-foreground ${pending ? "opacity-60" : ""}`} aria-live="polite" aria-atomic="true" aria-busy={pending}>
+        <p className={`text-base font-semibold tabular-nums text-foreground transition-opacity duration-150 motion-reduce:transition-none ${pending ? "opacity-60" : ""}`} aria-live="polite" aria-atomic="true" aria-busy={pending}>
           {formatMoney(unit, currency)} each{save > 0 ? ` (Save ${save}%)` : ""}
         </p>
       </div>

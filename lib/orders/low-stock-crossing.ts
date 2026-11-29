@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Prisma } from "@prisma/client";
 import { resolveLowStockThreshold } from "@/lib/low-stock";
+import { withTenantContext } from "@/lib/auth-db";
 
 // Module 12.2 (SRS 3.14.4) - low-stock CROSSING detection.
 //
@@ -29,6 +30,32 @@ export interface ReconcileResult {
   resolved: string[];
 }
 
+/**
+ * Module 8.4 (B2): runs ancillary bookkeeping (low-stock events, back-in-stock detection) inside its
+ * OWN savepoint on the caller's tx. If `fn` throws, only its own writes are rolled back, the error is
+ * logged, and `fallback` is returned - so a bookkeeping failure can never abort (and endlessly retry)
+ * the payment confirmation / cancellation / refund transaction it rides on.
+ */
+export async function runBookkeepingIsolated<T>(
+  tx: Prisma.TransactionClient,
+  label: string,
+  fn: () => Promise<T>,
+  fallback: T
+): Promise<T> {
+  await tx.$executeRaw`SAVEPOINT bookkeeping_isolated`;
+  try {
+    const out = await fn();
+    await tx.$executeRaw`RELEASE SAVEPOINT bookkeeping_isolated`;
+    return out;
+  } catch (err) {
+    console.error(`[stock-bookkeeping] ${label} failed (ignored, order flow continues):`, err);
+    // If even the rollback fails the tx is unusable: surface the original error.
+    await tx.$executeRaw`ROLLBACK TO SAVEPOINT bookkeeping_isolated`;
+    await tx.$executeRaw`RELEASE SAVEPOINT bookkeeping_isolated`;
+    return fallback;
+  }
+}
+
 /** Pure crossing rule: from strictly above the threshold to at-or-below it. */
 export function isCrossing(previousStock: number, newStock: number, threshold: number): boolean {
   return previousStock > threshold && newStock <= threshold;
@@ -48,6 +75,13 @@ export async function lockProductStocks(
   `;
   for (const r of rows) out.set(r.id, Number(r.stock));
   return out;
+}
+
+/** Closes open low-stock events for products that left the active catalog (archived/deleted/deactivated). */
+export async function resolveOpenLowStockEvents(tx: Prisma.TransactionClient, tenantId: string, productIds: readonly string[]): Promise<number> {
+  const ids = [...new Set(productIds)];
+  if (ids.length === 0) return 0;
+  return tx.$executeRaw`UPDATE "LowStockEvent" SET "resolvedAt" = now() WHERE "tenantId" = ${tenantId} AND "productId" = ANY(${ids}::text[]) AND "resolvedAt" IS NULL`;
 }
 
 export async function reconcileLowStockCrossings(
@@ -84,4 +118,21 @@ export async function reconcileLowStockCrossings(
     if (inserted > 0) result.created.push(p.id);
   }
   return result;
+}
+
+/**
+ * Module 12.6 named export: the count behind the global LowStockBanner (open crossing events,
+ * i.e. resolvedAt IS NULL) - same predicate as /api/dashboard/low-stock-alerts, computed with COUNT.
+ */
+export async function getLowStockCount(tenantId: string): Promise<number> {
+  // LIVE from Product (not LowStockEvent): active, non-archived, stock <= COALESCE(threshold, tenant default),
+  // the same predicate as isLowStock (lib/low-stock.ts) used by the products list inline flag.
+  return withTenantContext(tenantId, async (tx) => {
+    const rows = await tx.$queryRaw<{ n: bigint }[]>`
+      SELECT COUNT(*)::bigint AS n FROM "Product" p
+      WHERE p."tenantId" = ${tenantId} AND p."archivedAt" IS NULL AND p."isActive" = true
+        AND p."stock" <= COALESCE(p."lowStockThreshold", (SELECT COALESCE(t."defaultLowStockThreshold", 5) FROM "Tenant" t WHERE t."id" = ${tenantId}))
+    `;
+    return Number(rows[0]?.n ?? 0);
+  });
 }

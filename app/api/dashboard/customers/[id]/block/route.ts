@@ -1,23 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import type { Role } from "@prisma/client";
 import { withCsrfCheck } from "@/lib/csrf";
 import { tenantSubdomainFromRequest } from "@/lib/orders/route-guard";
 import { guardCustomersRoute, customerApiError } from "@/lib/customers/route-guard";
-import { CUSTOMERS_PATH } from "@/lib/customers/shared";
+import { CUSTOMERS_PATH, NON_CUSTOMER_ROLES } from "@/lib/customers/shared";
 import { withTenantContext } from "@/lib/auth-db";
 import { AUDIT_ACTIONS } from "@/lib/audit-actions";
-
-const NON_CUSTOMER_ROLES: Role[] = [
-  "platform_owner",
-  "platform_staff",
-  "tenant_owner",
-  "tenant_admin",
-  "order_manager",
-  "finance_manager",
-  "product_manager",
-  "content_manager",
-  "field_officer",
-];
+import { withErrorHandling } from "@/lib/with-error-handling";
 
 // PATCH { blocked: boolean } - block/unblock a customer on THIS tenant's storefront only
 // (the flag lives on the tenant-scoped User row). tenant_owner / tenant_admin only. Staff
@@ -34,7 +22,7 @@ async function handler(req: NextRequest, ...args: unknown[]) {
   const blocked = body.blocked;
   const result = await withTenantContext(guard.tenantId, async (tx) => {
     const user = await tx.user.findFirst({
-      where: { id, tenantId: guard.tenantId, NOT: { roles: { hasSome: NON_CUSTOMER_ROLES } } },
+      where: { id, tenantId: guard.tenantId, roles: { has: "customer" }, NOT: { roles: { hasSome: [...NON_CUSTOMER_ROLES] } } },
       select: { id: true, name: true, isBlocked: true, blockedAt: true },
     });
     if (!user) return null;
@@ -66,4 +54,4 @@ async function handler(req: NextRequest, ...args: unknown[]) {
   });
 }
 
-export const PATCH = withCsrfCheck(tenantSubdomainFromRequest, handler);
+export const PATCH = withErrorHandling(withCsrfCheck(tenantSubdomainFromRequest, handler));

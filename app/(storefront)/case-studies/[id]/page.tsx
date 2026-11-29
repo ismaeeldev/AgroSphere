@@ -3,12 +3,14 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { Container } from "@/components/shared/Container";
-import { Progress } from "@/components/ui/progress";
+import { ConfidenceBar } from "@/components/storefront/case-studies/ConfidenceBar";
 import { BeforeAfterSlider } from "@/components/storefront/case-studies/BeforeAfterSlider";
+import { LinkPending } from "@/components/shared/LinkPending";
+import { Reveal } from "@/components/storefront/case-studies/Reveal";
 import { CaseCard } from "@/components/storefront/case-studies/CaseCard";
 import { resolveStorefrontTenant } from "@/lib/storefront/resolve-tenant";
 import { notFoundMetadata } from "@/lib/storefront/not-found-metadata";
-import { getPublishedCase, getSimilarCases } from "@/lib/storefront/case-studies";
+import { getPublishedCase, getPublishedCases, getSimilarCases } from "@/lib/storefront/case-studies";
 import { safeSlice } from "@/lib/safe-slice";
 
 // Module 10.2 (SRS 4.5) - server-rendered case-study detail. Everything is fetched HERE (no client
@@ -62,7 +64,10 @@ export default async function CaseStudyDetailPage({ params }: Props) {
   if (!loaded) notFound();
   const { tenantId, study } = loaded;
 
-  const similar = await getSimilarCases(tenantId, { id: study.id, tags: study.tags, crop: study.crop });
+  const similarCases = await getSimilarCases(tenantId, { id: study.id, tags: study.tags, crop: study.crop });
+  // No genuinely similar case: still offer the visitor somewhere to go next (the store's other results) instead of a dead end.
+  const hasSimilar = similarCases.length > 0;
+  const similar = hasSimilar ? similarCases : (await getPublishedCases(tenantId, null)).filter((c) => c.id !== study.id).slice(0, 4);
   const narrative = [
     { label: "The problem", text: study.problem },
     { label: "The solution", text: study.solution },
@@ -74,20 +79,20 @@ export default async function CaseStudyDetailPage({ params }: Props) {
       <Container>
         <Link
           href="/case-studies"
-          className={`mb-6 inline-flex min-h-11 items-center gap-2 rounded text-sm font-medium text-muted-foreground transition-colors hover:text-foreground ${FOCUS_RING}`}
+          className={`group/back mb-6 inline-flex min-h-11 items-center gap-2 rounded text-sm font-medium text-muted-foreground transition-colors hover:text-foreground ${FOCUS_RING}`}
         >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+          <ArrowLeft className="h-4 w-4 transition-transform duration-300 group-hover/back:-translate-x-1 motion-reduce:transition-none" aria-hidden="true" />
           All case studies
         </Link>
 
-        <header className="mb-8 max-w-3xl">
+        <header className="mb-8 max-w-3xl animate-in fade-in-0 slide-in-from-bottom-3 duration-500 [animation-fill-mode:backwards] motion-reduce:animate-none">
           {study.tags.length > 0 && (
             <div className="mb-4 flex flex-wrap gap-2">
               {study.tags.map((t) => (
                 <Link
                   key={t}
                   href={`/case-studies?tag=${encodeURIComponent(t)}`}
-                  className={`inline-flex min-h-11 items-center rounded-full border bg-card px-4 text-xs font-medium capitalize hover:bg-muted ${FOCUS_RING}`}
+                  className={`inline-flex min-h-11 items-center rounded-full border bg-card px-4 text-xs font-medium capitalize transition-[background-color,transform] duration-200 hover:bg-muted active:scale-95 motion-reduce:transition-none ${FOCUS_RING}`}
                 >
                   {t}
                 </Link>
@@ -97,9 +102,11 @@ export default async function CaseStudyDetailPage({ params }: Props) {
           <h1 className="break-words text-3xl font-extrabold tracking-tight md:text-5xl">{study.title}</h1>
         </header>
 
-        <BeforeAfterSlider before={study.beforeImage} after={study.afterImage} label={study.title} />
+        <div className="animate-in fade-in-0 slide-in-from-bottom-3 duration-500 [animation-fill-mode:backwards] motion-reduce:animate-none [animation-delay:80ms]">
+          <BeforeAfterSlider before={study.beforeImage} after={study.afterImage} label={study.title} />
+        </div>
 
-        <dl className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-4">
+        <dl className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-4 animate-in fade-in-0 slide-in-from-bottom-3 duration-500 [animation-fill-mode:backwards] motion-reduce:animate-none [animation-delay:160ms]">
           {study.yieldIncrease && (
             <div className={STAT_CARD}>
               <dt className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Yield</dt>
@@ -125,7 +132,7 @@ export default async function CaseStudyDetailPage({ params }: Props) {
         <div className="mt-10 grid gap-10 lg:grid-cols-[1fr_22rem]">
           <div className="space-y-10">
             {narrative.length > 0 && (
-              <section className="space-y-6">
+              <section className="space-y-6 animate-in fade-in-0 duration-500 [animation-delay:220ms] [animation-fill-mode:backwards] motion-reduce:animate-none">
                 {narrative.map((b) => (
                   <div key={b.label}>
                     <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">{b.label}</h2>
@@ -136,7 +143,7 @@ export default async function CaseStudyDetailPage({ params }: Props) {
             )}
 
             {study.timeline.length > 0 && (
-              <section aria-labelledby="timeline-heading">
+              <Reveal><section aria-labelledby="timeline-heading">
                 <h2 id="timeline-heading" className="mb-6 text-2xl font-bold">
                   Timeline
                 </h2>
@@ -152,11 +159,11 @@ export default async function CaseStudyDetailPage({ params }: Props) {
                     </li>
                   ))}
                 </ol>
-              </section>
+              </section></Reveal>
             )}
           </div>
 
-          <aside className="space-y-6">
+          <aside className="space-y-6 lg:sticky lg:top-28 lg:self-start">
             {/* Spec 10.2 item 6: 0 and 100 both render (0 = empty bar, "0%"). */}
             {(
               <section className="rounded-2xl border bg-card p-5" aria-labelledby="confidence-heading">
@@ -164,7 +171,7 @@ export default async function CaseStudyDetailPage({ params }: Props) {
                   Confidence
                 </h2>
                 <div className="mt-3 flex items-center gap-3">
-                  <Progress value={study.successRate} aria-label="Success rate" className="h-2 rounded-full flex-1" />
+                  <ConfidenceBar value={study.successRate} />
                   <span className="text-sm font-mono" data-testid="success-rate">
                     {study.successRate}%
                   </span>
@@ -188,9 +195,10 @@ export default async function CaseStudyDetailPage({ params }: Props) {
                 {study.product.live ? (
                   <Link
                     href={`/products/${study.product.id}`}
-                    className={`mt-4 inline-flex h-11 w-full items-center justify-center rounded-lg bg-primary px-6 text-sm font-medium text-primary-foreground transition-colors hover:opacity-90 ${FOCUS_RING}`}
+                    className={`mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-primary px-6 text-sm font-medium text-primary-foreground transition-[opacity,transform] duration-200 hover:opacity-90 active:scale-[0.98] has-[[data-pending=true]]:pointer-events-none has-[[data-pending=true]]:opacity-80 motion-reduce:transition-none ${FOCUS_RING}`}
                   >
-                    View Product
+                    <span>View Product</span>
+                    <LinkPending />
                   </Link>
                 ) : (
                   <div className="mt-3 space-y-2">
@@ -206,16 +214,16 @@ export default async function CaseStudyDetailPage({ params }: Props) {
         </div>
 
         {similar.length > 0 && (
-          <section className="mt-14" aria-labelledby="similar-heading">
+          <Reveal className="mt-14"><section aria-labelledby="similar-heading">
             <h2 id="similar-heading" className="mb-5 text-2xl font-bold">
-              Similar Cases
+              {hasSimilar ? "Similar Cases" : "More farm results"}
             </h2>
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
               {similar.map((c) => (
                 <CaseCard key={c.id} study={c} compact />
               ))}
             </div>
-          </section>
+          </section></Reveal>
         )}
 
         <p className="mt-8 border-t pt-4 text-xs text-muted-foreground">{"individual results may vary; not independently verified by AgroSphere"}</p>

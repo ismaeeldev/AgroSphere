@@ -1,92 +1,63 @@
-"use client";
-
-import { useId, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { toast } from "sonner";
-import { ArrowUpRight, Check, ChevronDown, Leaf, ShoppingCart } from "lucide-react";
+import { Layers } from "lucide-react";
 import type { StorefrontBundle } from "@/lib/bundles/server";
-import { formatMoney } from "@/context/CartContext";
-import { deliveryImageUrl } from "@/lib/storefront/image-delivery";
+import { formatMoney } from "@/lib/storefront/money";
+import { BundleVisual } from "./BundleVisual";
+import { BundleAddButton } from "./BundleAddButton";
 
 const FOCUS = "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";
+// Staggered entrance, static strings so Tailwind keeps them.
+const STAGGER = ["", "[animation-delay:70ms]", "[animation-delay:140ms]", "[animation-delay:210ms]", "[animation-delay:280ms]", "[animation-delay:350ms]"];
 
-export function BundleCard({ bundle, detail = false }: { bundle: StorefrontBundle; detail?: boolean }) {
-  const [open, setOpen] = useState(detail);
-  const Heading = detail ? "h1" : "h3"; // the detail page has no other h1
-  const [busy, setBusy] = useState(false);
-  const listId = useId();
-  const out = !bundle.available;
-  const router = useRouter();
-  const inFlight = useRef(false);
-  async function add() {
-    if (inFlight.current) return;
-    inFlight.current = true;
-    setBusy(true);
-    try {
-      const res = await fetch("/api/storefront/bundles/cart", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bundleId: bundle.id, quantity: 1 }) });
-      const d = await res.json().catch(() => ({}));
-      if (res.ok) {
-        toast.success("Added to cart");
-        router.refresh(); // sync the server-rendered cart badge/totals
-      } else toast.error(d.message ?? "Could not add this bundle.");
-    } catch {
-      toast.error("Network error - the bundle was not added. Try again.");
-    } finally {
-      inFlight.current = false;
-      setBusy(false);
-    }
-  }
+// List card: a stack of the bundle's own product photos, what is inside at a glance (no accordion to open), the saving spelled out, one clear button.
+// The whole card is one link (stretched title link); the Add button sits above it.
+export function BundleCard({ bundle, index = 0, animate = true }: { bundle: StorefrontBundle; index?: number; animate?: boolean }) {
+  const saved = Math.max(0, Math.round((bundle.individualTotal - bundle.price) * 100) / 100);
+  const units = bundle.constituents.reduce((n, c) => n + c.quantity, 0);
+  const shown = bundle.constituents.slice(0, 3);
+  const more = bundle.constituents.length - shown.length;
   return (
-    <article className="group relative rounded-2xl overflow-hidden h-full border border-border/80 bg-card flex flex-col shadow-xs hover:shadow-xl hover:shadow-primary/5 transition-all duration-300">
-      <div className="relative h-48 flex-shrink-0 overflow-hidden bg-muted/40">
-        {bundle.image ? (
-          // eslint-disable-next-line @next/next/no-img-element -- tenant images are remote
-          <img src={deliveryImageUrl(bundle.image, 360) ?? bundle.image} alt={bundle.name} loading="lazy" className="absolute inset-0 h-full w-full object-cover transition-transform duration-[900ms] ease-out group-hover:scale-110" />
-        ) : (
-          <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-primary-mid via-primary to-primary-glass">
-            <Leaf className="h-20 w-20 text-white/25" aria-hidden="true" />
-          </div>
-        )}
-        <span className="absolute top-3 left-3 z-10 bg-primary text-primary-foreground text-[11px] px-2.5 py-0.5 rounded-full shadow-sm font-bold tracking-wider uppercase pointer-events-none">Bundle</span>
-        {bundle.savingsPercent > 0 && <span className="absolute right-4 top-4 rounded-full bg-secondary px-3 py-1 text-xs font-extrabold text-secondary-foreground shadow-md">Save {bundle.savingsPercent}%</span>}
-              </div>
-
-      <div className="flex flex-1 flex-col p-6">
-        <Heading className="mb-2 text-xl font-extrabold tracking-tight text-foreground">
-          {detail ? bundle.name : <Link href={`/bundles/${bundle.id}`} className={`inline-flex items-center gap-1 transition-colors hover:text-primary-ink ${FOCUS}`}>{bundle.name}<ArrowUpRight className="h-4 w-4" aria-hidden="true" /></Link>}
-        </Heading>
-
-        <button type="button" aria-expanded={open} aria-controls={`${listId}`} onClick={() => setOpen((o) => !o)} className={`mb-2 inline-flex min-h-11 items-center gap-1.5 self-start rounded-full text-sm font-semibold text-primary-ink ${FOCUS}`}>
-          What&rsquo;s included
-          <ChevronDown className={`h-4 w-4 transition-transform duration-300 ${open ? "rotate-180" : ""}`} aria-hidden="true" />
-        </button>
-        {/* grid-template-rows 0fr -> 1fr: the list opens without a layout jump; inert while closed keeps it out of the tab order */}
-        <div id={listId} className={`grid transition-[grid-template-rows] duration-300 motion-reduce:transition-none ${open ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`} inert={!open}>
-          <ul className="min-h-0 space-y-2 overflow-hidden text-sm text-muted-foreground">
-            {bundle.constituents.map((c) => (
-              <li key={c.productId} className="flex items-start gap-2">
-                <Check className="mt-0.5 h-4 w-4 shrink-0 text-secondary" aria-hidden="true" />
-                <span>{c.quantity} &times; {c.name}</span>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div className="mb-4" />
-
-        <div className="mt-auto flex items-end justify-between gap-3 border-t border-border/60 pt-4">
-          <span>
-            <span className="block text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Bundle price</span>
-            <span className="text-2xl font-black tracking-tight text-foreground">{formatMoney(bundle.price, bundle.currency)}</span>
+    <article
+      className={`group relative flex h-full flex-col overflow-hidden rounded-3xl border border-border/70 bg-card shadow-sm transition-[translate,box-shadow] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1.5 hover:shadow-[0_28px_50px_-24px_rgb(15_23_42/0.35)] motion-reduce:transition-none motion-reduce:hover:translate-y-0 ${animate ? `animate-in fade-in-0 slide-in-from-bottom-3 duration-500 [animation-fill-mode:backwards] motion-reduce:animate-none ${STAGGER[Math.min(index, STAGGER.length - 1)]}` : ""}`}
+    >
+      <div className="relative">
+        <BundleVisual bundle={bundle} className="aspect-[16/10]" />
+        {bundle.savingsPercent > 0 && (
+          <span className="absolute left-3.5 top-3.5 z-20 inline-flex items-center gap-1.5 rounded-full bg-card/95 px-3 py-1 text-xs font-bold text-success-ink shadow-sm backdrop-blur">
+            <span className="size-1.5 rounded-full bg-success" aria-hidden="true" />
+            Save {bundle.savingsPercent}%
           </span>
-          {out ? (
-            <span className="inline-flex h-11 items-center px-4 rounded-full bg-muted text-muted-foreground text-xs font-medium">Out of stock</span>
-          ) : (
-          <button type="button" disabled={busy} onClick={add} className={`btn-shimmer inline-flex h-11 items-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground shadow-md transition-all duration-300 hover:scale-[1.04] active:scale-[0.97] disabled:opacity-50 disabled:hover:scale-100 ${FOCUS}`}>
-            <ShoppingCart className="h-4 w-4" aria-hidden="true" />
-            {busy ? "Adding..." : "Add to cart"}
-          </button>
-          )}
+        )}
+        <span className="absolute right-3.5 top-3.5 z-20 inline-flex items-center gap-1.5 rounded-full bg-foreground/80 px-3 py-1 text-xs font-semibold text-background backdrop-blur">
+          <Layers className="size-3.5" aria-hidden="true" />
+          {bundle.constituents.length} products
+        </span>
+      </div>
+
+      <div className="flex flex-1 flex-col p-5">
+        <h3 className="text-lg font-extrabold leading-snug tracking-tight text-foreground">
+          <Link href={`/bundles/${bundle.id}`} className={`rounded-sm after:absolute after:inset-0 after:content-[''] hover:text-primary-ink ${FOCUS}`}>
+            {bundle.name}
+          </Link>
+        </h3>
+        {bundle.description && <p className="mt-1.5 line-clamp-2 text-sm leading-relaxed text-muted-foreground">{bundle.description}</p>}
+
+        <ul className="mt-3 flex flex-wrap gap-1.5" aria-label={`Included: ${units} items`}>
+          {shown.map((c) => (
+            <li key={c.productId} className="max-w-full truncate rounded-full border border-border/70 bg-muted/50 px-2.5 py-1 text-xs font-medium text-foreground/80">
+              <span className="font-bold text-primary-ink">{c.quantity}&times;</span> {c.name}
+            </li>
+          ))}
+          {more > 0 && <li className="rounded-full border border-dashed border-border px-2.5 py-1 text-xs font-medium text-muted-foreground">+{more} more</li>}
+        </ul>
+
+        <div className="mt-auto flex items-end justify-between gap-3 pt-5">
+          <div>
+            {saved > 0 && <span className="block text-xs text-muted-foreground line-through">{formatMoney(bundle.individualTotal, bundle.currency)}</span>}
+            <span className="block text-2xl font-black leading-none tracking-tight text-foreground">{formatMoney(bundle.price, bundle.currency)}</span>
+            {saved > 0 && <span className="mt-1 block text-xs font-semibold text-success-ink">You save {formatMoney(saved, bundle.currency)}</span>}
+          </div>
+          <BundleAddButton bundleId={bundle.id} name={bundle.name} available={bundle.available} />
         </div>
       </div>
     </article>

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Lock } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { getPlanSummary } from "@/lib/plans";
 import { stepUpFetch } from "@/components/platform/step-up";
 import { Button } from "@/components/ui/button";
@@ -61,6 +61,8 @@ export function TenantEditCard({
   // D-18: a downgrade that leaves staff seats/storage over the new plan cap is refused (409) until the operator acknowledges it.
   const [overQuota, setOverQuota] = useState<string | null>(null);
   const [ackOverQuota, setAckOverQuota] = useState(false);
+  const [applyNowNotice, setApplyNowNotice] = useState<string | null>(null);
+  const [applyNow, setApplyNow] = useState(false);
 
   const planChanged = formPlan !== plan;
   const storedPriceStr = customPriceOverride !== null ? String(customPriceOverride) : "";
@@ -68,7 +70,7 @@ export function TenantEditCard({
   const priceChanged = priceTrimmed !== storedPriceStr;
   const showOverrideField = planChanged || customPriceOverride !== null;
   // Reason is needed when a price is being set (plan change or edit) or an existing override is cleared.
-  const reasonRequired = planChanged ? priceTrimmed !== "" : priceChanged;
+  const reasonRequired = (planChanged ? priceTrimmed !== "" : priceChanged) || (planChanged && applyNowNotice !== null); // F-609: apply-now downgrades need a reason too
 
   let priceError: string | null = null;
   let priceHint: string | null = null;
@@ -113,6 +115,7 @@ export function TenantEditCard({
         plan: formPlan,
       };
       if (ackOverQuota) body.acknowledgeOverQuota = true;
+      if (applyNow) { body.applyNow = true; if (!body.reason) body.reason = formReason; }
       if (planChanged) {
         // Plan change: only a freshly typed price counts as a custom price; otherwise the server
         // re-locks at the new plan's list price.
@@ -137,6 +140,11 @@ export function TenantEditCard({
           setAckOverQuota(false);
           return;
         }
+        if (data?.error === "downgrade_apply_now_required") {
+          setApplyNowNotice(String(data.message));
+          setApplyNow(false);
+          return;
+        }
         const m = data?.message ?? "Something went wrong.";
         setError(m);
         toast.error(m);
@@ -154,7 +162,7 @@ export function TenantEditCard({
   }
 
   return (
-    <Card className="rounded-lg border shadow-none">
+    <Card className="rounded-xl border shadow-2xs">
       <CardHeader className="flex flex-row items-center justify-between border-b border-border pb-4">
         <div>
           <CardTitle className="text-base font-bold text-foreground font-[family-name:var(--font-heading)]">
@@ -352,6 +360,15 @@ export function TenantEditCard({
                 <label className="flex min-h-11 items-center gap-2">
                   <input type="checkbox" checked={ackOverQuota} onChange={(e) => setAckOverQuota(e.target.checked)} className="size-5" />
                   I understand and want to downgrade anyway
+                </label>
+              </div>
+            )}
+            {applyNowNotice && (
+              <div role="alert" className="flex flex-col gap-2 rounded-lg border border-warning/60 bg-warning/10 p-3 text-sm">
+                <p>{applyNowNotice}</p>
+                <label className="flex min-h-11 items-center gap-2">
+                  <input type="checkbox" checked={applyNow} onChange={(e) => setApplyNow(e.target.checked)} className="size-5" />
+                  Apply now (needs a reason of at least 10 characters in the reason box)
                 </label>
               </div>
             )}

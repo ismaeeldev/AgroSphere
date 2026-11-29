@@ -1,5 +1,5 @@
 import { AlertTriangle, Loader2, ScrollText, SearchX } from "lucide-react";
-import { TABLE_SHELL, TABLE_HEAD_ROW, TABLE_ROW, TABLE_ROW_DETAIL, LIST_CARD } from "@/components/shared/table-styles";
+import { TABLE_SHELL, TABLE_HEAD_ROW } from "@/components/shared/table-styles";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/shared/EmptyState";
 import { cn } from "@/lib/utils";
@@ -60,7 +60,7 @@ function Tabs({ tab, onTab }: Pick<PlatformViewProps, "tab" | "onTab">) {
           tabIndex={tab === t.id ? 0 : -1}
           aria-controls="paudit-panel"
           onClick={() => onTab(t.id)}
-          className={cn("min-h-11 shrink-0 border-b-2 px-4 text-sm font-medium motion-reduce:transition-none", FOCUS_RING, tab === t.id ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}
+          className={cn("min-h-11 shrink-0 cursor-pointer border-b-2 px-4 text-sm font-medium motion-reduce:transition-none", FOCUS_RING, tab === t.id ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}
         >
           {t.label}
         </button>
@@ -101,11 +101,11 @@ export function PlatformAuditView(p: PlatformViewProps) {
                 <caption className="sr-only">Platform activity, newest first</caption>
                 <thead>
                   <tr className={TABLE_HEAD_ROW}>
-                    <th scope="col" className="w-12 px-2"><span className="sr-only">Expand</span></th>
-                    <th scope="col" className="whitespace-nowrap px-4 font-medium">When</th>
-                    <th scope="col" className="px-4 font-medium">Actor</th>
-                    <th scope="col" className="px-4 font-medium">Store</th>
-                    <th scope="col" className="px-4 font-medium">Activity</th>
+                    <th scope="col" className="w-12 px-2 text-start"><span className="sr-only">Expand</span></th>
+                    <th scope="col" className="whitespace-nowrap px-4 text-start font-medium">When</th>
+                    <th scope="col" className="px-4 text-start font-medium">Actor</th>
+                    <th scope="col" className="px-4 text-start font-medium">Store</th>
+                    <th scope="col" className="px-4 text-start font-medium">Activity</th>
                   </tr>
                 </thead>
                 <tbody>

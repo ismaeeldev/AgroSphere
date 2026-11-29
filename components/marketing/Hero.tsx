@@ -6,15 +6,14 @@ import { Eyebrow } from "@/components/marketing/ui";
 import { Magnetic } from "@/components/marketing/motion";
 import { HeroVisual } from "@/components/marketing/HeroVisual";
 import { tenantHost, tenantStoreUrl } from "@/lib/tenant-host";
-import { getPlanSummary } from "@/lib/plans";
+import { getLivePlanSummary } from "@/lib/billing/live-plans";
 
 // The demo tenant lives on the configured root domain (demo.localhost:3000 locally, demo.<domain> in production).
 const DEMO_STOREFRONT_URL = tenantStoreUrl("demo");
 
-const FROM_PRICE = Math.min(...getPlanSummary().map((p) => p.price));
-const PROOF = [
+const proofLines = (fromPrice: number) => [
   "No commission on your sales. Stripe fee passed at cost",
-  `Month-to-month plans from $${FROM_PRICE}/mo, cancel any time`,
+  `Month-to-month plans from $${fromPrice}/mo, cancel any time`,
   "Dose calculator and AI crop diagnosis built into your store",
 ];
 
@@ -32,7 +31,8 @@ function AccentText({ text, accent }: { text: string; accent: string }) {
   return (<>{text.slice(0, m.index)}<span className="mk-gradient-text -me-[0.12em] pe-[0.12em] [box-decoration-break:clone] [-webkit-box-decoration-break:clone] font-medium italic">{m[0]}</span>{text.slice(m.index + m[0].length)}</>);
 }
 
-export function Hero({ headline: rawHeadline, subheadline: rawSub }: { headline: string; subheadline?: string }) {
+export async function Hero({ headline: rawHeadline, subheadline: rawSub }: { headline: string; subheadline?: string }) {
+  const PROOF = proofLines(Math.min(...(await getLivePlanSummary()).map((p) => p.price)));
   const isSeed = rawHeadline.trim() === SEED_HEADLINE;
   const headline = isSeed ? PLATFORM_HEADLINE : rawHeadline;
   const subheadline = isSeed ? PLATFORM_SUB : rawSub;
@@ -57,7 +57,7 @@ export function Hero({ headline: rawHeadline, subheadline: rawSub }: { headline:
           </h1>
           {subheadline && <p className="mk-rise mk-rise-4 mt-6 max-w-lg text-lg leading-relaxed text-muted-foreground sm:text-xl">{subheadline}</p>}
 
-          <div className="mk-rise mk-rise-5 mt-9 flex flex-wrap items-center gap-x-3 gap-y-3 lg:flex-nowrap">
+          <div className="mk-rise mk-rise-5 mt-9 flex flex-wrap items-center gap-x-3 gap-y-3 xl:flex-nowrap">
             <Magnetic>
               <Button
                 variant="marketing-cta"

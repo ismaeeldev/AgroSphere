@@ -1,7 +1,9 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useId, useRef, useState } from "react";
+import { FEE_COPY } from "@/lib/payments/fee-copy";
 import { Loader2 } from "lucide-react";
+import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,19 +17,26 @@ import {
 } from "@/components/ui/dialog";
 import { apiErrorMessage, parseApiError } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
+import { formatMoney } from "@/lib/orders/money";
 
 // Module 8.5 (SRS 6.11) - the "Issue Refund" confirmation Dialog: full/partial radio, amount input
 // pre-filled with what is still refundable, validated INLINE (before the destructive confirm can be
 // pressed) against total - alreadyRefunded. The server re-validates against Stripe's own figure.
 
-function formatMoney(amount: number, currency: string) {
+/** Minor-unit exponent of a currency (JPY 0, USD 2, KWD 3). */
+export function currencyExponent(currency: string): number {
   try {
-    return new Intl.NumberFormat(undefined, {
-      style: "currency",
-      currency,
-    }).format(amount);
+    return new Intl.NumberFormat(undefined, { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
   } catch {
-    return `${currency} ${amount.toFixed(2)}`;
+    return 2;
+  }
+}
+
+function newRequestId(): string {
+  try {
+    return crypto.randomUUID();
+  } catch {
+    return `r${Date.now().toString(36)}${Math.random().toString(36).slice(2, 12)}`;
   }
 }
 
@@ -43,9 +52,14 @@ export function validateRefundAmount(
   const n = Number(trimmed);
   if (!Number.isFinite(n)) return "Enter a valid amount, for example 12.50.";
   if (n <= 0) return "The refund must be greater than zero.";
-  if (!/^\d+(\.\d{1,2})?$/.test(trimmed))
-    return "Use at most two decimal places.";
-  if (Math.round(n * 100) > Math.round(remaining * 100)) {
+  const exp = currencyExponent(currency);
+  const pattern = exp === 0 ? /^\d+$/ : new RegExp(`^\\d+(\\.\\d{1,${exp}})?$`);
+  if (!pattern.test(trimmed))
+    return exp === 0
+      ? "This currency has no decimal places - enter a whole number."
+      : `Use at most ${exp} decimal places.`;
+  const f = 10 ** exp;
+  if (Math.round(n * f) > Math.round(remaining * f)) {
     return refunded > 0
       ? `You can refund at most ${formatMoney(remaining, currency)} more - ${formatMoney(refunded, currency)} of ${formatMoney(total, currency)} has already been refunded.`
       : `You can refund at most ${formatMoney(remaining, currency)} (the order total).`;
@@ -102,10 +116,15 @@ function RefundForm({
 }) {
   const uid = useId();
   const [mode, setMode] = useState<"full" | "partial">("full");
-  const [amount, setAmount] = useState(remaining.toFixed(2));
+  const exp = currencyExponent(currency);
+  const [amount, setAmount] = useState(remaining.toFixed(exp));
+  // One token per dialog open (the form is mounted only while open) and REUSED on every retry, so a
+  // retry after a lost response replays the first refund instead of creating a second one.
+  const requestIdRef = useRef<string>(newRequestId());
+  const inFlightRef = useRef(false);
   const [serverError, setServerError] = useState<string | null>(null);
 
-  const effective = mode === "full" ? remaining.toFixed(2) : amount;
+  const effective = mode === "full" ? remaining.toFixed(exp) : amount;
   const fieldError =
     mode === "partial"
       ? validateRefundAmount(amount, remaining, refundedAmount, total, currency)
@@ -114,6 +133,8 @@ function RefundForm({
     !submitting && fieldError === null && Number(effective) > 0;
 
   async function confirm() {
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
     setSubmitting(true);
     setServerError(null);
     try {
@@ -122,8 +143,8 @@ function RefundForm({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(
           mode === "full"
-            ? { mode: "full" }
-            : { mode: "partial", amount: Number(amount) },
+            ? { mode: "full", requestId: requestIdRef.current }
+            : { mode: "partial", amount: Number(amount), requestId: requestIdRef.current },
         ),
       });
       const body = await res.json().catch(() => null);
@@ -133,12 +154,13 @@ function RefundForm({
       );
       onOpenChange(false);
     } catch (err) {
-      setServerError(
-        apiErrorMessage(
-          err,
-          "The refund could not be issued. Nothing was refunded - please try again.",
-        ),
+      const message = apiErrorMessage(
+        err,
+        "The refund may or may not have gone through. Check this order's refunded total before trying again - retrying from this dialog will not refund twice.",
       );
+      setServerError(message);
+      toast.error(message);
+      inFlightRef.current = false;
       setSubmitting(false);
     }
   }
@@ -149,7 +171,7 @@ function RefundForm({
         <DialogTitle>Issue a refund</DialogTitle>
         <DialogDescription>
           Money is returned to the customer&apos;s original payment method and
-          taken back from your Stripe balance. This can&apos;t be undone.
+          taken back from your Stripe balance. This can&apos;t be undone. {FEE_COPY.refundRule}
         </DialogDescription>
       </DialogHeader>
 
@@ -193,7 +215,7 @@ function RefundForm({
             aria-invalid={fieldError !== null}
             aria-describedby={`${uid}-amount-help`}
             autoComplete="off"
-            className={cn("h-10 font-mono", FOCUS_RING)}
+            className={cn("h-11 font-mono md:h-10", FOCUS_RING)}
           />
           <p
             id={`${uid}-amount-help`}
@@ -232,14 +254,14 @@ function RefundForm({
           onClick={() => void confirm()}
           disabled={!canConfirm}
           className={cn(
-            "min-w-36 bg-destructive text-white hover:bg-destructive/90",
+            "min-w-36 bg-destructive text-destructive-foreground hover:bg-destructive/90",
             FOCUS_RING,
           )}
         >
           {submitting ? (
             <>
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />{" "}
-              Refunding...
+              <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />{" "}
+              Refunding…
             </>
           ) : (
             `Refund ${formatMoney(Number(effective) || 0, currency)}`

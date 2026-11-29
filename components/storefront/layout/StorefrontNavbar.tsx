@@ -3,7 +3,9 @@
 import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Search, Menu, X, ShoppingCart, Sparkles, LogOut, Package, User as UserIcon } from "lucide-react";
+import { Search, Menu, X, ShoppingCart, Sparkles, LogOut, Package, User as UserIcon, ArrowRight, Calculator, FlaskConical, Sprout } from "lucide-react";
+import { getCategoryVisual } from "@/lib/storefront/category-visuals";
+import type { StorefrontCategory } from "@/lib/storefront/chrome-data";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { NAV_LINKS } from "@/constants";
 import { Container } from "@/components/shared/Container";
@@ -11,7 +13,7 @@ import { UserMenu } from "@/components/shared/UserMenu";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import dynamic from "next/dynamic";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { BrandMark } from "./BrandMark";
 import { MiniCartSheet } from "./MiniCartSheet";
 // Search and the mini-cart panel are only needed after a click: their code (Base UI dialog, server actions, suggest UI) loads on demand.
@@ -42,7 +44,7 @@ export type StorefrontNavbarProps = {
   customer: { name: string; email: string } | null;
   cartCount: number;
   /** SF-C: the store's shoppable categories (mega menu + instant search). */
-  categories?: { id: string; name: string }[];
+  categories?: StorefrontCategory[];
   /** Module 9.6: optional pages the tenant disabled (PageConfig.isEnabled=false) - their links are omitted. */
   hiddenPageKeys?: string[];
   /** The AI chatbot is live for this store (plan + toggle). /chatbot redirects Home otherwise, so its links are hidden. */
@@ -83,7 +85,8 @@ export function StorefrontNavbar({ brand, customer, cartCount, categories = [], 
   const [megaOpen, setMegaOpen] = useState(false);
   // Hover intent: a short close delay lets the pointer cross the gap between the link and the panel (and a slightly diagonal path) without closing it.
   const megaTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const openMega = () => { if (megaTimer.current) clearTimeout(megaTimer.current); megaTimer.current = null; setMegaOpen(true); };
+  // Opens only after the pointer has really rested on the link/panel (90ms), so sweeping across the bar or grazing past does not flash the menu.
+  const openMega = () => { if (megaTimer.current) clearTimeout(megaTimer.current); megaTimer.current = setTimeout(() => setMegaOpen(true), 90); };
   const closeMegaSoon = () => { if (megaTimer.current) clearTimeout(megaTimer.current); megaTimer.current = setTimeout(() => setMegaOpen(false), 220); };
 
   // While the mobile drawer is open: Escape closes it (focus returns to the toggle), and Tab /
@@ -185,13 +188,14 @@ export function StorefrontNavbar({ brand, customer, cartCount, categories = [], 
     <header
       ref={headerRef}
       data-on-hero={onHero ? "true" : undefined}
+      data-hero-page={pathname === "/" ? "true" : undefined}
       data-capsule={capsule ? "true" : undefined}
       data-nav-lock={isMobileMenuOpen ? "true" : undefined}
       className="site-fixed-top-chrome sf-nav fixed left-0 right-0 z-50 h-20 [--wrap-full:80rem] [--wrap-cap:61rem] xl:[--wrap-cap:72rem] 2xl:[--wrap-full:88rem]"
     >
       {/* SF-C-01: the header box is CONSTANT (fixed, h-20) at every scroll phase. The bar and the capsule are two stacked
           background layers that cross-fade with opacity/transform only, so scrolling can never move or resize anything. */}
-      <span aria-hidden="true" className={cn("sf-nav-bar pointer-events-none absolute inset-0 border-b backdrop-blur-md", onHero ? "border-white/10 bg-transparent" : "border-black/5 bg-white/80")} />
+      <span aria-hidden="true" className={cn("sf-nav-bar pointer-events-none absolute inset-0", pathname !== "/" && "backdrop-blur-md", onHero ? "border-white/10 bg-transparent" : "border-black/5 bg-white/80")} />
       <span aria-hidden="true" className="sf-nav-pill pointer-events-none absolute inset-x-1 inset-y-2 mx-auto rounded-full border border-black/5 bg-white shadow-xl shadow-black/15 backdrop-blur-xl sm:inset-x-1.5" />
       <Container className="sf-nav-wrap relative flex h-full items-center justify-between gap-4">
         {/* Logo */}
@@ -240,7 +244,7 @@ export function StorefrontNavbar({ brand, customer, cartCount, categories = [], 
             return (
               <div
                 key={link.name}
-                className="flex h-full items-center" /* not positioned: the panel anchors to the header container and centres under the bar */
+                className="flex items-center" /* hover area = the link itself (NOT the full bar height); not positioned: the panel anchors to the header container and centres under the bar */
                 onMouseEnter={openMega}
                 onMouseLeave={closeMegaSoon}
                 onFocus={() => setMegaOpen(true)}
@@ -248,19 +252,123 @@ export function StorefrontNavbar({ brand, customer, cartCount, categories = [], 
                 onKeyDown={(e) => { if (e.key === "Escape") setMegaOpen(false); }}
               >
                 {linkEl}
-                <div role="group" aria-label="Product categories" hidden={!megaOpen} className="sf-mega absolute inset-x-0 top-[calc(100%-2px)] z-10 mx-auto w-[min(52rem,calc(100vw-3rem))]">
-                  <div className="max-h-[calc(100vh-7rem)] overflow-y-auto rounded-3xl border bg-card p-4 text-foreground shadow-2xl shadow-black/15">
-                    <div className="mb-2 flex items-center justify-between gap-3 px-2">
-                      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">Shop by category</p>
-                      <Link href="/products" onClick={() => setMegaOpen(false)} className={cn("inline-flex min-h-9 items-center gap-1 rounded-full bg-primary/10 px-3.5 text-sm font-semibold text-primary-ink hover:bg-primary/15", FOCUS_RING)}>All products<span aria-hidden="true">&rarr;</span></Link>
+                <div role="group" aria-label="Product categories" hidden={!megaOpen} className="sf-mega absolute inset-x-0 top-[calc(100%-2px)] z-10 mx-auto w-[min(58rem,calc(100vw-3rem))]">
+                  <div className="max-h-[calc(100vh-7rem)] overflow-y-auto rounded-[20px] border border-black/10 bg-white p-5 text-foreground shadow-[0_18px_40px_-16px_rgba(0,0,0,0.25)] ring-1 ring-black/5 dark:bg-card">
+                    {/* Top Bar */}
+                    <div className="mb-4 flex items-center justify-between gap-3 border-b border-slate-100 pb-3.5 px-1">
+                      <div className="flex items-center gap-2.5">
+                        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-800">
+                          <Sprout className="h-4 w-4" aria-hidden="true" />
+                        </span>
+                        <div>
+                          <p className="text-sm font-bold text-slate-900 dark:text-slate-100">Shop by crop need</p>
+                          <p className="text-[11px] font-medium text-slate-500">Formulations, biologicals & crop nutrients</p>
+                        </div>
+                      </div>
+                      <Link href="/products" onClick={() => setMegaOpen(false)} className={cn("inline-flex min-h-8 items-center gap-1.5 rounded-full bg-emerald-600 px-4 py-1.5 text-xs font-bold text-white shadow-sm transition-all hover:bg-emerald-700 hover:shadow active:scale-95", FOCUS_RING)}>
+                        <span>All products</span>
+                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                      </Link>
                     </div>
-                    <div className="grid grid-cols-2 gap-1 lg:grid-cols-3">
-                      {categories.map((c) => (
-                        <Link key={c.id} href={`/products?category=${encodeURIComponent(c.id)}`} onClick={() => setMegaOpen(false)} title={c.name} className={cn("group/cat flex min-h-12 items-center gap-3 rounded-2xl px-3 text-sm font-medium text-foreground transition-colors hover:bg-muted", FOCUS_RING)}>
-                          <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-xl bg-primary/10 text-sm font-bold text-primary-ink transition-colors group-hover/cat:bg-primary/15">{c.name.trim().charAt(0).toUpperCase() || "•"}</span>
-                          <span className="min-w-0 truncate">{c.name}</span>
+
+                    {/* Main Layout: 8-col category grid + 4-col spotlight quick card */}
+                    <div className="grid grid-cols-1 gap-4 lg:grid-cols-12 items-stretch">
+                      {/* Left: Category Cards Grid */}
+                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:col-span-8">
+                        {categories.map((c) => {
+                          const visual = getCategoryVisual(c);
+                          const Icon = visual.Icon;
+                          return (
+                            <Link
+                              key={c.id}
+                              href={`/products?category=${encodeURIComponent(c.id)}`}
+                              onClick={() => setMegaOpen(false)}
+                              title={c.name}
+                              className={cn(
+                                "group/cat relative flex items-center gap-3.5 rounded-2xl border border-slate-200/90 bg-slate-50/80 p-2.5 transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-400 hover:bg-emerald-50/70 hover:shadow-md dark:border-border dark:bg-muted/40 dark:hover:bg-muted",
+                                FOCUS_RING
+                              )}
+                            >
+                              {/* Visual Thumbnail: Real image + icon overlay badge */}
+                              <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-black/10 bg-slate-200 shadow-sm">
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                  src={visual.image}
+                                  alt=""
+                                  width={48}
+                                  height={48}
+                                  decoding="async"
+                                  className="h-full w-full object-cover transition-transform duration-300 group-hover/cat:scale-110"
+                                />
+                                <span className="absolute inset-0 flex items-end p-1">
+                                  <span className="flex h-5 w-5 items-center justify-center rounded-md bg-white text-emerald-900 shadow-sm">
+                                    <Icon className="h-3 w-3" aria-hidden="true" />
+                                  </span>
+                                </span>
+                              </div>
+
+                              {/* Text info */}
+                              <div className="min-w-0 flex-1">
+                                <div className="flex items-center gap-1.5">
+                                  <p className="truncate text-[13.5px] font-extrabold text-slate-900 group-hover/cat:text-emerald-900 dark:text-foreground">
+                                    {c.name}
+                                  </p>
+                                </div>
+                                <p className="truncate text-[11px] font-medium text-slate-500 group-hover/cat:text-emerald-800/90 dark:text-muted-foreground">
+                                  {visual.description}
+                                </p>
+                              </div>
+
+                              {/* Subtle arrow on hover */}
+                              <ArrowRight className="h-4 w-4 shrink-0 text-slate-400 opacity-0 transition-all duration-200 group-hover/cat:opacity-100 group-hover/cat:translate-x-0.5 group-hover/cat:text-emerald-600 mr-1" aria-hidden="true" />
+                            </Link>
+                          );
+                        })}
+                      </div>
+
+                      {/* Right: Featured Agronomy Tool Spotlight */}
+                      <div className="flex flex-col justify-between rounded-2xl bg-[#0a3a1c] p-4 text-white shadow-md relative overflow-hidden border border-white/10 lg:col-span-4">
+                        <div>
+                          <div className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-300 backdrop-blur-md mb-2 border border-white/15">
+                            <Calculator className="h-3 w-3" aria-hidden="true" />
+                            <span>Precision Tool</span>
+                          </div>
+                          <h4 className="text-sm font-extrabold text-white leading-tight">
+                            Dose Calculator
+                          </h4>
+                          <p className="mt-1.5 text-xs text-white/80 leading-relaxed">
+                            Work out exact formulation rates, tank volumes, and cost per acre for your crops.
+                          </p>
+                        </div>
+                        <div className="mt-4 pt-3.5 border-t border-white/15 flex flex-col gap-2">
+                          <Link
+                            href="/precision-dose"
+                            onClick={() => setMegaOpen(false)}
+                            className="inline-flex items-center justify-between rounded-xl bg-[#22c55e] px-4 py-2.5 text-xs font-bold text-[#052e16] shadow-md transition-transform duration-150 hover:scale-[1.02] active:scale-[0.98]"
+                          >
+                            <span>Open Calculator</span>
+                            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                          </Link>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Bottom Quick Tools Strip */}
+                    <div className="mt-4 -mx-1 -mb-1 flex items-center justify-between rounded-2xl bg-slate-100/80 px-4 py-2.5 text-xs text-slate-700 dark:bg-muted/50 dark:text-muted-foreground border border-slate-200/60">
+                      <div className="flex items-center gap-5">
+                        <Link href="/products" onClick={() => setMegaOpen(false)} className="inline-flex items-center gap-1.5 font-bold text-slate-800 hover:text-emerald-700 dark:text-slate-200">
+                          <Package className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" /> All Formulations
                         </Link>
-                      ))}
+                        <Link href="/precision-dose" onClick={() => setMegaOpen(false)} className="inline-flex items-center gap-1.5 font-bold text-slate-800 hover:text-emerald-700 dark:text-slate-200">
+                          <Calculator className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" /> Dose Calculator
+                        </Link>
+                        {diagnoseLive && (
+                          <Link href="/diagnose" onClick={() => setMegaOpen(false)} className="inline-flex items-center gap-1.5 font-bold text-slate-800 hover:text-emerald-700 dark:text-slate-200">
+                            <FlaskConical className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" /> Leaf Diagnosis
+                          </Link>
+                        )}
+                      </div>
+                      <span className="text-[11px] font-semibold text-slate-500">Press Esc to close</span>
                     </div>
                   </div>
                 </div>
@@ -291,11 +399,14 @@ export function StorefrontNavbar({ brand, customer, cartCount, categories = [], 
               href="/chatbot" aria-label="Consult AI"
               className={cn(
                 buttonVariants(),
-                "h-10 gap-2 rounded-full border border-primary/20 bg-primary/10 px-4 text-xs font-semibold text-primary-ink shadow-sm transition-all hover:bg-primary/15 active:scale-[0.98]",
+                "h-10 gap-2 rounded-full border px-4 text-xs font-semibold transition-all duration-300 active:scale-[0.98]",
+                onHero
+                  ? "border-emerald-300/70 bg-emerald-400/15 text-white shadow-[0_0_18px_-2px_rgba(74,222,128,0.75)] hover:bg-emerald-400/25 hover:shadow-[0_0_26px_-2px_rgba(74,222,128,0.9)]"
+                  : "border-emerald-500/60 bg-emerald-50 text-emerald-700 shadow-[0_0_16px_-2px_rgba(34,197,94,0.65)] hover:bg-emerald-100 hover:shadow-[0_0_24px_-2px_rgba(34,197,94,0.85)]",
                 FOCUS_RING
               )}
             >
-              <Sparkles className="animate-sparkle h-3.5 w-3.5 text-[color:var(--secondary)]" aria-hidden="true" />
+              <Sparkles className="animate-sparkle h-3.5 w-3.5 text-current" aria-hidden="true" />
               <span className="sr-only">Consult AI</span>
             </Link>
           )}
@@ -303,9 +414,6 @@ export function StorefrontNavbar({ brand, customer, cartCount, categories = [], 
 
           {customer ? (
             <div className="flex items-center gap-3">
-              <span className="hidden lg:inline max-w-[140px] truncate text-sm font-bold text-foreground" title={customer.name}>
-                {customer.name}
-              </span>
               <UserMenu
                 userName={customer.name}
                 userEmail={customer.email}
@@ -320,7 +428,7 @@ export function StorefrontNavbar({ brand, customer, cartCount, categories = [], 
                   My Orders
                 </DropdownMenuItem>
                 <form action={handleLogout}>
-                  <DropdownMenuItem render={<button type="submit" className="w-full" disabled={loggingOut} aria-busy={loggingOut} />}>
+                  <DropdownMenuItem nativeButton render={<button type="submit" className="w-full" disabled={loggingOut} aria-busy={loggingOut} />}>
                     <LogOut className="size-4" />
                     {loggingOut ? "Logging out..." : "Log out"}
                   </DropdownMenuItem>

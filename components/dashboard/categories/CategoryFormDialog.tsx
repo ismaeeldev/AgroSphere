@@ -14,8 +14,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Loader2, ImagePlus, X } from "lucide-react";
-import { toast } from "sonner";
-import { parseApiError } from "@/lib/api-error";
+import { toast } from "@/lib/toast";
+import { FieldError } from "@/components/dashboard/forms/FormCards";
+import { apiErrorMessage, parseApiError } from "@/lib/api-error";
 import { CategoryIconPicker } from "./CategoryIconPicker";
 
 export interface CategoryRow {
@@ -122,7 +123,7 @@ export function CategoryFormDialog({ open, onOpenChange, category, onSaved }: Ca
       if (!res.ok) throw parseApiError(body);
       setImage(body.url);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Image upload failed.");
+      toast.error(apiErrorMessage(err, "Image upload failed."));
     } finally {
       setUploading(false);
     }
@@ -159,7 +160,7 @@ export function CategoryFormDialog({ open, onOpenChange, category, onSaved }: Ca
       onOpenChange(false);
       onSaved();
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Could not save category.");
+      toast.error(apiErrorMessage(err, "Could not save category."));
     } finally {
       setSubmitting(false);
     }
@@ -167,92 +168,116 @@ export function CategoryFormDialog({ open, onOpenChange, category, onSaved }: Ca
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{isEdit ? "Edit category" : "Add category"}</DialogTitle>
-          <DialogDescription>
-            {isEdit ? "Update this category's details." : "Create a new category to organize your products."}
+      <DialogContent className="sm:max-w-lg rounded-2xl border border-border/80 bg-card p-6 shadow-2xl">
+        <DialogHeader className="gap-1 pb-1 border-b border-border/60">
+          <DialogTitle className="text-xl font-heading font-semibold tracking-tight text-foreground">{isEdit ? "Edit Category" : "Add Category"}</DialogTitle>
+          <DialogDescription className="text-xs text-muted-foreground leading-normal pb-2">
+            {isEdit ? "Update this category's visual details, icon, and banner." : "Create a clean category to group your products on the storefront."}
           </DialogDescription>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        <form onSubmit={handleSubmit} className="flex flex-col gap-4 pt-2">
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="category-name">Name</Label>
+            <Label htmlFor="category-name" className="text-xs font-medium text-foreground">
+              Name <span className="text-destructive">*</span>
+            </Label>
             <Input
               id="category-name"
               value={name}
               onChange={(e) => handleNameChange(e.target.value)}
-              className="focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              className="min-h-10 rounded-lg border-input/80 bg-background/80 px-3 text-sm shadow-2xs transition-all hover:border-foreground/30 focus-visible:border-primary-ink/60 focus-visible:ring-2 focus-visible:ring-ring sm:min-h-9"
+              placeholder="e.g. Fungicides, Organic Crop Care"
               required
+              maxLength={80}
               autoComplete="off"
+              aria-invalid={(!checkingName && !!nameError) || undefined}
+              aria-describedby={!checkingName && nameError ? "category-name-error" : undefined}
             />
-            {checkingName && <p className="text-sm text-muted-foreground">Checking name…</p>}
-            {!checkingName && nameError && <p className="text-sm text-destructive">{nameError}</p>}
+            {checkingName && <p className="text-xs text-muted-foreground">Checking availability…</p>}
+            {!checkingName && nameError && <FieldError id="category-name-error" message={nameError} />}
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="category-description">Description</Label>
+            <Label htmlFor="category-description" className="text-xs font-medium text-foreground">
+              Description <span className="text-xs text-muted-foreground font-normal">(optional)</span>
+            </Label>
             <textarea
               id="category-description"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              rows={2}
-              className="w-full rounded-lg border border-input bg-transparent px-2.5 py-1.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-              placeholder="Optional — shown on the storefront category filter tooltip."
+              maxLength={300}
+              rows={3}
+              className="w-full rounded-lg border border-input/80 bg-background/80 px-3 py-2 text-sm shadow-2xs outline-none transition-all placeholder:text-muted-foreground hover:border-foreground/30 focus-visible:border-primary-ink/60 focus-visible:ring-2 focus-visible:ring-ring"
+              placeholder="Brief summary shown on storefront category badges and search hints."
             />
           </div>
 
-          <div className="flex flex-col gap-1.5">
-            <Label>Icon</Label>
-            <CategoryIconPicker value={icon} onChange={setIcon} />
-            {!icon && <p className="text-sm text-muted-foreground">Required.</p>}
-          </div>
-
-          <div className="flex flex-col gap-1.5">
-            <Label>Image</Label>
-            {image ? (
-              <div className="relative h-32 w-full overflow-hidden rounded-lg bg-muted">
-                {/* eslint-disable-next-line @next/next/no-img-element -- Cloudinary-hosted, remote-origin preview; next/image config for this remote host is out of this sub-module's scope */}
-                <img src={image} alt="Category" className="h-full w-full object-cover" />
-                <button
-                  type="button"
-                  onClick={() => setImage(null)}
-                  aria-label="Remove image"
-                  className="absolute top-2 right-2 rounded-full bg-background/80 p-1 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-                >
-                  <X className="h-4 w-4" />
-                </button>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between">
+                <Label className="text-xs font-medium text-foreground">
+                  Icon <span className="text-destructive">*</span>
+                </Label>
+                {!icon && <span className="text-xs text-warning-ink font-medium">Select an icon</span>}
               </div>
-            ) : (
-              <label className="flex h-20 w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-lg border border-dashed text-sm text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2">
-                {uploading ? (
-                  <Loader2 className="h-5 w-5 animate-spin" />
-                ) : (
-                  <>
-                    <ImagePlus className="h-5 w-5" />
-                    <span>Upload image (optional)</span>
-                  </>
-                )}
-                <input
-                  type="file"
-                  accept="image/png,image/jpeg,image/webp"
-                  className="sr-only"
-                  disabled={uploading}
-                  onChange={(e) => {
-                    const file = e.target.files?.[0];
-                    if (file) void handleImageSelect(file);
-                  }}
-                />
-              </label>
-            )}
+              <div className="flex items-center gap-3">
+                <CategoryIconPicker value={icon} onChange={setIcon} />
+                <span className="text-xs text-muted-foreground">
+                  {icon ? "Click to change icon" : "Required for category badge"}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <Label className="text-xs font-medium text-foreground">
+                Cover banner <span className="text-xs text-muted-foreground font-normal">(optional)</span>
+              </Label>
+              {image ? (
+                <div className="relative h-20 w-full overflow-hidden rounded-xl border border-border/80 bg-muted/30 shadow-2xs">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- Cloudinary-hosted, remote-origin preview; next/image config for this remote host is out of this sub-module's scope */}
+                  <img src={image} alt="Category" className="h-full w-full object-cover" />
+                  <button
+                    type="button"
+                    onClick={() => setImage(null)}
+                    aria-label="Remove image"
+                    className="absolute top-1.5 right-1.5 flex size-6 items-center justify-center rounded-full bg-background/90 text-muted-foreground shadow-xs backdrop-blur-xs transition-colors hover:text-destructive focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <X className="size-3" />
+                  </button>
+                </div>
+              ) : (
+                <label className="flex h-20 w-full cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-input/80 bg-muted/20 px-2 text-center text-xs text-muted-foreground transition-all hover:border-primary/60 hover:bg-primary/5 hover:text-primary-ink focus-within:ring-2 focus-within:ring-ring">
+                  {uploading ? (
+                    <Loader2 className="size-4 animate-spin text-primary-ink motion-reduce:animate-none" aria-hidden="true" />
+                  ) : (
+                    <>
+                      <ImagePlus className="size-4" />
+                      <span className="font-medium">Upload banner image</span>
+                    </>
+                  )}
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    className="sr-only"
+                    disabled={uploading}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) void handleImageSelect(file);
+                    }}
+                  />
+                </label>
+              )}
+            </div>
           </div>
 
-          <DialogFooter>
-            <DialogClose render={<Button type="button" variant="ghost" />}>Cancel</DialogClose>
+          <DialogFooter className="mt-2 border-t border-border/60 pt-3">
+            <DialogClose render={<Button type="button" variant="ghost" className="min-h-10 rounded-lg sm:min-h-9" />}>Cancel</DialogClose>
             <Button
               type="submit"
-              disabled={submitting || uploading || checkingName || !name.trim() || !icon || !!nameError}
+              loading={submitting}
+              disabled={uploading || checkingName || !name.trim() || !icon || !!nameError}
+              className="min-h-10 rounded-lg px-5 font-medium shadow-xs sm:min-h-9"
             >
-              {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : isEdit ? "Save changes" : "Create category"}
+              {isEdit ? "Save changes" : "Create category"}
             </Button>
           </DialogFooter>
         </form>

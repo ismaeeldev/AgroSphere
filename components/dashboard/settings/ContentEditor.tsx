@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Reorder, useDragControls } from "framer-motion";
 import { ChevronDown, ChevronUp, GripVertical } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -25,9 +25,9 @@ import { SectionForm } from "./SectionForm";
 import { FOCUS_RING, cmsRequest } from "./cms-client";
 
 function StatusBadge({ section, spec }: { section: SectionEditorDTO; spec: SectionSpec }) {
-  if (section.draft) return <Badge className="bg-warning/20 text-warning">Draft pending</Badge>;
-  if (section.live || section.fallback) return <Badge className="bg-success/20 text-success">Published</Badge>;
-  return <Badge variant="outline" className="text-muted-foreground">{spec.live ? "Published" : "Not published"}</Badge>;
+  if (section.draft) return <Badge className="rounded-full border border-warning/30 bg-warning/15 px-2.5 py-0.5 text-xs font-semibold text-warning-ink shadow-2xs">Draft pending</Badge>;
+  if (section.live || section.fallback) return <Badge className="rounded-full border border-success/30 bg-success/15 px-2.5 py-0.5 text-xs font-semibold text-success-ink shadow-2xs">Published</Badge>;
+  return <Badge variant="outline" className="rounded-full border-border/70 bg-muted/40 px-2.5 py-0.5 text-xs font-medium text-muted-foreground">{spec.live ? "Published" : "Not published"}</Badge>;
 }
 
 function SectionCard({
@@ -59,42 +59,42 @@ function SectionCard({
 
   return (
     <Reorder.Item value={spec.key} dragListener={false} dragControls={controls} onDragEnd={onDragEnd} className="list-none">
-      <Collapsible open={open} onOpenChange={setOpen} className="rounded-lg border bg-card">
-        <div className="flex items-center gap-2 p-3">
+      <Collapsible open={open} onOpenChange={setOpen} className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-xs transition-all duration-150 hover:border-border hover:shadow-sm motion-reduce:transition-none">
+        <div className={cn("flex items-center gap-2 p-3.5 transition-colors duration-150 motion-reduce:transition-none", open && "border-b border-border/60 bg-muted/15")}>
           <button
             type="button"
             aria-label={`Drag to reorder ${spec.label}`}
             disabled={!canReorder}
             onPointerDown={(e) => canReorder && controls.start(e)}
-            className={cn("touch-none rounded-md p-1 text-muted-foreground outline-none enabled:cursor-grab enabled:active:cursor-grabbing disabled:opacity-40", FOCUS_RING)}
+            className={cn("touch-none rounded-md p-1 text-muted-foreground outline-none transition-colors duration-150 enabled:cursor-grab enabled:hover:bg-muted enabled:hover:text-foreground enabled:active:cursor-grabbing disabled:opacity-40 motion-reduce:transition-none", FOCUS_RING)}
           >
             <GripVertical className="size-4" aria-hidden="true" />
           </button>
-          <div className="flex shrink-0 flex-col">
+          <div className="flex shrink-0 items-center">
             <button
               type="button"
               aria-label={`Move ${spec.label} up`}
               disabled={!canReorder || index === 0}
               onClick={() => onMove(-1)}
-              className={cn("rounded-sm text-muted-foreground outline-none enabled:hover:text-foreground disabled:opacity-30", FOCUS_RING)}
+              className={cn("flex size-11 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors duration-150 enabled:hover:bg-muted enabled:hover:text-foreground disabled:opacity-30 md:size-8 motion-reduce:transition-none", FOCUS_RING)}
             >
-              <ChevronUp className="size-3.5" aria-hidden="true" />
+              <ChevronUp className="size-4" aria-hidden="true" />
             </button>
             <button
               type="button"
               aria-label={`Move ${spec.label} down`}
               disabled={!canReorder || index === total - 1}
               onClick={() => onMove(1)}
-              className={cn("rounded-sm text-muted-foreground outline-none enabled:hover:text-foreground disabled:opacity-30", FOCUS_RING)}
+              className={cn("flex size-11 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors duration-150 enabled:hover:bg-muted enabled:hover:text-foreground disabled:opacity-30 md:size-8 motion-reduce:transition-none", FOCUS_RING)}
             >
-              <ChevronDown className="size-3.5" aria-hidden="true" />
+              <ChevronDown className="size-4" aria-hidden="true" />
             </button>
           </div>
-          <CollapsibleTrigger className={cn("group flex min-w-0 flex-1 items-center gap-2 rounded-md text-left outline-none", FOCUS_RING)}>
-            <span className="truncate text-sm font-medium">{spec.label}</span>
+          <CollapsibleTrigger className={cn("group flex min-w-0 flex-1 items-center gap-2.5 rounded-md text-left outline-none", FOCUS_RING)}>
+            <span className="truncate text-sm font-semibold text-foreground">{spec.label}</span>
             <StatusBadge section={section} spec={spec} />
-            <span className="hidden truncate text-xs text-muted-foreground md:inline">{spec.description}</span>
-            <ChevronDown className="ml-auto size-4 shrink-0 transition-transform group-data-[panel-open]:rotate-180" aria-hidden="true" />
+            <span className="hidden truncate text-xs text-muted-foreground xl:inline">{spec.description}</span>
+            <ChevronDown className="ml-auto size-4 shrink-0 text-muted-foreground transition-transform duration-150 group-data-[panel-open]:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
           </CollapsibleTrigger>
         </div>
         <CollapsibleContent>
@@ -134,6 +134,7 @@ export function ContentEditor({ iconNames }: { iconNames: string[] }) {
   const orderRef = useRef<string[]>([]);
   const savedOrderRef = useRef<string>("");
   const loadSeqRef = useRef(0);
+  const pageKeyRef = useRef<PageKey>("home");
   const persistChainRef = useRef<Promise<void>>(Promise.resolve());
 
   const load = useCallback(async (page: PageKey, silent = false) => {
@@ -155,6 +156,7 @@ export function ContentEditor({ iconNames }: { iconNames: string[] }) {
   }, []);
 
   useEffect(() => {
+    pageKeyRef.current = pageKey;
     // Initial/page-change fetch: the effect only subscribes to the server, setState happens after the await.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load(pageKey);
@@ -165,23 +167,25 @@ export function ContentEditor({ iconNames }: { iconNames: string[] }) {
 
   // Serialized: rapid move clicks / drags must reach the server in the order they were made.
   function persistOrder(): Promise<void> {
-    const run = persistChainRef.current.then(() => persistOrderNow());
+    const page = pageKey;
+    const run = persistChainRef.current.then(() => persistOrderNow(page));
     persistChainRef.current = run.catch(() => undefined);
     return run;
   }
 
-  async function persistOrderNow() {
+  async function persistOrderNow(page: PageKey) {
+    if (page !== pageKeyRef.current) return; // user switched page; orderRef now holds another page's keys
     const next = orderRef.current;
     if (next.join("|") === savedOrderRef.current) return; // drag ended where it started
-    const res = await cmsRequest<{ ok: true }>("/api/dashboard/settings/content/order", "PUT", { pageKey, order: next });
+    const res = await cmsRequest<{ ok: true }>("/api/dashboard/settings/content/order", "PUT", { pageKey: page, order: next });
     if (!res.ok) {
       toast.error(res.error.message);
-      void load(pageKey, true);
+      if (page === pageKeyRef.current) void load(page, true);
       return;
     }
     savedOrderRef.current = next.join("|");
     toast.success("Order saved. It is live on your storefront now.");
-    void load(pageKey, true);
+    if (page === pageKeyRef.current) void load(page, true);
   }
 
   function move(i: number, dir: -1 | 1) {
@@ -198,40 +202,42 @@ export function ContentEditor({ iconNames }: { iconNames: string[] }) {
 
   return (
     <div className="space-y-5">
-      <div className="max-w-xs space-y-1.5">
-        <Label htmlFor="content-page">Page</Label>
-        <Select value={pageKey} onValueChange={(v) => v && setPageKey(v as PageKey)} items={PAGE_KEYS.map((k) => ({ value: k, label: PAGE_LABELS[k] }))}>
-          <SelectTrigger id="content-page" className={cn("w-full", FOCUS_RING)}>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {PAGE_KEYS.map((k) => (
-              <SelectItem key={k} value={k}>
-                {PAGE_LABELS[k]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/80 bg-card/70 p-3.5 shadow-2xs backdrop-blur-xs">
+        <div className="w-full max-w-xs space-y-1.5">
+          <Label htmlFor="content-page" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Page</Label>
+          <Select value={pageKey} onValueChange={(v) => v && setPageKey(v as PageKey)} items={PAGE_KEYS.map((k) => ({ value: k, label: PAGE_LABELS[k] }))}>
+            <SelectTrigger id="content-page" className={cn("w-full rounded-xl border-border/80 shadow-2xs transition-colors duration-150 motion-reduce:transition-none", FOCUS_RING)}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent className="rounded-xl border-border/80 shadow-xl backdrop-blur-md">
+              {PAGE_KEYS.map((k) => (
+                <SelectItem key={k} value={k}>
+                  {PAGE_LABELS[k]}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
       {!inventory[0].live && (
-        <p className="max-w-2xl rounded-md border bg-muted/40 p-3 text-xs text-muted-foreground">
+        <p className="max-w-2xl rounded-xl border border-border/80 bg-muted/40 p-3.5 text-xs leading-relaxed text-muted-foreground shadow-2xs">
           These sections are set up in advance. They go live on the {PAGE_LABELS[pageKey]} page when that page is released to storefronts.
         </p>
       )}
 
       {state === "loading" && (
-        <div className="space-y-2" role="status" aria-label="Loading sections">
+        <div className="space-y-2.5" role="status" aria-label="Loading sections">
           {inventory.map((s) => (
-            <Skeleton key={s.key} className="h-14 w-full rounded-lg" />
+            <Skeleton key={s.key} className="h-16 w-full rounded-2xl" />
           ))}
         </div>
       )}
 
       {state === "error" && (
-        <div className="flex items-center gap-3 rounded-lg border border-destructive/40 p-4 text-sm" role="alert">
+        <div className="flex items-center gap-3 rounded-xl border border-destructive/40 bg-destructive/5 p-4 text-sm" role="alert">
           <span>Couldn&apos;t load this page&apos;s sections.</span>
-          <Button size="sm" variant="outline" onClick={() => void load(pageKey)} className={FOCUS_RING}>
+          <Button size="sm" variant="outline" onClick={() => void load(pageKey)} className={cn("rounded-lg border-border/80", FOCUS_RING)}>
             Try again
           </Button>
         </div>

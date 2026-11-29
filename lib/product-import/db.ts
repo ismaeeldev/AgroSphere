@@ -8,6 +8,25 @@ import type { ColumnMapping } from "./mapping";
 
 // Module 12.1 - persistence for import jobs and rows. Every call runs under withTenantContext (RLS).
 
+/**
+ * Every statement here is idempotent or atomic (an expired interactive tx rolls back whole), so when the remote
+ * DB is slow enough to expire the 15 s transaction (P2028) or conflicts (P2034) we retry with back-off instead
+ * of failing the batch. Keep the work inside each tx small (one statement or one 500-row INSERT).
+ */
+export async function retryTxExpiry<T>(fn: () => Promise<T>, attempts = 3): Promise<T> {
+  for (let i = 1; ; i++) {
+    try {
+      return await fn();
+    } catch (e) {
+      const code = (e as { code?: string })?.code;
+      if (i >= attempts || (code !== "P2028" && code !== "P2034")) throw e;
+      await new Promise((r) => setTimeout(r, 250 * i));
+    }
+  }
+}
+
+export const tenantTx: typeof withTenantContext = (tenantId, fn) => retryTxExpiry(() => withTenantContext(tenantId, fn));
+
 export class ActiveImportError extends Error {
   constructor() {
     super("An import is already running for this store.");
@@ -62,7 +81,7 @@ export const rowHash = (cells: readonly string[]) => createHash("sha256").update
 const ACTIVE: ProductImportStatus[] = ["queued", "processing"];
 
 export async function findActiveJob(tenantId: string) {
-  return withTenantContext(tenantId, (tx) => tx.productImportJob.findFirst({ where: { tenantId, status: { in: ACTIVE } } }));
+  return tenantTx(tenantId, (tx) => tx.productImportJob.findFirst({ where: { tenantId, status: { in: ACTIVE } } }));
 }
 
 /** Persists a freshly parsed upload. Any earlier un-started upload of this tenant is discarded. */
@@ -72,7 +91,7 @@ export async function createUploadedJob(
   meta: { fileName: string; fileSizeBytes: number; fileHash: string; headers: string[] },
   rows: string[][],
 ): Promise<ImportJobDTO> {
-  return withTenantContext(tenantId, async (tx) => {
+  return tenantTx(tenantId, async (tx) => {
     const active = await tx.productImportJob.findFirst({ where: { tenantId, status: { in: ACTIVE } }, select: { id: true } });
     if (active) throw new ActiveImportError();
     await tx.productImportJob.deleteMany({ where: { tenantId, status: "uploaded" } });
@@ -103,29 +122,29 @@ export async function createUploadedJob(
 }
 
 export async function getJob(tenantId: string, jobId: string) {
-  return withTenantContext(tenantId, (tx) => tx.productImportJob.findFirst({ where: { id: jobId, tenantId } }));
+  return tenantTx(tenantId, (tx) => tx.productImportJob.findFirst({ where: { id: jobId, tenantId } }));
 }
 
 export async function getLatestJob(tenantId: string) {
-  return withTenantContext(tenantId, (tx) => tx.productImportJob.findFirst({ where: { tenantId }, orderBy: { createdAt: "desc" } }));
+  return tenantTx(tenantId, (tx) => tx.productImportJob.findFirst({ where: { tenantId }, orderBy: { createdAt: "desc" } }));
 }
 
 export async function previewRows(tenantId: string, jobId: string, take = 10): Promise<string[][]> {
-  const rows = await withTenantContext(tenantId, (tx) =>
+  const rows = await tenantTx(tenantId, (tx) =>
     tx.productImportRow.findMany({ where: { jobId, tenantId }, orderBy: { rowNumber: "asc" }, take, select: { cells: true } }),
   );
   return rows.map((r) => r.cells as string[]);
 }
 
 export async function discardUploadedJob(tenantId: string, jobId: string): Promise<boolean> {
-  const r = await withTenantContext(tenantId, (tx) => tx.productImportJob.deleteMany({ where: { id: jobId, tenantId, status: "uploaded" } }));
+  const r = await tenantTx(tenantId, (tx) => tx.productImportJob.deleteMany({ where: { id: jobId, tenantId, status: "uploaded" } }));
   return r.count > 0;
 }
 
 /** uploaded -> queued. The partial unique index turns a second concurrent start into ActiveImportError. */
 export async function queueJob(tenantId: string, jobId: string, mapping: ColumnMapping, actor: { id: string; name: string }) {
   try {
-    return await withTenantContext(tenantId, async (tx) => {
+    return await tenantTx(tenantId, async (tx) => {
       const res = await tx.productImportJob.updateMany({
         where: { id: jobId, tenantId, status: "uploaded" },
         data: { status: "queued", mapping: mapping as unknown as Prisma.InputJsonValue, queuedAt: new Date(), heartbeatAt: new Date(), attempt: { increment: 1 } },
@@ -152,30 +171,30 @@ export async function queueJob(tenantId: string, jobId: string, mapping: ColumnM
 }
 
 export async function heartbeat(tenantId: string, jobId: string) {
-  await withTenantContext(tenantId, (tx) =>
+  await tenantTx(tenantId, (tx) =>
     tx.productImportJob.updateMany({ where: { id: jobId, tenantId, status: { in: ACTIVE } }, data: { heartbeatAt: new Date() } }),
   );
 }
 
 export async function markProcessing(tenantId: string, jobId: string) {
-  await withTenantContext(tenantId, (tx) =>
+  await tenantTx(tenantId, (tx) =>
     tx.$executeRaw`UPDATE "ProductImportJob" SET "status" = 'processing', "startedAt" = COALESCE("startedAt", now()), "heartbeatAt" = now() WHERE "id" = ${jobId} AND "tenantId" = ${tenantId} AND "status" IN ('queued', 'processing')`,
   );
 }
 
 export async function pendingRows(tenantId: string, jobId: string, take: number) {
-  return withTenantContext(tenantId, (tx) =>
+  return tenantTx(tenantId, (tx) =>
     tx.productImportRow.findMany({ where: { jobId, tenantId, status: "pending" }, orderBy: { rowNumber: "asc" }, take }),
   );
 }
 
 export async function countPending(tenantId: string, jobId: string): Promise<number> {
-  return withTenantContext(tenantId, (tx) => tx.productImportRow.count({ where: { jobId, tenantId, status: "pending" } }));
+  return tenantTx(tenantId, (tx) => tx.productImportRow.count({ where: { jobId, tenantId, status: "pending" } }));
 }
 
 /** Recomputes the counters FROM THE ROWS (the source of truth), so a replayed batch can never double count. */
 export async function syncCounters(tenantId: string, jobId: string) {
-  return withTenantContext(tenantId, async (tx) => {
+  return tenantTx(tenantId, async (tx) => {
     const groups = await tx.productImportRow.groupBy({ by: ["status"], where: { jobId, tenantId }, _count: { _all: true } });
     const n = (s: string) => groups.find((g) => g.status === s)?._count._all ?? 0;
     const importedCount = n("imported");
@@ -190,7 +209,7 @@ export async function syncCounters(tenantId: string, jobId: string) {
 
 export async function completeJob(tenantId: string, jobId: string) {
   await syncCounters(tenantId, jobId);
-  await withTenantContext(tenantId, async (tx) => {
+  await tenantTx(tenantId, async (tx) => {
     const res = await tx.productImportJob.updateMany({
       where: { id: jobId, tenantId, status: { in: ACTIVE } },
       data: { status: "completed", completedAt: new Date(), failureCode: null, failureMessage: null },
@@ -211,9 +230,23 @@ export async function completeJob(tenantId: string, jobId: string) {
   });
 }
 
+/**
+ * The background service could not be reached right after queueing: nothing has run, so put the job back to
+ * "uploaded" (preview step) instead of failing it. The user can then press Import again; failing it would make
+ * every retry answer "already started".
+ */
+export async function unqueueJob(tenantId: string, jobId: string) {
+  await tenantTx(tenantId, (tx) =>
+    tx.productImportJob.updateMany({
+      where: { id: jobId, tenantId, status: "queued" },
+      data: { status: "uploaded", queuedAt: null },
+    }),
+  );
+}
+
 export async function failJob(tenantId: string, jobId: string, code: string, message: string) {
   await syncCounters(tenantId, jobId).catch(() => undefined);
-  await withTenantContext(tenantId, (tx) =>
+  await tenantTx(tenantId, (tx) =>
     tx.productImportJob.updateMany({
       where: { id: jobId, tenantId, status: { in: ["queued", "processing", "uploaded"] } },
       data: { status: "failed", completedAt: new Date(), failureCode: code, failureMessage: message },
@@ -223,7 +256,7 @@ export async function failJob(tenantId: string, jobId: string, code: string, mes
 
 /** Rejected rows in row order, keyset-paginated so a 2000-row report never loads at once. */
 export async function failedRowsAfter(tenantId: string, jobId: string, afterRowNumber: number, take: number) {
-  return withTenantContext(tenantId, (tx) =>
+  return tenantTx(tenantId, (tx) =>
     tx.productImportRow.findMany({
       where: { jobId, tenantId, status: "failed", rowNumber: { gt: afterRowNumber } },
       orderBy: { rowNumber: "asc" },
@@ -234,7 +267,7 @@ export async function failedRowsAfter(tenantId: string, jobId: string, afterRowN
 }
 
 export async function categoriesForTenant(tenantId: string) {
-  return withTenantContext(tenantId, (tx) => tx.category.findMany({ where: { tenantId }, select: { id: true, name: true } }));
+  return tenantTx(tenantId, (tx) => tx.category.findMany({ where: { tenantId }, select: { id: true, name: true } }));
 }
 
 export async function tenantCurrency(tenantId: string): Promise<string> {

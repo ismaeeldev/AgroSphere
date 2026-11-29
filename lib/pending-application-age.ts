@@ -5,13 +5,14 @@ const OVERDUE_BUSINESS_DAYS = 5;
 export function countBusinessDays(from: Date, to: Date): number {
   let count = 0;
   const cursor = new Date(from);
-  cursor.setHours(0, 0, 0, 0);
+  // UTC methods throughout so the result doesn't depend on the server's timezone (cron runs in UTC).
+  cursor.setUTCHours(0, 0, 0, 0);
   const end = new Date(to);
-  end.setHours(0, 0, 0, 0);
+  end.setUTCHours(0, 0, 0, 0);
 
   while (cursor < end) {
-    cursor.setDate(cursor.getDate() + 1);
-    const day = cursor.getDay();
+    cursor.setUTCDate(cursor.getUTCDate() + 1);
+    const day = cursor.getUTCDay();
     if (day !== 0 && day !== 6) count++;
   }
   return count;
@@ -25,5 +26,6 @@ export function getPendingApplicationAge(
 ): { businessDays: number; isOverdue: boolean } {
   if (!tenant.pendingSince) return { businessDays: 0, isOverdue: false };
   const businessDays = countBusinessDays(tenant.pendingSince, now);
+  // SRS 2.2.1b: "A `pending` application older than 5 business days" -> strictly greater than 5.
   return { businessDays, isOverdue: businessDays > OVERDUE_BUSINESS_DAYS };
 }

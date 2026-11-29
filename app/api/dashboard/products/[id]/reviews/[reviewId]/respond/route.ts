@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
-import { withCsrfCheck } from "@/lib/csrf";
+import { withCsrfCheck, tenantSubdomainFromRequest } from "@/lib/csrf";
 import { guardDashboardRoute, type GuardContext } from "@/lib/guards";
 import { guardErrorToResponse } from "@/lib/guards/guard-error-response";
 import { withTenantContext } from "@/lib/auth-db";
+import { withErrorHandling } from "@/lib/with-error-handling";
+import { AUDIT_ACTIONS } from "@/lib/audit-actions";
 
 const ALLOWED_ROLES = ["product_manager", "tenant_owner", "tenant_admin"] as const;
 
@@ -27,6 +29,7 @@ async function postHandler(req: NextRequest, ...args: unknown[]) {
     throw err;
   }
   const tenantId = guardCtx.resolvedTenantId!;
+  const actor = guardCtx.session!.user as { id: string; name?: string | null; email?: string | null };
   const { params } = args[0] as { params: Promise<{ id: string; reviewId: string }> };
   const { id, reviewId } = await params;
 
@@ -42,7 +45,9 @@ async function postHandler(req: NextRequest, ...args: unknown[]) {
   const result = await withTenantContext(tenantId, async (tx) => {
     const existing = await tx.productReview.findFirst({ where: { id: reviewId, tenantId, productId: id }, select: { id: true } });
     if (!existing) return null;
-    return tx.productReview.update({ where: { id: reviewId }, data: { tenantResponse: parsed.data.response } });
+    const updated = await tx.productReview.update({ where: { id: reviewId }, data: { tenantResponse: parsed.data.response } });
+    await tx.auditLog.create({ data: { actorUserId: actor.id, actorNameSnapshot: actor.name ?? actor.email ?? "staff", tenantId, action: AUDIT_ACTIONS.REVIEW_RESPONDED, targetType: "ProductReview", targetId: reviewId, metadata: { productId: id } } });
+    return updated;
   });
 
   if (!result) {
@@ -51,4 +56,4 @@ async function postHandler(req: NextRequest, ...args: unknown[]) {
   return NextResponse.json({ review: result });
 }
 
-export const POST = withCsrfCheck(null, postHandler);
+export const POST = withErrorHandling(withCsrfCheck(tenantSubdomainFromRequest, postHandler));

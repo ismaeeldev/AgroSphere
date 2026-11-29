@@ -16,7 +16,9 @@ export const STAFF_TRANSITIONS: Readonly<Partial<Record<OrderStatus, readonly Or
   pending: ["cancelled"],
   payment_confirmed: ["processing", "cancelled"],
   processing: ["shipped", "cancelled"],
-  shipped: ["delivered"],
+  // F-1343: a parcel that comes back undelivered goes back to processing (re-ship, cancel or refund from there) instead of being
+  // falsely marked delivered, which would start the return window and send a "delivered" email.
+  shipped: ["delivered", "processing"],
   delivered: [],
 };
 
@@ -34,6 +36,12 @@ export const SYSTEM_TRANSITIONS: Readonly<Partial<Record<OrderStatus, readonly O
   processing: ["disputed", "refunded"],
   shipped: ["disputed", "refunded"],
   delivered: ["disputed", "refunded"],
+  // Webhook-confirmed full refund of an oversold order (refund issued outside the resolve route,
+  // or after the resolve route's request raced the webhook). No stock was ever taken.
+  payment_confirmed_oversold: ["refunded"],
+  // A dispute that closed in the merchant's favour returns the order to its pre-dispute status
+  // (restoreOrderAfterDisputeWon in state-machine.ts is the only caller).
+  disputed: ["payment_confirmed", "processing", "shipped", "delivered"],
 };
 
 // payment_confirmed_oversold is a SIDE state with its own distinct resolution UI (6.5 UI
@@ -117,20 +125,20 @@ export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
 export function orderStatusBadgeClass(status: OrderStatus): string {
   switch (status) {
     case "pending":
-      return "bg-warning/20 text-warning";
+      return "bg-warning/20 text-warning-ink";
     case "payment_confirmed":
     case "processing":
-      return "bg-secondary/20 text-secondary";
+      return "bg-secondary/20 text-foreground";
     case "shipped":
-      return "bg-primary/20 text-primary";
+      return "bg-primary/15 text-primary-ink";
     case "delivered":
-      return "bg-success/20 text-success";
+      return "bg-success/20 text-success-ink";
     case "cancelled":
     case "refunded":
       return "bg-muted text-muted-foreground";
     case "disputed":
     case "payment_confirmed_oversold":
-      return "bg-destructive/20 text-destructive";
+      return "bg-destructive/10 text-destructive";
     case "payment_failed":
     default:
       return "bg-destructive/10 text-destructive";
@@ -139,10 +147,10 @@ export function orderStatusBadgeClass(status: OrderStatus): string {
 
 // Staff-facing button label for each valid next status.
 export const TRANSITION_ACTION_LABELS: Partial<Record<OrderStatus, string>> = {
-  processing: "Mark Processing",
-  shipped: "Mark Shipped",
-  delivered: "Mark Delivered",
-  cancelled: "Cancel Order",
+  processing: "Mark as processing",
+  shipped: "Mark as shipped",
+  delivered: "Mark as delivered",
+  cancelled: "Cancel order",
 };
 
 /** Human-facing order number — Order has no sequential number column, so a stable id suffix. */
@@ -150,7 +158,7 @@ export function formatOrderNumber(orderId: string): string {
   return `#${orderId.slice(-8).toUpperCase()}`;
 }
 
-export type PaymentStatusLabel = "Awaiting payment" | "Paid" | "Paid (off-platform)" | "Failed" | "Refunded" | "Disputed" | "Unpaid";
+export type PaymentStatusLabel = "Awaiting payment" | "Paid" | "Paid (off-platform)" | "No payment due" | "Failed" | "Refunded" | "Disputed" | "Unpaid";
 
 /**
  * Payment status for the list/detail "payment status" badge. SRS 3.5.2 says this comes "from
@@ -161,7 +169,11 @@ export type PaymentStatusLabel = "Awaiting payment" | "Paid" | "Paid (off-platfo
 export function derivePaymentStatus(
   status: OrderStatus,
   stripePaymentIntentId: string | null,
-  cancelledBy?: "customer" | "staff" | null
+  cancelledBy?: "customer" | "staff" | null,
+  /** SF-B audit: a fully discounted order (total 0) never had a payment: it is not "paid off-platform". */
+  total?: unknown,
+  /** F-3603: the order's stock was taken, i.e. payment was confirmed before the cancel (an off-platform paid order has no PaymentIntent). */
+  paidBeforeCancel?: boolean,
 ): PaymentStatusLabel {
   switch (status) {
     case "pending":
@@ -176,9 +188,11 @@ export function derivePaymentStatus(
       // A customer self-cancellation only ever completes after its Stripe refund succeeded
       // (attemptCustomerCancellation Phase 2). A staff cancellation issues no refund at this
       // module's scope (6.5 spec: "no refund side effects beyond stock") — Module 8/6.11 owns that.
-      if (!stripePaymentIntentId) return "Unpaid";
+      // F-3603: an off-platform order paid before it was cancelled is money the store still holds, not "Unpaid".
+      if (!stripePaymentIntentId) return paidBeforeCancel ? "Paid (off-platform)" : "Unpaid";
       return cancelledBy === "customer" ? "Refunded" : "Paid";
     default:
-      return stripePaymentIntentId ? "Paid" : "Paid (off-platform)";
+      if (stripePaymentIntentId) return "Paid";
+      return total !== undefined && total !== null && Number(total) === 0 ? "No payment due" : "Paid (off-platform)";
   }
 }

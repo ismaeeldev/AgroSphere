@@ -4,7 +4,7 @@ import { useState } from "react";
 import { TABLE_ROW } from "@/components/shared/table-styles";
 import { cn } from "@/lib/utils";
 import { NativeSelect } from "@/components/shared/NativeSelect";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { stepUpFetch } from "@/components/platform/step-up";
 import { handleSessionExpired } from "@/components/platform/settings/api";
 import { ConfirmPrompt } from "@/components/platform/settings/ConfirmPrompt";
@@ -32,8 +32,9 @@ export function FlagOverridesClient({ initial, features, tenants }: { initial: F
   const [drafts, setDrafts] = useState<Record<string, string>>(() => Object.fromEntries(initial.rollouts.map((r) => [r.featureKey, String(r.rolloutPercent)])));
   const [overrides, setOverrides] = useState(initial.overrides);
   const [busy, setBusy] = useState<string | null>(null);
+  const [nowMs] = useState(() => Date.now());
   const [rolloutErr, setRolloutErr] = useState<Record<string, string>>({});
-  const [form, setForm] = useState({ tenantId: "", featureKey: "", enabled: "on" });
+  const [form, setForm] = useState({ tenantId: "", featureKey: "", enabled: "on", reason: "", expiresAt: "" });
   const [formErr, setFormErr] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<{ kind: "rollout"; featureKey: string; percent: number | null } | { kind: "clear"; id: string; tenantId: string; featureKey: string; tenantName: string } | { kind: "add" } | null>(null);
   const label = (k: string) => features.find((f) => f.key === k)?.label ?? k;
@@ -50,6 +51,10 @@ export function FlagOverridesClient({ initial, features, tenants }: { initial: F
 
   function reviewAdd() {
     if (!form.tenantId || !form.featureKey) { setFormErr("Choose a store and a feature."); return; }
+    if (form.enabled === "on") {
+      if (form.reason.trim().length < 10) { setFormErr("Give a reason of at least 10 characters for granting a feature outside the plan."); return; }
+      if (!form.expiresAt) { setFormErr("Choose when this override ends (at most 365 days from today)."); return; }
+    }
     setFormErr(null);
     setConfirm({ kind: "add" });
   }
@@ -73,12 +78,12 @@ export function FlagOverridesClient({ initial, features, tenants }: { initial: F
     } else {
       setBusy("add");
       const enabled = form.enabled === "on";
-      const r = await put({ kind: "override", tenantId: form.tenantId, featureKey: form.featureKey, enabled });
+      const r = await put({ kind: "override", tenantId: form.tenantId, featureKey: form.featureKey, enabled, ...(enabled ? { reason: form.reason.trim(), expiresAt: new Date(form.expiresAt + "T23:59:59Z").toISOString() } : {}) });
       setBusy(null);
       if (!r.ok) { toast.error(r.message); setFormErr(r.message); setConfirm(null); return; }
-      setOverrides((o) => [{ id: `${form.tenantId}:${form.featureKey}`, tenantId: form.tenantId, tenantName: tenantName(form.tenantId), featureKey: form.featureKey, enabled, updatedAt: new Date().toISOString() }, ...o.filter((x) => !(x.tenantId === form.tenantId && x.featureKey === form.featureKey))]);
+      setOverrides((o) => [{ id: `${form.tenantId}:${form.featureKey}`, tenantId: form.tenantId, tenantName: tenantName(form.tenantId), featureKey: form.featureKey, enabled, updatedAt: new Date().toISOString(), expiresAt: enabled ? new Date(form.expiresAt + "T23:59:59Z").toISOString() : null, reason: enabled ? form.reason.trim() : null }, ...o.filter((x) => !(x.tenantId === form.tenantId && x.featureKey === form.featureKey))]);
       toast.success(`${label(form.featureKey)} is now ${enabled ? "on" : "off"} for ${tenantName(form.tenantId)}.`);
-      setForm({ tenantId: "", featureKey: "", enabled: "on" });
+      setForm({ tenantId: "", featureKey: "", enabled: "on", reason: "", expiresAt: "" });
     }
     setConfirm(null);
   }
@@ -101,16 +106,16 @@ export function FlagOverridesClient({ initial, features, tenants }: { initial: F
             <div className="relative overflow-x-auto rounded-xl border bg-card shadow-xs">
               <table className="w-full min-w-[560px] text-sm">
                 <caption className="sr-only">Rollout percent by feature</caption>
-                <thead className="bg-muted/60 text-left text-xs font-semibold tracking-wide text-muted-foreground"><tr><th scope="col" className="px-3 py-2 font-medium">Feature</th><th scope="col" className="px-3 py-2 font-medium">Stores (%)</th><th scope="col" className="px-3 py-2"><span className="sr-only">Action</span></th></tr></thead>
+                <thead className="bg-muted/60 text-start text-xs font-semibold tracking-wide text-muted-foreground"><tr><th scope="col" className="px-3 py-2 text-start font-medium">Feature</th><th scope="col" className="px-3 py-2 text-start font-medium">Stores (%)</th><th scope="col" className="px-3 py-2 text-end font-medium"><span className="sr-only">Action</span></th></tr></thead>
                 <tbody>
                   {features.map((f) => (
                     <tr key={f.key} className={cn("align-top", TABLE_ROW)}>
-                      <th scope="row" className="px-3 py-2 text-left font-normal break-words">{f.label}</th>
-                      <td className="px-3 py-2">
+                      <th scope="row" className="px-3 py-2 text-start font-normal break-words">{f.label}</th>
+                      <td className="px-3 py-2 text-start">
                         <Input type="number" inputMode="numeric" min={0} max={100} step={1} className="min-h-11 w-28" placeholder="Not set" value={drafts[f.key] ?? ""} aria-label={`Rollout percent for ${f.label}`} aria-invalid={rolloutErr[f.key] ? true : undefined} onChange={(e) => { setDrafts((d) => ({ ...d, [f.key]: e.target.value })); setRolloutErr((x) => ({ ...x, [f.key]: "" })); }} />
                         {rolloutErr[f.key] && <p className="mt-1 text-xs text-destructive" role="alert">{rolloutErr[f.key]}</p>}
                       </td>
-                      <td className="px-3 py-2 text-right"><Button type="button" variant="outline" className="min-h-11" aria-label={`Review rollout for ${f.label}`} onClick={() => reviewRollout(f.key)}>Review</Button></td>
+                      <td className="px-3 py-2 text-end"><Button type="button" variant="outline" className="min-h-11" aria-label={`Review rollout for ${f.label}`} onClick={() => reviewRollout(f.key)}>Review</Button></td>
                     </tr>
                   ))}
                 </tbody>
@@ -129,6 +134,14 @@ export function FlagOverridesClient({ initial, features, tenants }: { initial: F
                 <NativeSelect id="ov-state" value={form.enabled} onChange={(e) => setForm((f) => ({ ...f, enabled: e.target.value }))}><option value="on">On</option><option value="off">Off</option></NativeSelect></div>
               <Button type="button" className="min-h-11" onClick={reviewAdd}>Review override</Button>
             </div>
+            {form.enabled === "on" && (
+              <div className="grid gap-3 sm:grid-cols-[1fr_12rem]">
+                <div className="flex flex-col gap-1.5"><label htmlFor="ov-reason" className="text-sm font-medium">Reason (required when switching a feature on)</label>
+                  <Input id="ov-reason" value={form.reason} maxLength={300} onChange={(e) => { setFormErr(null); setForm((f) => ({ ...f, reason: e.target.value })); }} placeholder="e.g. 30-day pilot agreed with the owner" /></div>
+                <div className="flex flex-col gap-1.5"><label htmlFor="ov-expiry" className="text-sm font-medium">Ends on</label>
+                  <Input id="ov-expiry" type="date" value={form.expiresAt} onChange={(e) => { setFormErr(null); setForm((f) => ({ ...f, expiresAt: e.target.value })); }} /></div>
+              </div>
+            )}
             {formErr && <p className="text-sm text-destructive" role="alert">{formErr}</p>}
             {overrides.length === 0 ? (
               <p className="rounded-lg border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">No store overrides yet. Stores follow the rollout or their plan.</p>
@@ -136,14 +149,15 @@ export function FlagOverridesClient({ initial, features, tenants }: { initial: F
               <div className="relative overflow-x-auto rounded-xl border bg-card shadow-xs">
                 <table className="w-full min-w-[560px] text-sm">
                   <caption className="sr-only">Store overrides</caption>
-                  <thead className="bg-muted/60 text-left text-xs font-semibold tracking-wide text-muted-foreground"><tr><th scope="col" className="px-3 py-2 font-medium">Store</th><th scope="col" className="px-3 py-2 font-medium">Feature</th><th scope="col" className="px-3 py-2 font-medium">State</th><th scope="col" className="px-3 py-2"><span className="sr-only">Action</span></th></tr></thead>
+                  <thead className="bg-muted/60 text-start text-xs font-semibold tracking-wide text-muted-foreground"><tr><th scope="col" className="px-3 py-2 text-start font-medium">Store</th><th scope="col" className="px-3 py-2 text-start font-medium">Feature</th><th scope="col" className="px-3 py-2 text-start font-medium">State</th><th scope="col" className="px-3 py-2 text-start font-medium">Ends</th><th scope="col" className="px-3 py-2 text-end font-medium"><span className="sr-only">Action</span></th></tr></thead>
                   <tbody>
                     {overrides.map((o) => (
                       <tr key={o.id} className={TABLE_ROW}>
-                        <td className="px-3 py-2 break-words">{o.tenantName}</td>
-                        <td className="px-3 py-2 break-words">{label(o.featureKey)}</td>
-                        <td className="px-3 py-2 font-medium">{o.enabled ? "On" : "Off"}</td>
-                        <td className="px-3 py-2 text-right"><Button type="button" variant="outline" className="min-h-11" aria-label={`Remove override for ${o.tenantName}, ${label(o.featureKey)}`} onClick={() => setConfirm({ kind: "clear", id: o.id, tenantId: o.tenantId, featureKey: o.featureKey, tenantName: o.tenantName })}>Remove</Button></td>
+                        <td className="px-3 py-2 text-start break-words">{o.tenantName}</td>
+                        <td className="px-3 py-2 text-start break-words">{label(o.featureKey)}</td>
+                        <td className="px-3 py-2 text-start font-medium">{o.enabled ? "On" : "Off"}</td>
+                        <td className="px-3 py-2 text-start text-xs text-muted-foreground" title={o.reason ?? undefined}>{o.expiresAt ? (new Date(o.expiresAt).getTime() <= nowMs ? "Expired " : "") + o.expiresAt.slice(0, 10) : "-"}</td>
+                        <td className="px-3 py-2 text-end"><Button type="button" variant="outline" className="min-h-11" aria-label={`Remove override for ${o.tenantName}, ${label(o.featureKey)}`} onClick={() => setConfirm({ kind: "clear", id: o.id, tenantId: o.tenantId, featureKey: o.featureKey, tenantName: o.tenantName })}>Remove</Button></td>
                       </tr>
                     ))}
                   </tbody>

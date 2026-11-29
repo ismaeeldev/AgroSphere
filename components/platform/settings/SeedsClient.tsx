@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ShimmeringSkeleton } from "@/components/shared/LoadingSkeleton";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { api, failToast } from "./api";
 
 export const SEEDS_NOTICE = "Changes here affect only NEWLY onboarded tenants. Existing tenants are unaffected unless they haven't customized a given section — see seed versioning.";
@@ -91,7 +91,16 @@ export function SeedsClient() {
     } else { setMsg({ ok: false, text: r.message }); failToast(r); }
   }
 
-  if (state === "loading") return <div className="flex flex-col gap-3" aria-busy="true"><ShimmeringSkeleton className="h-14 w-full" /><ShimmeringSkeleton className="h-64 w-full" /></div>;
+  if (state === "loading")
+    return (
+      <div className="flex flex-col gap-4" aria-busy="true">
+        <ShimmeringSkeleton className="h-20 w-full rounded-xl" />
+        <ShimmeringSkeleton className="h-11 w-64 rounded-lg" />
+        <ShimmeringSkeleton className="h-36 w-full rounded-xl" />
+        <ShimmeringSkeleton className="h-36 w-full rounded-xl" />
+        <ShimmeringSkeleton className="h-36 w-full rounded-xl" />
+      </div>
+    );
   if (state === "error" || !data)
     return (
       <div className="flex flex-wrap items-center gap-3 text-sm text-destructive" role="alert">
@@ -131,8 +140,8 @@ export function SeedsClient() {
       </Alert>
       <Tabs defaultValue="content">
         <TabsList>
-          <TabsTrigger value="content" className="min-h-11">Home content</TabsTrigger>
-          <TabsTrigger value="catalog" className="min-h-11">Starter catalog</TabsTrigger>
+          <TabsTrigger value="content" className="min-h-11 cursor-pointer">Home content</TabsTrigger>
+          <TabsTrigger value="catalog" className="min-h-11 cursor-pointer">Starter catalog</TabsTrigger>
         </TabsList>
         <TabsContent value="content" className="mt-4 flex flex-col gap-5">
           <p className="text-sm text-muted-foreground">{countOverrides(sections) === 0 ? "No overrides saved: new tenants get the built-in home content. Empty fields use the default." : `${countOverrides(sections)} home section override(s) saved. Empty fields use the default.`}</p>

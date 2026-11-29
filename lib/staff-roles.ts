@@ -27,3 +27,6 @@ export const ROLE_LABELS: Record<StaffRole, string> = {
 export function isStaffRole(role: Role): role is StaffRole {
   return (STAFF_ROLES as readonly Role[]).includes(role);
 }
+
+/** Sortable columns of the staff list URL. Kept out of the "use client" StaffManagementClient: a server page importing it from there got a client reference and crashed on ?sort=. */
+export const STAFF_SORTS = ["name", "email", "createdAt"] as const;

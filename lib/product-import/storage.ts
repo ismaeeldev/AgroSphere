@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { v2 as cloudinary } from "cloudinary";
 import { prisma } from "@/lib/prisma";
+import { forgetAssetRow, rememberReservedAsset } from "@/lib/storage-assets";
 import { getStorageQuotaStatus } from "@/lib/storage-quota";
 import { AI_POLICIES, callWithPolicy } from "@/lib/ai/resilience";
 import { destroyAuthenticated, uploadAuthenticated } from "@/lib/cloudinary/signed-delivery";
@@ -71,7 +72,7 @@ export const realStorage: ImportStorage = {
         );
         stream.end(buffer);
       }),
-    );
+    ).then(async (r) => { await rememberReservedAsset(tenantId, r.url, r.bytes).catch(() => undefined); return r; });
   },
 
   async uploadLabel(tenantId, buffer, publicId) {
@@ -79,11 +80,14 @@ export const realStorage: ImportStorage = {
     const r = await callWithPolicy(AI_POLICIES.cloudinaryUpload, () =>
       uploadAuthenticated(buffer, { folder: `agrosphere/${tenantId}/labels`, resourceType: "auto", publicId }),
     );
+    await rememberReservedAsset(tenantId, r.url, r.bytes).catch(() => undefined);
     return { url: r.url, bytes: r.bytes };
   },
 
   async destroy(url, kind) {
     ensureConfigured();
+    const tid = /agrosphere\/([^/]+)\//.exec(url)?.[1];
+    if (tid) await forgetAssetRow(tid, url).catch(() => undefined); // the engine releases the reserved bytes itself
     if (kind === "label") {
       await destroyAuthenticated(url);
       return;

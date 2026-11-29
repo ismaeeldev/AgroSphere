@@ -1,13 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
-import { withCsrfCheck } from "@/lib/csrf";
+import { tenantSubdomainFromRequest, withCsrfCheck } from "@/lib/csrf";
 import { IMPORT_LIMITS } from "@/lib/product-import/constants";
 import * as db from "@/lib/product-import/db";
 import { apiError, guardImportRoute } from "@/lib/product-import/route-guard";
 import { handleImportUpload } from "@/lib/product-import/upload-handler";
+import { withErrorHandling } from "@/lib/with-error-handling";
 
 // Module 12.1 - GET: the tenant's most recent import job (so the wizard can resume after the tab was
 // closed). POST: raw CSV body upload (header x-file-name), parsed while streaming with a hard cap.
-export async function GET(req: NextRequest) {
+async function GETImpl(req: NextRequest) {
   const g = await guardImportRoute(req);
   if (!g.ok) return g.response;
   const job = await db.getLatestJob(g.tenantId);
@@ -40,4 +41,6 @@ async function postHandler(req: NextRequest) {
   }
 }
 
-export const POST = withCsrfCheck(null, postHandler);
+export const POST = withErrorHandling(withCsrfCheck(tenantSubdomainFromRequest, postHandler));
+
+export const GET = withErrorHandling(GETImpl);

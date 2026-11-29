@@ -12,9 +12,13 @@ export function PlatformThemeBoot() {
     const m = document.cookie.match(new RegExp(`(?:^|; )${DASH_THEME_COOKIE}=([^;]*)`));
     applyDashTheme(parseDashTheme(m ? decodeURIComponent(m[1]) : null));
     const root = document.documentElement;
+    document.body.dataset.surface = "dashboard";
+    document.body.dataset.consoleShell = "true";
     return () => {
       root.classList.remove("dark");
       root.removeAttribute("data-dash-theme");
+      delete document.body.dataset.surface;
+      delete document.body.dataset.consoleShell;
     };
   }, []);
   return null;

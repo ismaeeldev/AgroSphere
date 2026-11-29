@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { withCsrfCheck } from "@/lib/csrf";
 import { tenantSubdomainFromRequest } from "@/lib/orders/route-guard";
-import { cmsApiError, guardCmsRoute } from "@/lib/cms/route-guard";
+import { cmsApiError, guardCmsRoute, recordSettingsAudit } from "@/lib/cms/route-guard";
 import { publishDraft } from "@/lib/cms/content-service";
 import { getSectionSpec, isPageKey } from "@/lib/cms/shared";
+import { AUDIT_ACTIONS } from "@/lib/audit-actions";
+import { withErrorHandling } from "@/lib/with-error-handling";
 
 // POST - Publish the section's pending draft (supersedes the live row; re-reads the CURRENT order).
 async function post(req: NextRequest) {
@@ -16,7 +18,8 @@ async function post(req: NextRequest) {
   const result = await publishDraft(guard.tenantId, body.pageKey, body.sectionKey);
   if (result.kind === "no_draft") return cmsApiError(409, "no_draft", "There is no draft to publish for this section.");
   if (result.kind === "conflict") return cmsApiError(409, "publish_conflict", "This section changed while publishing. Reload and try again.");
+  await recordSettingsAudit(guard.tenantId, guard.actor, AUDIT_ACTIONS.STOREFRONT_SECTION_PUBLISHED, "SectionContent", `${body.pageKey}:${body.sectionKey}`, { pageKey: body.pageKey, sectionKey: body.sectionKey });
   return NextResponse.json({ live: result.version });
 }
 
-export const POST = withCsrfCheck(tenantSubdomainFromRequest, post);
+export const POST = withErrorHandling(withCsrfCheck(tenantSubdomainFromRequest, post));

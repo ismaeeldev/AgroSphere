@@ -5,3 +5,5 @@ export default async function NewCaseStudyPage() {
   await guardCaseStudiesPage();
   return <CaseStudyEditorClient />;
 }
+
+export const metadata = { title: "New case study | AgroSphere" };

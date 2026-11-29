@@ -5,11 +5,12 @@ import { getCustomer } from "@/lib/customers/queries";
 import { withTenantContext } from "@/lib/auth-db";
 import { prisma } from "@/lib/prisma";
 import { derivePaymentStatus } from "@/lib/orders/transitions";
+import { withErrorHandling } from "@/lib/with-error-handling";
 
 const ORDER_LIMIT = 200;
 
 // GET - one customer's profile + order history (SRS 3.9.0a). Scoped to this tenant by RLS AND an explicit tenantId.
-export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
+async function GETImpl(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const guard = await guardCustomersRoute(req, `${CUSTOMERS_PATH}/detail`);
   if (!guard.ok) return guard.response;
   const { id } = await ctx.params;
@@ -30,6 +31,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
           createdAt: true,
           stripePaymentIntentId: true,
           cancelledBy: true,
+          stockDecrementedAt: true,
           items: { select: { quantity: true } },
         },
       })
@@ -49,10 +51,12 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ id: string 
         currency: o.currency,
         createdAt: o.createdAt.toISOString(),
         itemCount: o.items.reduce((s, i) => s + i.quantity, 0),
-        paymentStatus: derivePaymentStatus(o.status, o.stripePaymentIntentId, o.cancelledBy),
+        paymentStatus: derivePaymentStatus(o.status, o.stripePaymentIntentId, o.cancelledBy, o.total, o.stockDecrementedAt !== null),
       })),
       ordersTruncated: orders.length === ORDER_LIMIT,
     },
     { headers: { "Cache-Control": "no-store" } }
   );
 }
+
+export const GET = withErrorHandling(GETImpl);

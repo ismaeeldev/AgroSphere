@@ -17,6 +17,8 @@ export type AiVendor = "openai" | "kindwise";
 
 export const AI_COST_KEY_PREFIX = "ratelimit:ai-cost:";
 const MICRO = 1_000_000;
+/** F-2033: share of the daily cap one instance may spend from its own in-process counter while Redis is down. */
+export const FALLBACK_CAP_SHARE = 0.1;
 
 /**
  * Daily caps per plan tier. openai = USD, kindwise = identification credits (the unit 11.3 reserves in).
@@ -29,8 +31,8 @@ export const DAILY_AI_CAPS: Record<"startup" | "standard" | "business", Record<A
 };
 
 export function dailyCapFor(plan: string, vendor: AiVendor): number {
-  const row = (DAILY_AI_CAPS as Record<string, Record<AiVendor, number>>)[plan];
-  return row ? row[vendor] : 0;
+  if (!Object.hasOwn(DAILY_AI_CAPS, plan)) return 0; // "constructor"/"__proto__" are not plans
+  return (DAILY_AI_CAPS as Record<string, Record<AiVendor, number>>)[plan][vendor] ?? 0;
 }
 
 /** UTC date string used in the key. */
@@ -177,7 +179,8 @@ export async function reserveAgainstCap(
   cap: number,
   deps: Pick<CostBudgetDeps, "store" | "fallback" | "now"> = defaultDeps,
 ): Promise<{ allowed: boolean; totalMicro: number }> {
-  if (!Number.isFinite(estimatedCost) || !Number.isFinite(cap)) return { allowed: false, totalMicro: 0 };
+  // A negative estimate is a caller bug (or a bypass attempt to free-ride on the cap): fail closed, never admit it as 0.
+  if (!Number.isFinite(estimatedCost) || estimatedCost < 0 || !Number.isFinite(cap)) return { allowed: false, totalMicro: 0 };
   const amount = Math.max(0, Math.round(estimatedCost * MICRO));
   const capMicro = Math.max(0, Math.round(cap * MICRO));
   const now = deps.now();
@@ -187,7 +190,8 @@ export async function reserveAgainstCap(
     return await resolveStore(deps.store).reserve(key, amount, capMicro, exp);
   } catch (err) {
     console.error("[ai-cost] Redis unavailable; using bounded in-process counter", (err as Error).message);
-    return deps.fallback.reserve(key, amount, capMicro, exp);
+    // F-2033: every serverless instance has its own counter, so during a Redis outage each may spend only a small share of the cap (fail toward not spending).
+    return deps.fallback.reserve(key, amount, Math.floor(capMicro * FALLBACK_CAP_SHARE), exp);
   }
 }
 
@@ -238,4 +242,55 @@ export async function reserveAiCostBudgetOrThrow(
   const r = await checkAndReserveAiCostBudget(tenantId, vendor, estimatedCost, deps);
   if (!r.allowed)
     throw new BudgetExhaustedAiError("Daily AI cost cap reached", { vendor, userMessage: "Daily limit reached, try again tomorrow" });
+}
+
+/**
+ * Module 12.6 - READ-ONLY accessor for the Dashboard Home AI-usage widget. Reads the SAME Redis
+ * counter (aiCostKey) and the SAME cap (dailyCapFor) that checkAndReserveAiCostBudget enforces,
+ * with a plain GET: it never increments, reserves or sets expiry. Counter is in micro-units; the
+ * result is in vendor units (USD for openai). Window is the UTC day, exactly as enforced (11.4
+ * has a DAILY cap, not a monthly one). On any store error it returns used = 0 with `available:false`.
+ */
+export interface CostReader {
+  get(key: string): Promise<number | null>;
+}
+
+let redisReader: CostReader | null = null;
+function defaultReader(): CostReader {
+  if (!redisReader) {
+    const redis = new Redis({ url: process.env.UPSTASH_REDIS_REST_URL!, token: process.env.UPSTASH_REDIS_REST_TOKEN! });
+    redisReader = {
+      async get(key) {
+        const v = await redis.get<number | string | null>(key);
+        return v === null || v === undefined ? null : Number(v);
+      },
+    };
+  }
+  return redisReader;
+}
+
+export async function getAiCostUsageForTenant(
+  tenantId: string,
+  deps: { reader?: CostReader | (() => CostReader); getPlan?: (id: string) => Promise<string | null>; now?: () => Date; readTimeoutMs?: number } = {},
+): Promise<{ used: number; cap: number; available: boolean }> {
+  if (!tenantId) return { used: 0, cap: 0, available: false };
+  const plan = await (deps.getPlan ?? dbGetPlan)(tenantId);
+  if (!plan) return { used: 0, cap: 0, available: false };
+  const cap = dailyCapFor(plan, "openai");
+  const now = (deps.now ?? (() => new Date()))();
+  try {
+    const reader = typeof deps.reader === "function" ? deps.reader() : (deps.reader ?? defaultReader());
+    // A hung Redis must not hold the dashboard stream open: bounded read, then "unavailable".
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const micro = await Promise.race([
+      reader.get(aiCostKey(tenantId, "openai", now)),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("usage read timed out")), deps.readTimeoutMs ?? 2000);
+      }),
+    ]).finally(() => clearTimeout(timer));
+    return { used: Math.max(0, (micro ?? 0) / MICRO), cap, available: true };
+  } catch (err) {
+    console.error("[ai-cost] usage read failed", (err as Error).message);
+    return { used: 0, cap, available: false };
+  }
 }

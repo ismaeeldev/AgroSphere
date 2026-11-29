@@ -10,6 +10,21 @@ export const BASE_SYSTEM_PROMPT =
 export const CHAT_DISCLAIMER_TEXT =
   "AgroSphere AI provides general information based on this company's documents and is not a substitute for professional agronomic advice \u2014 consult a licensed applicator or field officer before applying any product";
 
+/** F-2704: the store is the advice-giving party. With a store name, the disclaimer and base prompt name the
+ *  store and its assistant; without one the platform default text above is used unchanged. */
+export function chatDisclaimerText(storeName?: string | null, assistantName?: string | null): string {
+  const store = (storeName ?? "").trim();
+  if (!store) return CHAT_DISCLAIMER_TEXT;
+  const who = (assistantName ?? "").trim() || "The store's AI assistant";
+  return `${who} provides general information based on ${store}'s documents and is not a substitute for professional agronomic advice \u2014 consult a licensed applicator or field officer before applying any product`;
+}
+
+export function chatBasePrompt(storeName?: string | null): string {
+  const store = (storeName ?? "").trim();
+  if (!store) return BASE_SYSTEM_PROMPT;
+  return `You are the assistant for ${store}, a professional agricultural assistant. You help farmers with crop diagnosis, pesticide recommendations, and smart farming advice. Be professional, concise, and helpful.`;
+}
+
 export const NO_GROUNDED_ANSWER_TEXT = "I don't have specific information about that in our documents";
 
 export const CHAT_TONES = [
@@ -43,5 +58,12 @@ export const RETRIEVAL_TOP_K = 4;
 export const RETRIEVAL_MIN_SIMILARITY = 0.3;
 export const HISTORY_TURNS = 6;
 export const ESTIMATED_CHAT_COST_USD = 0.002;
+/** F-3308: the Anthropic fallback is priced at up to about 0.009 USD a turn (lib/ai/tools/cost.ts, Haiku), so the daily cap is topped up by the difference when it serves. */
+export const ANTHROPIC_FALLBACK_TOPUP_USD = 0.007;
+export function fallbackTopUpUsd(provider: string): number {
+  return provider === "anthropic" ? ANTHROPIC_FALLBACK_TOPUP_USD : 0;
+}
 
 export const EMBEDDING_MODEL = "text-embedding-3-small";
+
+export const CHAT_MONTHLY_CAP_MESSAGE = "This store's monthly AI assistant allowance has been used up. Please try again after it resets, or contact the store.";

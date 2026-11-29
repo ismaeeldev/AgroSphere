@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { withCsrfCheck } from "@/lib/csrf";
 import { tenantSubdomainFromRequest } from "@/lib/orders/route-guard";
-import { cmsApiError, guardCmsRoute } from "@/lib/cms/route-guard";
+import { cmsApiError, guardCmsRoute, recordSettingsAudit } from "@/lib/cms/route-guard";
 import { reorderSections } from "@/lib/cms/content-service";
 import { isPageKey } from "@/lib/cms/shared";
+import { AUDIT_ACTIONS } from "@/lib/audit-actions";
+import { withErrorHandling } from "@/lib/with-error-handling";
 
 // PUT - drag-reorder. IMMEDIATE (no publish step): the live AND draft rows of every section are
 // updated in one transaction.
@@ -19,7 +21,8 @@ async function put(req: NextRequest) {
   if (result.kind === "sections_not_published") {
     return cmsApiError(409, "sections_not_published", "Publish content for every section before reordering this page.", { missing: result.missing });
   }
+  await recordSettingsAudit(guard.tenantId, guard.actor, AUDIT_ACTIONS.STOREFRONT_SECTIONS_REORDERED, "PageConfig", body.pageKey, { pageKey: body.pageKey });
   return NextResponse.json({ ok: true });
 }
 
-export const PUT = withCsrfCheck(tenantSubdomainFromRequest, put);
+export const PUT = withErrorHandling(withCsrfCheck(tenantSubdomainFromRequest, put));

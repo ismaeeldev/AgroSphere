@@ -1,6 +1,8 @@
 "use client";
 
 import { createContext, useCallback, useContext, type ReactNode } from "react";
+import { toast } from "@/lib/toast";
+import { TOAST_DURATION } from "@/lib/toasts";
 import { customerLogout } from "@/app/(storefront)/actions";
 
 // Module 7.5 (SRS 4.1) — the legacy cookie/JWT AuthContext (js-cookie `auth_token`/`auth_user`,
@@ -30,7 +32,12 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children, user }: { children: ReactNode; user: User | null }) {
   const logout = useCallback(async () => {
-    await customerLogout();
+    try {
+      await customerLogout();
+    } catch {
+      toast.error("Couldn't sign you out — check your connection and try again.", { duration: TOAST_DURATION.error });
+      return;
+    }
     // Hard navigation, never router.push — discards the client router cache so no cached
     // signed-in render can resurface (same reasoning as StorefrontNavbar's logout).
     window.location.href = "/";

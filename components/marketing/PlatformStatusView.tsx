@@ -9,7 +9,7 @@ const HEADLINE: Record<OverallHealth, string> = {
   operational: "All systems operational",
   degraded: "Partial service degradation",
   outage: "Service disruption",
-  unknown: "Status is currently unavailable",
+  unknown: "Live checks are catching up",
 };
 const NAME: Record<string, string> = { checkout: "Checkout", chat: "AI chat assistant", diagnose: "Crop diagnosis" };
 const ICON = { operational: CircleCheck, degraded: TriangleAlert, outage: OctagonAlert, unknown: CircleHelp } as const;
@@ -36,6 +36,9 @@ function when(iso: string | null): string {
 /** Pure presentational (SSR-tested). No PII: check names, states, timestamps, critical announcement text only. */
 export function PlatformStatusView({ status }: { status: PlatformStatus }) {
   const Overall = ICON[status.overall];
+  // An incident still open after a day while no live check confirms it is shown as "awaiting a fresh check", not as a red major incident.
+  const generated = new Date(status.generatedAt).getTime();
+  const isStale = (iso: string) => status.overall !== "outage" && generated - new Date(iso).getTime() > 24 * 60 * 60 * 1000;
   return (
     <div className="mx-auto w-full max-w-3xl px-4 pb-24 pt-32 sm:px-6">
       <div className="mx-auto max-w-2xl text-center">
@@ -52,15 +55,20 @@ export function PlatformStatusView({ status }: { status: PlatformStatus }) {
       {(status.announcements.length > 0 || (status.incidents ?? []).length > 0) && (
         <section aria-labelledby="status-incidents" className="mt-8">
           <h2 id="status-incidents" className="text-base font-semibold text-foreground">Active notices</h2>
-          <ul className="mt-3 space-y-3">
-            {(status.incidents ?? []).map((i, n) => (
-              <li key={`inc-${n}`} data-incident={i.severity} className="rounded-lg border border-destructive/30 bg-destructive/10 p-4 text-sm text-foreground">
-                <p className="font-semibold">{i.title}</p>
-                <p className="mt-1 text-muted-foreground">{i.severity === "sev1" ? "Major incident" : "Incident"} ({i.status}) since {when(i.startedAt)}</p>
-              </li>
-            ))}
+          <ul className="mt-3 space-y-3 animate-in fade-in-0 slide-in-from-bottom-2 duration-500 motion-reduce:animate-none">
+            {(status.incidents ?? []).map((i, n) => {
+              const stale = isStale(i.startedAt);
+              return (
+                <li key={`inc-${n}`} data-incident={i.severity} data-stale={stale ? "true" : undefined} className={`rounded-2xl border p-4 text-sm text-foreground ${stale ? "border-warning/30 bg-warning/10" : "border-destructive/30 bg-destructive/10"}`}>
+                  <p className="font-semibold">{i.title}</p>
+                  <p className="mt-1 text-muted-foreground">
+                    {stale ? `Opened ${when(i.startedAt)}. Awaiting a fresh check to confirm it.` : `${i.severity === "sev1" ? "Major incident" : "Incident"} (${i.status}) since ${when(i.startedAt)}`}
+                  </p>
+                </li>
+              );
+            })}
             {status.announcements.map((a) => (
-              <li key={a.id} data-severity={a.severity} className={`rounded-lg border p-4 text-sm text-foreground ${a.severity === "warning" ? "border-warning/30 bg-warning/10" : "border-destructive/30 bg-destructive/10"}`}>
+              <li key={a.id} data-severity={a.severity} className={`rounded-2xl border p-4 text-sm text-foreground ${a.severity === "warning" ? "border-warning/30 bg-warning/10" : "border-destructive/30 bg-destructive/10"}`}>
                 <p className="font-semibold">{a.title}</p>
                 <p className="mt-1 break-words">{a.body}</p>
               </li>

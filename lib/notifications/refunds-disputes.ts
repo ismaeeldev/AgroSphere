@@ -54,7 +54,7 @@ export interface DisputeEmailParams {
   staffEmails: string[];
   tenantName: string;
   orderId: string;
-  kind: "opened" | "won" | "lost";
+  kind: "opened" | "won" | "lost" | "reminder_3d" | "reminder_1d";
   amount: number | null;
   currency: string;
   reason: string | null;
@@ -64,6 +64,16 @@ export interface DisputeEmailParams {
 export function buildDisputeEmail(p: DisputeEmailParams): { subject: string; html: string } {
   const num = formatOrderNumber(p.orderId);
   const amt = p.amount === null ? "" : ` (${money(p.amount, p.currency)})`;
+  if (p.kind === "reminder_3d" || p.kind === "reminder_1d") {
+    const when = p.kind === "reminder_1d" ? "less than 24 hours" : "3 days";
+    return {
+      subject: `${p.tenantName}: dispute evidence due in ${p.kind === "reminder_1d" ? "under 24 hours" : "3 days"} (order ${num})`,
+      html:
+        `<p><strong>Reminder:</strong> the evidence deadline for the payment dispute on order <strong>${escapeHtml(num)}</strong>${escapeHtml(amt)} is in ${when}.</p>` +
+        (p.evidenceDueBy ? `<p><strong>Respond in your Stripe dashboard by ${escapeHtml(dateFmt.format(p.evidenceDueBy))} UTC.</strong> A missed deadline is lost automatically.</p>` : "") +
+        `<p>You can see it under Finance &gt; Disputes &amp; chargebacks. AgroSphere cannot respond on your behalf.</p>`,
+    };
+  }
   if (p.kind === "opened") {
     return {
       subject: `${p.tenantName}: payment dispute opened on order ${num}${p.evidenceDueBy ? " - response needed" : ""}`,
@@ -80,8 +90,8 @@ export function buildDisputeEmail(p: DisputeEmailParams): { subject: string; htm
     subject: `${p.tenantName}: dispute on order ${num} ${p.kind === "won" ? "resolved in your favour" : "lost"}`,
     html:
       p.kind === "won"
-        ? `<p>The dispute on order <strong>${escapeHtml(num)}</strong>${escapeHtml(amt)} was <strong>won</strong>. The disputed funds are returned to your balance.</p>`
-        : `<p>The dispute on order <strong>${escapeHtml(num)}</strong>${escapeHtml(amt)} was <strong>lost</strong>. The disputed amount (plus any dispute fee) is deducted from your Stripe balance.</p>`,
+        ? `<p>The dispute on order <strong>${escapeHtml(num)}</strong>${escapeHtml(amt)} was <strong>won</strong>. The dispute is closed and no revenue is lost.</p>`
+        : `<p>The dispute on order <strong>${escapeHtml(num)}</strong>${escapeHtml(amt)} was <strong>lost</strong>. The order is no longer counted as revenue in your Finance reports. The disputed amount and Stripe's dispute fee are debited by Stripe from the platform account; AgroSphere will contact you if any of it is recovered from your account.</p>`,
   };
 }
 
@@ -89,4 +99,30 @@ export async function sendDisputeEmail(p: DisputeEmailParams): Promise<void> {
   if (p.staffEmails.length === 0) return;
   const { subject, html } = buildDisputeEmail(p);
   await sendIndividually(p.staffEmails, subject, html);
+}
+
+// F-3607: a refund we e-mailed as issued later failed (or was cancelled). The customer is told it did not go through.
+export interface RefundFailedEmailParams {
+  orderId: string;
+  customerEmail: string;
+  customerName: string;
+  tenantName: string;
+  currency: string;
+  refundAmount: number; // major units
+}
+
+export function buildRefundFailedEmail(p: RefundFailedEmailParams): { subject: string; html: string } {
+  const num = formatOrderNumber(p.orderId);
+  const subject = `${p.tenantName}: refund for order ${num} could not be completed`;
+  const html =
+    `<p>Hi ${escapeHtml(p.customerName)},</p>` +
+    `<p>Earlier we told you a refund of <strong>${escapeHtml(money(p.refundAmount, p.currency))}</strong> for order <strong>${escapeHtml(num)}</strong> had been issued. It did not go through, so this money has not been returned to you.</p>` +
+    `<p>Please contact ${escapeHtml(p.tenantName)} about this order. They can arrange the refund again.</p>` +
+    `<p>- ${escapeHtml(p.tenantName)}</p>`;
+  return { subject, html };
+}
+
+export async function sendRefundFailedEmail(p: RefundFailedEmailParams): Promise<void> {
+  const { subject, html } = buildRefundFailedEmail(p);
+  await sendEmailOrThrow({ to: p.customerEmail, subject, html });
 }

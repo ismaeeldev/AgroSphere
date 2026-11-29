@@ -8,6 +8,7 @@ import { SignupWizard } from "@/components/marketing/SignupWizard";
 import { Eyebrow } from "@/components/marketing/ui";
 import { Container } from "@/components/shared/Container";
 import type { PlanTier } from "@/lib/plans";
+import { getLivePlanSummary } from "@/lib/billing/live-plans";
 
 export const metadata: Metadata = withSeo("/get-started", {
   title: "Get started",
@@ -91,7 +92,7 @@ export default async function GetStartedPage({
             </ol>
           </aside>
           <div className="animate-in fade-in slide-in-from-bottom-4 duration-700">
-            <SignupWizard initialDraft={initialDraft} />
+            <SignupWizard initialDraft={initialDraft} plans={await getLivePlanSummary()} />
           </div>
         </div>
       </Container>

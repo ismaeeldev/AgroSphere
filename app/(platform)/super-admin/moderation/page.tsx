@@ -22,7 +22,7 @@ export default async function ModerationPage() {
     loadError = true;
   }
   return (
-    <div className="flex flex-col gap-6 max-w-7xl animate-in fade-in-50 duration-200 motion-reduce:animate-none">
+    <div className="flex max-w-7xl flex-col gap-6">
       <PageHeader
         title="Moderation"
         description="Documents, chatbot answers and published case studies flagged by the AI safety scan. Documents have a 1 business day review target."

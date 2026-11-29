@@ -3,7 +3,7 @@ import type { AiErrorCode } from "./errors";
 
 export interface ApiErrorResponse {
   status: number;
-  body: { error: AiErrorCode; message: string };
+  body: { error: AiErrorCode; message: string; retryable: boolean };
   /** Present only when a Retry-After header applies (value in whole seconds). */
   headers: { "Retry-After"?: string };
 }
@@ -18,7 +18,7 @@ export function toApiErrorResponse(err: unknown): ApiErrorResponse {
   if (e.retryAfterMs !== undefined && (e.code === "ai_rate_limited" || e.code === "ai_circuit_open" || e.code === "ai_unavailable")) {
     headers["Retry-After"] = String(Math.max(1, Math.ceil(e.retryAfterMs / 1000)));
   }
-  return { status: e.httpStatus, body: { error: e.code, message: e.userMessage }, headers };
+  return { status: e.httpStatus, body: { error: e.code, message: e.userMessage, retryable: e.retryable }, headers };
 }
 
 /** Convenience for Next route handlers: `return toResponse(err)`. */

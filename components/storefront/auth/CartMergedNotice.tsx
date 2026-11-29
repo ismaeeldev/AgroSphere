@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { TOAST_DURATION } from "@/lib/toasts";
 
 // Module 7.5 — one-shot "Your cart items have been saved to your account" notice (Module 7.4's

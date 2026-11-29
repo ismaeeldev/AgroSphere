@@ -22,7 +22,7 @@ export const orderStatusChangedEmail = inngest.createFunction(
   {
     id: "order-status-changed-email",
     name: "Order — customer status-change email",
-    triggers: [{ event: "order/status-changed" }],
+    triggers: [{ event: "order/status-changed.v1" }],
   },
   async ({ event, step }) => {
     const { orderId, tenantId, status } = event.data as { orderId: string; tenantId: string; status: OrderStatus };
@@ -31,7 +31,7 @@ export const orderStatusChangedEmail = inngest.createFunction(
       withTenantContext(tenantId, async (tx) => {
         const order = await tx.order.findFirst({
           where: { id: orderId, tenantId },
-          select: { id: true, customer: { select: { email: true, name: true } }, tenant: { select: { name: true } } },
+          select: { id: true, trackingNumber: true, trackingCarrier: true, customer: { select: { email: true, name: true } }, tenant: { select: { name: true } } },
         });
         return order;
       })
@@ -45,6 +45,8 @@ export const orderStatusChangedEmail = inngest.createFunction(
         tenantName: ctx.tenant.name,
         orderId,
         status,
+        trackingNumber: ctx.trackingNumber,
+        trackingCarrier: ctx.trackingCarrier,
       })
     );
     return { sent: true, orderId, status };
@@ -55,13 +57,13 @@ export const orderStaffAlertEmail = inngest.createFunction(
   {
     id: "order-staff-alert-email",
     name: "Order — staff alert email",
-    triggers: [{ event: "order/staff-alert" }],
+    triggers: [{ event: "order/staff-alert.v1" }],
   },
   async ({ event, step }) => {
     const { orderId, tenantId, kind, detail } = event.data as {
       orderId: string;
       tenantId: string;
-      kind: "customer_cancelled" | "refund_failed";
+      kind: "customer_cancelled" | "refund_failed" | "new_order";
       detail?: string;
     };
 

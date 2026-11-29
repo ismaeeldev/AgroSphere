@@ -24,6 +24,14 @@ export function ProductGallery({ images, name }: { images: string[]; name: strin
   const safeIndex = Math.min(index, Math.max(0, count - 1));
   const current = images[safeIndex] ?? null;
 
+  // Warm the browser cache for a photo the shopper is about to open (hover / focus on its thumbnail), so the swap is instant instead of flashing the placeholder.
+  function warm(img: string) {
+    if (typeof window === "undefined") return;
+    const pre = new window.Image();
+    pre.decoding = "async";
+    pre.src = deliveryImageUrl(img, 640) ?? img;
+  }
+
   function go(next: number) {
     if (count < 2) return;
     setZoomed(false);
@@ -58,7 +66,7 @@ export function ProductGallery({ images, name }: { images: string[]; name: strin
         tabIndex={0}
         onKeyDown={onKey}
         aria-label={`Photo ${safeIndex + 1} of ${count}. ${zoomed ? "Zoomed in" : "Press Enter to zoom"}${count > 1 ? ", arrow keys change photo" : ""}`}
-        className={`relative aspect-square w-full touch-pan-y select-none overflow-hidden rounded-3xl border border-border bg-card shadow-sm ${FOCUS_RING} ${zoomed ? "cursor-zoom-out" : "cursor-zoom-in"} ${loaded[current] ? "" : "sf-img-ph"}`}
+        className={`relative aspect-square w-full touch-pan-y select-none overflow-hidden rounded-3xl border border-border bg-card shadow-sm [clip-path:inset(0_round_1.5rem)] ${FOCUS_RING} ${zoomed ? "cursor-zoom-out" : "cursor-zoom-in"} ${loaded[current] ? "" : "sf-img-ph"}`}
         onPointerDown={(e) => { down.current = { x: e.clientX, y: e.clientY }; moved.current = false; }}
         onPointerMove={(e) => { if (zoomed) track(e); if (down.current && Math.abs(e.clientX - down.current.x) > 6) moved.current = true; }}
         onPointerUp={(e) => {
@@ -81,7 +89,7 @@ export function ProductGallery({ images, name }: { images: string[]; name: strin
           draggable={false}
           onLoad={() => setLoaded((l) => ({ ...l, [current]: true }))}
           alt={`${name}, photo ${safeIndex + 1} of ${count}`}
-          className={`absolute inset-0 h-full w-full object-contain p-4 transition-[transform,opacity] duration-300 ease-out motion-reduce:transition-none`}
+          className={`absolute inset-0 h-full w-full object-cover transition-[transform,opacity] duration-300 ease-out motion-reduce:transition-none`}
           style={{ transform: zoomed ? `scale(${ZOOM})` : "scale(1)", transformOrigin: `${origin.x}% ${origin.y}%` }}
           fallback={<Leaf className="absolute inset-0 m-auto size-24 text-muted-foreground/30" aria-hidden="true" />}
         />
@@ -111,6 +119,8 @@ export function ProductGallery({ images, name }: { images: string[]; name: strin
               <button
                 type="button"
                 onClick={() => go(idx)}
+                onPointerEnter={() => warm(img)}
+                onFocus={() => warm(img)}
                 onKeyDown={(e) => {
                   if (e.key === "ArrowRight") { e.preventDefault(); go(idx + 1); (e.currentTarget.closest("ul")?.querySelectorAll("button")[(idx + 1) % count] as HTMLElement | undefined)?.focus(); }
                   if (e.key === "ArrowLeft") { e.preventDefault(); go(idx - 1); (e.currentTarget.closest("ul")?.querySelectorAll("button")[(idx - 1 + count) % count] as HTMLElement | undefined)?.focus(); }

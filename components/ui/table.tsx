@@ -7,7 +7,9 @@ function Table({ className, ...props }: React.ComponentProps<"table">) {
   return (
     <div
       data-slot="table-container"
-      className="relative w-full overflow-x-auto"
+      // Horizontally scrollable: keyboard users must be able to focus it to scroll (axe scrollable-region-focusable).
+      tabIndex={0}
+      className="relative w-full overflow-x-auto outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset [scrollbar-width:thin] [scrollbar-color:color-mix(in_oklab,var(--foreground)_14%,transparent)_transparent]"
     >
       <table
         data-slot="table"
@@ -22,7 +24,7 @@ function TableHeader({ className, sticky = false, ...props }: React.ComponentPro
   return (
     <thead
       data-slot="table-header"
-      className={cn("[&_tr]:border-b", sticky && "sticky top-0 z-10 bg-background/95 backdrop-blur-sm shadow-xs", className)}
+      className={cn("bg-muted/40 [&_tr]:border-b", sticky && "sticky top-0 z-10 bg-background shadow-sm", className)}
       {...props}
     />
   )
@@ -56,7 +58,9 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
     <tr
       data-slot="table-row"
       className={cn(
-        "border-b transition-colors hover:bg-muted/50 has-aria-expanded:bg-muted/50 data-[state=selected]:bg-muted",
+        "group/row border-b border-border/70 transition-colors duration-150 hover:bg-primary-ink/[0.035] focus-within:bg-primary-ink/[0.035] has-aria-expanded:bg-primary-ink/[0.05] data-[state=selected]:bg-primary-ink/[0.07] motion-reduce:transition-none",
+        // Accent rail: a 3px brand bar on the row's first cell for hover, keyboard focus and selection (box-shadow, no layout shift).
+        "[&>td:first-child]:transition-shadow [&>td:first-child]:duration-150 hover:[&>td:first-child]:shadow-[inset_3px_0_0_var(--primary-ink)] focus-within:[&>td:first-child]:shadow-[inset_3px_0_0_var(--primary-ink)] data-[state=selected]:[&>td:first-child]:shadow-[inset_3px_0_0_var(--primary-ink)] motion-reduce:[&>td:first-child]:transition-none",
         className
       )}
       {...props}
@@ -67,9 +71,10 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
 function TableHead({ className, ...props }: React.ComponentProps<"th">) {
   return (
     <th
+      scope="col"
       data-slot="table-head"
       className={cn(
-        "h-10 px-2 text-left align-middle font-medium whitespace-nowrap text-foreground [&:has([role=checkbox])]:pr-0",
+        "h-10 px-3 text-start align-middle text-xs font-semibold tracking-wide whitespace-nowrap text-muted-foreground [&:has([role=checkbox])]:pe-0",
         className
       )}
       {...props}
@@ -82,7 +87,7 @@ function TableCell({ className, ...props }: React.ComponentProps<"td">) {
     <td
       data-slot="table-cell"
       className={cn(
-        "p-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0",
+        "h-10 px-3 py-2 text-start align-middle whitespace-nowrap [&:has([role=checkbox])]:pe-0",
         className
       )}
       {...props}

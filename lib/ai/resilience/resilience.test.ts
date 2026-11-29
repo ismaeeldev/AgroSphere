@@ -375,7 +375,7 @@ describe("toApiErrorResponse", () => {
     const s = JSON.stringify(r);
     assert.ok(!s.includes("secret-vendor-text"));
     assert.ok(!s.includes("stack"));
-    assert.deepEqual(Object.keys(r.body).sort(), ["error", "message"]);
+    assert.deepEqual(Object.keys(r.body).sort(), ["error", "message", "retryable"]);
     assert.equal(r.status, 503);
   });
   it("handles arbitrary thrown values, timeout, budget, validation", () => {

@@ -5,6 +5,7 @@ import { guardErrorToResponse } from "@/lib/guards/guard-error-response";
 import { withTenantContext } from "@/lib/auth-db";
 import { AUDIT_ACTIONS } from "@/lib/audit-actions";
 import { STAFF_ROLES } from "@/lib/staff-roles";
+import { withErrorHandling } from "@/lib/with-error-handling";
 
 // DELETE = staff removal. One of only TWO call sites in the entire Dashboard that passes a real
 // mfaContext ("dashboard-staff-removal") — per SRS 5.1.6a, a tenant_owner without MFA enrolled is
@@ -48,11 +49,15 @@ async function handler(req: NextRequest, ...args: unknown[]) {
     // staff row (roles []), is not staff — removing one would otherwise decrement
     // staffSeatsUsed for a seat that was never occupied (a repeat DELETE previously did exactly
     // that, letting a tenant drift under its real staff count and exceed its seat cap).
+    // Audit C-007: serialise on the target row. Without the lock two parallel DELETEs both passed the read below and BOTH decremented
+    // staffSeatsUsed (seat cap under-counted), and a role PATCH could overwrite the removal. After the wait the next statement re-reads the row.
+    await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${targetUserId} AND "tenantId" = ${tenantId} FOR UPDATE`;
     const target = await tx.user.findFirst({
       where: { id: targetUserId, tenantId, roles: { hasSome: [...STAFF_ROLES] } },
     });
     if (!target) return null;
     if (target.roles.includes("tenant_owner")) return null; // the owner is never removed this way
+    if (!actor.roles.includes("tenant_owner") && target.roles.includes("tenant_admin")) return "forbidden" as const;
 
     // Single transaction: role revocation + sessionVersion increment + AuditLog write + the ONE
     // decrement path for Tenant.staffSeatsUsed, mirroring accept-invite's one and only increment
@@ -65,10 +70,14 @@ async function handler(req: NextRequest, ...args: unknown[]) {
     // every API route's role check now reject this account. The row itself is KEPT (not
     // deleted) so FK-linked history and AuditLog attribution stay intact; actorNameSnapshot on
     // every row this user authored was captured at write time and never depends on this row.
-    await tx.user.update({
-      where: { id: targetUserId },
+    // Audit B-006: the read above and this write were not atomic. Six concurrent DELETEs all saw a current staff row, all returned 200 and
+    // all ran the seat decrement below (seatsUsed 7 -> 1 for ONE removed member). The conditional claim makes exactly one request win; the
+    // losers see roles already cleared and answer 404. Under READ COMMITTED a blocked updateMany re-evaluates its WHERE after the winner commits.
+    const claimed = await tx.user.updateMany({
+      where: { id: targetUserId, tenantId, roles: { hasSome: [...STAFF_ROLES] } },
       data: { roles: [], sessionVersion: { increment: 1 } },
     });
+    if (claimed.count !== 1) return null;
     await tx.$executeRaw`UPDATE "Tenant" SET "staffSeatsUsed" = GREATEST("staffSeatsUsed" - 1, 0) WHERE "id" = ${tenantId}`;
     await tx.auditLog.create({
       data: {
@@ -86,6 +95,12 @@ async function handler(req: NextRequest, ...args: unknown[]) {
     return true;
   });
 
+  if (removed === "forbidden") {
+    return NextResponse.json(
+      { error: "forbidden", message: "Only the store owner can remove an admin.", retryable: false },
+      { status: 403 }
+    );
+  }
   if (!removed) {
     return NextResponse.json(
       { error: "not_found", message: "Staff member not found or cannot be removed.", retryable: false },
@@ -96,4 +111,4 @@ async function handler(req: NextRequest, ...args: unknown[]) {
   return NextResponse.json({ success: true });
 }
 
-export const DELETE = withCsrfCheck(tenantSubdomainFromRequest, handler);
+export const DELETE = withErrorHandling(withCsrfCheck(tenantSubdomainFromRequest, handler));

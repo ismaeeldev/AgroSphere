@@ -18,10 +18,11 @@ export const DIAGNOSIS_RULES_PATH = "/dashboard/ai/diagnosis-rules";
 export async function guardDiagnosisRoute(
   req: NextRequest,
   path: string,
-): Promise<{ ok: true; tenantId: string } | { ok: false; response: NextResponse }> {
+): Promise<{ ok: true; tenantId: string; actor: { id: string; name: string } } | { ok: false; response: NextResponse }> {
   try {
     const ctx = await guardDashboardRoute(DIAGNOSIS_ROLES, req.headers.get("x-tenant-id") ?? "", "business", undefined, req.method, path);
-    return { ok: true, tenantId: ctx.resolvedTenantId! };
+    const u = ctx.session!.user as { id: string; name?: string | null; email?: string | null };
+    return { ok: true, tenantId: ctx.resolvedTenantId!, actor: { id: u.id, name: u.name ?? u.email ?? "staff" } };
   } catch (err) {
     const res = guardErrorToResponse(err);
     if (res) return { ok: false, response: res };
@@ -56,11 +57,15 @@ export const DIAGNOSIS_THRESHOLD_PERCENT = Math.round(PLATFORM_DIAGNOSIS_CONFIDE
 export async function loadDiagnosisStats(tenantId: string, days = 30): Promise<{ total: number; below: number; ordered: number }> {
   const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
   return withTenantContext(tenantId, async (tx) => {
-    const where = { tenantId, createdAt: { gte: since } };
+    // Synthetic health-check rows are excluded from EVERY count (the ordered query and the Analytics funnel already did; total/below did not, so the tiles disagreed with the funnel).
+    const where = { tenantId, isSyntheticCheck: false, createdAt: { gte: since } };
     const [total, below, ordered] = await Promise.all([
       tx.diagnosisRequest.count({ where }),
       tx.diagnosisRequest.count({ where: { ...where, belowConfidenceThreshold: true } }),
-      tx.diagnosisRequest.count({ where: { ...where, resultingOrderId: { not: null } } }),
+      // 16.1 sweep: only orders that were actually paid count as "ordered" (same rule as getDiagnosisFunnel).
+      tx.$queryRaw<{ n: number }[]>`SELECT COUNT(*)::int AS n FROM "DiagnosisRequest" d JOIN "Order" o ON o.id = d."resultingOrderId" AND o."tenantId" = d."tenantId"
+        WHERE d."tenantId" = ${tenantId} AND d."isSyntheticCheck" = false AND d."createdAt" >= ${since}
+        AND NOT (o.status::text IN ('pending','payment_failed') OR (o.status::text = 'cancelled' AND o."stockDecrementedAt" IS NULL))`.then((r) => r[0]?.n ?? 0),
     ]);
     return { total, below, ordered };
   });

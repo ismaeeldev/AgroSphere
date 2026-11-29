@@ -3,6 +3,8 @@ import { withTenantContext } from "@/lib/auth-db";
 import { resolveNearbyHelpGate } from "@/lib/nearby-help/gate";
 import { checkNearbyRateLimit, nearbyClientIp, RATE_LIMIT_MESSAGES } from "@/lib/nearby-help/rate-limit";
 import type { NearbyOfficer } from "@/lib/nearby-help/shared";
+import { withErrorHandling } from "@/lib/with-error-handling";
+import { publicCoordinate } from "@/lib/nearby-help/geo";
 
 // GET /api/storefront/field-officers - Module 10.3 map data. Tenant comes ONLY from the request's
 // subdomain. Query: OfficerTenantListing JOIN Officer WHERE tenantId = current AND isActive = true.
@@ -23,7 +25,8 @@ async function handle(req: NextRequest): Promise<NextResponse> {
   const rl = await checkNearbyRateLimit("map", gate.tenantId, nearbyClientIp(req.headers));
   if (!rl.allowed) {
     return NextResponse.json(
-      { error: "rate_limited", scope: "map", message: RATE_LIMIT_MESSAGES.map, retryable: true, retryAfter: rl.retryAfterSeconds },
+      // retryAfterSeconds is the standard top-level key (14.1/14.2); `retryAfter` stays for the Nearby Help client that reads it.
+      { error: "rate_limited", scope: "map", message: RATE_LIMIT_MESSAGES.map, retryable: true, retryAfterSeconds: rl.retryAfterSeconds, retryAfter: rl.retryAfterSeconds },
       { status: 429, headers: { ...NO_STORE, "Retry-After": String(rl.retryAfterSeconds) } }
     );
   }
@@ -32,6 +35,7 @@ async function handle(req: NextRequest): Promise<NextResponse> {
     tx.officerTenantListing.findMany({
       where: { tenantId: gate.tenantId, isActive: true },
       orderBy: { createdAt: "asc" },
+      take: 500,
       select: {
         id: true, role: true, lat: true, lng: true, availability: true, isVerified: true, rating: true, reviewsCount: true,
         officer: { select: { name: true, image: true, experience: true, specializations: true, phone: true, whatsapp: true } },
@@ -45,8 +49,8 @@ async function handle(req: NextRequest): Promise<NextResponse> {
     role: r.role,
     experience: r.officer.experience,
     specializations: r.officer.specializations,
-    lat: r.lat,
-    lng: r.lng,
+    lat: publicCoordinate(r.lat), // F-2779: about 1 km, not the exact spot
+    lng: publicCoordinate(r.lng),
     availability: r.availability,
     isVerified: r.isVerified,
     rating: Number(r.rating),
@@ -61,7 +65,7 @@ async function handle(req: NextRequest): Promise<NextResponse> {
 }
 
 // A pool/transaction timeout under load must surface as a retryable 503 (the client auto-retries), never a bare 500.
-export async function GET(req: NextRequest): Promise<NextResponse> {
+async function GETImpl(req: NextRequest): Promise<NextResponse> {
   try {
     return await handle(req);
   } catch (err) {
@@ -72,3 +76,5 @@ export async function GET(req: NextRequest): Promise<NextResponse> {
     );
   }
 }
+
+export const GET = withErrorHandling(GETImpl);

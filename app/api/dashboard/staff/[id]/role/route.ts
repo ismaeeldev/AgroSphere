@@ -6,6 +6,7 @@ import { guardErrorToResponse } from "@/lib/guards/guard-error-response";
 import { withTenantContext } from "@/lib/auth-db";
 import { AUDIT_ACTIONS } from "@/lib/audit-actions";
 import { STAFF_ROLES } from "@/lib/staff-roles";
+import { withErrorHandling } from "@/lib/with-error-handling";
 
 const ASSIGNABLE_ROLES = ["tenant_admin", "order_manager", "finance_manager", "product_manager", "content_manager"] as const;
 
@@ -13,8 +14,7 @@ const roleChangeSchema = z.object({
   roles: z.array(z.enum(ASSIGNABLE_ROLES)).min(1),
 });
 
-// Role change does NOT need an mfaContext — only removal (SRS 5.1.6a's hard-gate list) does.
-// Same no-third-argument call as the generic shell call.
+// SD-223: role change shares the staff-removal MFA gate (owner and admin must have MFA enrolled).
 async function handler(req: NextRequest, ...args: unknown[]) {
   let guardCtx: GuardContext;
   try {
@@ -22,7 +22,7 @@ async function handler(req: NextRequest, ...args: unknown[]) {
       ["tenant_owner", "tenant_admin"],
       req.headers.get("x-tenant-id") ?? "",
       undefined,
-      undefined,
+      "dashboard-staff-removal",
       req.method,
       "/dashboard/staff/role"
     );
@@ -62,6 +62,8 @@ async function handler(req: NextRequest, ...args: unknown[]) {
     // (roles []) — into staff by PATCHing their roles: a seat-cap bypass (no staffSeatsUsed
     // increment, accept-invite is the only increment path) and a no-consent account takeover of
     // a customer's login into the Dashboard. Found in the 6.1 final audit.
+    // Audit C-007: row lock so a concurrent removal (roles []) cannot be overwritten by this update (same lock as DELETE /staff/[id]).
+    await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${targetUserId} AND "tenantId" = ${tenantId} FOR UPDATE`;
     const target = await tx.user.findFirst({
       where: { id: targetUserId, tenantId, roles: { hasSome: [...STAFF_ROLES] } },
     });
@@ -69,6 +71,10 @@ async function handler(req: NextRequest, ...args: unknown[]) {
     // A tenant_owner's role is never changed through this route (it's always exactly
     // ["tenant_owner"], set/cleared only by the transfer-ownership flow).
     if (target.roles.includes("tenant_owner")) return null;
+    // Only the owner may touch another tenant_admin or grant tenant_admin.
+    if (!actor.roles.includes("tenant_owner") && (target.roles.includes("tenant_admin") || roles.includes("tenant_admin"))) {
+      return "forbidden" as const;
+    }
 
     await tx.user.update({
       where: { id: targetUserId },
@@ -88,6 +94,12 @@ async function handler(req: NextRequest, ...args: unknown[]) {
     return true;
   });
 
+  if (updated === "forbidden") {
+    return NextResponse.json(
+      { error: "forbidden", message: "Only the store owner can change or grant the admin role.", retryable: false },
+      { status: 403 }
+    );
+  }
   if (!updated) {
     return NextResponse.json(
       { error: "not_found", message: "Staff member not found or cannot be changed here.", retryable: false },
@@ -98,4 +110,4 @@ async function handler(req: NextRequest, ...args: unknown[]) {
   return NextResponse.json({ success: true });
 }
 
-export const PATCH = withCsrfCheck(tenantSubdomainFromRequest, handler);
+export const PATCH = withErrorHandling(withCsrfCheck(tenantSubdomainFromRequest, handler));

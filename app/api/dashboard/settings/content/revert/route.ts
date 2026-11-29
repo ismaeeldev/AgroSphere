@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { withCsrfCheck } from "@/lib/csrf";
 import { tenantSubdomainFromRequest } from "@/lib/orders/route-guard";
-import { cmsApiError, guardCmsRoute } from "@/lib/cms/route-guard";
+import { cmsApiError, guardCmsRoute, recordSettingsAudit } from "@/lib/cms/route-guard";
 import { revertToRevision } from "@/lib/cms/content-service";
 import { getSectionSpec, isPageKey } from "@/lib/cms/shared";
+import { AUDIT_ACTIONS } from "@/lib/audit-actions";
+import { withErrorHandling } from "@/lib/with-error-handling";
 
 // POST - Revert: copies an old published revision into a NEW pending draft (never republishes the old row).
 async function post(req: NextRequest) {
@@ -21,7 +23,8 @@ async function post(req: NextRequest) {
   }
   const result = await revertToRevision(guard.tenantId, body.pageKey, body.sectionKey, body.revisionId);
   if (result.kind === "not_found") return cmsApiError(404, "not_found", "That revision no longer exists.");
+  await recordSettingsAudit(guard.tenantId, guard.actor, AUDIT_ACTIONS.STOREFRONT_SECTION_REVERTED, "SectionContent", `${body.pageKey}:${body.sectionKey}`, { pageKey: body.pageKey, sectionKey: body.sectionKey });
   return NextResponse.json({ draft: result.version });
 }
 
-export const POST = withCsrfCheck(tenantSubdomainFromRequest, post);
+export const POST = withErrorHandling(withCsrfCheck(tenantSubdomainFromRequest, post));

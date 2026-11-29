@@ -1,7 +1,6 @@
-import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth/tenant-auth";
+import { cachedAuth as auth } from "@/lib/auth/tenant-auth";
+import { redirectForGuardError, redirectToLogin } from "@/lib/dashboard-page-redirect";
 import { requireRole } from "@/lib/guards/require-role";
-import { GuardError } from "@/lib/guards";
 import { CategoriesGridClient } from "@/components/dashboard/categories/CategoriesGridClient";
 
 // Module 6.3 — per-page requireRole RE-CHECK, same pattern as /dashboard/staff (Module 6.1). The
@@ -11,13 +10,12 @@ import { CategoriesGridClient } from "@/components/dashboard/categories/Categori
 // have the nav item hidden by 6.1's sidebar role-union logic.
 export default async function CategoriesPage() {
   const session = await auth();
-  if (!session?.user?.id) redirect("/dashboard/login");
+  if (!session?.user?.id) return redirectToLogin();
 
   try {
     await requireRole(session, ["product_manager", "tenant_owner", "tenant_admin"]);
   } catch (err) {
-    if (err instanceof GuardError && err.type === "forbidden") redirect("/dashboard/403");
-    throw err;
+    await redirectForGuardError(err);
   }
 
   return <CategoriesGridClient />;

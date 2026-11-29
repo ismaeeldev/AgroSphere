@@ -25,7 +25,7 @@ export function PlatformSearchButton() {
           <Kbd className="hidden border-0 bg-foreground/[0.06] font-mono text-[10px] sm:inline-flex">Ctrl K</Kbd>
         </>
       }
-      className="h-11 gap-2 rounded-lg border-0 bg-foreground/[0.04] lg:h-9 px-3 text-[13px] text-muted-foreground ring-1 ring-foreground/10 hover:bg-foreground/[0.07] hover:text-foreground sm:w-64 sm:justify-between max-md:size-11 max-md:justify-center max-md:bg-transparent max-md:px-0 max-md:ring-0"
+      className="h-11 cursor-pointer gap-2 rounded-lg border-0 bg-foreground/[0.04] lg:h-9 px-3 text-[13px] text-muted-foreground ring-1 ring-foreground/10 transition-colors hover:bg-foreground/[0.07] hover:text-foreground sm:w-64 sm:justify-between max-md:size-11 max-md:justify-center max-md:bg-transparent max-md:px-0 max-md:ring-0"
     />
   );
 }

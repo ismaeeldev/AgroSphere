@@ -11,7 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import type { StaffRow } from "@/lib/platform-settings/staff";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { api, failToast, fmtDate } from "./api";
 
 export const REMOVE_WARNING = "This will immediately end any active session, including an in-progress impersonation session, for this account.";

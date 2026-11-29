@@ -1,12 +1,15 @@
-/* eslint-disable @next/next/no-img-element */
 "use client";
 
+/* eslint-disable @next/next/no-img-element */
+
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { FilterBar } from "@/components/shared/FilterBar";
 import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Loader2, Pencil, Plus, Trash2, TrendingUp } from "lucide-react";
-import { toast } from "sonner";
-import { DataTable } from "@/components/shared/DataTable";
+import { toast } from "@/lib/toast";
+import { DataTable } from "@/components/dashboard/DataTable";
+import { ListErrorPanel } from "@/components/dashboard/lists/ListErrorPanel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { buttonVariants } from "@/components/ui/button-variants";
@@ -21,6 +24,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { FilterChips } from "@/components/dashboard/lists/FilterChips";
+import { UrlPagination } from "@/components/dashboard/lists/UrlPagination";
+import { UrlSearchField } from "@/components/dashboard/lists/UrlSearchField";
+import { useUrlList } from "@/components/dashboard/lists/useUrlList";
 import { apiErrorMessage, parseApiError } from "@/lib/api-error";
 import { cn } from "@/lib/utils";
 import { CASE_STUDIES_PATH, type CaseStudyRowDTO } from "@/lib/case-studies/shared";
@@ -38,14 +45,14 @@ interface RowActionsApi {
 const RowActionsContext = createContext<RowActionsApi | null>(null);
 
 function Thumb({ src, label }: { src: string | null; label: string }) {
-  if (!src) {
-    return (
-      <span className="flex h-10 w-16 shrink-0 items-center justify-center rounded bg-muted text-[10px] text-muted-foreground" title={`No ${label} image`}>
-        {label}
-      </span>
-    );
-  }
-  return <img src={src} alt={`${label} photo`} className="h-10 w-16 shrink-0 rounded object-cover" />;
+  // Spec 9.2 list: two small images side by side, h-10 w-16 object-cover rounded each.
+  return src ? (
+    <img src={src} alt={`${label} case study view`} className="h-10 w-16 rounded-lg border border-border/70 object-cover shadow-2xs transition-transform duration-150 hover:scale-[1.03] motion-reduce:transition-none motion-reduce:hover:transform-none" loading="lazy" />
+  ) : (
+    <span className="flex h-10 w-16 items-center justify-center rounded-lg border border-dashed border-border/80 bg-muted/40 font-mono text-[10px] font-medium text-muted-foreground" title={`No ${label.toLowerCase()} image`}>
+      No photo
+    </span>
+  );
 }
 
 function RowActions({ c }: { c: CaseStudyRowDTO }) {
@@ -53,11 +60,11 @@ function RowActions({ c }: { c: CaseStudyRowDTO }) {
   const busy = api.busyId === c.id;
   const deleteBlocked = c.everPublished;
   return (
-    <div className="flex items-center justify-end gap-1">
+    <div className="flex items-center gap-1.5">
       <Link
         href={`${CASE_STUDIES_PATH}/${c.id}/edit`}
         aria-label={`Edit ${c.title}`}
-        className={cn(buttonVariants({ variant: "ghost", size: "icon" }), FOCUS_RING)}
+        className={cn(buttonVariants({ variant: "outline", size: "icon" }), "size-11 rounded-lg border-border/80 shadow-2xs transition-colors duration-150 hover:border-border sm:size-8 motion-reduce:transition-none", FOCUS_RING)}
       >
         <Pencil className="h-4 w-4" aria-hidden="true" />
       </Link>
@@ -69,9 +76,9 @@ function RowActions({ c }: { c: CaseStudyRowDTO }) {
         aria-disabled={busy || undefined}
         aria-busy={busy || undefined}
         onClick={() => !busy && api.onTogglePublish(c)}
-        className={cn("w-24", FOCUS_RING, busy && "cursor-wait opacity-70")}
+        className={cn("min-h-11 flex-1 rounded-lg border-border/80 text-xs font-semibold shadow-2xs transition-colors duration-150 hover:border-border sm:min-h-8 motion-reduce:transition-none", FOCUS_RING, busy && "cursor-wait opacity-70")}
       >
-        {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
+        {busy && <Loader2 className="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
         {c.isPublished ? "Unpublish" : "Publish"}
       </Button>
       {deleteBlocked ? (
@@ -85,7 +92,7 @@ function RowActions({ c }: { c: CaseStudyRowDTO }) {
                 aria-label={`Delete ${c.title} (unavailable: ${DELETE_BLOCKED})`}
                 className={cn(
                   buttonVariants({ variant: "ghost", size: "icon" }),
-                  "cursor-not-allowed text-muted-foreground opacity-50",
+                  "cursor-not-allowed rounded-lg text-muted-foreground opacity-50",
                   FOCUS_RING
                 )}
               />
@@ -102,7 +109,7 @@ function RowActions({ c }: { c: CaseStudyRowDTO }) {
           size="icon"
           aria-label={`Delete ${c.title}`}
           onClick={() => api.onDelete(c)}
-          className={cn("text-destructive hover:text-destructive", FOCUS_RING)}
+          className={cn("size-11 rounded-lg text-destructive transition-colors duration-150 hover:bg-destructive/10 hover:text-destructive sm:size-8 motion-reduce:transition-none", FOCUS_RING)}
         >
           <Trash2 className="h-4 w-4" aria-hidden="true" />
         </Button>
@@ -111,34 +118,48 @@ function RowActions({ c }: { c: CaseStudyRowDTO }) {
   );
 }
 
-export function CaseStudiesListClient() {
-  const [loading, setLoading] = useState(true);
+export function CaseStudiesListClient({ initialRows }: { initialRows?: CaseStudyRowDTO[] } = {}) {
+  // URL-driven: ?page=&pageSize=&q=&status=published|draft&sort=crop|status|createdAt&dir= (page size capped at 100).
+  const list = useUrlList({ sorts: ["crop", "status", "createdAt"], statuses: ["published", "draft"] });
+  const [loading, setLoading] = useState(!initialRows);
+  const [loaded, setLoaded] = useState(!!initialRows);
+  const [fetching, setFetching] = useState(false);
   const [loadError, setLoadError] = useState(false);
-  const [rows, setRows] = useState<CaseStudyRowDTO[]>([]);
+  const [rows, setRows] = useState<CaseStudyRowDTO[]>(initialRows ?? []);
+  const [total, setTotal] = useState(initialRows?.length ?? 0);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [pendingPublish, setPendingPublish] = useState<CaseStudyRowDTO | null>(null);
   const [pendingDelete, setPendingDelete] = useState<CaseStudyRowDTO | null>(null);
   const busyRef = useRef(false);
   const loadSeq = useRef(0);
+  const queryString = list.queryString;
 
   const load = useCallback(async (opts?: { silent?: boolean }) => {
     const silent = !!opts?.silent;
     const seq = ++loadSeq.current;
-    if (!silent) setLoading(true);
+    if (!silent) setFetching(true);
     try {
-      const res = await fetch("/api/dashboard/case-studies", { cache: "no-store" });
+      const res = await fetch(`/api/dashboard/case-studies?${queryString}`, { cache: "no-store" });
       const body = await res.json().catch(() => null);
       if (!res.ok) throw parseApiError(body);
       if (seq !== loadSeq.current) return;
       setRows(body.caseStudies ?? []);
+      setTotal(typeof body.total === "number" ? body.total : (body.caseStudies ?? []).length);
       setLoadError(false);
+      setLoaded(true);
     } catch (err) {
-      if (!silent) setLoadError(true);
-      toast.error(apiErrorMessage(err, "Couldn't load case studies — check your connection and try again."));
+      // A background refresh after a successful mutation must not raise a scary "couldn't load" toast.
+      if (!silent && seq === loadSeq.current) {
+        setLoadError(true);
+        toast.error(apiErrorMessage(err, "Couldn't load case studies — check your connection and try again."));
+      }
     } finally {
-      if (!silent) setLoading(false);
+      if (!silent && seq === loadSeq.current) {
+        setLoading(false);
+        setFetching(false);
+      }
     }
-  }, []);
+  }, [queryString]);
 
   useEffect(() => {
     const t = setTimeout(() => void load(), 0);
@@ -189,89 +210,68 @@ export function CaseStudiesListClient() {
     () => [
       {
         id: "photos",
-        header: () => <span className="sr-only">Before and after photos</span>,
+        header: "Before / After",
         enableSorting: false,
-        meta: { className: "hidden w-40 md:table-cell" },
+        meta: { mobile: "hidden" },
         cell: ({ row }) => (
-          <div className="flex gap-1">
+          <div className="flex items-center gap-1.5 py-2">
             <Thumb src={row.original.beforeImageUrl} label="Before" />
             <Thumb src={row.original.afterImageUrl} label="After" />
           </div>
         ),
       },
       {
-        accessorKey: "title",
-        header: "Case study",
+        id: "crop",
+        header: "Title",
+        meta: { mobile: "title" },
+        accessorFn: (c) => c.title,
         cell: ({ row }) => (
-          <div className="flex min-w-0 flex-col items-start gap-1.5">
-            <Link
-              href={`${CASE_STUDIES_PATH}/${row.original.id}/edit`}
-              className={cn("block min-w-28 rounded-sm font-medium outline-none hover:underline", FOCUS_RING)}
-            >
-              {row.original.title}
-            </Link>
-            {/* Mobile stack: the photo/yield/status/product columns are hidden below md, so they live here. */}
-            <div className="flex flex-col items-start gap-1.5 md:hidden">
-              <div className="flex gap-1">
-                <Thumb src={row.original.beforeImageUrl} label="Before" />
-                <Thumb src={row.original.afterImageUrl} label="After" />
-              </div>
-              <div className="flex flex-wrap items-center gap-1">
-                <Badge className={row.original.isPublished ? "bg-success/20 text-success" : "bg-muted text-muted-foreground"}>
-                  {row.original.isPublished ? "Published" : "Draft"}
-                </Badge>
-                {row.original.yieldIncrease && <Badge className="bg-success/20 text-success">{row.original.yieldIncrease}</Badge>}
-              </div>
-              {row.original.productId && (
-                <span className="max-w-40 truncate text-xs text-muted-foreground">
-                  {row.original.productLive ? row.original.productName : "Product archived"}
-                </span>
-              )}
-            </div>
-          </div>
+          <Link
+            href={`${CASE_STUDIES_PATH}/${row.original.id}/edit`}
+            className={cn("line-clamp-2 min-w-32 rounded-sm text-sm font-semibold text-foreground outline-none transition-colors duration-150 hover:text-primary hover:underline motion-reduce:transition-none", FOCUS_RING)}
+          >
+            {row.original.title}
+          </Link>
         ),
       },
       {
-        accessorKey: "yieldIncrease",
+        id: "yieldIncrease",
+        enableSorting: false,
         header: "Yield",
-        meta: { className: "hidden md:table-cell" },
+        accessorFn: (c) => c.yieldIncrease ?? "",
         cell: ({ row }) =>
           row.original.yieldIncrease ? (
-            <Badge className="bg-success/20 text-success">{row.original.yieldIncrease}</Badge>
+            <Badge className="rounded-full border border-success/30 bg-success/15 px-2.5 py-0.5 font-mono text-xs font-semibold tabular-nums text-success-ink shadow-2xs">{row.original.yieldIncrease}</Badge>
           ) : (
-            <span className="text-sm text-muted-foreground">—</span>
+            <span className="text-muted-foreground/60" aria-label="No yield stat">&mdash;</span>
           ),
       },
       {
-        accessorKey: "isPublished",
+        id: "status",
         header: "Status",
-        meta: { className: "hidden md:table-cell" },
+        accessorFn: (c) => (c.isPublished ? "Published" : "Draft"),
         cell: ({ row }) => (
-          <Badge className={row.original.isPublished ? "bg-success/20 text-success" : "bg-muted text-muted-foreground"}>
+          <Badge className={row.original.isPublished ? "rounded-full border border-success/30 bg-success/15 px-2.5 py-0.5 text-xs font-semibold text-success-ink shadow-2xs" : "rounded-full border border-border/70 bg-muted/60 px-2.5 py-0.5 text-xs font-medium text-muted-foreground"}>
             {row.original.isPublished ? "Published" : "Draft"}
           </Badge>
         ),
       },
       {
         id: "product",
-        header: "Product",
         enableSorting: false,
-        meta: { className: "hidden md:table-cell" },
+        header: "Product",
+        accessorFn: (c) => c.productName ?? "",
         cell: ({ row }) => {
           const c = row.original;
-          if (!c.productId) return <span className="text-sm text-muted-foreground">—</span>;
-          // The Dashboard-side preview of the degraded state the public page will show.
-          if (!c.productLive) return <span className="text-sm italic text-muted-foreground">Product archived</span>;
-          return <span className="block max-w-48 truncate text-sm">{c.productName}</span>;
+          if (!c.productId) return <span className="text-muted-foreground/60" aria-label="No linked product">&mdash;</span>;
+          return (
+            <span className={cn("block max-w-48 truncate text-sm font-medium", c.productLive ? "text-foreground" : "italic text-muted-foreground")}>
+              {c.productLive ? c.productName : "Product archived"}
+            </span>
+          );
         },
       },
-      {
-        id: "actions",
-        header: () => <span className="sr-only">Actions</span>,
-        enableSorting: false,
-        meta: { className: "sticky right-0 bg-card px-2 sm:px-4 md:static md:bg-transparent" },
-        cell: ({ row }) => <RowActions c={row.original} />,
-      },
+      { id: "actions", header: "Actions", enableSorting: false, cell: ({ row }) => <RowActions c={row.original} /> },
     ],
     []
   );
@@ -282,44 +282,75 @@ export function CaseStudiesListClient() {
     <div className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground">Case Studies</h1>
+          <h1 className="font-heading mb-1 text-xl font-semibold tracking-tight text-foreground">Case Studies</h1>
           <p className="text-sm text-muted-foreground">Before-and-after success stories shown on your storefront once published.</p>
         </div>
-        <Link href={`${CASE_STUDIES_PATH}/new`} className={cn(buttonVariants(), FOCUS_RING)}>
+        <Link href={`${CASE_STUDIES_PATH}/new`} className={cn(buttonVariants(), "rounded-xl shadow-xs transition-all duration-150 motion-reduce:transition-none", FOCUS_RING)}>
           <Plus className="h-4 w-4" aria-hidden="true" />
           Add Case Study
         </Link>
       </div>
 
+      {/* Error panel directly under the header so it is never below the fold on a phone. */}
+      {loadError && !loading ? <ListErrorPanel noun="case studies" onRetry={() => load()} /> : null}
+
+      <FilterBar aria-label="Case study filters" className="items-center rounded-xl border border-border/80 bg-card/70 p-3 shadow-2xs backdrop-blur-xs">
+        <UrlSearchField list={list} label="Search case studies by crop or location" placeholder="Search crop or location" />
+        <div role="group" aria-label="Filter by status" className="flex flex-wrap gap-2">
+          {([["", "All"], ["published", "Published"], ["draft", "Drafts"]] as const).map(([v, label]) => (
+            <Button
+              key={v || "all"}
+              type="button"
+              size="sm"
+              variant={(list.status ?? "") === v ? "default" : "outline"}
+              aria-pressed={(list.status ?? "") === v}
+              className={cn("min-h-11 rounded-lg text-xs font-medium shadow-2xs transition-colors duration-150 sm:min-h-8 motion-reduce:transition-none", (list.status ?? "") === v ? "border-primary/20 shadow-xs" : "border-border/80")}
+              onClick={() => list.set({ status: v || null })}
+            >
+              {label}
+            </Button>
+          ))}
+        </div>
+        <FilterChips
+          chips={[...(list.q ? [{ key: "q", label: "Search", value: list.q }] : []), ...(list.status ? [{ key: "status", label: "Status", value: list.status === "draft" ? "Drafts" : "Published" }] : [])]}
+          onRemove={(k) => list.set({ [k]: null })}
+          onClearAll={list.clearFilters}
+        />
+      </FilterBar>
+
+      {loadError && !loading ? null : (
       <RowActionsContext.Provider value={api}>
         <DataTable
+          aria-label="Case studies"
           columns={columns}
           data={rows}
-          isLoading={loading}
+          isLoading={loading && !loaded}
           getRowId={(c) => c.id}
-          pageSize={20}
-          emptyState={
-            loadError
-              ? { icon: TrendingUp, title: "Couldn't load case studies", description: "Check your connection and try again.", action: { label: "Retry", onClick: () => void load() } }
-              : {
-                  icon: TrendingUp,
-                  title: "No case studies yet",
-                  description: "Showcase a farmer's success story to build trust on your storefront",
-                  action: { label: "Add Case Study", onClick: () => window.location.assign(`${CASE_STUDIES_PATH}/new`) },
-                }
-          }
+          pageSize={10}
+          isFiltered={!!(list.q || list.status)}
+          onClearFilters={list.clearFilters}
+          totalCount={total}
+          server={{
+            sort: list.sorting,
+            onSortChange: list.setSorting,
+            busy: loaded && (fetching || list.pending),
+            footer: <UrlPagination total={total} page={list.page} pageSize={list.pageSize} busy={fetching} />,
+          }}
+          emptyState={{ icon: TrendingUp, title: "No case studies yet", description: "Showcase a farmer's success story to build trust on your storefront", action: { label: "Add Case Study", href: `${CASE_STUDIES_PATH}/new` } }}
         />
       </RowActionsContext.Provider>
+      )}
 
       <AlertDialog open={!!pendingPublish} onOpenChange={(o) => !o && setPendingPublish(null)}>
-        <AlertDialogContent>
+        <AlertDialogContent className="rounded-2xl border-border/80 shadow-2xl backdrop-blur-md">
           <AlertDialogHeader>
-            <AlertDialogTitle>Publish this case study?</AlertDialogTitle>
-            <AlertDialogDescription>It will become visible on your storefront immediately.</AlertDialogDescription>
+            <AlertDialogTitle className="text-base font-semibold">Publish this case study?</AlertDialogTitle>
+            <AlertDialogDescription className="text-sm text-muted-foreground">It will become visible on your storefront immediately.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel className="rounded-xl border-border/80">Cancel</AlertDialogCancel>
             <AlertDialogAction
+              className="rounded-xl transition-colors duration-150 motion-reduce:transition-none"
               onClick={() => {
                 const c = pendingPublish;
                 setPendingPublish(null);
@@ -340,17 +371,18 @@ export function CaseStudiesListClient() {
       </AlertDialog>
 
       <AlertDialog open={!!pendingDelete} onOpenChange={(o) => !o && setPendingDelete(null)}>
-        <AlertDialogContent>
+        <AlertDialogContent className="rounded-2xl border-border/80 shadow-2xl backdrop-blur-md">
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete this draft?</AlertDialogTitle>
-            <AlertDialogDescription>
+            <AlertDialogTitle className="text-base font-semibold">Delete this draft?</AlertDialogTitle>
+            <AlertDialogDescription className="text-sm text-muted-foreground">
               {pendingDelete?.title} has never been published, so it can be deleted. This can&apos;t be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel className="rounded-xl border-border/80">Cancel</AlertDialogCancel>
             <AlertDialogAction
               variant="destructive"
+              className="rounded-xl transition-colors duration-150 motion-reduce:transition-none"
               onClick={() => {
                 const c = pendingDelete;
                 setPendingDelete(null);

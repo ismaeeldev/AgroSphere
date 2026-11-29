@@ -21,7 +21,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Textarea } from "@/components/ui/textarea";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { MODERATION_NETWORK_MESSAGE, moderationOutcome } from "@/lib/ai/client-feedback-qa11d";
 import { handleSessionExpired } from "@/components/platform/settings/api";
 import { cn } from "@/lib/utils";
@@ -248,7 +248,7 @@ export function ModerationQueueClient({ initialRows, initialCursor = null, loadE
         enableSorting: false,
         cell: ({ row }) =>
           row.original.contentType === "chat_response" ? (
-            <div className="flex max-w-sm flex-col items-start gap-1">
+            <div className="flex max-w-[14rem] flex-col items-start gap-1">
               <Badge variant="outline">{TYPE_LABEL[row.original.contentType]}</Badge>
               <span className="line-clamp-2 break-words text-sm">{row.original.snippet ? row.original.snippet : "Flagged chatbot response"}{row.original.snippet && row.original.snippet.length >= 300 ? "…" : ""}</span>
               <Button variant="link" className="h-auto min-h-11 p-0" onClick={() => openReview(row.original)} aria-label={`View full flagged response from ${row.original.tenantName}`}>
@@ -256,7 +256,7 @@ export function ModerationQueueClient({ initialRows, initialCursor = null, loadE
               </Button>
             </div>
           ) : (
-            <div className="flex max-w-[16rem] flex-col items-start gap-1">
+            <div className="flex max-w-[13rem] flex-col items-start gap-1">
               <Badge variant="outline">{TYPE_LABEL[row.original.contentType]}</Badge>
               <span className="block max-w-full truncate text-sm font-medium" title={row.original.title ?? TYPE_LABEL[row.original.contentType]}>{row.original.title ?? TYPE_LABEL[row.original.contentType]}</span>
             </div>
@@ -266,14 +266,14 @@ export function ModerationQueueClient({ initialRows, initialCursor = null, loadE
         id: "tenant",
         header: "Tenant",
         accessorFn: (r) => r.tenantName,
-        cell: ({ row }) => <span className="block max-w-[14rem] truncate font-medium" title={row.original.tenantName}>{row.original.tenantName}</span>,
+        cell: ({ row }) => <span className="block max-w-[10rem] truncate font-medium" title={row.original.tenantName}>{row.original.tenantName}</span>,
       },
       {
         id: "reason",
         header: "Flagged reason",
         enableSorting: false,
         cell: ({ row }) => (
-          <span className="block max-w-[12rem] truncate text-sm text-muted-foreground" title={row.original.reason}>
+          <span className="block max-w-[10rem] truncate text-sm text-muted-foreground" title={row.original.reason}>
             {row.original.reason}
           </span>
         ),
@@ -317,7 +317,7 @@ export function ModerationQueueClient({ initialRows, initialCursor = null, loadE
 
   const resolvedColumns: ColumnDef<ResolvedRow, unknown>[] = [
     { id: "type", header: "Content", cell: ({ row }) => <Badge variant="outline">{TYPE_LABEL[row.original.contentType]}</Badge> },
-    { id: "tenant", header: "Tenant", accessorFn: (r) => r.tenantName, cell: ({ row }) => <span className="block max-w-[14rem] truncate font-medium" title={row.original.tenantName}>{row.original.tenantName}</span> },
+    { id: "tenant", header: "Tenant", accessorFn: (r) => r.tenantName, cell: ({ row }) => <span className="block max-w-[10rem] truncate font-medium" title={row.original.tenantName}>{row.original.tenantName}</span> },
     { id: "outcome", header: "Outcome", accessorFn: (r) => r.status, cell: ({ row }) => <Badge variant="secondary">{RESOLVED_LABEL[row.original.status]}</Badge> },
     { id: "when", header: "Resolved", accessorFn: (r) => r.resolvedAt, cell: ({ row }) => <span className="whitespace-nowrap text-sm">{formatDate(row.original.resolvedAt)}</span> },
     {
@@ -357,7 +357,7 @@ export function ModerationQueueClient({ initialRows, initialCursor = null, loadE
         {(["documents", "chat", "case_study", "resolved"] as const).map((t) => {
           const n = t === "resolved" ? null : rows.filter((r) => r.contentType === TAB_TYPE[t]).length;
           return (
-            <button key={t} type="button" role="tab" aria-selected={tab === t} className={cn("min-h-11 rounded-lg px-4 text-sm font-medium outline-none transition-[background-color,box-shadow,color] duration-150 focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none sm:min-h-9", tab === t ? "bg-card text-foreground shadow-sm ring-1 ring-foreground/10" : "text-muted-foreground hover:text-foreground")} onClick={() => showTab(t)}>
+            <button key={t} type="button" role="tab" aria-selected={tab === t} className={cn("min-h-11 cursor-pointer rounded-lg px-4 text-sm font-medium outline-none transition-[background-color,box-shadow,color] duration-150 focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none sm:min-h-9", tab === t ? "bg-card text-foreground shadow-sm ring-1 ring-foreground/10" : "text-muted-foreground hover:text-foreground")} onClick={() => showTab(t)}>
               {TAB_LABEL[t]}{n !== null && n > 0 ? ` (${n}${openCursor ? "+" : ""})` : ""}
             </button>
           );

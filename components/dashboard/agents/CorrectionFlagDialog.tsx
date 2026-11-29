@@ -2,13 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
+import { Field } from "@/components/dashboard/ui/Field";
 import { Textarea } from "@/components/ui/textarea";
-import { cn } from "@/lib/utils";
 import { apiErrorMessage, parseApiError } from "@/lib/api-error";
+import { cn } from "@/lib/utils";
 import type { AgentRowDTO } from "@/lib/agents/shared";
 import { FOCUS_RING } from "./ListingFields";
 
@@ -58,14 +58,20 @@ export function CorrectionFlagDialog({
           toast.info("A correction is already pending review for this officer.");
           onFlagged();
           onOpenChange(false);
-        } else setError(apiErrorMessage(apiErr, "Couldn't flag the correction."));
+        } else {
+          const message = apiErrorMessage(apiErr, "Couldn't flag the correction.");
+          setError(message);
+          toast.error(message);
+        }
         return;
       }
       toast.success("Flagged for platform review");
       onFlagged();
       onOpenChange(false);
     } catch (err) {
-      setError(apiErrorMessage(err, "Couldn't flag the correction — check your connection and try again."));
+      const message = apiErrorMessage(err, "Couldn't flag the correction — check your connection and try again.");
+      setError(message);
+      toast.error(message);
     } finally {
       setSubmitting(false);
     }
@@ -73,7 +79,7 @@ export function CorrectionFlagDialog({
 
   return (
     <Dialog open={!!agent} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="rounded-2xl border-border/80 shadow-2xl backdrop-blur-md">
         <DialogHeader>
           <DialogTitle>Flag a correction</DialogTitle>
           <DialogDescription>
@@ -81,31 +87,25 @@ export function CorrectionFlagDialog({
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="flag-note">What needs to be corrected?</Label>
-            <Textarea
-              id="flag-note"
-              autoFocus
-              rows={4}
-              maxLength={500}
-              value={note}
-              onChange={(e) => {
-                setNote(e.target.value);
-                setError(null);
-              }}
-              aria-invalid={!!error || undefined}
-              aria-describedby={error ? "flag-note-err" : undefined}
-              className={cn(FOCUS_RING, error && "border-destructive")}
-            />
-            {error && (
-              <p id="flag-note-err" role="alert" className="text-sm text-destructive">
-                {error}
-              </p>
+          <Field label="What needs to be corrected?" hint={`${note.length}/500`} error={error}>
+            {(p) => (
+              <Textarea
+                {...p}
+                autoFocus
+                rows={4}
+                maxLength={500}
+                value={note}
+                onChange={(e) => {
+                  setNote(e.target.value);
+                  setError(null);
+                }}
+                className={cn("rounded-xl border-border/80 bg-muted/15 shadow-2xs transition-colors duration-150 focus:bg-background motion-reduce:transition-none", FOCUS_RING)}
+              />
             )}
-          </div>
+          </Field>
           <DialogFooter>
-            <DialogClose render={<Button type="button" variant="ghost" className={FOCUS_RING} />}>Cancel</DialogClose>
-            <Button type="submit" disabled={submitting} className={FOCUS_RING}>
+            <DialogClose render={<Button type="button" variant="ghost" className={cn("rounded-xl", FOCUS_RING)} />}>Cancel</DialogClose>
+            <Button type="submit" disabled={submitting} className={cn("rounded-xl shadow-xs transition-colors duration-150 motion-reduce:transition-none", FOCUS_RING)}>
               {submitting ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />

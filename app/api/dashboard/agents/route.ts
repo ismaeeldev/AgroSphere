@@ -6,17 +6,19 @@ import { withTenantContext } from "@/lib/auth-db";
 import { tenantSubdomainFromRequest } from "@/lib/orders/route-guard";
 import { AUDIT_ACTIONS } from "@/lib/audit-actions";
 import { agentApiError, guardAgentsRoute, toAgentDTO } from "@/lib/agents/route-guard";
+import { isTenantImageUrl } from "@/lib/case-studies/shared";
 import { CONSENT_REQUIRED_MESSAGE, parseListingInput, parseNewOfficer, type NewOfficerInput } from "@/lib/agents/shared";
+import { withErrorHandling } from "@/lib/with-error-handling";
 
 // GET — this tenant's listings joined with the read-only Officer identity. Queried FROM
 // OfficerTenantListing (tenantId-filtered + RLS), never from Officer directly. rating/reviewsCount
 // are the LISTING's own per-tenant values.
-export async function GET(req: NextRequest) {
+async function GETImpl(req: NextRequest) {
   const guard = await guardAgentsRoute(req);
   if (!guard.ok) return guard.response;
   const { tenantId } = guard;
   const listings = await withTenantContext(tenantId, (tx) =>
-    tx.officerTenantListing.findMany({ where: { tenantId }, include: { officer: true }, orderBy: { createdAt: "desc" } })
+    tx.officerTenantListing.findMany({ where: { tenantId }, include: { officer: true }, orderBy: { createdAt: "desc" }, take: 500 })
   );
   return NextResponse.json({ agents: listings.map(toAgentDTO) });
 }
@@ -54,11 +56,10 @@ async function postHandler(req: NextRequest) {
     // The shared identity may only carry a photo THIS tenant uploaded through our own route
     // (agrosphere/{tenantId}/officers/...), not another tenant's asset or a foreign Cloudinary account.
     if (newOfficer.image) {
-      const cloud = process.env.CLOUDINARY_CLOUD_NAME;
+      // Same validator as the CMS / case-study parsers (https + res.cloudinary.com + own cloud name + this tenant's folder), plus the officers subfolder.
       let okImg = false;
       try {
-        const u = new URL(newOfficer.image);
-        okImg = u.hostname === "res.cloudinary.com" && (!cloud || u.pathname.startsWith(`/${cloud}/`)) && u.pathname.includes(`/agrosphere/${tenantId}/officers/`);
+        okImg = isTenantImageUrl(newOfficer.image, tenantId) && new URL(newOfficer.image).pathname.includes(`/agrosphere/${tenantId}/officers/`);
       } catch {}
       if (!okImg) return agentApiError(400, "validation_error", "Upload the photo again — that image isn't valid.", { field: "image" });
     }
@@ -119,4 +120,6 @@ async function postHandler(req: NextRequest) {
   }
 }
 
-export const POST = withCsrfCheck(tenantSubdomainFromRequest, postHandler);
+export const POST = withErrorHandling(withCsrfCheck(tenantSubdomainFromRequest, postHandler));
+
+export const GET = withErrorHandling(GETImpl);

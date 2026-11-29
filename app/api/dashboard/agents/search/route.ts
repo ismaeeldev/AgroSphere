@@ -2,13 +2,14 @@ import { NextRequest, NextResponse } from "next/server";
 import { withTenantContext } from "@/lib/auth-db";
 import { agentApiError, guardAgentsRoute } from "@/lib/agents/route-guard";
 import { escapeLike, phoneDigitsForSearch, type OfficerSearchResultDTO } from "@/lib/agents/shared";
+import { withErrorHandling } from "@/lib/with-error-handling";
 
 // GET ?q= — fuzzy search over the WHOLE platform-level Officer table (not just officers this
 // tenant already lists: the point is to find a person another tenant created, so a duplicate
 // identity isn't made). Officer is read-all under RLS; the LEFT JOIN is tenant-scoped only to
 // flag "you already list this person". ILIKE is sufficient at MVP scale (no search index).
 // Returns identity fields only — no phone/whatsapp of an officer this tenant doesn't list.
-export async function GET(req: NextRequest) {
+async function GETImpl(req: NextRequest) {
   const guard = await guardAgentsRoute(req);
   if (!guard.ok) return guard.response;
   const { tenantId } = guard;
@@ -37,3 +38,5 @@ export async function GET(req: NextRequest) {
   const results: OfficerSearchResultDTO[] = rows;
   return NextResponse.json({ results });
 }
+
+export const GET = withErrorHandling(GETImpl);

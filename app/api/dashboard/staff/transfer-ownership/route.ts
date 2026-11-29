@@ -5,12 +5,13 @@ import { guardDashboardRoute, type GuardContext } from "@/lib/guards";
 import { guardErrorToResponse } from "@/lib/guards/guard-error-response";
 import { withTenantContext } from "@/lib/auth-db";
 import { decrypt } from "@/lib/encryption";
-import { checkMfaVerifyRateLimit, verifyTotpCode } from "@/lib/mfa";
-import { AUDIT_ACTIONS } from "@/lib/audit-actions";
+import { checkMfaVerifyRateLimit, mfaRateLimitedResponse, totpGuardResponse, verifyTotpGuarded } from "@/lib/mfa";
+import { applyOwnershipTransfer, InvalidTransferTargetError } from "@/lib/ownership-transfer";
+import { withErrorHandling } from "@/lib/with-error-handling";
 
 const transferSchema = z.object({
   targetUserId: z.string().min(1),
-  mfaCode: z.string().min(6).max(6),
+  mfaCode: z.string().min(6).max(14), // 6-digit TOTP or a recovery code (DEC-2)
 });
 
 // tenant_owner-ONLY, MFA-gated via the CURRENT owner's own TOTP code (not a generic
@@ -71,18 +72,13 @@ async function handler(req: NextRequest) {
   // open to unbounded online guessing of the 6-digit code (6.1 final audit).
   const rateLimit = await checkMfaVerifyRateLimit(actor.id);
   if (!rateLimit.allowed) {
-    return NextResponse.json(
-      {
-        error: "rate_limited",
-        message: "Too many attempts. Try again later.",
-        retryable: true,
-        retryAfterSeconds: rateLimit.retryAfterSeconds,
-      },
-      { status: 429 }
-    );
+    return mfaRateLimitedResponse(rateLimit) as NextResponse;
   }
 
-  const validCode = await verifyTotpCode(secret, mfaCode, actor.id);
+  const guard14 = await verifyTotpGuarded(secret, mfaCode, actor.id, undefined, { allowRecovery: true });
+  const throttled14 = totpGuardResponse(guard14);
+  if (throttled14) return throttled14 as NextResponse;
+  const validCode = guard14.status === "ok";
   if (!validCode) {
     return NextResponse.json(
       { error: "invalid_mfa_code", message: "Incorrect or expired MFA code.", retryable: true },
@@ -90,35 +86,21 @@ async function handler(req: NextRequest) {
     );
   }
 
-  const result = await withTenantContext(tenantId, async (tx) => {
-    const target = await tx.user.findFirst({ where: { id: targetUserId, tenantId } });
-    if (!target || !target.roles.includes("tenant_admin")) return null;
+  let result: Awaited<ReturnType<typeof applyOwnershipTransfer>> | "invalid_target";
+  try {
+    result = await withTenantContext(tenantId, (tx) => applyOwnershipTransfer(tx, { tenantId, actor, targetUserId }));
+  } catch (err) {
+    if (err instanceof InvalidTransferTargetError) result = "invalid_target"; // the transaction rolled back, the actor keeps ownership
+    else throw err;
+  }
 
-    // Full REPLACEMENT of both users' roles arrays, never additive — per SRS 3.1.5's framing,
-    // tenant_owner is a full-access role that supersedes tenant_admin.
-    await tx.user.update({
-      where: { id: targetUserId },
-      data: { roles: ["tenant_owner"], sessionVersion: { increment: 1 } },
-    });
-    await tx.user.update({
-      where: { id: actor.id },
-      data: { roles: ["tenant_admin"], sessionVersion: { increment: 1 } },
-    });
-    await tx.auditLog.create({
-      data: {
-        actorUserId: actor.id,
-        actorNameSnapshot: actor.name ?? actor.email ?? "staff",
-        tenantId,
-        action: AUDIT_ACTIONS.OWNERSHIP_TRANSFERRED,
-        targetType: "User",
-        targetId: targetUserId,
-        metadata: { outgoingOwnerId: actor.id, newOwnerId: targetUserId },
-      },
-    });
-    return true;
-  });
-
-  if (!result) {
+  if (result === "not_owner") {
+    return NextResponse.json(
+      { error: "forbidden", message: "You are no longer the owner of this store.", retryable: false },
+      { status: 403 }
+    );
+  }
+  if (result === "invalid_target") {
     return NextResponse.json(
       { error: "invalid_target", message: "Target must be an existing tenant_admin on this tenant.", retryable: false },
       { status: 400 }
@@ -128,4 +110,4 @@ async function handler(req: NextRequest) {
   return NextResponse.json({ success: true });
 }
 
-export const POST = withCsrfCheck(tenantSubdomainFromRequest, handler);
+export const POST = withErrorHandling(withCsrfCheck(tenantSubdomainFromRequest, handler));

@@ -9,7 +9,7 @@ export const metadata = { title: "New tenant | AgroSphere" };
 export default async function NewTenantPage() {
   await guardSettingsPage(["platform_owner"]);
   return (
-    <div className="flex flex-col gap-6 max-w-3xl motion-reduce:animate-none animate-in fade-in-50 duration-200">
+    <div className="flex max-w-3xl flex-col gap-6">
       <PageHeader
         title="New tenant"
         description="Create a tenant application manually. It enters the normal review queue as pending; approving it creates the owner account and sends the invite."

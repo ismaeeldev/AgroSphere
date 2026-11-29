@@ -1,7 +1,11 @@
+import { realStories } from "@/lib/storefront/real-stories";
 import { Hero } from "@/components/storefront/sections/Hero";
 import { Categories } from "@/components/storefront/sections/Categories";
 import { CropSolutions } from "@/components/storefront/sections/CropSolutions";
-import { StatsBand } from "@/components/storefront/sections/StatsBand";
+import { HomeBundles } from "@/components/storefront/sections/HomeBundles";
+import { listStorefrontBundles } from "@/lib/bundles/server";
+import { getHomeTrust } from "@/lib/storefront/home-trust";
+import { StatsBand, type StatIcon } from "@/components/storefront/sections/StatsBand";
 import { Products } from "@/components/storefront/sections/Products";
 import { WhyChoose } from "@/components/storefront/sections/WhyChoose";
 import { Testimonials } from "@/components/storefront/sections/Testimonials";
@@ -42,7 +46,6 @@ const SEEDED_FAQ_ANSWERS = new Set([
   "Many of our products are rainfast once dry. Allow at least 2 hours of drying time before rainfall for full effect.",
 ]);
 const SEEDED_HOURS = "Mon-Fri: 8AM - 6PM, Sat: 9AM - 2PM";
-const SEEDED_STORY_NAMES = new Set(["Ahmed Khan", "Sarah Jenkins", "Rajesh Kumar"]);
 
 export async function generateMetadata() {
   return { alternates: { canonical: "/" }, ...(await buildPageMetadata("home")) }; // Module 9.6, SRS 3.10.4 (+ SF-A canonical)
@@ -65,13 +68,16 @@ export default async function Home() {
   const previewP = isPreviewActiveFor(tenantId);
   const chromeP = getStorefrontChromeData(tenantId);
   const homeP = Promise.all([previewP, chromeP]).then(([preview, chrome]) => getHomeRender(tenantId, chrome.tenantName || "our store", { preview }));
-  const [chrome, catalog, policies, chatbot, readiness, { content, order }] = await Promise.all([chromeP, getHomeCatalog(tenantId), getStorePolicies(tenantId), getStorefrontChatbot(resolved.tenant), getPaymentReadiness(tenantId), homeP]);
+  // Bundles are optional and plan-gated (empty on plans without them); a failed read must never take the home page down.
+  const bundlesP = listStorefrontBundles(tenantId).catch(() => []);
+  const [chrome, catalog, policies, chatbot, readiness, { content, order }, bundles, trust] = await Promise.all([chromeP, getHomeCatalog(tenantId), getStorePolicies(tenantId), getStorefrontChatbot(resolved.tenant), getPaymentReadiness(tenantId), homeP, bundlesP, getHomeTrust(tenantId)]);
 
   const hasCategories = catalog.categories.length > 0;
   // SF-C: hero trust points come ONLY from live data (product count, the tenant's own delivery text, a configured support contact). Max 3.
-  const totalVisible = catalog.categories.reduce((n, c) => n + c.productCount, 0);
+  // F-2165: store-wide totals (the category list is capped at six, the totals are not).
+  const totalVisible = catalog.totals.products;
   const heroFacts: HeroFact[] = [];
-  if (totalVisible > 0) heroFacts.push({ kind: "products", text: `${totalVisible} product${totalVisible === 1 ? "" : "s"} in ${catalog.categories.length} categor${catalog.categories.length === 1 ? "y" : "ies"}` });
+  if (totalVisible > 0) heroFacts.push({ kind: "products", text: `${totalVisible} product${totalVisible === 1 ? "" : "s"} in ${catalog.totals.categories} categor${catalog.totals.categories === 1 ? "y" : "ies"}` });
   if (policies.deliveryLeadTime) heroFacts.push({ kind: "delivery", text: policies.deliveryLeadTime });
   if (chrome.support.phone || chrome.support.email) heroFacts.push({ kind: "support", text: chrome.support.hours ? `Support: ${chrome.support.hours}` : "Talk to the store" });
 
@@ -79,23 +85,32 @@ export default async function Home() {
   // Categories / Products are live-data blocks pinned at fixed slots; the stats band follows Why Choose.
   type Block = { key: string; order: number; node: ReactNode };
   const blocks: Block[] = [];
-  if (content.hero) blocks.push({ key: "hero", order: order.hero, node: <Hero key="hero" content={content.hero} showCategoriesCta={hasCategories} diagnoseLive={resolved.tenant.plan === "business"} chatLive={chatbot.live} products={catalog.products} facts={heroFacts} notice={readiness.ready || readiness.reason === "store_closed" ? null : "Online checkout is paused for now. You can browse and build a cart; contact the store to order."} /> });
+  if (content.hero) blocks.push({ key: "hero", order: order.hero, node: <Hero key="hero" content={content.hero} showCategoriesCta={hasCategories} diagnoseLive={resolved.tenant.plan === "business" && resolved.tenant.diagnosisEnabled} chatLive={chatbot.live} products={catalog.products} facts={heroFacts} notice={readiness.ready || readiness.isDemo || readiness.reason === "store_closed" ? null : "Checkout is paused. Browse freely or contact the store."} /> });
   if (hasCategories) blocks.push({ key: "categories", order: HOME_CATALOG_SLOTS.categories, node: <Categories key="categories" categories={catalog.categories} /> });
   if (content["why-choose"]) blocks.push({ key: "why-choose", order: order["why-choose"], node: <WhyChoose key="why-choose" content={content["why-choose"]} imageUrl={content.hero?.imageUrl ?? null} /> });
   // SF-C honesty: the seeded sample stories (invented names, yields) are never shown on a real store; a tenant that replaced them (or the demo store) keeps the section.
-  const seededStories = (content.testimonials?.body.items ?? []).every((i) => SEEDED_STORY_NAMES.has(i.name));
-  if (content.testimonials && content.testimonials.body.items.length > 0 && (!seededStories || resolved.subdomain === "demo")) blocks.push({ key: "testimonials", order: order.testimonials, node: <Testimonials key="testimonials" content={content.testimonials} /> });
+  // F-2767: filter the seeded samples one by one (a single real story must not un-hide the invented ones).
+  const shownStories = content.testimonials ? realStories(content.testimonials.body.items, resolved.subdomain === "demo") : [];
+  if (content.testimonials && shownStories.length > 0) blocks.push({ key: "testimonials", order: order.testimonials, node: <Testimonials key="testimonials" content={{ ...content.testimonials, body: { ...content.testimonials.body, items: shownStories } }} /> });
   if (content.newsletter) blocks.push({ key: "newsletter", order: order.newsletter, node: <Newsletter key="newsletter" content={content.newsletter} /> });
 
   // Live store numbers (never invented): visible products, categories, plus the tenant's own hero stat labels.
-  const totalProducts = catalog.categories.reduce((n, c) => n + c.productCount, 0);
-  const statItems: { value: number | string; label: string; icon: "boxes" | "layers" | "shield" | "leaf" }[] = [];
+  const totalProducts = catalog.totals.products;
+  const statItems: { value: number | string; label: string; icon: StatIcon }[] = [];
   if (totalProducts > 0) statItems.push({ value: totalProducts, label: "Products in store", icon: "boxes" });
-  if (hasCategories) statItems.push({ value: catalog.categories.length, label: "Product categories", icon: "layers" });
+  if (hasCategories) statItems.push({ value: catalog.totals.categories, label: "Product categories", icon: "layers" });
   (content.hero?.body.stats ?? []).slice(0, 2).forEach((st, i) => statItems.push({ value: st.value, label: st.label, icon: i === 0 ? "shield" : "leaf" }));
+  // More live numbers so the band is never a couple of figures with empty space: customer reviews + their average, bundles, published results. Four at most.
+  if (trust.reviews > 0) statItems.push({ value: trust.reviews, label: "Verified customer reviews", icon: "star" });
+  if (trust.reviews > 0 && trust.averageRating !== null) statItems.push({ value: `${trust.averageRating.toFixed(1)} / 5`, label: "Average rating", icon: "star" });
+  if (bundles.length > 0) statItems.push({ value: bundles.length, label: bundles.length === 1 ? "Ready-made bundle" : "Ready-made bundles", icon: "bundle" });
+  if (trust.caseStudies > 0) statItems.push({ value: trust.caseStudies, label: trust.caseStudies === 1 ? "Farm result shared" : "Farm results shared", icon: "story" });
+  statItems.splice(4);
   if (statItems.length >= 2) blocks.push({ key: "stats", order: order["why-choose"] + 0.5, node: <StatsBand key="stats" stats={statItems} /> });
 
   if (catalog.products.length > 0) blocks.push({ key: "products", order: HOME_CATALOG_SLOTS.products, node: <Products key="products" products={catalog.products} /> });
+  // Bundles sit immediately above the Solution finder (a half step before it, so a tenant who reorders the finder keeps the bundles right above it).
+  if (bundles.length > 0) blocks.push({ key: "bundles", order: (content["crop-solutions"] ? order["crop-solutions"] : HOME_CATALOG_SLOTS.products + 1) - 0.5, node: <HomeBundles key="bundles" bundles={bundles} total={bundles.length} /> });
   if (content["crop-solutions"]) blocks.push({ key: "crop-solutions", order: order["crop-solutions"], node: <CropSolutions key="crop-solutions" content={content["crop-solutions"]} categories={catalog.categories.map((c) => ({ id: c.id, name: c.name }))} /> });
   const isDemoStore = resolved.subdomain === "demo";
   const faqContent = content["chat-faq"] ? { ...content["chat-faq"], body: { ...content["chat-faq"].body, items: content["chat-faq"].body.items.filter((i) => isDemoStore || !SEEDED_FAQ_ANSWERS.has(i.answer)) } } : null;

@@ -13,6 +13,8 @@ import { getPendingApplicationAge } from "@/lib/pending-application-age";
 import { getOrderVolumesForTenants, getDisputeRatesForTenants, getLastActiveForTenants } from "@/lib/order-volume";
 import { guardSettingsPage } from "@/lib/platform-settings/page-guard";
 import { ReviewChecklist } from "@/components/platform/tenants/ReviewChecklist";
+import { RelatedApplicationsNotice } from "@/components/platform/tenants/RelatedApplicationsNotice";
+import { findRelatedApplications } from "@/lib/tenant-related-applications";
 import { InviteEmailFailedBanner } from "@/components/platform/tenants/InviteEmailFailedBanner";
 import { tenantHost, tenantStoreUrl } from "@/lib/tenant-host";
 import { TenantEditCard } from "@/components/platform/tenants/TenantEditCard";
@@ -50,6 +52,7 @@ const TENANT_DETAIL_SELECT = {
       createdAt: true,
       ownerName: true,
       ownerEmail: true,
+      ownerEmailConfirmedAt: true,
       regulatoryReviewStatus: true,
       stripeReserveTier: true,
       stripeConnectAccountId: true,
@@ -112,11 +115,15 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
       })
     : null;
 
+  // F-109 / F-712: earlier applications with the same registration number or owner email (hint for the reviewer; failure to look never breaks the page).
+  const related = tenant.status === "pending" ? await findRelatedApplications(tenant.id).catch(() => []) : [];
+
   return (
-    <div className="flex flex-col gap-8 max-w-7xl motion-reduce:animate-none animate-in fade-in-50 duration-200">
+    <div className="flex max-w-7xl flex-col gap-8">
       {tenant.status === "active" && tenant.inviteEmailFailedAt && (
         <InviteEmailFailedBanner tenantId={tenant.id} ownerEmail={tenant.ownerEmail} />
       )}
+      <RelatedApplicationsNotice items={related} />
       {tenant.escalatedForReviewAt && (
         <div role="status" className="rounded-lg border border-warning/50 bg-warning/15 px-4 py-3 text-sm text-foreground">
           Flagged for closer review on {tenant.escalatedForReviewAt.toISOString().slice(0, 10)} (UTC). {tenant.escalationNote}
@@ -183,7 +190,7 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
 
       {tenant.status === "pending" ? (
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
-          <Card className="rounded-lg border">
+          <Card className="rounded-xl border shadow-2xs">
             <CardHeader className="border-b border-border pb-4">
               <div className="flex items-center justify-between">
                 <CardTitle className="text-base font-bold text-foreground font-[family-name:var(--font-heading)]">
@@ -231,7 +238,7 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
               </dl>
             </CardContent>
           </Card>
-          <ReviewChecklist tenantId={tenant.id} businessRegistrationNumber={tenant.businessRegistrationNumber} />
+          <ReviewChecklist tenantId={tenant.id} businessRegistrationNumber={tenant.businessRegistrationNumber} ownerEmailConfirmed={tenant.ownerEmailConfirmedAt !== null} />
         </div>
       ) : (
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
@@ -258,7 +265,7 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
 
           <div className="flex flex-col gap-6">
             {/* Order Volume Stat Tile */}
-            <div className="rounded-lg border bg-card p-5">
+            <div className="rounded-xl border bg-card p-5 shadow-2xs">
               <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Total Store Volume</div>
               <p className="mt-2 text-3xl font-bold tracking-tight text-foreground tabular-nums">
                 {orderVolume.toLocaleString()}
@@ -267,7 +274,7 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
             </div>
 
             {registryCheck && (
-              <div className="rounded-lg border bg-card p-4 text-sm">
+              <div className="rounded-xl border bg-card p-4 text-sm shadow-2xs">
                 <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Registry check</div>
                 <p className="mt-1 [overflow-wrap:anywhere]">{registryCheck.evidence ?? "No evidence text recorded."}</p>
                 <p className="mt-1 text-xs text-muted-foreground">Checked by {registryCheck.checkedBy} on {registryCheck.checkedAt.slice(0, 10)}</p>
@@ -277,7 +284,7 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
             {healthSignals && <TenantHealthCard name={`${tenant.name} health`} signals={healthSignals} />}
 
             {tenant.status !== "rejected" && (
-              <Card className="rounded-lg border">
+              <Card className="rounded-xl border shadow-2xs">
                 <CardHeader className="border-b border-border pb-3">
                   <CardTitle className="text-sm font-bold text-foreground font-[family-name:var(--font-heading)]">Risk &amp; compliance</CardTitle>
                 </CardHeader>
@@ -297,7 +304,7 @@ export default async function TenantDetailPage({ params }: { params: Promise<{ i
             )}
 
             {/* Quick Actions Panel */}
-            <Card className="rounded-lg border">
+            <Card className="rounded-xl border shadow-2xs">
               <CardHeader className="border-b border-border pb-3">
                 <CardTitle className="text-sm font-bold text-foreground font-[family-name:var(--font-heading)]">
                   Tenant Governance

@@ -1,10 +1,10 @@
-/* eslint-disable @next/next/no-img-element */
 "use client";
 
+/* eslint-disable @next/next/no-img-element */
+
 import { useState } from "react";
-import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
+import { toast } from "@/lib/toast";
+import { FieldError, FormFooter, FormSectionCard } from "@/components/dashboard/forms/FormCards";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -31,7 +31,7 @@ function toDraft(c: PageConfigDTO): Draft {
 
 function Counter({ length, guide }: { length: number; guide: number }) {
   return (
-    <span className={cn("text-xs tabular-nums", length > guide ? "text-warning" : "text-muted-foreground")}>
+    <span className={cn("font-mono text-xs tabular-nums", length > guide ? "text-warning-ink" : "text-muted-foreground")}>
       {length}/{guide} characters recommended
     </span>
   );
@@ -44,18 +44,22 @@ export function SeoEditor({ initial, domain }: { initial: PageConfigDTO[]; domai
   const [saving, setSaving] = useState(false);
   const [uploadBusy, setUploadBusy] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState<string | null>(null);
 
   const d = drafts[pageKey];
   const dirty = JSON.stringify(d) !== JSON.stringify(saved[pageKey]);
   const patch = (p: Partial<Draft>) => setDrafts((s) => ({ ...s, [pageKey]: { ...s[pageKey], ...p } }));
 
   async function save() {
+    if (saving || !dirty || uploadBusy) return;
     setErrors({});
+    setFormError(null);
     setSaving(true);
     const res = await cmsRequest<{ page: PageConfigDTO }>("/api/dashboard/settings/seo", "PUT", { pageKey, ...d });
     setSaving(false);
     if (!res.ok) {
       if (res.error.fields) setErrors(res.error.fields);
+      setFormError(res.error.fields ? "Fix the highlighted fields and save again." : res.error.message);
       toast.error(res.error.message);
       return;
     }
@@ -67,14 +71,15 @@ export function SeoEditor({ initial, domain }: { initial: PageConfigDTO[]; domai
 
   return (
     <div className="grid gap-6 lg:grid-cols-3">
-      <div className="space-y-5 lg:col-span-2">
-        <div className="max-w-xs space-y-1.5">
+      <form className="space-y-5 lg:col-span-2" noValidate onSubmit={(ev) => { ev.preventDefault(); void save(); }}>
+        <FormSectionCard id="seo-page-card" title="Search and sharing" description="How this page appears in search results and when its link is shared.">
+        <div className="space-y-1.5 sm:max-w-xs">
           <Label htmlFor="seo-page">Page</Label>
           <Select value={pageKey} onValueChange={(v) => v && (setErrors({}), setPageKey(v as PageKey))} items={PAGE_KEYS.map((k) => ({ value: k, label: PAGE_LABELS[k] }))}>
-            <SelectTrigger id="seo-page" className={cn("w-full", FOCUS_RING)}>
+            <SelectTrigger id="seo-page" className={cn("w-full rounded-xl border-border/80 shadow-2xs transition-colors duration-150 motion-reduce:transition-none", FOCUS_RING)}>
               <SelectValue />
             </SelectTrigger>
-            <SelectContent>
+            <SelectContent className="rounded-xl border-border/80 shadow-xl backdrop-blur-md">
               {PAGE_KEYS.map((k) => (
                 <SelectItem key={k} value={k}>
                   {PAGE_LABELS[k]}
@@ -84,51 +89,58 @@ export function SeoEditor({ initial, domain }: { initial: PageConfigDTO[]; domai
           </Select>
         </div>
 
-        <div className="max-w-2xl space-y-1.5">
-          <div className="flex items-baseline justify-between gap-2">
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-2">
             <Label htmlFor="seo-title">Meta title</Label>
             <Counter length={d.metaTitle.length} guide={META_TITLE_GUIDE} />
           </div>
-          <Input id="seo-title" value={d.metaTitle} maxLength={META_TITLE_MAX} onChange={(e) => patch({ metaTitle: e.target.value })} aria-invalid={!!errors.metaTitle} className={FOCUS_RING} />
-          {errors.metaTitle && <p className="text-xs text-destructive">{errors.metaTitle}</p>}
+          <Input id="seo-title" value={d.metaTitle} maxLength={META_TITLE_MAX} onChange={(e) => patch({ metaTitle: e.target.value })} aria-invalid={!!errors.metaTitle} aria-describedby={errors.metaTitle ? "seo-title-error" : undefined} className={FOCUS_RING} />
+          <FieldError id="seo-title-error" message={errors.metaTitle} />
         </div>
 
-        <div className="max-w-2xl space-y-1.5">
-          <div className="flex items-baseline justify-between gap-2">
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-2">
             <Label htmlFor="seo-desc">Meta description</Label>
             <Counter length={d.metaDescription.length} guide={META_DESCRIPTION_GUIDE} />
           </div>
-          <Textarea id="seo-desc" rows={3} value={d.metaDescription} maxLength={META_DESCRIPTION_MAX} onChange={(e) => patch({ metaDescription: e.target.value })} aria-invalid={!!errors.metaDescription} className={FOCUS_RING} />
-          {errors.metaDescription && <p className="text-xs text-destructive">{errors.metaDescription}</p>}
+          <Textarea id="seo-desc" rows={3} value={d.metaDescription} maxLength={META_DESCRIPTION_MAX} onChange={(e) => patch({ metaDescription: e.target.value })} aria-invalid={!!errors.metaDescription} aria-describedby={errors.metaDescription ? "seo-desc-error" : undefined} className={FOCUS_RING} />
+          <FieldError id="seo-desc-error" message={errors.metaDescription} />
         </div>
 
         <CmsImageSlot label="Social share image" shape="og" value={d.ogImage} onChange={(u) => patch({ ogImage: u })} onBusyChange={setUploadBusy} hint="Recommended 1200 × 630 px." error={errors.ogImage} />
 
-        <Button type="button" onClick={save} disabled={saving || !dirty || uploadBusy} className={cn("min-w-28", FOCUS_RING)}>
-          {saving ? (
-            <>
-              <Loader2 className="size-4 animate-spin" aria-hidden="true" /> Saving
-            </>
-          ) : (
-            "Save SEO"
-          )}
-        </Button>
-      </div>
+        </FormSectionCard>
 
-      <aside className="lg:col-span-1">
-        <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">Link preview</p>
-        <div className="w-full max-w-md border rounded-lg overflow-hidden" data-testid="og-card">
+        <FormFooter
+          dirty={dirty}
+          saving={saving}
+          error={formError}
+          saveLabel="Save SEO"
+          disabled={uploadBusy}
+          onDiscard={() => { setDrafts((s) => ({ ...s, [pageKey]: saved[pageKey] })); setErrors({}); setFormError(null); }}
+        />
+      </form>
+
+      <aside className="order-first lg:order-last lg:col-span-1">
+       <div className="overflow-hidden rounded-2xl border border-border/80 bg-card p-5 shadow-xs backdrop-blur-xs lg:sticky lg:top-6" aria-label="Link preview">
+        <div className="mb-3.5 flex items-center justify-between gap-2">
+          <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Link preview</p>
+          <span className="rounded-full border border-border/60 bg-muted/40 px-2 py-0.5 font-mono text-[10px] font-medium text-muted-foreground">Open Graph</span>
+        </div>
+        <div className="w-full overflow-hidden rounded-xl border border-border/80 bg-background shadow-2xs" data-testid="og-card">
           {d.ogImage ? (
-            <img src={d.ogImage} alt="" className="aspect-[1.91/1] object-cover w-full" />
+            <img src={d.ogImage} alt="" className="aspect-[1.91/1] w-full object-cover" />
           ) : (
-            <div className="aspect-[1.91/1] w-full bg-muted" aria-hidden="true" />
+            <div className="aspect-[1.91/1] w-full bg-muted/50" aria-hidden="true" />
           )}
-          <div className="p-3">
-            <p className="text-xs text-muted-foreground uppercase">{domain}</p>
-            <p className="text-sm font-medium line-clamp-1">{d.metaTitle || `${PAGE_LABELS[pageKey]} page title`}</p>
-            <p className="text-xs text-muted-foreground line-clamp-2">{d.metaDescription || "Your page description appears here."}</p>
+          <div className="space-y-1 border-t border-border/60 p-3.5">
+            <p className="font-mono text-[11px] font-medium uppercase tracking-wider text-muted-foreground">{domain}</p>
+            <p className="line-clamp-1 break-words text-sm font-semibold text-foreground">{d.metaTitle || `${PAGE_LABELS[pageKey]} page title`}</p>
+            <p className="line-clamp-2 text-xs leading-relaxed text-muted-foreground">{d.metaDescription || "Your page description appears here."}</p>
           </div>
         </div>
+        <p className="mt-3 text-xs leading-relaxed text-muted-foreground">Approximate. Search engines and social apps may crop or reword it.</p>
+       </div>
       </aside>
     </div>
   );

@@ -1,5 +1,8 @@
 import { Suspense, type ReactNode } from "react";
+import Link from "next/link";
+import { withPlatformContext } from "@/lib/auth-db";
 import { PageHeader } from "@/components/shared/PageHeader";
+import { TABLE_HEAD_ROW, TABLE_ROW, TABLE_SHELL } from "@/components/shared/table-styles";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { PlanTierChart, TrendChart } from "@/components/platform/analytics/Charts";
@@ -41,6 +44,17 @@ function trendText(c: number, p: number): string {
   return `${d.pct > 0 ? "+" : ""}${d.pct.toLocaleString("en-US")}% vs prior 30 days`;
 }
 
+async function InviteFailedNotice() {
+  const n = await withPlatformContext((tx) => tx.tenant.count({ where: { inviteEmailFailedAt: { not: null }, status: "active", deletedAt: null } })).catch(() => 0);
+  if (n === 0) return null;
+  return (
+    <p role="status" className="flex flex-wrap items-center gap-x-3 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-2 text-sm text-foreground">
+      <span>{n} approved {n === 1 ? "store has" : "stores have"} an owner who never received the invite email.</span>
+      <Link href="/super-admin/tenants?filter=invite_failed" className="inline-flex min-h-11 items-center underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring">Review and resend</Link>
+    </p>
+  );
+}
+
 export default async function SuperAdminPage({ searchParams }: { searchParams: SP }) {
   await guardSettingsPage(["platform_owner", "platform_staff"]);
   const sp = await searchParams;
@@ -55,6 +69,7 @@ export default async function SuperAdminPage({ searchParams }: { searchParams: S
   return (
     <div className="flex max-w-7xl flex-col gap-6">
       <PageHeader title="Platform analytics" description="Cross-tenant health, revenue and usage. Demo tenants are excluded from revenue figures." />
+      <Suspense fallback={null}><InviteFailedNotice /></Suspense>
 
       <section aria-label="Tenant status and dormant tenants" className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
         <Suspense fallback={<><TileSkeleton /><TileSkeleton /><TileSkeleton /></>}>
@@ -66,9 +81,27 @@ export default async function SuperAdminPage({ searchParams }: { searchParams: S
               const s = await loadStatusCounts();
               return (
                 <>
-                  <Tile title="Active tenants" value={s.active} href="/super-admin/tenants?status=active" />
-                  <Tile title="Pending tenants" value={s.pending} href="/super-admin/tenants?status=pending" />
-                  <Tile title="Suspended tenants" value={s.suspended} href="/super-admin/tenants?status=suspended" />
+                  <Tile
+                    title="Active tenants"
+                    value={s.active}
+                    href="/super-admin/tenants?status=active"
+                    badge={<span className="inline-flex items-center gap-1.5 rounded-full border border-success/40 bg-success/15 px-2 py-0.5 text-[11px] font-semibold text-foreground"><span className="size-1.5 rounded-full bg-success" aria-hidden="true" />Live</span>}
+                    sub="Approved stores currently serving customers"
+                  />
+                  <Tile
+                    title="Pending tenants"
+                    value={s.pending}
+                    href="/super-admin/tenants?status=pending"
+                    badge={<span className="inline-flex items-center gap-1.5 rounded-full border border-warning/50 bg-warning/15 px-2 py-0.5 text-[11px] font-semibold text-foreground"><span className="size-1.5 rounded-full bg-warning" aria-hidden="true" />Queue</span>}
+                    sub="Applications awaiting manual review"
+                  />
+                  <Tile
+                    title="Suspended tenants"
+                    value={s.suspended}
+                    href="/super-admin/tenants?status=suspended"
+                    badge={<span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">Paused</span>}
+                    sub="Temporarily paused for billing or policy"
+                  />
                 </>
               );
             }}
@@ -95,7 +128,7 @@ export default async function SuperAdminPage({ searchParams }: { searchParams: S
         </Suspense>
       </section>
 
-      <section aria-label="Revenue and usage" className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+      <section aria-label="Revenue and usage" className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
         <Suspense fallback={<TileSkeleton />}>
           <Safe
             title="Platform GMV"
@@ -220,12 +253,18 @@ export default async function SuperAdminPage({ searchParams }: { searchParams: S
         </Suspense>
       </section>
 
-      <section aria-label="Range comparison" className="flex min-w-0 max-w-full flex-col gap-3 rounded-xl border bg-card p-4">
+      <section aria-label="Range comparison" className="flex min-w-0 max-w-full flex-col gap-3 rounded-xl border bg-card p-4 shadow-2xs">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <h2 className="text-base font-semibold">Range comparison</h2>
-          <RangeCompareBar preset={rangePreset} compare={cmpMode} />
+          <div className="flex flex-col gap-1">
+            <h2 className="text-base font-semibold">Range comparison</h2>
+            <p className="text-xs text-muted-foreground">Compare key platform totals across time windows.</p>
+          </div>
+          <div className="flex flex-wrap items-end gap-3">
+            <RangeCompareBar preset={rangePreset} compare={cmpMode} />
+            <a href={`/api/super-admin/analytics/export?range=${rangePreset}&cmp=${cmpMode}`} className="inline-flex min-h-11 w-fit items-center rounded-md border bg-background px-3 text-sm font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Export CSV</a>
+          </div>
         </div>
-        <Suspense key={`${rangePreset}-${cmpMode}`} fallback={<div className="h-24 animate-pulse rounded-md bg-muted motion-reduce:animate-none" aria-busy="true" />}>
+        <Suspense key={`${rangePreset}-${cmpMode}`} fallback={<div className="min-h-72 animate-pulse rounded-lg bg-muted motion-reduce:animate-none" aria-busy="true" />}>
           <Safe
             title="Range comparison"
             href={self}
@@ -233,28 +272,46 @@ export default async function SuperAdminPage({ searchParams }: { searchParams: S
               const c = await loadComparison(rangePreset, cmpMode);
               const money = (r: (typeof c.rows)[number], v: number) => (r.currency ? formatMinor(v, r.currency) : v.toLocaleString("en-US"));
               return (
-                <>
+                <div className="flex min-h-72 flex-col gap-2.5">
                   <p className="text-xs text-muted-foreground">
                     {c.range.from} to {c.range.to} (UTC days){c.partial ? ", today is still in progress" : ""}
                     {c.compare ? ` | compared with ${c.compare.from} to ${c.compare.to}` : ""}
                   </p>
-                  <div className="relative w-full min-w-0 max-w-full overflow-x-auto">
+                  <div className={TABLE_SHELL}>
                     <table className="w-full text-sm">
-                      <thead><tr className="text-left text-xs text-muted-foreground"><th className="py-1 pe-3">Metric</th><th className="pe-3">Current</th>{c.compare ? <th className="pe-3">Comparison</th> : null}{c.compare ? <th>Change</th> : null}</tr></thead>
+                      <thead>
+                        <tr className={TABLE_HEAD_ROW}>
+                          <th className="px-3 py-2 text-start">Metric</th>
+                          <th className="px-3 py-2 text-end">Current</th>
+                          {c.compare ? <th className="px-3 py-2 text-end">Comparison</th> : null}
+                          {c.compare ? <th className="px-3 py-2 text-end">Change</th> : null}
+                        </tr>
+                      </thead>
                       <tbody>
                         {c.rows.map((r) => (
-                          <tr key={r.key} className="border-t">
-                            <td className="py-1.5 pe-3">{r.label}</td>
-                            <td className="pe-3 tabular-nums">{money(r, r.current)}</td>
-                            {c.compare ? <td className="pe-3 tabular-nums">{r.previous === null ? "-" : money(r, r.previous)}</td> : null}
-                            {c.compare ? <td className="tabular-nums">{!r.delta ? "-" : r.delta.pct === null ? (r.delta.abs === 0 ? "No change" : "New (no prior activity)") : `${r.delta.pct > 0 ? "+" : ""}${r.delta.pct}%`}</td> : null}
+                          <tr key={r.key} className={TABLE_ROW}>
+                            <td className="px-3 py-2 text-start font-medium">{r.label}</td>
+                            <td className="px-3 py-2 text-end tabular-nums">{money(r, r.current)}</td>
+                            {c.compare ? <td className="px-3 py-2 text-end tabular-nums text-muted-foreground">{r.previous === null ? "-" : money(r, r.previous)}</td> : null}
+                            {c.compare ? (
+                              <td className="px-3 py-2 text-end tabular-nums">
+                                {!r.delta ? (
+                                  "-"
+                                ) : r.delta.pct === null ? (
+                                  <span className="text-xs text-muted-foreground">{r.delta.abs === 0 ? "No change" : "New (no prior activity)"}</span>
+                                ) : (
+                                  <span className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium ${r.delta.pct > 0 ? "border-success/40 bg-success/15 text-foreground" : r.delta.pct < 0 ? "border-destructive/40 bg-destructive/10 text-destructive" : "border-border bg-muted text-muted-foreground"}`}>
+                                    {r.delta.pct > 0 ? "+" : ""}{r.delta.pct}%
+                                  </span>
+                                )}
+                              </td>
+                            ) : null}
                           </tr>
                         ))}
                       </tbody>
                     </table>
                   </div>
-                  <a href={`/api/super-admin/analytics/export?range=${rangePreset}&cmp=${cmpMode}`} className="inline-flex min-h-11 w-fit items-center rounded-md border px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Export CSV</a>
-                </>
+                </div>
               );
             }}
           />
@@ -270,9 +327,12 @@ export default async function SuperAdminPage({ searchParams }: { searchParams: S
             render={async () => {
               const p = await loadPlanTiers();
               return (
-                <Card className="lg:col-span-2">
-                  <CardHeader><CardTitle><h2 className="font-heading text-base font-medium">Tenants by plan</h2></CardTitle></CardHeader>
-                  <CardContent>
+                <Card className="rounded-xl border-border/80 shadow-2xs lg:col-span-2">
+                  <CardHeader className="border-b border-border/60 pb-3">
+                    <CardTitle><h2 className="font-heading text-base font-semibold">Tenants by plan</h2></CardTitle>
+                    <p className="text-xs text-muted-foreground">Active subscription distribution across plan tiers.</p>
+                  </CardHeader>
+                  <CardContent className="pt-4">
                     <PlanTierChart data={[{ tier: "Startup", count: p.startup }, { tier: "Standard", count: p.standard }, { tier: "Business", count: p.business }]} />
                   </CardContent>
                 </Card>
@@ -280,12 +340,15 @@ export default async function SuperAdminPage({ searchParams }: { searchParams: S
             }}
           />
         </Suspense>
-        <Card className="lg:col-span-2">
-          <CardHeader className="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-            <CardTitle><h2 className="font-heading text-base font-medium">Signups, plan changes and churn</h2></CardTitle>
+        <Card className="rounded-xl border-border/80 shadow-2xs lg:col-span-2">
+          <CardHeader className="flex flex-col gap-2 border-b border-border/60 pb-3 md:flex-row md:items-center md:justify-between">
+            <div>
+              <CardTitle><h2 className="font-heading text-base font-semibold">Signups, plan changes and churn</h2></CardTitle>
+              <p className="text-xs text-muted-foreground">Lifecycle movement across the selected window.</p>
+            </div>
             <FilterLinks label="Trend range" activeKey={trendWin} items={ANALYTICS_WINDOWS.map((w) => ({ key: w, label: trendLabels[w], href: href({ trend: w }) }))} />
           </CardHeader>
-          <CardContent>
+          <CardContent className="pt-4">
             <Suspense key={trendWin} fallback={<div className="h-72 w-full animate-pulse rounded-md bg-muted motion-reduce:animate-none" aria-busy="true" />}>
               <Safe
                 title="Trend"

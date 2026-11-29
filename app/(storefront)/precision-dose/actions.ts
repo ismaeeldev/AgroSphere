@@ -3,7 +3,7 @@
 import { addToCart, type AddToCartOutcome } from "@/lib/cart/cart";
 import { resolveStorefrontCartContext } from "@/lib/cart/cart-owner";
 import { computeServerDosePlan, isProductStillConfigured } from "@/lib/dosage/storefront";
-import { MAX_PACKS, isAreaUnit } from "@/lib/dosage/calc";
+import { MAX_PACKS, isAreaUnit, isValidTankLiters } from "@/lib/dosage/calc";
 import { isDoseMethod } from "@/lib/dosage/plan";
 import type { SeverityLevel } from "@/lib/dosage/shared";
 
@@ -40,7 +40,7 @@ export async function addRecommendedDoseToCartAction(input: unknown): Promise<Do
   }
   const plan = await computeServerDosePlan(ctx.tenantId, {
     productId: i.productId, cropId: i.cropId, severity: i.severity as SeverityLevel, areaText: typeof i.areaText === "string" ? i.areaText : "", stageName: typeof i.stageName === "string" ? i.stageName : null, targetName: typeof i.targetName === "string" ? i.targetName : null, seedKgText: typeof i.seedKgText === "string" ? i.seedKgText : undefined, areaUnit: i.areaUnit, method: i.method,
-    tankLiters: typeof i.tankLiters === "number" ? i.tankLiters : null, waterLitersPerAcre: typeof i.waterLitersPerAcre === "number" ? i.waterLitersPerAcre : null,
+    tankLiters: isValidTankLiters(i.tankLiters) ? i.tankLiters : null, waterLitersPerAcre: typeof i.waterLitersPerAcre === "number" ? i.waterLitersPerAcre : null,
   });
   if (!plan) {
     if (!(await isProductStillConfigured(ctx.tenantId, i.productId))) return { ok: false, error: "not_configured", message: "This product is no longer available in the dose calculator." };

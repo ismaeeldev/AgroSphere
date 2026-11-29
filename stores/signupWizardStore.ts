@@ -2,8 +2,8 @@ import { create } from "zustand";
 import type { PlanTier } from "@/lib/plans";
 
 // Zustand is used ONLY for this wizard's in-progress step-navigation/form state, per
-// PROJECT-STATE.md's architectural decision ("Zustand added only for the signup wizard and
-// Field Mapping's draw state") — this is the exact, named use case, not a general-purpose store.
+// PROJECT-STATE.md's architectural decision ("Zustand added only for the signup wizard")
+// -- this is the exact, named use case, not a general-purpose store.
 // Server-side draft persistence (TenantApplicationDraft) is the actual source of truth across
 // reloads/devices; this store is just the in-memory working copy the form reads/writes to while
 // the wizard is open in one browser tab.

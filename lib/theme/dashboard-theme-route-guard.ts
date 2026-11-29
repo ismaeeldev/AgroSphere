@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { Role } from "@prisma/client";
 import { headers } from "next/headers";
-import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth/tenant-auth";
-import { guardDashboardRoute, GuardError } from "@/lib/guards";
+import { cachedAuth as auth } from "@/lib/auth/tenant-auth";
+import { guardDashboardRoute } from "@/lib/guards";
+import { redirectToLogin, redirectForGuardError } from "@/lib/dashboard-page-redirect";
 import { guardErrorToResponse } from "@/lib/guards/guard-error-response";
+import { actorNameSnapshotOf } from "@/lib/orders/notes";
 
 // Module 9.7 - /dashboard/settings/appearance + /api/dashboard/settings/appearance. Same owner/admin
 // tier as the Module 9.6 Brand editor's core; content_manager is NOT admitted (the Dashboard's look is
@@ -18,11 +19,11 @@ export function canManageDashboardTheme(roles: readonly string[] | undefined): b
 
 export async function guardAppearanceRoute(
   req: NextRequest
-): Promise<{ ok: true; tenantId: string; userId: string } | { ok: false; response: NextResponse }> {
+): Promise<{ ok: true; tenantId: string; userId: string; actor: { id: string; nameSnapshot: string } } | { ok: false; response: NextResponse }> {
   try {
     const ctx = await guardDashboardRoute(APPEARANCE_ROLES, req.headers.get("x-tenant-id") ?? "", undefined, undefined, req.method, PATH);
-    const user = ctx.session!.user as { id: string };
-    return { ok: true, tenantId: ctx.resolvedTenantId!, userId: user.id };
+    const user = ctx.session!.user as { id: string; name?: string | null; email?: string | null };
+    return { ok: true, tenantId: ctx.resolvedTenantId!, userId: user.id, actor: { id: user.id, nameSnapshot: actorNameSnapshotOf(user) } };
   } catch (err) {
     const res = guardErrorToResponse(err);
     if (res) return { ok: false, response: res };
@@ -32,13 +33,12 @@ export async function guardAppearanceRoute(
 
 export async function guardAppearancePage(): Promise<string> {
   const session = await auth();
-  if (!session?.user?.id) redirect("/dashboard/login");
+  if (!session?.user?.id) return redirectToLogin();
   const tenantId = (await headers()).get("x-tenant-id") ?? session.user.tenantId ?? "";
   try {
     await guardDashboardRoute(APPEARANCE_ROLES, tenantId, undefined, undefined, "GET", PATH);
   } catch (err) {
-    if (!(err instanceof GuardError)) throw err;
-    redirect(err.type === "forbidden" ? "/dashboard/403" : "/dashboard/login");
+    return redirectForGuardError(err);
   }
   return tenantId;
 }

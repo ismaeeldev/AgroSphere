@@ -6,3 +6,5 @@ export default async function DosageSeverityPage() {
   await guardDosagePage();
   return <SeverityClient />;
 }
+
+export const metadata = { title: "Dosage severity | AgroSphere" };

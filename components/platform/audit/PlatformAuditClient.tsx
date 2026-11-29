@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { SavedViews } from "@/components/platform/ui/SavedViews";
 import { stepUpFetch } from "@/components/platform/step-up";
 import { handleSessionExpired } from "@/components/platform/settings/api";

@@ -12,5 +12,5 @@ export default async function ChatbotPage() {
   // The fresh plan re-read already ran in ./layout.tsx (the real 307 gate); this is the defence-in-depth + name read.
   const chatbot = await getStorefrontChatbot(resolved.tenant);
   if (!chatbot.live) redirect("/");
-  return <ChatPanel fullPage assistantName={chatbot.assistantName} />;
+  return <ChatPanel fullPage assistantName={chatbot.assistantName} storeName={chatbot.storeName} />;
 }

@@ -82,6 +82,17 @@ function firstParam(v: string | string[] | undefined): string | undefined {
   return Array.isArray(v) ? v[0] : v;
 }
 
+/** F-2160: accepts a pasted "1,500" / "12,50" / "1 500" and rounds extra decimals to 2; anything else (exponent, text) stays invalid. */
+export function normalisePriceInput(raw: string | undefined): string | null {
+  if (!raw) return null;
+  let t = raw.trim().replace(/\s+/g, "");
+  if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(t)) t = t.replace(/,/g, "");
+  else if (/^\d+,\d{1,2}$/.test(t)) t = t.replace(",", ".");
+  if (!/^\d*\.?\d+$/.test(t)) return null;
+  const n = Math.round(Number(t) * 100) / 100;
+  return Number.isFinite(n) ? String(n) : null;
+}
+
 /**
  * URL query string -> catalog query. Tolerant of anything a farmer (or a stale/edited link) can put
  * in the URL: a missing/garbage/negative/fractional `page` is page 1, an over-long `q` is truncated,
@@ -99,7 +110,7 @@ export function parseCatalogQuery(searchParams: Record<string, string | string[]
   const rawSort = firstParam(searchParams.sort);
   const sort = (CATALOG_SORTS as readonly string[]).includes(rawSort ?? "") ? (rawSort as CatalogSort) : "new";
   const price = (v: string | string[] | undefined): number | null => {
-    const raw = firstParam(v);
+    const raw = normalisePriceInput(firstParam(v));
     if (!raw || !/^\d{1,9}(\.\d{1,2})?$/.test(raw)) return null;
     return Number(raw);
   };
@@ -112,6 +123,22 @@ export function parseCatalogQuery(searchParams: Record<string, string | string[]
 /** True when a search term or category filter is applied — the two empty states hinge on THIS, not on a count. */
 export function isCatalogFilterActive(query: Pick<CatalogQuery, "q" | "categoryId"> & { inStock?: boolean; minPrice?: number | null; maxPrice?: number | null }): boolean {
   return query.q.length > 0 || query.categoryId !== null || query.inStock === true || (query.minPrice ?? null) !== null || (query.maxPrice ?? null) !== null;
+}
+
+/**
+ * F-2159: a page number past the last page is permanently redirected to the last page (same filters and sort), so one document is indexed per page.
+ * Returns the target path, or null when the requested page is in range.
+ */
+export function outOfRangeRedirect(params: Record<string, string | string[] | undefined>, requestedPage: number, actualPage: number): string | null {
+  if (requestedPage <= actualPage) return null;
+  const sp = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) {
+    const val = Array.isArray(v) ? v[0] : v;
+    if (k !== "page" && val !== undefined) sp.set(k, val);
+  }
+  if (actualPage > 1) sp.set("page", String(actualPage));
+  const qs = sp.toString();
+  return `/products${qs ? `?${qs}` : ""}`;
 }
 
 /** Escapes LIKE/ILIKE wildcards so a farmer typing "%" or "_" searches for that literal character. */
@@ -143,8 +170,12 @@ export function liveRating(stored: { toString(): string } | null, reviewCount: n
 }
 
 /** Search terms: whitespace-separated, each must match (name, description, SKU or category), so "oil neem" finds "Neem Oil". */
+const STOP_WORDS = new Set(["a", "an", "and", "for", "in", "is", "my", "of", "on", "or", "the", "to", "with"]);
 export function searchTerms(q: string): string[] {
-  return q.split(/\s+/).filter(Boolean).slice(0, 6);
+  const all = q.split(/\s+/).filter(Boolean);
+  // F-2151: filler words ("neem for aphids") are dropped so they cannot make an exact search fail; a query of only filler words keeps them.
+  const meaningful = all.filter((w) => !STOP_WORDS.has(w.toLowerCase()));
+  return (meaningful.length > 0 ? meaningful : all).slice(0, 6);
 }
 
 function toCatalogProduct(p: CardRow, tenantDefaultLowStock: number): CatalogProduct {
@@ -184,17 +215,21 @@ export function catalogOrderBy(sort: CatalogSort): Prisma.ProductOrderByWithRela
     case "price_asc": return [{ price: "asc" }, { id: "asc" }];
     case "price_desc": return [{ price: "desc" }, { id: "asc" }];
     case "name": return [{ name: "asc" }, { id: "asc" }];
-    default: return [{ id: "asc" }];
+    default: return [{ id: "desc" }]; // F-2156: "Newest" first (cuid ids are creation-ordered); id is unique so pages stay total
   }
 }
 
+/** F-2182: a restricted-use product is listed only with its approved label on file (it cannot be sold without one). Shared by the catalog and the sitemap. */
+export const LISTING_LABEL_RULE: Prisma.ProductWhereInput = { OR: [{ regulatoryClass: { not: "restricted_use" } }, { approvedLabelUrl: { not: null } }] };
+
 function buildCatalogWhere(tenantId: string, query: CatalogQuery, omitCategory = false): Prisma.ProductWhereInput {
-  const where: Prisma.ProductWhereInput = { tenantId, ...VISIBLE_PRODUCT };
+  const where: Prisma.ProductWhereInput = { tenantId, ...VISIBLE_PRODUCT, AND: [LISTING_LABEL_RULE] };
   if (query.categoryId && !omitCategory) where.categoryId = query.categoryId;
+  // F-2158: "in stock" means buyable (the label rule above already applies to every listing).
   if (query.inStock) where.stock = { gt: 0 };
   if (query.minPrice !== null || query.maxPrice !== null) where.price = { ...(query.minPrice !== null ? { gte: query.minPrice } : {}), ...(query.maxPrice !== null ? { lte: query.maxPrice } : {}) };
   if (query.q) {
-    where.AND = searchTerms(query.q).map((t) => {
+    where.AND = [...(Array.isArray(where.AND) ? where.AND : []), ...searchTerms(query.q).map((t): Prisma.ProductWhereInput => {
       const term = escapeLike(t);
       return { OR: [
         { name: { contains: term, mode: "insensitive" } },
@@ -202,14 +237,14 @@ function buildCatalogWhere(tenantId: string, query: CatalogQuery, omitCategory =
         { sku: { contains: term, mode: "insensitive" } },
         { category: { name: { contains: term, mode: "insensitive" } } },
       ] };
-    });
+    })];
   }
   return where;
 }
 
 /** Trigram set of a lowercased, alphanumeric-only string (padded like pg_trgm). */
 function trigrams(s: string): Set<string> {
-  const t = `  ${s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `;
+  const t = `  ${s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim()} `;
   const out = new Set<string>();
   for (let i = 0; i < t.length - 2; i++) out.add(t.slice(i, i + 3));
   return out;
@@ -270,7 +305,7 @@ export async function getCatalogPage(tenantId: string, query: CatalogQuery): Pro
     }
     if (query.minPrice !== null) matchConds.push(Prisma.sql`p.price >= ${query.minPrice}::numeric`);
     if (query.maxPrice !== null) matchConds.push(Prisma.sql`p.price <= ${query.maxPrice}::numeric`);
-    if (query.inStock) matchConds.push(Prisma.sql`p.stock > 0`);
+    if (query.inStock) matchConds.push(Prisma.sql`(p.stock > 0 AND (p."regulatoryClass"::text <> 'restricted_use' OR p."approvedLabelUrl" IS NOT NULL))`);
     const match = matchConds.length ? Prisma.join(matchConds, " AND ") : Prisma.sql`TRUE`;
     const [firstTry, groups] = await Promise.all([
       fetchPage(query.page),
@@ -278,7 +313,7 @@ export async function getCatalogPage(tenantId: string, query: CatalogQuery): Pro
       tx.$queryRaw<{ id: string; name: string; matching: number; matchingInStock: number; minPrice: number; maxPrice: number }[]>(Prisma.sql`
         SELECT c.id AS "id", c.name AS "name",
                (COUNT(*) FILTER (WHERE ${match}))::int AS "matching",
-               (COUNT(*) FILTER (WHERE ${match} AND p.stock > 0))::int AS "matchingInStock",
+               (COUNT(*) FILTER (WHERE ${match} AND p.stock > 0 AND (p."regulatoryClass"::text <> 'restricted_use' OR p."approvedLabelUrl" IS NOT NULL)))::int AS "matchingInStock",
                MIN(p.price)::float8 AS "minPrice", MAX(p.price)::float8 AS "maxPrice"
         FROM "Category" c
         JOIN "Product" p ON p."categoryId" = c.id
@@ -376,7 +411,8 @@ export async function getRelatedProducts(
     tx.product.findMany({
       where: { tenantId, categoryId: product.categoryId, ...VISIBLE_PRODUCT, id: { not: product.id } },
       select: CARD_SELECT,
-      orderBy: { id: "asc" },
+      // F-2163: the newest products of the category first (cuid ids are creation-ordered, as the "Newest" sort relies on). Was id asc: the 12 oldest only.
+      orderBy: { id: "desc" },
       take: RELATED_PRODUCT_LIMIT * 3,
     })
   );
@@ -395,4 +431,24 @@ export async function getCompareSnapshot(tenantId: string, ids: string[]): Promi
   const tenantDefault = await readTenantLowStockDefault(tenantId);
   const rows = await withTenantContext(tenantId, (tx) => tx.product.findMany({ where: { tenantId, ...VISIBLE_PRODUCT, id: { in: clean } }, select: CARD_SELECT }));
   return rows.map((p) => toCatalogProduct(p, tenantDefault));
+}
+
+/**
+ * F-2180: the instant-search suggestions. One lean query (name, SKU or category contains the term, five rows, visible products only): no
+ * count, no facets and no fuzzy fallback, so a keystroke costs one statement. Full typo-tolerant search stays on /products.
+ */
+export async function suggestProductsLean(tenantId: string, term: string): Promise<{ id: string; name: string; priceLabel: string; image: string | null; categoryName: string }[]> {
+  const rows = await withTenantContext(tenantId, (tx) =>
+    tx.product.findMany({
+      where: {
+        tenantId,
+        ...VISIBLE_PRODUCT,
+        OR: [{ name: { contains: term, mode: "insensitive" } }, { sku: { contains: term, mode: "insensitive" } }, { category: { name: { contains: term, mode: "insensitive" } } }],
+      },
+      select: { id: true, name: true, price: true, currency: true, images: true, category: { select: { name: true } } },
+      orderBy: { id: "desc" },
+      take: 5,
+    })
+  );
+  return rows.map((p) => ({ id: p.id, name: p.name, priceLabel: formatPrice(p.price.toString(), p.currency), image: safeImageUrl(p.images[0]), categoryName: p.category.name }));
 }

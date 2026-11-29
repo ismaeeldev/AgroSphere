@@ -1,6 +1,6 @@
 "use server";
 
-import { removeCartItem, updateCartItemQuantity, type UpdateQuantityOutcome } from "@/lib/cart/cart";
+import { acknowledgePriceChange, removeCartItem, updateCartItemQuantity, type UpdateQuantityOutcome } from "@/lib/cart/cart";
 import { resolveStorefrontCartContext } from "@/lib/cart/cart-owner";
 import { removeBundleFromCartTouching, updateBundleCartQuantity, type UpdateBundleQtyOutcome } from "@/lib/bundles/server";
 
@@ -16,6 +16,13 @@ export async function updateCartItemQuantityAction(productId: string, quantity: 
   const ctx = await resolveStorefrontCartContext("action");
   if (!ctx?.owner) return UNAVAILABLE;
   return updateCartItemQuantity(ctx.tenantId, ctx.owner, productId, quantity);
+}
+
+// F-2104: the customer dismissed the price-changed notice for this line; accept the current price as the new baseline.
+export async function acknowledgePriceChangeAction(productId: string): Promise<{ acknowledged: boolean }> {
+  const ctx = await resolveStorefrontCartContext("action");
+  if (!ctx?.owner) return { acknowledged: false };
+  return acknowledgePriceChange(ctx.tenantId, ctx.owner, productId);
 }
 
 export async function removeCartItemAction(productId: string): Promise<{ removed: boolean }> {

@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { withTenantContext } from "@/lib/auth-db";
 import { guardOrdersRoute, apiError } from "@/lib/orders/route-guard";
+import { withErrorHandling } from "@/lib/with-error-handling";
 
 // GET ?type=customers|products&q=... — search backing /dashboard/orders/new's customer combobox
 // and product line-item builder. A separate, ORDER_ROLES-gated read (not /api/dashboard/products,
 // which is product_manager-scoped and correctly closed to order_manager).
-export async function GET(req: NextRequest) {
+async function GETImpl(req: NextRequest) {
   const guard = await guardOrdersRoute(req, "/dashboard/orders/new");
   if (!guard.ok) return guard.response;
   const { tenantId } = guard;
@@ -70,3 +71,5 @@ export async function GET(req: NextRequest) {
 
   return apiError(400, "validation_error", "type must be 'customers' or 'products'.");
 }
+
+export const GET = withErrorHandling(GETImpl);

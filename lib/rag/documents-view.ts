@@ -2,6 +2,8 @@ import { withTenantContext } from "@/lib/auth-db";
 import type { DocumentStatus } from "@prisma/client";
 import { DOCUMENTS_PAGE_SIZE } from "./constants";
 import { friendlyFailure } from "./errors";
+import { EMBEDDING_MODEL } from "./constants";
+import { isDocumentAudience, type DocumentAudience } from "./audience";
 
 export interface DocumentRowDTO {
   id: string;
@@ -16,6 +18,10 @@ export interface DocumentRowDTO {
   pagesDone: number;
   chunksStored: number;
   chunksEmbedded: number;
+  /** The document was embedded with a different model than the current one: it is hidden from answers until re-indexed. */
+  needsReindex: boolean;
+  /** F-2703: who may see answers drawn from this document. */
+  audience: DocumentAudience;
 }
 
 export interface DocumentsPage {
@@ -35,6 +41,8 @@ interface Row {
   pagesDone: number;
   chunksStored: number;
   chunksEmbedded: number;
+  needsReindex: boolean;
+  audience: string;
 }
 
 /** Cursor = "<createdAt ISO>|<id>" (keyset pagination on the (tenantId, createdAt, id) index). */
@@ -49,8 +57,8 @@ export async function listDocuments(tenantId: string, opts: { cursor?: string | 
   const cur = parseCursor(opts.cursor);
   const rows = await withTenantContext(tenantId, (tx) =>
     tx.$queryRaw<Row[]>`
-      SELECT d.id, d."fileName", d.status, d."createdAt", d."rejectionReason", d."failureReason", d."fileSizeBytes",
-             d."pagesTotal", d."pagesDone",
+      SELECT d.id, d."fileName", d.audience, d.status, d."createdAt", d."rejectionReason", d."failureReason", d."fileSizeBytes",
+             d."pagesTotal", d."pagesDone", (d."embeddingModel" IS NOT NULL AND d."embeddingModel" <> ${EMBEDDING_MODEL}) AS "needsReindex",
              COALESCE(c.stored, 0)::int AS "chunksStored", COALESCE(c.embedded, 0)::int AS "chunksEmbedded"
       FROM "TenantDocument" d
       LEFT JOIN LATERAL (
@@ -77,6 +85,8 @@ export async function listDocuments(tenantId: string, opts: { cursor?: string | 
       pagesDone: d.pagesDone,
       chunksStored: d.chunksStored,
       chunksEmbedded: d.chunksEmbedded,
+      needsReindex: d.needsReindex === true,
+      audience: isDocumentAudience(d.audience) ? d.audience : "customer",
     })),
     nextCursor: rows.length > limit && last ? `${last.createdAt.toISOString()}|${last.id}` : null,
   };

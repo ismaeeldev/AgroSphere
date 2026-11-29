@@ -1,7 +1,10 @@
 import type { Prisma } from "@prisma/client";
+import { withSubdomainEmailContext } from "@/lib/demo/order-context";
 import { withTenantContext } from "./auth-db";
 import { generateHashedToken, hashToken } from "./password-reset";
 import { sendEmailOrThrow, escapeHtml } from "./resend";
+import { hashSessionToken } from "@/lib/auth/session-token";
+import { schemeFor } from "@/lib/tenant-host";
 
 // ============================================================================================
 // Module 7.5 (SRS 4.1) — signup email verification.
@@ -57,12 +60,12 @@ export async function rotateSignupVerificationToken(tenantId: string, userId: st
 }
 
 export function verificationUrl(subdomain: string, rawToken: string): string {
-  const scheme = process.env.NODE_ENV === "production" ? "https" : "http";
+  const scheme = schemeFor(ROOT_DOMAIN);
   return `${scheme}://${subdomain}.${ROOT_DOMAIN}/verify-email/confirm?token=${encodeURIComponent(rawToken)}`;
 }
 
 /** Throws if Resend reports a failure (sendEmailOrThrow) — callers decide whether that is fatal. */
-export async function sendVerificationEmail(params: {
+async function sendVerificationEmailInner(params: {
   to: string;
   name: string;
   storeName: string;
@@ -83,17 +86,25 @@ export async function sendVerificationEmail(params: {
 }
 
 export type ConsumeVerificationResult =
-  | { ok: true; alreadyVerified: boolean }
+  | { ok: true; alreadyVerified: boolean; credentialsReset: boolean }
   | { ok: false; reason: "invalid" | "expired" | "used" };
 
 /**
  * Consumes a signup_verification token for THIS tenant. Single-use is enforced atomically: the
  * token row is claimed with one conditional UPDATE (`usedAt IS NULL`), so two concurrent clicks
  * can never both succeed. Sets User.emailVerified = now() (only if not already set).
+ *
+ * B-009 (signup pre-hijack): until this moment nobody has proven they own the mailbox, so a password / session created while the
+ * account was UNVERIFIED may belong to someone else (an attacker who signed up with the victim's address). On the first verification
+ * every session of the account is therefore revoked (sessionVersion bump). The one exception is the session the verifying browser
+ * presents (the signer, in the same browser, who just clicked the emailed link): it is kept and re-stamped. If NO session of the
+ * account is presented, the password is cleared as well (the owner sets one through "Forgot password", which proves mailbox
+ * control again); responses stay enumeration-safe because signup still answers identically for existing addresses.
  */
 export async function consumeSignupVerificationToken(
   tenantId: string,
-  rawToken: string
+  rawToken: string,
+  presentedSessionToken: string | null = null
 ): Promise<ConsumeVerificationResult> {
   if (typeof rawToken !== "string" || rawToken.length === 0 || rawToken.length > 200) {
     return { ok: false, reason: "invalid" };
@@ -116,9 +127,50 @@ export async function consumeSignupVerificationToken(
 
     const user = await tx.user.findFirst({ where: { id: row.userId, tenantId }, select: { emailVerified: true } });
     if (!user) return { ok: false, reason: "invalid" };
-    if (!user.emailVerified) {
-      await tx.user.update({ where: { id: row.userId }, data: { emailVerified: new Date() }, select: { id: true } });
-    }
-    return { ok: true, alreadyVerified: !!user.emailVerified };
+    if (user.emailVerified) return { ok: true, alreadyVerified: true, credentialsReset: false };
+    const own = presentedSessionToken
+      ? await tx.session.findFirst({ where: { userId: row.userId, sessionToken: hashSessionToken(presentedSessionToken), expires: { gt: new Date() } }, select: { id: true } })
+      : null;
+    const updated = await tx.user.update({
+      where: { id: row.userId },
+      data: { emailVerified: new Date(), sessionVersion: { increment: 1 }, ...(own ? {} : { passwordHash: null }) },
+      select: { sessionVersion: true },
+    });
+    await tx.session.deleteMany({ where: { userId: row.userId, ...(own ? { id: { not: own.id } } : {}) } });
+    if (own) await tx.session.update({ where: { id: own.id }, data: { sessionVersionAtCreation: updated.sessionVersion } });
+    return { ok: true, alreadyVerified: false, credentialsReset: !own };
   });
 }
+
+export const sendVerificationEmail = withSubdomainEmailContext(sendVerificationEmailInner);
+
+// SECURITY-REVIEW L-6: signup never reveals that an email already has an account (the HTTP response is identical). Instead the
+// existing account holder gets this notice with links to sign in / reset the password. It carries no token.
+async function sendAccountExistsNoticeInner(params: { to: string; name: string; storeName: string; subdomain: string }): Promise<void> {
+  const base = `${schemeFor(ROOT_DOMAIN)}://${params.subdomain}.${ROOT_DOMAIN}`;
+  const store = escapeHtml(params.storeName);
+  await sendEmailOrThrow({
+    to: params.to,
+    subject: `You already have an account with ${params.storeName}`,
+    html:
+      `<p>Hi ${escapeHtml(params.name)},</p>` +
+      `<p>Someone (hopefully you) just tried to create a ${store} account with this email address, but one already exists.</p>` +
+      `<p><a href="${base}/login">Sign in</a> or <a href="${base}/forgot-password">reset your password</a> if you have forgotten it.</p>` +
+      `<p>If this wasn't you, no action is needed: your account was not changed.</p>`,
+  });
+}
+export const sendAccountExistsNotice = withSubdomainEmailContext(sendAccountExistsNoticeInner);
+
+// F-2428: the previous address is told when the account email changes (a takeover is otherwise silent). No token, no link to act on.
+async function sendEmailChangedNoticeInner(params: { to: string; name: string; newEmail: string; subdomain: string }): Promise<void> {
+  const base = `${schemeFor(ROOT_DOMAIN)}://${params.subdomain}.${ROOT_DOMAIN}`;
+  await sendEmailOrThrow({
+    to: params.to,
+    subject: "Your account email address was changed",
+    html:
+      `<p>Hi ${escapeHtml(params.name)},</p>` +
+      `<p>The email address on your account was changed to ${escapeHtml(params.newEmail)}. You will no longer receive account mail at this address.</p>` +
+      `<p>If this was not you, <a href="${base}/forgot-password">reset your password</a> straight away and contact the store.</p>`,
+  });
+}
+export const sendEmailChangedNotice = withSubdomainEmailContext(sendEmailChangedNoticeInner);

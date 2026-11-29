@@ -27,12 +27,24 @@ function uuidV4(): string {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
-export function checkoutFingerprint(lines: { productId: string; quantity: number }[], discountCode: string | null): string {
+export function checkoutFingerprint(
+  lines: { productId: string; quantity: number }[],
+  discountCode: string | null,
+  /** Module 12.3 bundle lines: part of the cart, so a changed bundle quantity must start a NEW attempt too. */
+  bundles: { bundleId: string; quantity: number }[] = []
+): string {
   const cart = lines
     .map((l) => `${l.productId}:${l.quantity}`)
     .sort()
     .join("|");
-  return `${cart}#${discountCode ?? ""}`;
+  // Appended only when present, so a product-only cart keeps exactly the fingerprint it always had.
+  const bundleKey = bundles.length
+    ? `~${bundles
+        .map((b) => `${b.bundleId}:${b.quantity}`)
+        .sort()
+        .join("|")}`
+    : "";
+  return `${cart}#${discountCode ?? ""}${bundleKey}`;
 }
 
 export function attemptKeyFor(fingerprint: string): string {

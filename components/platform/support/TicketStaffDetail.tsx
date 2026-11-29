@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { NativeSelect } from "@/components/shared/NativeSelect";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
 import { handleSessionExpired } from "@/components/platform/settings/api";
 import { Label } from "@/components/ui/label";
@@ -67,7 +67,7 @@ export function TicketStaffDetail({ ticket, staff }: { ticket: StaffTicketDetail
       <div className="flex min-w-0 flex-col gap-4">
         <Thread first={{ id: "first", fromStaff: false, author: ticket.submittedBy, body: ticket.body, createdAt: ticket.createdAt }} replies={ticket.replies} />
         {!closed && (
-          <form className="flex flex-col gap-3" onSubmit={async (e) => { e.preventDefault(); if (text.trim() && (await call("replies", { body: text }, "Reply sent to the tenant."))) setText(""); }}>
+          <form className="flex flex-col gap-3 rounded-xl border bg-card p-4 shadow-2xs" onSubmit={async (e) => { e.preventDefault(); if (text.trim() && (await call("replies", { body: text }, "Reply sent to the tenant."))) setText(""); }}>
             <Label htmlFor="st-reply">{ticket.tenantName ? "Reply to tenant (visible to them)" : "Reply to sender (visible to them)"}</Label>
             <Textarea id="st-reply" className="min-h-24" value={text} maxLength={5000} onChange={(e) => setText(e.target.value)} aria-describedby="st-reply-count" />
             <p id="st-reply-count" className="text-xs tabular-nums text-muted-foreground">{text.length}/5000 characters</p>
@@ -77,12 +77,12 @@ export function TicketStaffDetail({ ticket, staff }: { ticket: StaffTicketDetail
             </Button>
           </form>
         )}
-        <form className="flex flex-col gap-3 rounded-lg border border-dashed border-warning/60 p-3" onSubmit={async (e) => { e.preventDefault(); if (note.trim() && (await call("notes", { body: note }, "Internal note saved."))) setNote(""); }}>
+        <form className="flex flex-col gap-3 rounded-xl border border-dashed border-warning/60 bg-warning/5 p-4" onSubmit={async (e) => { e.preventDefault(); if (note.trim() && (await call("notes", { body: note }, "Internal note saved."))) setNote(""); }}>
           <Label htmlFor="st-note">Internal note (never visible to the tenant)</Label>
-          <Textarea id="st-note" className="min-h-20" value={note} maxLength={5000} onChange={(e) => setNote(e.target.value)} />
+          <Textarea id="st-note" className="min-h-20 bg-background" value={note} maxLength={5000} onChange={(e) => setNote(e.target.value)} />
           <Button type="submit" variant="outline" className="min-h-11 self-start" disabled={busy || !note.trim()}>Add internal note</Button>
         </form>
-        <p role="alert" className="min-h-5 text-sm text-destructive">{error}</p>
+        {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
       </div>
       <aside className="flex min-w-0 flex-col gap-4 rounded-xl border bg-card p-4 text-sm" aria-label="Ticket details">
         <dl className="flex flex-col gap-2">

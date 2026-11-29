@@ -9,7 +9,7 @@
 // Hard limits (rows, columns, cell size) abort the parse as soon as they are crossed, so a hostile file
 // never grows memory past the cap.
 
-export type CsvErrorCode = "unterminated_quote" | "too_many_rows" | "too_many_columns" | "cell_too_large" | "not_csv";
+export type CsvErrorCode = "unterminated_quote" | "too_many_rows" | "too_many_columns" | "cell_too_large" | "not_csv" | "bad_encoding";
 
 export class CsvParseError extends Error {
   constructor(
@@ -215,7 +215,15 @@ export async function parseCsvStream(
 ): Promise<{ bytes: number }> {
   if (opts.declaredLength !== undefined && opts.declaredLength > opts.maxBytes) throw new StreamTooLargeError(opts.maxBytes);
   const parser = new CsvParser(opts);
-  const decoder = new TextDecoder("utf-8", { fatal: false });
+  // fatal: a Latin-1 / Windows-1252 / UTF-16 file must be refused with a clear message, never silently stored with U+FFFD in product names.
+  const decoder = new TextDecoder("utf-8", { fatal: true });
+  const decode = (b?: Uint8Array) => {
+    try {
+      return b ? decoder.decode(b, { stream: true }) : decoder.decode();
+    } catch {
+      throw new CsvParseError("bad_encoding", "The file is not UTF-8 text.");
+    }
+  };
   let total = 0;
   if (body) {
     const reader = body.getReader();
@@ -229,7 +237,7 @@ export async function parseCsvStream(
           throw new StreamTooLargeError(opts.maxBytes);
         }
         hash?.update(value);
-        parser.write(decoder.decode(value, { stream: true }));
+        parser.write(decode(value));
       }
     } catch (err) {
       await reader.cancel().catch(() => undefined);
@@ -238,7 +246,7 @@ export async function parseCsvStream(
       reader.releaseLock?.();
     }
   }
-  parser.write(decoder.decode());
+  parser.write(decode());
   parser.end();
   return { bytes: total };
 }

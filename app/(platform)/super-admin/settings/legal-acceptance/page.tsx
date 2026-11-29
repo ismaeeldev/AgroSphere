@@ -1,6 +1,10 @@
 import Link from "next/link";
 import { StepUpDownloadButton } from "@/components/platform/ui/StepUpDownloadButton";
+import { NativeSelect } from "@/components/shared/NativeSelect";
 import { PageHeader } from "@/components/shared/PageHeader";
+import { TABLE_HEAD_ROW, TABLE_ROW, TABLE_SHELL } from "@/components/shared/table-styles";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { SettingsNav } from "@/components/platform/settings/SettingsNav";
 import { requireOwnerPage } from "@/lib/billing/owner-page";
 import { LEGAL_DOCS, PAGE_SIZE, listAcceptances, parseAcceptanceFilters, tenantsBehindLatest } from "@/lib/platform-settings/legal-acceptance-view";
@@ -17,22 +21,25 @@ export default async function LegalAcceptancePage({ searchParams }: { searchPara
   const q = (p: number) => `?${new URLSearchParams({ ...filterParams, page: String(p) })}`;
   const exportHref = `/api/super-admin/settings/legal-acceptance/export?${new URLSearchParams(filterParams)}`;
   return (
-    <div className="flex max-w-5xl flex-col gap-6 animate-in fade-in-50 duration-200 motion-reduce:animate-none">
+    <div className="flex max-w-5xl flex-col gap-6">
       <PageHeader title="Legal acceptances" description="Which version of the Terms, Privacy Policy and DPA each tenant accepted at signup." breadcrumbs={[{ label: "Platform", href: "/super-admin" }, { label: "Settings", href: "/super-admin/settings" }, { label: "Legal acceptances" }]} />
       <SettingsNav current="/super-admin/settings/legal-acceptance" isOwner />
       {behind ? (
-        <p className="rounded-xl border bg-card p-4 text-sm">
+        <p className="rounded-xl border bg-card p-4 text-sm shadow-2xs">
           Current versions: {LEGAL_DOCS.map((d) => `${d} v${behind.current[d] ?? "-"}`).join(", ")}. <strong>{behind.behind}</strong> of {behind.totalActive} active tenants accepted an older version; <strong>{behind.noRecord}</strong> have no acceptance record (signed up before records were kept). The IP address is not stored with acceptances.
         </p>
       ) : null}
       <form method="get" className="flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1 text-sm">Document
-          <select name="doc" defaultValue={f.doc ?? ""} className="min-h-11 rounded-md border bg-background px-3"><option value="">All</option>{LEGAL_DOCS.map((d) => <option key={d} value={d}>{d}</option>)}</select>
+          <NativeSelect name="doc" defaultValue={f.doc ?? ""}>
+            <option value="">All</option>
+            {LEGAL_DOCS.map((d) => <option key={d} value={d}>{d}</option>)}
+          </NativeSelect>
         </label>
         <label className="flex flex-col gap-1 text-sm">Version
-          <input name="version" inputMode="numeric" pattern="[0-9]*" defaultValue={f.version ?? ""} className="min-h-11 w-24 rounded-md border bg-background px-3" />
+          <Input name="version" inputMode="numeric" pattern="[0-9]*" defaultValue={f.version ?? ""} className="min-h-11 w-24 bg-background" />
         </label>
-        <button type="submit" className="min-h-11 rounded-md border bg-primary px-4 text-sm font-medium text-primary-foreground">Filter</button>
+        <Button type="submit" className="min-h-11 px-4">Filter</Button>
         <StepUpDownloadButton href={exportHref} filename={`legal-acceptance-${new Date().toISOString().slice(0, 10)}.csv`} />
       </form>
       {list === null ? (
@@ -40,18 +47,18 @@ export default async function LegalAcceptancePage({ searchParams }: { searchPara
       ) : list.rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">No acceptance records match.</p>
       ) : (
-        <div className="relative overflow-x-auto rounded-xl border bg-card outline-none focus-visible:ring-2 focus-visible:ring-ring" tabIndex={0}>
+        <div className={`${TABLE_SHELL} outline-none focus-visible:ring-2 focus-visible:ring-ring`} tabIndex={0}>
           <table className="w-full text-sm">
-            <thead><tr className="text-left text-xs text-muted-foreground"><th className="p-2">Accepted (UTC)</th><th className="p-2">Tenant</th><th className="p-2">Applicant</th><th className="p-2">Terms</th><th className="p-2">Privacy</th><th className="p-2">DPA</th></tr></thead>
+            <thead><tr className={TABLE_HEAD_ROW}><th className="px-3 py-2 text-start">Accepted (UTC)</th><th className="px-3 py-2 text-start">Tenant</th><th className="px-3 py-2 text-start">Applicant</th><th className="px-3 py-2 text-start">Terms</th><th className="px-3 py-2 text-start">Privacy</th><th className="px-3 py-2 text-start">DPA</th></tr></thead>
             <tbody>
               {list.rows.map((r) => (
-                <tr key={r.id} className="border-t align-top">
-                  <td className="p-2 tabular-nums whitespace-nowrap">{r.acceptedAt.slice(0, 16).replace("T", " ")}</td>
-                  <td className="p-2 break-words">{r.tenantName ?? "Deleted store"}</td>
-                  <td className="p-2 break-all">{r.applicant}</td>
-                  <td className="p-2 tabular-nums">v{r.versions.terms ?? "-"}</td>
-                  <td className="p-2 tabular-nums">v{r.versions.privacy ?? "-"}</td>
-                  <td className="p-2 tabular-nums">v{r.versions.dpa ?? "-"}</td>
+                <tr key={r.id} className={TABLE_ROW}>
+                  <td className="px-3 py-2 tabular-nums whitespace-nowrap">{r.acceptedAt.slice(0, 16).replace("T", " ")}</td>
+                  <td className="px-3 py-2 break-words">{r.tenantName ?? "Deleted store"}</td>
+                  <td className="px-3 py-2 break-all">{r.applicant}</td>
+                  <td className="px-3 py-2 tabular-nums">v{r.versions.terms ?? "-"}</td>
+                  <td className="px-3 py-2 tabular-nums">v{r.versions.privacy ?? "-"}</td>
+                  <td className="px-3 py-2 tabular-nums">v{r.versions.dpa ?? "-"}</td>
                 </tr>
               ))}
             </tbody>

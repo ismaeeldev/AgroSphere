@@ -1,0 +1,46 @@
+import { NextRequest, NextResponse } from "next/server";
+import { guardDashboardRoute, type GuardContext } from "@/lib/guards";
+import { guardErrorToResponse } from "@/lib/guards/guard-error-response";
+import { FINANCE_PATH, FINANCE_ROLES } from "@/lib/finance/route-guard";
+import { TAX_REPORT_MAX_MONTHS, readTaxReport, taxReportCsv } from "@/lib/finance/tax-report";
+import { AUDIT_ACTIONS } from "@/lib/audit-actions";
+import { writeTenantAudit } from "@/lib/audit/write";
+import { withErrorHandling } from "@/lib/with-error-handling";
+
+// GET /api/dashboard/finance/tax-report?from=YYYY-MM-DD&to=YYYY-MM-DD - F-1365. CSV tax summary by month and currency (default: the last 12 months,
+// at most 36). Finance roles only; read-only; audited.
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+async function getHandler(req: NextRequest) {
+  let ctx: GuardContext;
+  try {
+    ctx = await guardDashboardRoute(FINANCE_ROLES, req.headers.get("x-tenant-id") ?? "", undefined, undefined, req.method, FINANCE_PATH);
+  } catch (err) {
+    const res = guardErrorToResponse(err);
+    if (res) return res;
+    throw err;
+  }
+  const tenantId = ctx.resolvedTenantId!;
+  const sp = req.nextUrl.searchParams;
+  const now = new Date();
+  const toStr = sp.get("to") ?? now.toISOString().slice(0, 10);
+  const fromStr = sp.get("from") ?? new Date(now.getTime() - 365 * 86_400_000).toISOString().slice(0, 10);
+  const bad = (message: string) => NextResponse.json({ error: "validation_error", message, retryable: false }, { status: 400 });
+  if (!DAY.test(fromStr) || !DAY.test(toStr)) return bad("Dates must be YYYY-MM-DD.");
+  const from = new Date(fromStr + "T00:00:00Z");
+  const to = new Date(new Date(toStr + "T00:00:00Z").getTime() + 86_400_000);
+  if (!(from < to)) return bad("The start date must be before the end date.");
+  if (to.getTime() - from.getTime() > TAX_REPORT_MAX_MONTHS * 31 * 86_400_000) return bad(`Choose a range of at most ${TAX_REPORT_MAX_MONTHS} months.`);
+  const rows = await readTaxReport(tenantId, from, to);
+  const actor = ctx.session?.user as { id?: string; name?: string | null } | undefined;
+  await writeTenantAudit(tenantId, { id: actor?.id ?? "", name: actor?.name ?? "Finance" }, AUDIT_ACTIONS.ORDERS_EXPORTED, { type: "Tenant", id: tenantId }, { kind: "tax_report", rows: rows.length, from: fromStr, to: toStr });
+  return new NextResponse(taxReportCsv(rows), {
+    status: 200,
+    headers: {
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": `attachment; filename="tax-summary-${fromStr}_${toStr}.csv"`,
+      "Cache-Control": "private, no-store",
+      "X-Content-Type-Options": "nosniff",
+    },
+  });
+}
+export const GET = withErrorHandling(getHandler);

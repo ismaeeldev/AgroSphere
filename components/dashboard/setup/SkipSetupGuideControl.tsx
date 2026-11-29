@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "@/lib/toast";
+import { TOAST_DURATION } from "@/lib/toasts";
 import {
   AlertDialog,
   AlertDialogTrigger,
@@ -25,17 +27,22 @@ export function SkipSetupGuideControl() {
   const [error, setError] = useState<string | null>(null);
 
   async function handleConfirm() {
+    if (submitting) return;
     setSubmitting(true);
     setError(null);
     try {
       const res = await fetch("/api/dashboard/setup/dismiss", { method: "POST" });
       if (!res.ok) {
+        // The confirm dialog closes on click, so an inline error alone would be invisible: toast too.
         setError("Could not skip the setup guide. Please try again.");
+        toast.error("Could not skip the setup guide. Please try again.", { duration: TOAST_DURATION.error });
         return;
       }
+      toast.success("Setup guide skipped. You can reopen it from the sidebar.", { duration: TOAST_DURATION.success });
       router.refresh();
     } catch {
       setError("Something went wrong. Please try again.");
+      toast.error("Something went wrong. Check your connection and try again.", { duration: TOAST_DURATION.error });
     } finally {
       setSubmitting(false);
     }

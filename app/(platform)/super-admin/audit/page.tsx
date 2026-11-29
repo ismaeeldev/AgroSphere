@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export default async function Page() {
   await guardSettingsPage(["platform_owner"]);
   return (
-    <div className="flex max-w-6xl flex-col gap-6 animate-in fade-in-50 duration-200 motion-reduce:animate-none">
+    <div className="flex max-w-6xl flex-col gap-6">
       <PageHeader
         title="Platform audit log"
         description="A read-only record of every sensitive action across all stores and the platform. Times are in UTC."

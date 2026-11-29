@@ -44,10 +44,10 @@ export async function PlatformTopbar() {
         <PlatformBreadcrumb />
       </div>
 
-      <div className="flex shrink-0 items-center gap-2 sm:gap-3">
+      <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
         <PlatformSearchButton />
         <span
-          className="hidden items-center gap-1.5 rounded-md border border-border px-2 py-1 font-mono text-[0.6875rem] font-medium uppercase tracking-wide text-muted-foreground sm:inline-flex"
+          className="hidden h-9 items-center gap-1.5 rounded-lg border border-border/80 bg-card/60 px-2.5 font-mono text-[0.6875rem] font-medium uppercase tracking-wide text-muted-foreground shadow-2xs sm:inline-flex"
           title={`Environment: ${env.label}`}
         >
           <span aria-hidden="true" className={`size-1.5 rounded-full ${env.tone === "danger" ? "bg-destructive" : env.tone === "warn" ? "bg-warning-ink" : "bg-success-ink"}`} />
@@ -55,12 +55,12 @@ export async function PlatformTopbar() {
         </span>
         <NotificationsBell feed={feed} />
         <ThemeSwitch />
-        <span className="hidden font-mono text-xs text-muted-foreground xl:inline">{process.env.PLATFORM_HOST ?? `admin.${process.env.ROOT_DOMAIN ?? "localhost:3000"}`}</span>
+        <span className="hidden rounded-md bg-muted/60 px-2 py-1 font-mono text-[11px] text-muted-foreground xl:inline">{process.env.PLATFORM_HOST ?? `admin.${process.env.ROOT_DOMAIN ?? "localhost:3000"}`}</span>
         {session?.user && (
           <div className="md:hidden">
             <UserMenu userName={name} userEmail={session.user.email ?? ""}>
               <form action={platformSignOut}>
-                <DropdownMenuItem render={<button type="submit" className="min-h-11 w-full cursor-pointer text-destructive focus:text-destructive" />}>
+                <DropdownMenuItem nativeButton render={<button type="submit" className="min-h-11 w-full cursor-pointer text-destructive focus:text-destructive" />}>
                   <LogOut className="size-4" />
                   Log out of Platform
                 </DropdownMenuItem>

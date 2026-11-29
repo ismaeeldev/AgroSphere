@@ -12,7 +12,7 @@ export function NotificationsBell({ feed }: { feed: NotificationFeed }) {
     <Popover>
       <PopoverTrigger
         aria-label={n === 0 ? "Notifications: nothing needs action" : `Notifications: ${n} item${n === 1 ? "" : "s"} need action`}
-        className="relative inline-flex size-11 items-center justify-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-foreground/5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none lg:size-9"
+        className="relative inline-flex size-11 cursor-pointer items-center justify-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-foreground/5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none lg:size-9"
       >
         <Bell className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />
         {n > 0 && (

@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { tenantCredentialsLogin } from "@/lib/auth/tenant-credentials";
 import { withCsrfCheck, tenantSubdomainFromRequest } from "@/lib/csrf";
+import { clientIp } from "@/lib/rate-limit/ip";
+import { runLoginAttempt } from "@/lib/rate-limit/login-guard";
 import {
   apiError,
   INVALID_LOGIN_MESSAGE,
@@ -8,6 +10,7 @@ import {
   resolveCustomerApiTenant,
   setTenantSessionCookie,
 } from "@/lib/storefront/customer-api";
+import { withErrorHandling } from "@/lib/with-error-handling";
 
 // Module 7.5 (SRS 4.1) — Storefront CUSTOMER login.
 //
@@ -36,7 +39,13 @@ async function handler(req: NextRequest) {
   const tenant = await resolveCustomerApiTenant(req);
   if (!tenant) return invalid();
 
-  const result = await tenantCredentialsLogin(email, password, tenant.tenantId, { customersOnly: true });
+  // Module 14.1: per-IP ceiling + per-account+IP progressive backoff (429 before the password is evaluated).
+  let result = { ok: false } as Awaited<ReturnType<typeof tenantCredentialsLogin>>;
+  const guarded = await runLoginAttempt("customer", `${tenant.tenantId}:${email}`, clientIp(req.headers), async () => {
+    result = await tenantCredentialsLogin(email, password, tenant.tenantId, { customersOnly: true });
+    return result.ok;
+  });
+  if ("throttled" in guarded) return guarded.throttled as NextResponse;
   if (!result.ok) return invalid();
 
   const res = NextResponse.json({ ok: true });
@@ -44,4 +53,4 @@ async function handler(req: NextRequest) {
   return res;
 }
 
-export const POST = withCsrfCheck(tenantSubdomainFromRequest, handler);
+export const POST = withErrorHandling(withCsrfCheck(tenantSubdomainFromRequest, handler));

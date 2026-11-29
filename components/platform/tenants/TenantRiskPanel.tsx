@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/shared/NativeSelect";
 import { stepUpFetch } from "@/components/platform/step-up";
 
@@ -78,7 +79,7 @@ export function TenantRiskPanel({
           <>
             <label className="flex flex-col gap-1 text-xs">
               Note (required, audited)
-              <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} className="min-h-11 rounded-md border bg-background px-3 text-sm" />
+              <Input value={note} onChange={(e) => setNote(e.target.value)} maxLength={1000} className="min-h-11 bg-background text-sm" />
             </label>
             <Button
               size="sm"
@@ -115,7 +116,7 @@ export function TenantRiskPanel({
             </NativeSelect>
             <label className="flex flex-col gap-1 text-xs">
               Reason (required, audited)
-              <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={1000} className="min-h-11 rounded-md border bg-background px-3 text-sm" />
+              <Input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={1000} className="min-h-11 bg-background text-sm" />
             </label>
             <Button
               size="sm"

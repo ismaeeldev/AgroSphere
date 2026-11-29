@@ -8,7 +8,7 @@
 // unique-constraint violation against the section_content_published_unique partial index.
 import { prisma } from "../../lib/prisma";
 
-interface SeedSection {
+export interface SeedSection {
   pageKey: string;
   sectionKey: string;
   order: number;
@@ -18,7 +18,7 @@ interface SeedSection {
   imageUrl?: string;
 }
 
-const HOME_SECTIONS: SeedSection[] = [
+export const HOME_SECTIONS: SeedSection[] = [
   {
     pageKey: "home",
     sectionKey: "hero",
@@ -74,7 +74,7 @@ const HOME_SECTIONS: SeedSection[] = [
 // Cloudinary URLs below are genuine uploads under marketing/features-placeholders/{sectionKey} —
 // not dead/fake links — just placeholder artwork rather than real product screenshots.
 const CLOUD = "https://res.cloudinary.com/dfrkit2wz/image/upload";
-const FEATURES_SECTIONS: SeedSection[] = [
+export const FEATURES_SECTIONS: SeedSection[] = [
   {
     pageKey: "features",
     sectionKey: "storefront-theming",
@@ -127,13 +127,13 @@ const FEATURES_SECTIONS: SeedSection[] = [
 // editable. "What happens on downgrade" copy below matches SRS 2.3.1's exact stated behavior
 // (locked-preview + reactivate-on-re-upgrade, never data deletion) — do not let this drift from
 // that policy if this copy is ever edited via a future CMS admin UI.
-const PRICING_SECTIONS: SeedSection[] = [
+export const PRICING_SECTIONS: SeedSection[] = [
   {
     pageKey: "pricing",
     sectionKey: "faq-payments",
     order: 0,
-    headline: "How do payments work?",
-    body: "Every order is processed through Stripe Connect, paid out directly to your own connected account. On top of Stripe's own processing fees, AgroSphere adds a 0.5% platform fee, disclosed as a separate line item — never bundled invisibly into Stripe's own fee.",
+    headline: "Do you take a commission on my sales?",
+    body: "No. Stripe charges its standard card processing fee (about 2.9% + 30c) which we pass through at cost; AgroSphere never marks it up. You only pay your monthly plan. Every order is paid out directly to your own Stripe account, and you can see Stripe's fee on each order and on your Finance page.",
   },
   {
     pageKey: "pricing",
@@ -155,7 +155,7 @@ const PRICING_SECTIONS: SeedSection[] = [
 // specific customer count, named logos) — no real tenants exist on the platform yet at this
 // point in the build sequence. Claims here are honest and forward-looking (what the platform
 // does, why it exists) rather than asserting adoption that hasn't happened.
-const ABOUT_SECTIONS: SeedSection[] = [
+export const ABOUT_SECTIONS: SeedSection[] = [
   {
     pageKey: "about",
     sectionKey: "origin",
@@ -191,7 +191,7 @@ const ABOUT_SECTIONS: SeedSection[] = [
 // current operational state. No specific compliance-framework certifications (SOC 2, ISO 27001,
 // etc.) are named anywhere below, since this project has not pursued or committed to any —
 // naming one falsely on a page titled "Security & Trust" would be a real legal-exposure risk.
-const SECURITY_SECTIONS: SeedSection[] = [
+export const SECURITY_SECTIONS: SeedSection[] = [
   {
     pageKey: "security",
     sectionKey: "data-isolation",
@@ -211,7 +211,7 @@ const SECURITY_SECTIONS: SeedSection[] = [
     sectionKey: "backups-uptime",
     order: 2,
     headline: "Backups & Uptime",
-    body: "Your storefront, orders, and customer data are backed up continuously, with a defined recovery process for any incident — not just a best-effort promise. Platform status and any planned maintenance are published on our public status page.",
+    body: "Your storefront, orders, and customer data are backed up regularly, with a documented recovery process for any incident. We do not promise continuous, real-time backup. Platform status and any planned maintenance are published on our public status page.",
   },
   {
     pageKey: "security",

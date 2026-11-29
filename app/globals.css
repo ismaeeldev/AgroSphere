@@ -328,6 +328,8 @@ main:has([data-cms-sticky]) {
    Header box is constant (fixed, h-20): only opacity/transform/inner max-width move. Open mobile menu / sheet (data-nav-lock) forces the full bar. */
 .sf-nav { --nav-p: 0; } /* --wrap-full / --wrap-cap come from utilities on the header (fallbacks below) */
 .sf-nav-bar { opacity: calc(1 - var(--nav-p)); transition: background-color var(--mk-d-fast); } /* opacity is driven per frame by useNavScrollProgress (time-smoothed); no CSS transition on it */
+/* Home page: the bar stays transparent through the whole scroll; only the glass capsule (pill) appears. Stops the white flash mid-scroll. */
+.sf-nav[data-hero-page] .sf-nav-bar { background-color: transparent !important; border-color: transparent !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
 .sf-nav-bar.mk-bar { opacity: 0; }
 .sf-nav-pill { opacity: var(--nav-p); transform: scale(calc(0.985 + 0.015 * var(--nav-p)), calc(0.9 + 0.1 * var(--nav-p))); max-width: calc(var(--wrap-full, 80rem) + 3rem - (var(--wrap-full, 80rem) - var(--wrap-cap, 64rem)) * var(--nav-p)); will-change: opacity, transform; }
 .sf-nav-wrap { max-width: calc(var(--wrap-full, 80rem) - (var(--wrap-full, 80rem) - var(--wrap-cap, 64rem)) * var(--nav-p)); }
@@ -356,9 +358,12 @@ header[data-on-hero="true"] .text-foreground\/75,
 header[data-on-hero="true"] .text-foreground\/85 { color: #fff; }
 header[data-on-hero="true"] nav a:not([aria-current]) { color: rgba(255,255,255,0.85); }
 header[data-on-hero="true"] nav a[aria-current] { color: #fff; }
-header[data-on-hero="true"] a[href="/chatbot"] { background: rgba(255,255,255,0.14); border-color: rgba(255,255,255,0.35); color: #fff; }
+header[data-on-hero="true"] a[href="/chatbot"] { background: rgba(74,222,128,0.16); border-color: rgba(110,231,183,0.75); color: #fff; box-shadow: 0 0 18px -2px rgba(74,222,128,0.75); }
 header[data-on-hero="true"] a[href="/signup"] { background: #fff; color: var(--primary-ink); }
 /* the mega menu is a light card: undo the white-on-hero text rules inside it */
+header[data-on-hero="true"] .sf-mega a,
+header[data-on-hero="true"] nav .sf-mega a,
+header[data-on-hero="true"] nav .sf-mega a:not([aria-current]) { color: inherit !important; }
 header[data-on-hero="true"] .sf-mega .text-foreground { color: var(--foreground); }
 header[data-on-hero="true"] .sf-mega .text-primary-ink { color: var(--primary-ink); }
 header[data-on-hero="true"] .brand-wordmark-tail { color: rgba(255,255,255,0.82); }
@@ -456,6 +461,9 @@ html:has(.mk-page) { scroll-behavior: smooth; scroll-padding-top: 5rem; scrollba
   .sf-bump, .sf-fade-up, .sf-fade-in, .sf-stagger > *, .sf-img-ph::before { animation: none !important; }
   :where([data-storefront]) :is(button, [role="button"], a.rounded-full):not(:disabled):active { transform: none; }
 }
+/* Diagnose: the beam sweeps down the uploaded photo while it is analysed. */
+@keyframes agro-scan { 0% { top: -3.5rem; } 100% { top: 100%; } }
+.agro-scan-beam { animation: agro-scan 2.2s ease-in-out infinite; }
 /* Anchor targets (#orders-heading etc.) land below the fixed storefront header instead of under it. */
 
 /* Marketing lightbox (kept above the dashboard overlay block: that block is scanned to be 100% body[data-surface=dashboard] scoped) (CapabilityBento): fade + settle on open; static under reduced motion. */
@@ -707,6 +715,117 @@ body[data-surface="dashboard"] select:not([multiple]):not([size]) {
 @media (forced-colors: active) {
   [data-sonner-toaster] [data-sonner-toast] { border: 1px solid CanvasText; }
 }
+/* Toasts (components/ui/AppToaster.tsx, lib/toast.tsx): our own, theme tokens only. A clean card, one solid status dot, a slim progress line,
+   a close button that appears on hover. Slides in from the right with a soft overshoot; hovering pauses the countdown. */
+.app-toaster {
+  position: fixed;
+  right: 1rem;
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  width: min(23rem, calc(100vw - 2rem));
+  pointer-events: none;
+}
+@media (max-width: 640px) {
+  .app-toaster { left: 1rem; width: auto; }
+}
+.app-toast {
+  --tc: var(--primary);
+  --tc-ink: var(--primary);
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.8rem 2.5rem 0.9rem 0.8rem;
+  overflow: hidden;
+  pointer-events: auto;
+  color: var(--card-foreground);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 0.06), 0 12px 28px -10px rgb(15 23 42 / 0.2);
+  animation: app-toast-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.app-toast[data-closing] { animation: app-toast-out 0.26s cubic-bezier(0.4, 0, 1, 1) both; pointer-events: none; }
+.app-toast[data-kind="success"] { --tc: var(--success); --tc-ink: var(--success-ink); }
+.app-toast[data-kind="error"] { --tc: var(--destructive); --tc-ink: var(--destructive); }
+.app-toast[data-kind="warning"] { --tc: var(--warning); --tc-ink: var(--warning-ink); }
+.app-toast[data-kind="info"] { --tc: var(--primary); --tc-ink: var(--primary); }
+.app-toast[data-kind="loading"] { --tc: var(--primary); --tc-ink: var(--muted-foreground); }
+/* Icon tile: a soft rounded square tinted with the status colour, a 22px stroke icon in the deeper ink (no filled glyphs, nothing emoji-like). */
+.app-toast__icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  color: var(--tc-ink);
+  background: color-mix(in srgb, var(--tc) 13%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tc) 18%, transparent);
+  animation: app-toast-pop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+.app-toast[data-kind="loading"] .app-toast__icon { color: var(--primary); animation: none; }
+.app-toast__title { margin: 0; font-size: 0.875rem; line-height: 1.35; font-weight: 600; color: var(--foreground); }
+.app-toast__desc { margin-top: 0.125rem; font-size: 0.8125rem; line-height: 1.4; color: var(--muted-foreground); }
+.app-toast__action {
+  margin-top: 0.4rem;
+  padding: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--tc-ink);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  text-underline-offset: 3px;
+}
+.app-toast__action:hover { text-decoration: underline; }
+.app-toast__close {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  color: var(--muted-foreground);
+  background: transparent;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.18s ease, background-color 0.18s ease, color 0.18s ease;
+}
+.app-toast:hover .app-toast__close, .app-toast:focus-within .app-toast__close { opacity: 1; }
+.app-toast__close:hover { color: var(--foreground); background: var(--muted); }
+.app-toast__close:focus-visible, .app-toast__action:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+@media (hover: none) { .app-toast__close { opacity: 0.7; } }
+.app-toast__bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--tc);
+  opacity: 0.55;
+  transform-origin: left center;
+  animation: app-toast-drain linear forwards;
+}
+.app-toast:hover .app-toast__bar { animation-play-state: paused; }
+.app-toast__bar--busy { right: auto; width: 38%; border-radius: 999px; animation: app-toast-busy 1.3s cubic-bezier(0.45, 0, 0.25, 1) infinite; }
+@keyframes app-toast-in { from { opacity: 0; transform: translateX(28px) scale(0.96); } to { opacity: 1; transform: none; } }
+@keyframes app-toast-out { to { opacity: 0; transform: translateX(28px) scale(0.96); } }
+@keyframes app-toast-pop { from { transform: scale(0.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes app-toast-drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@keyframes app-toast-busy { from { transform: translateX(-100%); } to { transform: translateX(270%); } }
+@media (prefers-reduced-motion: reduce) {
+  .app-toast, .app-toast[data-closing], .app-toast__icon { animation: none; }
+  .app-toast[data-closing] { opacity: 0; }
+  .app-toast__bar { animation: none; transform: scaleX(0); }
+  .app-toast__bar--busy { animation: none; transform: none; width: 100%; opacity: 0.3; }
+}
 :root [data-sonner-toaster][data-sonner-theme] {
   --normal-bg: var(--card);
   --normal-border: var(--border);
@@ -743,3 +862,49 @@ body[data-surface="dashboard"] select:not([multiple]):not([size]) {
 @media (forced-colors: active) {
   .mk-cta { border: 1px solid ButtonText; }
 }
+
+/* Every clickable control shows the pointer across the whole app. Disabled controls show not-allowed. */
+a[href],
+area[href],
+button,
+summary,
+select,
+label[for],
+input[type="button"],
+input[type="submit"],
+input[type="reset"],
+input[type="checkbox"],
+input[type="radio"],
+input[type="file"],
+[role="button"],
+[role="link"],
+[role="tab"],
+[role="menuitem"],
+[role="menuitemcheckbox"],
+[role="menuitemradio"],
+[role="option"],
+[role="switch"],
+[role="checkbox"],
+[role="radio"] { cursor: pointer; }
+
+button:disabled,
+input:is([type="button"], [type="submit"], [type="reset"]):disabled,
+select:disabled,
+[role="button"][aria-disabled="true"],
+[role="option"][aria-disabled="true"],
+[aria-disabled="true"]:is(a, button) { cursor: not-allowed; }
+
+/* Storefront sign-in / sign-up photo panel: a slow settle-in on load. Off for reduced motion. */
+@keyframes auth-photo-in { from { transform: scale(1.07); } to { transform: scale(1); } }
+.auth-photo-in { animation: auth-photo-in 1.6s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@media (prefers-reduced-motion: reduce) { .auth-photo-in { animation: none; } }
+
+/* Storefront chat: panel open, message arrival, and the typing dots. All off for reduced motion. */
+@keyframes chat-panel-in { from { opacity: 0; transform: translateY(12px) scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes chat-msg-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes chat-dot { 0%, 80%, 100% { opacity: 0.35; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
+.chat-panel-in { transform-origin: bottom right; animation: chat-panel-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.chat-msg-in { animation: chat-msg-in 0.22s ease-out both; }
+.chat-dot { animation: chat-dot 1.1s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .chat-panel-in, .chat-msg-in, .chat-dot { animation: none; } }
+@keyframes mk-hero-bar { from { transform: scaleX(0); } to { transform: scaleX(1); } }

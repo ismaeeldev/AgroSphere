@@ -1,8 +1,11 @@
 "use client";
 
-import { useState, createElement } from "react";
+import { buildIncidentMessage } from "@/lib/support-inbox/incident";
+import { buildQuoteMessage } from "@/lib/support-inbox/quote";
+import { useState, useEffect, createElement } from "react";
 import Link from "next/link";
 import { CheckCircle2, Info, Leaf, Send, Sparkles } from "lucide-react";
+import { StorefrontSelect } from "@/components/storefront/ui/StorefrontSelect";
 import { Container } from "@/components/shared/Container";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -21,6 +24,14 @@ export function Contact({ content, supportEmail }: { content: ResolvedSection<"c
   const { chatLive } = useStoreBrand();
   const [state, setState] = useState<"idle" | "sending" | "sent" | "mail" | "error">("idle");
   const [errorMsg, setErrorMsg] = useState("");
+  const [incident, setIncident] = useState(false); // F-1057
+  const [quote, setQuote] = useState(false); // F-1016
+  const [prefill, setPrefill] = useState({ product: "", quantity: "" });
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the URL once after hydration (cannot be read during render without a hydration mismatch)
+    if (q.get("topic") === "quote") { setQuote(true); setPrefill({ product: (q.get("product") ?? "").slice(0, 120), quantity: (q.get("quantity") ?? "").slice(0, 8) }); }
+  }, []);
 
   const onSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -29,16 +40,21 @@ export function Contact({ content, supportEmail }: { content: ResolvedSection<"c
     const name = `${f.get("first") ?? ""} ${f.get("last") ?? ""}`.trim() || "A customer";
     const email = String(f.get("email") ?? "");
     const message = String(f.get("message") ?? "");
-    const subject = `Enquiry from ${name}`;
+    const incidentBuilt = incident ? buildIncidentMessage({ product: f.get("product"), lot: f.get("lot"), message }) : null;
+    const quoteBuilt = quote && !incident ? buildQuoteMessage({ product: f.get("product"), quantity: f.get("quantity"), message }) : null;
+    const subject = incidentBuilt ? incidentBuilt.subject : quoteBuilt ? quoteBuilt.subject : `Enquiry from ${name}`;
+    const bodyText = incidentBuilt ? incidentBuilt.body : quoteBuilt ? quoteBuilt.body : message;
     setState("sending");
     try {
       const res = await fetch("/api/storefront/contact-messages", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email, subject, body: message }),
+        body: JSON.stringify({ name, email, subject, body: bodyText }),
       });
       if (res.ok) {
         form.reset();
+        setIncident(false);
+        setQuote(false);
         setState("sent");
         return;
       }
@@ -129,6 +145,34 @@ ${email}`)}`;
                 <label htmlFor="contact-email" className="text-sm font-semibold text-foreground">Email</label>
                 <Input id="contact-email" name="email" type="email" required autoComplete="email" placeholder="you@example.com" className="h-12 rounded-xl border-border/60 bg-muted/50 transition-shadow focus-visible:shadow-[0_0_0_4px_color-mix(in_srgb,var(--secondary)_25%,transparent)]" />
               </div>
+              <div className="space-y-2">
+                <label htmlFor="contact-topic" className="text-sm font-semibold text-foreground">What is this about?</label>
+                <StorefrontSelect id="contact-topic" name="topic" size="lg" className="w-full" value={incident ? "incident" : quote ? "quote" : "general"} onChange={(v) => { setIncident(v === "incident"); setQuote(v === "quote"); }} options={[{ value: "general", label: "A question" }, { value: "quote", label: "A bulk order or price quote (more than 999 units)" }, { value: "incident", label: "A problem after using a product (crop damage, injury, suspected fake)" }]} />
+              </div>
+              {quote && !incident && (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <label htmlFor="contact-quote-product" className="text-sm font-semibold text-foreground">Product name</label>
+                    <Input id="contact-quote-product" name="product" required maxLength={120} defaultValue={prefill.product} className="h-12 rounded-xl border-border/60 bg-muted/50" />
+                  </div>
+                  <div className="space-y-2">
+                    <label htmlFor="contact-quote-qty" className="text-sm font-semibold text-foreground">Quantity wanted</label>
+                    <Input id="contact-quote-qty" name="quantity" type="number" inputMode="numeric" min={1} required defaultValue={prefill.quantity} className="h-12 rounded-xl border-border/60 bg-muted/50" />
+                  </div>
+                </div>
+              )}
+              {incident && (
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-2">
+                    <label htmlFor="contact-product" className="text-sm font-semibold text-foreground">Product name</label>
+                    <Input id="contact-product" name="product" required maxLength={120} placeholder="As written on the pack" className="h-12 rounded-xl border-border/60 bg-muted/50" />
+                  </div>
+                  <div className="space-y-2">
+                    <label htmlFor="contact-lot" className="text-sm font-semibold text-foreground">Lot or batch number <span className="font-normal text-muted-foreground">(on the pack)</span></label>
+                    <Input id="contact-lot" name="lot" maxLength={120} placeholder="e.g. LOT-2026-114" className="h-12 rounded-xl border-border/60 bg-muted/50" />
+                  </div>
+                </div>
+              )}
               <div className="space-y-2">
                 <label htmlFor="contact-message" className="text-sm font-semibold text-foreground">How can we help?</label>
                 <Textarea id="contact-message" name="message" required minLength={5} maxLength={4000} placeholder="Describe your crop or pest problem..." rows={5} className="resize-none rounded-xl border-border/60 bg-muted/50 transition-shadow focus-visible:shadow-[0_0_0_4px_color-mix(in_srgb,var(--secondary)_25%,transparent)]" />

@@ -4,7 +4,8 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Check, Loader2, ShoppingCart } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
+import { actionError, actionLoading, actionSuccess, actionWarning } from "@/lib/storefront/action-toast";
 import { cn } from "@/lib/utils";
 import { cartToasts, TOAST_DURATION } from "@/lib/toasts";
 import { addToCartAction } from "@/app/(storefront)/products/actions";
@@ -50,28 +51,28 @@ export function AddToCartButton({
     e.stopPropagation();
     if (pending) return;
     startTransition(async () => {
+      // Feedback starts on the tap; this same toast then turns into the result.
+      const tid = actionLoading(productName ? `Adding ${productName} to your cart...` : "Adding to your cart...");
       try {
         const result = await addToCartAction(productId, quantity);
         if (!result.ok) {
-          toast.error(result.message, { duration: TOAST_DURATION.error });
+          actionError(result.message, tid);
           router.refresh();
           return;
         }
         if (result.capped) {
-          toast.info(`${result.item.name}: ${maxAvailableMessage(result.maxAvailable)} — your cart has the maximum.`, {
-            duration: TOAST_DURATION.info,
-          });
+          actionWarning(`${result.item.name}: ${maxAvailableMessage(result.maxAvailable)} — your cart has the maximum.`, tid);
         } else if (result.quantity > 1) {
-          toast.info(cartToasts.increaseQuantity.success(result.item.name), { duration: TOAST_DURATION.info });
+          actionSuccess(cartToasts.increaseQuantity.success(result.item.name), "cart", tid);
         } else {
-          toast.success(cartToasts.add.success(result.item.name), { duration: TOAST_DURATION.success });
+          actionSuccess(cartToasts.add.success(result.item.name), "cart", tid);
         }
         router.refresh();
         setJustAdded(true);
         setEverAdded(true);
         setTimeout(() => setJustAdded(false), 2000);
       } catch {
-        toast.error("Couldn't add to cart — check your connection and try again.", { duration: TOAST_DURATION.error });
+        actionError("Couldn't add to cart. Check your connection and try again.", tid);
       }
     });
   }
@@ -99,11 +100,17 @@ export function AddToCartButton({
     return (
       <>
         {heroButton}
-        {everAdded && (
-          <Link href="/cart" className={cn("mt-2 inline-flex min-h-11 items-center rounded text-sm font-semibold text-primary-ink underline-offset-4 hover:underline", FOCUS_RING)}>
-            View cart
-          </Link>
-        )}
+        {/* The "View cart" link grows in smoothly (grid rows 0fr -> 1fr) instead of popping in and shoving the page down. */}
+        <div
+          inert={!everAdded || undefined}
+          className={cn("hidden grid-cols-1 transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none md:grid", everAdded ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0")}
+        >
+          <div className="min-h-0 overflow-hidden">
+            <Link href="/cart" className={cn("mt-2 inline-flex min-h-11 items-center rounded text-sm font-semibold text-primary-ink underline-offset-4 hover:underline", FOCUS_RING)}>
+              View cart
+            </Link>
+          </div>
+        </div>
       </>
     );
   }

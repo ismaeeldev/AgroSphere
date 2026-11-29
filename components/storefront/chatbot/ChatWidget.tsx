@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import Image from "next/image";
 import { usePathname, useSearchParams } from "next/navigation";
 import { ChatPanel } from "./ChatPanel";
 import { cn } from "@/lib/utils";
@@ -16,7 +15,7 @@ import { cn } from "@/lib/utils";
 //
 // Mobile: below md the open panel is a full-screen overlay (fixed inset-0); pages reserve space under the
 // closed button with the existing .pb-chatbot-safe utility.
-export function ChatWidget({ assistantName }: { assistantName?: string | null }) {
+export function ChatWidget({ assistantName, storeName }: { assistantName?: string | null; storeName?: string | null }) {
   const pathname = usePathname();
   const params = useSearchParams();
   const [open, setOpen] = useState(() => params.get("openChat") === "true");
@@ -56,11 +55,11 @@ export function ChatWidget({ assistantName }: { assistantName?: string | null })
           aria-label={`${label} chat`}
           hidden={!open}
           className={cn(
-            "fixed z-[60] outline-none inset-0 overflow-hidden bg-card shadow-2xl",
-            "md:inset-auto md:bottom-24 md:right-6 md:h-[32rem] md:w-96 md:rounded-2xl md:border md:border-border",
+            "chat-panel-in fixed z-[60] outline-none inset-0 overflow-hidden bg-card shadow-2xl",
+            "md:inset-auto md:bottom-24 md:right-6 md:h-[min(40rem,calc(100dvh-8rem))] md:w-[26rem] md:rounded-3xl md:border md:border-border/70",
           )}
         >
-          <ChatPanel assistantName={assistantName} onClose={() => setOpen(false)} />
+          <ChatPanel assistantName={assistantName} storeName={storeName} onClose={() => setOpen(false)} />
         </div>
       )}
       <button
@@ -73,11 +72,22 @@ export function ChatWidget({ assistantName }: { assistantName?: string | null })
         aria-label={open ? "Close chat" : `Open ${label} chat`}
         aria-expanded={open}
         className={cn(
-          "fixed bottom-[calc(env(safe-area-inset-bottom,0px)+1rem)] right-4 z-50 flex size-12 md:bottom-6 md:right-6 md:size-14 items-center justify-center rounded-full bg-card shadow-lg ring-1 ring-border outline-none transition-transform hover:scale-105 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none motion-reduce:hover:scale-100",
+          "group fixed bottom-[calc(env(safe-area-inset-bottom,0px)+1rem)] right-4 z-50 flex size-12 items-center justify-center rounded-full bg-card shadow-lg ring-1 ring-border/80 outline-none transition-[box-shadow,transform] duration-300 hover:-translate-y-0.5 hover:shadow-xl hover:ring-primary/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 active:scale-95 md:bottom-6 md:right-6 md:h-14 md:w-auto md:min-w-14 md:px-3 motion-reduce:transition-none motion-reduce:hover:translate-y-0",
           open && "max-md:hidden",
         )}
       >
-        <Image src="/images/chatbot_icon.png" alt="" width={56} height={56} className="relative size-full rounded-full object-contain" />
+        <span className="relative flex size-7 shrink-0 items-center justify-center md:size-8">
+          {/* AgroSphere favicon (public/brand): the same leaf mark as the site icon. */}
+          {/* eslint-disable-next-line @next/next/no-img-element -- static brand SVG from /public */}
+          <img src="/brand/agrosphere-favicon.svg" alt="" width={32} height={32} className="size-full" />
+          <span aria-hidden="true" className="absolute -right-1 -top-1 size-2.5 rounded-full bg-primary ring-2 ring-card" />
+        </span>
+        <span
+          aria-hidden="true"
+          className="hidden max-w-0 overflow-hidden whitespace-nowrap text-sm font-semibold text-foreground opacity-0 transition-[max-width,opacity,margin] duration-300 md:block md:group-hover:ml-2.5 md:group-hover:max-w-28 md:group-hover:opacity-100 md:group-focus-visible:ml-2.5 md:group-focus-visible:max-w-28 md:group-focus-visible:opacity-100 motion-reduce:transition-none"
+        >
+          Ask AI
+        </span>
       </button>
     </>
   );

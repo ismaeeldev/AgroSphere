@@ -5,9 +5,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ShoppingBag, Trash2 } from "lucide-react";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
-import { getMiniCartAction, type MiniCartSnapshot } from "@/app/(storefront)/chrome-actions";
+import { getMiniCartAction, type MiniCartLine, type MiniCartSnapshot } from "@/app/(storefront)/chrome-actions";
 import { takeWarmCart } from "./mini-cart-warm";
-import { removeCartItemAction } from "@/app/(storefront)/cart/actions";
+import { removeBundleCartItemAction, removeCartItemAction } from "@/app/(storefront)/cart/actions";
 import { cn } from "@/lib/utils";
 
 // SF-C mini-cart drawer. The trigger is a real button (the badge count is server-rendered); the panel is an overlay (Base UI Dialog: focus trap,
@@ -44,10 +44,12 @@ export function MiniCartPanel({ cartCount, onClose }: { cartCount: number; onClo
     };
   }, [open, cartCount, tick]);
 
-  async function remove(productId: string) {
+  async function remove(line: MiniCartLine) {
+    const productId = line.productId;
     setBusyId(productId);
     try {
-      const { removed } = await removeCartItemAction(productId);
+      // F-2122: a bundle line is removed through the bundle action (its productId is the bundle id).
+      const { removed } = line.kind === "bundle" ? await removeBundleCartItemAction(productId) : await removeCartItemAction(productId);
       if (removed) {
         setSnap((s) => (s && s.ok ? { ...s, lines: s.lines.filter((l) => l.productId !== productId) } : s));
         router.refresh(); // server-rendered badge + subtotal
@@ -105,14 +107,14 @@ export function MiniCartPanel({ cartCount, onClose }: { cartCount: number; onClo
                   {/* eslint-disable-next-line @next/next/no-img-element -- tenant product images are remote */}
                   <img src={l.image} alt="" width={64} height={64} className="size-16 shrink-0 rounded-xl bg-muted object-cover" />
                   <div className="min-w-0 flex-1">
-                    <Link href={`/products/${l.productId}`} onClick={() => setOpen(false)} className={cn("block truncate rounded-sm text-sm font-semibold", FOCUS_RING)}>
+                    <Link href={l.kind === "bundle" ? "/cart" : `/products/${l.productId}`} onClick={() => setOpen(false)} className={cn("block truncate rounded-sm text-sm font-semibold", FOCUS_RING)}>
                       {l.name}
                     </Link>
                     <p className="text-xs tabular-nums text-muted-foreground">
                       {l.quantity} x {l.priceLabel}
                     </p>
                   </div>
-                  <button type="button" onClick={() => void remove(l.productId)} disabled={busyId === l.productId} aria-label={`Remove ${l.name}`} className={cn("flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:text-destructive disabled:opacity-50", FOCUS_RING)}>
+                  <button type="button" onClick={() => void remove(l)} disabled={busyId === l.productId} aria-label={`Remove ${l.name}`} className={cn("flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:text-destructive disabled:opacity-50", FOCUS_RING)}>
                     <Trash2 className="size-4" aria-hidden="true" />
                   </button>
                 </li>

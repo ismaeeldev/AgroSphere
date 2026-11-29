@@ -2,10 +2,13 @@ import { PageHeaderSkeleton, ShimmeringSkeleton } from "@/components/shared/Load
 
 export default function ProductImportLoading() {
   return (
-    <div className="mx-auto flex max-w-4xl flex-col gap-6 px-4 animate-in fade-in-50 duration-200 motion-reduce:animate-none sm:px-6 lg:px-8">
+    <div role="status" aria-busy="true" className="flex min-w-0 flex-col gap-2 animate-in fade-in-50 duration-200 motion-reduce:animate-none">
+      <span className="sr-only">Loading import</span>
       <PageHeaderSkeleton hasBreadcrumbs={true} hasActions={false} />
-      <ShimmeringSkeleton className="h-8 w-full rounded-full" />
-      <ShimmeringSkeleton className="h-44 w-full rounded-xl" />
+      <div className="max-w-4xl space-y-6">
+        <ShimmeringSkeleton className="h-8 w-full rounded-full" />
+        <ShimmeringSkeleton className="h-44 w-full rounded-lg" />
+      </div>
     </div>
   );
 }

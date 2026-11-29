@@ -1,9 +1,12 @@
-import { NextRequest, NextResponse } from "next/server";
+import { clientIp } from "@/lib/rate-limit/ip";
+import { rateLimitedResponse } from "@/lib/rate-limit/response";
+import { after, NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { withCsrfCheck } from "@/lib/csrf";
 import { resend, FROM_ADDRESS } from "@/lib/resend";
 import { checkResendDraftRateLimit } from "@/lib/get-started-rate-limit";
 import { generateDraftToken, hashDraftToken } from "@/lib/draft-token";
+import { withErrorHandling } from "@/lib/with-error-handling";
 
 const ROOT_DOMAIN = process.env.ROOT_DOMAIN ?? "localhost:3000";
 
@@ -27,39 +30,43 @@ async function handler(req: NextRequest) {
     return NextResponse.json({ error: "invalid_input", message: "Email is required.", retryable: false }, { status: 400 });
   }
 
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+  const ip = clientIp(req.headers);
   const withinLimit = await checkResendDraftRateLimit(ip, email);
   if (!withinLimit) {
-    return NextResponse.json(
-      { error: "rate_limited", message: "Too many requests — please try again later.", retryable: true, retryAfterSeconds: 900 },
-      { status: 429 }
-    );
+    return rateLimitedResponse(900, "Too many requests — please try again later.") as NextResponse; // 3 per 15 min window
   }
 
-  const draft = await prisma.tenantApplicationDraft.findFirst({
-    where: { ownerEmail: email },
-    orderBy: { lastActivityAt: "desc" },
+  // D-003: lookup, token rotation and email run in after() (same pattern as password reset) so the response time cannot tell an
+  // existing draft from a missing one, and the match is case-insensitive + trimmed (ownerEmail is stored exactly as typed).
+  const lookupEmail = email.trim();
+  after(async () => {
+    try {
+      const draft = await prisma.tenantApplicationDraft.findFirst({
+        where: { ownerEmail: { equals: lookupEmail, mode: "insensitive" } },
+        orderBy: { lastActivityAt: "desc" },
+      });
+      if (!draft) return;
+      const rawToken = generateDraftToken();
+      await prisma.tenantApplicationDraft.update({
+        where: { id: draft.id },
+        data: { draftToken: hashDraftToken(rawToken) },
+      });
+      const resumeUrl = `https://${ROOT_DOMAIN}/get-started?draftToken=${rawToken}`;
+      const { error } = await resend.emails.send({
+        from: FROM_ADDRESS,
+        to: draft.ownerEmail ?? lookupEmail,
+        subject: "Continue your AgroSphere application",
+        html: `<p>Pick up your AgroSphere application right where you left off.</p><p><a href="${resumeUrl}">${resumeUrl}</a></p><p>This link works on any device.</p>`,
+      });
+      if (error) console.error("[resend-draft-link] email failed:", error.message);
+    } catch (err) {
+      console.error("[resend-draft-link] failed:", err instanceof Error ? err.name : "error");
+    }
   });
-
-  if (draft) {
-    const rawToken = generateDraftToken();
-    await prisma.tenantApplicationDraft.update({
-      where: { id: draft.id },
-      data: { draftToken: hashDraftToken(rawToken) },
-    });
-
-    const resumeUrl = `https://${ROOT_DOMAIN}/get-started?draftToken=${rawToken}`;
-    await resend.emails.send({
-      from: FROM_ADDRESS,
-      to: email,
-      subject: "Continue your AgroSphere application",
-      html: `<p>Pick up your AgroSphere application right where you left off.</p><p><a href="${resumeUrl}">${resumeUrl}</a></p><p>This link works on any device.</p>`,
-    });
-  }
 
   // Deliberately identical regardless of whether `draft` was found.
   return NextResponse.json({ message: "If an in-progress application exists for that email, a link has been sent." });
 }
 
 // null — Marketing Site root-domain route, no tenant subdomain context.
-export const POST = withCsrfCheck(null, handler);
+export const POST = withErrorHandling(withCsrfCheck(null, handler));

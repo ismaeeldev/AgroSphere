@@ -108,10 +108,10 @@ export function ChatFAQ({ content }: { content: ResolvedSection<"chat-faq"> }) {
           </div>
 
           {/* Chat Interface Mockup (Right / Bottom) */}
-          <Reveal delay={0.12} className="relative flex min-h-[26rem] flex-col overflow-hidden rounded-[1.75rem] border border-white/20 bg-muted shadow-[0_40px_90px_-30px_rgba(0,0,0,0.6)] lg:col-span-8">
+          <Reveal delay={0.12} className="relative flex min-h-[26rem] flex-col overflow-hidden rounded-[1.75rem] bg-muted shadow-[0_40px_90px_-30px_rgba(0,0,0,0.6)] lg:col-span-8">
             
             {/* Premium Chat Header */}
-            <div className="bg-primary p-5 flex items-center gap-4 shadow-md z-10">
+            <div className="bg-gradient-to-br from-primary via-primary to-emerald-900/90 p-5 flex items-center gap-4 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.5)] z-10">
                <div className="w-12 h-12 rounded-full bg-white/10 backdrop-blur-md flex items-center justify-center border border-white/20 shadow-inner">
                  <Bot className="text-primary-foreground w-6 h-6" />
                </div>

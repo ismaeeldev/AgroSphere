@@ -2,12 +2,13 @@
 
 import { useRef, useState } from "react";
 import { Loader2, MapPin, Pencil, Plus, Star, Trash2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { TOAST_DURATION } from "@/lib/toasts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { ModalIcon } from "@/components/storefront/ui/ModalHero";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { mapApiErrorToFields } from "@/lib/form-errors";
 import { EMPTY_SHIPPING_ADDRESS, type ShippingAddress } from "@/lib/checkout/shared";
@@ -154,7 +155,8 @@ export function AddressBookSection({ initial }: { initial: SavedAddress[] }) {
       <AlertDialog open={confirmDelete !== null} onOpenChange={(o) => !o && !busyId && setConfirmDelete(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete this address?</AlertDialogTitle>
+            <ModalIcon tone="danger" icon={<Trash2 />} />
+            <AlertDialogTitle className="text-xl font-bold tracking-tight">Delete this address?</AlertDialogTitle>
             <AlertDialogDescription>Past orders keep the address they were sent to. This only removes it from your address book.</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -182,6 +184,16 @@ function AddressDialog({ editing, onClose, onSaved, onExpired, count }: { editin
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (inFlight.current) return;
+    // Instant feedback for empty required fields (no network round trip just to be told a field is blank); the server still validates everything.
+    const missing: Record<string, string> = {};
+    for (const fld of FIELDS) if (!fld.optional && !(addr[fld.name] ?? "").toString().trim()) missing[fld.name] = `${fld.label} is required.`;
+    if (Object.keys(missing).length > 0) {
+      setErrors(missing);
+      setFormError(null);
+      const first = FIELDS.find((x) => missing[x.name]);
+      if (first) document.getElementById(`addr-${first.name}`)?.focus();
+      return;
+    }
     inFlight.current = true;
     setSaving(true);
     setErrors({});
@@ -215,13 +227,15 @@ function AddressDialog({ editing, onClose, onSaved, onExpired, count }: { editin
   }
 
   return (
-    <Dialog open={editing !== null} onOpenChange={(o) => !o && !saving && onClose()}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto">
-        <form onSubmit={submit} noValidate className="grid gap-4">
-          <DialogHeader>
-            <DialogTitle>{existing ? "Edit address" : "Add an address"}</DialogTitle>
-            <DialogDescription>You can pick it at checkout. Nothing is shared with other stores.</DialogDescription>
-          </DialogHeader>
+    <Sheet open={editing !== null} onOpenChange={(o) => !o && !saving && onClose()}>
+      {/* Right-hand side panel (long forms read better beside the page than in a centred pop-up): fixed header and footer, only the fields scroll. */}
+      <SheetContent className="gap-0 p-0 sm:max-w-lg" overlayClassName="bg-black/40 backdrop-blur-[2px]">
+        <form onSubmit={submit} noValidate className="flex min-h-0 flex-1 flex-col">
+          <SheetHeader className="border-b px-6 pb-4 pt-6 pr-14">
+            <SheetTitle className="text-lg">{existing ? "Edit address" : "Add an address"}</SheetTitle>
+            <SheetDescription>You can pick it at checkout. Nothing is shared with other stores.</SheetDescription>
+          </SheetHeader>
+          <div className="grid min-h-0 flex-1 content-start gap-4 overflow-y-auto px-6 py-5">
           <div className="grid gap-1.5">
             <Label htmlFor="addr-label">Name this address (optional)</Label>
             <Input id="addr-label" value={label} maxLength={LABEL_MAX} placeholder="Home farm, Depot..." onChange={(e) => setLabel(e.target.value)} aria-invalid={!!errors.label} />
@@ -243,15 +257,17 @@ function AddressDialog({ editing, onClose, onSaved, onExpired, count }: { editin
             <input id="addr-default" type="checkbox" checked={isDefault} onChange={(e) => setIsDefault(e.target.checked)} disabled={existing?.isDefault} className="size-5 accent-[color:var(--primary)]" />
             Use as my default address
           </label>
-          {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
-          <DialogFooter>
-            <Button type="submit" className="min-h-11 md:min-h-0" disabled={saving}>
-              {saving && <Loader2 className="animate-spin" aria-hidden="true" />}
-              {existing ? "Save changes" : "Save address"}
+          {formError && <p role="alert" className="animate-in fade-in-0 text-sm text-destructive duration-200">{formError}</p>}
+          </div>
+          <div className="flex items-center justify-end gap-3 border-t bg-background px-6 py-4">
+            <Button type="button" variant="outline" className="min-h-11 md:min-h-9" disabled={saving} onClick={onClose}>Cancel</Button>
+            <Button type="submit" className="min-h-11 md:min-h-9" disabled={saving} aria-busy={saving}>
+              {saving && <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}
+              {saving ? "Saving..." : existing ? "Save changes" : "Save address"}
             </Button>
-          </DialogFooter>
+          </div>
         </form>
-      </DialogContent>
-    </Dialog>
+      </SheetContent>
+    </Sheet>
   );
 }

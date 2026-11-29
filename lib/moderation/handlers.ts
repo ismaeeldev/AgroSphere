@@ -1,11 +1,16 @@
 import { NextResponse } from "next/server";
 import { guardSuperAdminRoute, type GuardContext } from "@/lib/guards";
 import { guardErrorToResponse } from "@/lib/guards/guard-error-response";
+import { enforceStepUp } from "@/lib/guards/step-up";
 import {
   getModerationDetail,
   INVALID_REASON_BODY,
   InvalidReasonError,
   listOpenModerationItems,
+  listOpenModerationPage,
+  listResolvedModerationPage,
+  reopenModerationItem,
+  decodeCursor,
   resolveModerationItem,
   type QueueAction,
 } from "./queue";
@@ -32,7 +37,7 @@ export const realHandlerDeps: HandlerDeps = {
 };
 
 const noStore = { "Cache-Control": "no-store" };
-const ACTIONS: QueueAction[] = ["approve", "reject", "acknowledge", "dismiss"];
+const ACTIONS: QueueAction[] = ["approve", "reject", "acknowledge", "dismiss", "escalate"];
 
 async function guarded(deps: HandlerDeps): Promise<GuardContext | NextResponse> {
   try {
@@ -55,6 +60,38 @@ export async function listHandler(deps: HandlerDeps = realHandlerDeps): Promise<
   }
 }
 
+/** GET ?scope=open|resolved&cursor= : 25 rows per page, keyset cursor; `nextCursor` is null on the last page. */
+export async function pageHandler(scope: string | null, cursor: string | null, deps: HandlerDeps = realHandlerDeps): Promise<NextResponse> {
+  const g = await guarded(deps);
+  if (g instanceof NextResponse) return g;
+  if (cursor && !decodeCursor(cursor)) return NextResponse.json({ error: "invalid_cursor", message: "That page link is no longer valid. Reload the queue.", retryable: false }, { status: 400 });
+  try {
+    const page = scope === "resolved" ? await listResolvedModerationPage(cursor) : await listOpenModerationPage(cursor);
+    return NextResponse.json(page, { headers: noStore });
+  } catch (err) {
+    console.error("[moderation] page failed", err);
+    return NextResponse.json({ error: "server_error", message: "Could not load the queue.", retryable: true }, { status: 500 });
+  }
+}
+
+/** POST reopen a resolved chat/case-study item (documents cannot be reopened). */
+export async function reopenHandler(id: string, deps: HandlerDeps = realHandlerDeps): Promise<NextResponse> {
+  const g = await guarded(deps);
+  if (g instanceof NextResponse) return g;
+  const user = g.session?.user;
+  try {
+    const out = await reopenModerationItem(id, { id: user?.id ?? null, name: user?.name ?? user?.email ?? "platform-admin" });
+    if (!out.ok) {
+      const messages = { not_found: "Item not found.", not_reopenable: "Resolved documents cannot be reopened here.", already_open: "This item is already open." } as const;
+      return NextResponse.json({ error: out.code, message: messages[out.code], retryable: false }, { status: out.status });
+    }
+    return NextResponse.json({ success: true });
+  } catch (err) {
+    console.error("[moderation] reopen failed", err);
+    return NextResponse.json({ error: "server_error", message: "Could not reopen this item. Please try again.", retryable: true }, { status: 500 });
+  }
+}
+
 export async function detailHandler(id: string, deps: HandlerDeps = realHandlerDeps): Promise<NextResponse> {
   const g = await guarded(deps);
   if (g instanceof NextResponse) return g;
@@ -68,7 +105,9 @@ export async function detailHandler(id: string, deps: HandlerDeps = realHandlerD
   }
 }
 
-export async function resolveHandler(id: string, body: unknown, deps: HandlerDeps = realHandlerDeps): Promise<NextResponse> {
+// `req` is REQUIRED (SA-A-07): REJECT (a tenant-visible, email-sending decision) needs a fresh MFA step-up (RX5). It used to be optional,
+// so a caller that omitted it silently skipped the check.
+export async function resolveHandler(id: string, body: unknown, deps: HandlerDeps = realHandlerDeps, req: Request): Promise<NextResponse> {
   const g = await guarded(deps);
   if (g instanceof NextResponse) return g;
   const b = (body ?? {}) as { action?: unknown; reason?: unknown };
@@ -77,6 +116,10 @@ export async function resolveHandler(id: string, body: unknown, deps: HandlerDep
     return NextResponse.json({ error: "invalid_action", message: "Unknown action.", retryable: false }, { status: 400 });
   }
   const user = g.session?.user;
+  if (action === "reject") {
+    const denied = enforceStepUp(req, user?.id);
+    if (denied) return denied;
+  }
   try {
     const out = await deps.resolve(id, action, { id: user?.id ?? null, name: user?.name ?? user?.email ?? "platform-admin" }, b.reason);
     if (!out.ok) {

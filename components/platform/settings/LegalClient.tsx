@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Loader2, TriangleAlert } from "lucide-react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -58,7 +58,7 @@ export function LegalClient() {
     const r = await api<{ version: number }>("/api/super-admin/settings/marketing/legal", "PUT", { type, content: text, isMaterialChange: material });
     setBusy(false);
     setConfirmPublish(false);
-    if (r.ok) { setMsg({ ok: true, text: `Published as version ${r.data.version}. The public page is live now.` }); toast.success(`${LABEL[type] ?? type} published as version ${r.data.version}.`); void load(); }
+    if (r.ok) { setMsg({ ok: true, text: `Published as version ${r.data.version}. Every server shows it within a minute (usually within seconds).` }); toast.success(`${LABEL[type] ?? type} published as version ${r.data.version}.`); void load(); }
     else { setMsg({ ok: false, text: r.message }); failToast(r); }
   }
 
@@ -68,7 +68,7 @@ export function LegalClient() {
     <div className="flex flex-col gap-4">
       <div role="group" aria-label="Legal documents" className="flex gap-1 overflow-x-auto">
         {docs.map((d) => (
-          <button key={d.type} type="button" aria-pressed={d.type === type} onClick={() => { if (d.type === type) return; if (dirty) { setSwitchTo(d.type); return; } setType(d.type); setMsg(null); }} className={cn("min-h-11 shrink-0 rounded-lg px-4 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:transition-none", d.type === type ? "bg-success/15 text-foreground ring-1 ring-success/40" : "text-muted-foreground hover:bg-muted")}>{LABEL[d.type] ?? d.type}</button>
+          <button key={d.type} type="button" aria-pressed={d.type === type} onClick={() => { if (d.type === type) return; if (dirty) { setSwitchTo(d.type); return; } setType(d.type); setMsg(null); }} className={cn("min-h-11 shrink-0 cursor-pointer rounded-lg px-4 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background motion-reduce:transition-none", d.type === type ? "bg-success/15 text-foreground ring-1 ring-success/40" : "text-muted-foreground hover:bg-muted")}>{LABEL[d.type] ?? d.type}</button>
         ))}
       </div>
       {doc?.isPlaceholder && (
@@ -77,7 +77,7 @@ export function LegalClient() {
       <p className="text-sm text-muted-foreground">Markdown only (raw HTML is rejected). Publishing goes live immediately as version {(doc?.latest?.version ?? 0) + 1}; there is no draft step. Currently live: version {doc?.latest?.version ?? "none"}{doc?.latest ? `, effective ${fmtDate(doc.latest.effectiveDate)}` : ""}.</p>
       <label htmlFor="legal-text" className="sr-only">Legal text (Markdown)</label>
       <Textarea id="legal-text" value={text} onChange={(e) => setText(e.target.value)} className="min-h-96 font-mono text-sm" maxLength={150000} />
-      <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={material} onChange={(e) => setMaterial(e.target.checked)} className="h-5 w-5" />Material change (queues a notification to tenant owners)</label>
+      <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm"><input type="checkbox" checked={material} onChange={(e) => setMaterial(e.target.checked)} className="h-5 w-5 cursor-pointer accent-primary" />Material change (queues a notification to tenant owners)</label>
       <div className="flex flex-wrap items-center gap-3">
         <Button className="min-h-11" disabled={busy || !dirty || tooShort} onClick={() => setConfirmPublish(true)}>{busy && <Loader2 className="mr-2 h-4 w-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}Publish live</Button>
         {msg && !msg.ok && <Button variant="outline" className="min-h-11" disabled={busy} onClick={() => void doPublish()}>Retry</Button>}

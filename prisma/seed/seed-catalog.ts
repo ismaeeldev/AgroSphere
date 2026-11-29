@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
-import { DEFAULT_CATEGORIES, DEFAULT_PRODUCTS } from "./default-catalog";
+import { readMasterSeed, applyCatalogOverrides } from "../../lib/platform-settings/seeds";
 
 type Tx = Prisma.TransactionClient;
 
@@ -12,7 +12,10 @@ async function getLatestSeedVersion(tx: Tx): Promise<number> {
   return latest.version;
 }
 
-async function runSeed(tx: Tx, tenantId: string, seedVersion?: number): Promise<void> {
+/** Optional deterministic id factories (Module 15.4: the demo tenant's daily reset must recreate the SAME ids so product links stay valid). */
+export interface SeedIdFactory { category?: (name: string) => string; product?: (sku: string, name: string) => string }
+
+async function runSeed(tx: Tx, tenantId: string, seedVersion?: number, ids?: SeedIdFactory): Promise<void> {
   await tx.$executeRaw`SELECT set_config('app.tenant_id', ${tenantId}, true)`;
 
   const existing = await tx.category.findFirst({ where: { tenantId, seedVersion: { not: null } } });
@@ -25,10 +28,15 @@ async function runSeed(tx: Tx, tenantId: string, seedVersion?: number): Promise<
 
   const version = seedVersion ?? (await getLatestSeedVersion(tx));
 
+  // Module 13.3: the master Default Content Seed (platform_owner-editable) overrides the built-in defaults for NEW tenants only.
+  const master = await readMasterSeed(tx);
+  const { categories: DEFAULT_CATEGORIES, products: DEFAULT_PRODUCTS } = applyCatalogOverrides(master.catalog);
+
   const categoryIdByName = new Map<string, string>();
   for (const cat of DEFAULT_CATEGORIES) {
     const created = await tx.category.create({
       data: {
+        ...(ids?.category ? { id: ids.category(cat.name) } : {}),
         tenantId,
         name: cat.name,
         description: cat.description,
@@ -46,6 +54,7 @@ async function runSeed(tx: Tx, tenantId: string, seedVersion?: number): Promise<
     }
     await tx.product.create({
       data: {
+        ...(ids?.product ? { id: ids.product(prod.sku, prod.name) } : {}),
         tenantId,
         categoryId,
         name: prod.name,
@@ -81,13 +90,13 @@ async function runSeed(tx: Tx, tenantId: string, seedVersion?: number): Promise<
 // nest inside the caller's, breaking the atomicity SRS 2.2.1's approval sequence requires. When
 // no `tx` is passed (e.g. prisma/seed/run-seed.ts's standalone CLI usage), this function opens
 // its own top-level transaction exactly as before — existing callers are unaffected.
-export async function seedDefaultCatalog(tenantId: string, seedVersion?: number, tx?: Tx): Promise<void> {
+export async function seedDefaultCatalog(tenantId: string, seedVersion?: number, tx?: Tx, ids?: SeedIdFactory): Promise<void> {
   if (tx) {
-    await runSeed(tx, tenantId, seedVersion);
+    await runSeed(tx, tenantId, seedVersion, ids);
     return;
   }
   await prisma.$transaction(
-    (innerTx) => runSeed(innerTx, tenantId, seedVersion),
+    (innerTx) => runSeed(innerTx, tenantId, seedVersion, ids),
     { timeout: 30_000 } // default 5000ms is too tight for ~15 sequential inserts over a real
     // network round-trip to Neon — confirmed directly: the first attempt at this sub-module's
     // own rollback-retest hit "A query cannot be executed on an expired transaction" at 5000ms.

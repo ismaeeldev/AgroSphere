@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { platformLoginUrl } from "@/lib/post-login-redirect";
 import { wrapFetchForSessionExpiry, type SessionExpiryConfig, type SessionExpiryEnv } from "@/lib/session-expiry-fetch";
 

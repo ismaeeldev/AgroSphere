@@ -1,5 +1,8 @@
 import { Prisma } from "@prisma/client";
 import { withTenantContext } from "@/lib/auth-db";
+import { requirePlan } from "@/lib/guards/require-plan";
+import { eligibleSubtotal } from "./apply";
+import { customerEmailKey } from "./email-key";
 import {
   DISCOUNT_REASON_MESSAGES,
   belowMinimumMessage,
@@ -32,9 +35,9 @@ import {
 // the better of the two per line. Module 12.4's resolveLineItemPrice should compute each line's
 // volume-break price and pass it in as `volumeUnitPrice` — NOT pre-reduce `unitPrice` with the
 // volume price before calling it (that would compound the two). Nothing here precludes that: the
-// minimum-order check below compares against the cart subtotal the CALLER passes in, which should
-// be the pre-discount, pre-volume-break subtotal (the list-price subtotal the farmer sees before any
-// reduction), so the eligibility answer doesn't change depending on which reduction later wins.
+// minimum-order check below compares against the cart subtotal the CALLER passes in. Per the 12.4 spec
+// that is the PRE-DISCOUNT subtotal at the ALREADY VOLUME-RESOLVED unit prices (never a hypothetical
+// list-price subtotal): lib/checkout/cart.ts `subtotal` / checkoutSubtotalWithBundles do exactly that.
 // ============================================================================================
 
 export interface ValidatedDiscount {
@@ -95,10 +98,17 @@ export async function validateDiscountCode(
   tenantId: string,
   code: string,
   cartSubtotal: number,
-  customerId: string
+  customerId: string,
+  /** F-2114: when given, a product- or category-scoped code checks its minimum against the in-scope lines only (store-wide codes keep the whole cart). */
+  scopeLines?: { productId: string; categoryId: string; price: number; quantity: number; volumeUnitPrice?: number | null }[]
 ): Promise<DiscountValidationResult> {
   const normalized = normalizeDiscountCode(code);
   if (!normalized) return fail("not_found");
+
+  // A-008: Discounts & Coupons is a Standard+ module. After a downgrade the codes stay in the table (data is kept, never deleted) but must
+  // stop applying at checkout, exactly like leftover volume tiers and bundles do ("leftover data after a downgrade never applies").
+  // Same gate as the dashboard routes: the editable Feature Gating Matrix first, plan rank as the fallback.
+  if (!(await requirePlan(tenantId, "standard", "discounts"))) return fail("inactive");
 
   return withTenantContext(tenantId, async (tx) => {
     const rows = await tx.$queryRaw<DiscountLookupRow[]>`
@@ -121,12 +131,15 @@ export async function validateDiscountCode(
     if (d.usageLimitGlobal !== null && d.redemptionsUsed >= d.usageLimitGlobal) return fail("usage_limit_reached");
 
     if (d.usageLimitPerCustomer !== null) {
-      const used = await tx.discountRedemption.count({ where: { discountId: d.id, customerId } });
+      // F-2117: the same mailbox under another account counts as the same customer.
+      const emailKey = customerEmailKey((await tx.user.findUnique({ where: { id: customerId }, select: { email: true } }))?.email);
+      const used = await tx.discountRedemption.count({ where: { discountId: d.id, OR: [{ customerId }, ...(emailKey ? [{ emailKey }] : [])] } });
       if (used >= d.usageLimitPerCustomer) return fail("customer_limit_reached");
     }
 
     const minimum = d.minimumOrderValue === null ? null : Number(d.minimumOrderValue);
-    if (minimum !== null && cartSubtotal < minimum) {
+    const basis = scopeLines && d.scope !== "store_wide" ? eligibleSubtotal({ scope: d.scope, scopeIds: d.scopeIds ?? [] }, scopeLines) : cartSubtotal;
+    if (minimum !== null && basis < minimum) {
       return { valid: false, reason: "below_minimum_order", message: belowMinimumMessage(minimum, d.currency) };
     }
 

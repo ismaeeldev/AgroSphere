@@ -47,3 +47,6 @@ export const AVAILABILITY_DOT: Record<NearbyOfficer["availability"], string> = {
   busy: "bg-warning",
   offline: "bg-destructive",
 };
+
+/** SRS 5.6 / 10.3 exact copy shown when the reveal endpoint answers 429 (no countdown variant: the spec fixes this string). */
+export const REVEAL_RATE_LIMIT_MESSAGE = "Too many requests — please try again in a moment";

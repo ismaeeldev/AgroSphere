@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { guardDashboardRoute, type GuardContext } from "@/lib/guards";
 import { guardErrorToResponse } from "@/lib/guards/guard-error-response";
 import { withTenantContext } from "@/lib/auth-db";
+import { withErrorHandling } from "@/lib/with-error-handling";
+import { velocityBurstIds } from "@/lib/reviews/velocity";
 
 const ALLOWED_ROLES = ["product_manager", "tenant_owner", "tenant_admin"] as const;
 
@@ -13,7 +15,7 @@ const ALLOWED_ROLES = ["product_manager", "tenant_owner", "tenant_admin"] as con
 // staff is `review.isFlagged === true OR the review's linked Order.status is "disputed"/
 // "refunded"`, computed here at read time with zero background job, per this sub-module's own
 // documented decision (see schema.prisma's ProductReview.isFlagged doc comment).
-export async function GET(req: NextRequest, ...args: unknown[]) {
+async function GETImpl(req: NextRequest, ...args: unknown[]) {
   let guardCtx: GuardContext;
   try {
     guardCtx = await guardDashboardRoute(
@@ -39,6 +41,7 @@ export async function GET(req: NextRequest, ...args: unknown[]) {
     return tx.productReview.findMany({
       where: { tenantId, productId: id },
       orderBy: { createdAt: "desc" },
+      take: 1000,
       include: {
         customer: { select: { id: true, name: true } },
         order: { select: { id: true, status: true } },
@@ -50,6 +53,7 @@ export async function GET(req: NextRequest, ...args: unknown[]) {
     return NextResponse.json({ error: "not_found", message: "Product not found.", retryable: false }, { status: 404 });
   }
 
+  const burst = velocityBurstIds(reviews);
   const out = reviews.map((r) => ({
     id: r.id,
     rating: r.rating,
@@ -59,8 +63,10 @@ export async function GET(req: NextRequest, ...args: unknown[]) {
     hiddenAt: r.hiddenAt,
     customerName: r.customer.name,
     verifiedPurchase: true, // Order.id is a required, non-nullable FK on ProductReview — see schema's own comment
-    flagged: r.isFlagged || r.order.status === "disputed" || r.order.status === "refunded",
+    flagged: r.isFlagged || r.order.status === "disputed" || r.order.status === "refunded" || burst.has(r.id),
   }));
 
   return NextResponse.json({ reviews: out });
 }
+
+export const GET = withErrorHandling(GETImpl);

@@ -61,11 +61,16 @@ function isSuccessShape(v: unknown): v is CheckoutSessionSuccess {
 export async function getCachedCheckoutSuccess(
   tenantId: string,
   customerId: string,
-  idempotencyKey: string
+  idempotencyKey: string,
+  bodyHash?: string
 ): Promise<CheckoutSessionSuccess | null> {
   try {
     const cached = await redis.get<unknown>(resultKey(tenantId, customerId, idempotencyKey));
-    return isSuccessShape(cached) ? { checkoutUrl: cached.checkoutUrl, orderId: cached.orderId } : null;
+    if (!isSuccessShape(cached)) return null;
+    // Replay only for the SAME request body (address/code/license): the client attempt key does not
+    // cover the address, so a changed address must reach the server-side fingerprint check instead.
+    if (bodyHash !== undefined && (cached as { h?: unknown }).h !== bodyHash) return null;
+    return { checkoutUrl: cached.checkoutUrl, orderId: cached.orderId };
   } catch (err) {
     console.error("[checkout] idempotency cache read failed; continuing (DB unique index is the backstop)", err);
     return null;
@@ -77,12 +82,13 @@ export async function cacheCheckoutSuccess(
   tenantId: string,
   customerId: string,
   idempotencyKey: string,
-  result: CheckoutSessionSuccess
+  result: CheckoutSessionSuccess,
+  bodyHash?: string
 ): Promise<void> {
   try {
     await redis.set(
       resultKey(tenantId, customerId, idempotencyKey),
-      { checkoutUrl: result.checkoutUrl, orderId: result.orderId },
+      { checkoutUrl: result.checkoutUrl, orderId: result.orderId, ...(bodyHash !== undefined ? { h: bodyHash } : {}) },
       { ex: CHECKOUT_RESULT_TTL_SECONDS }
     );
   } catch (err) {

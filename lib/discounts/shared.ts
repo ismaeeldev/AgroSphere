@@ -9,7 +9,8 @@ export type DiscountScopeValue = "store_wide" | "products" | "categories";
 export const DISCOUNT_CODE_MAX_LENGTH = 40;
 // Letters (any script), digits, hyphen and underscore. No whitespace — a farmer types this code
 // at checkout, so "HARVEST 10" vs "HARVEST10" ambiguity is designed out at creation time.
-const CODE_PATTERN = /^[\p{L}\p{N}_-]+$/u;
+// F-2118: ASCII only, so a code cannot be built with look-alike Cyrillic/Greek letters.
+const CODE_PATTERN = /^[A-Z0-9_-]+$/;
 
 /**
  * The single normalization used EVERYWHERE a code is stored or looked up: trim + uppercase.
@@ -57,10 +58,10 @@ export const DISCOUNT_STATUS_LABELS: Record<DiscountStatus, string> = {
 // Exact badge classes from the 6.6 UI Reference. "scheduled" is not in that list (the spec names
 // four states); it reuses the neutral muted treatment.
 export const DISCOUNT_STATUS_BADGE_CLASSES: Record<DiscountStatus, string> = {
-  active: "bg-success/20 text-success",
+  active: "bg-success/20 text-success-ink",
   scheduled: "bg-muted text-muted-foreground",
   expired: "bg-muted text-muted-foreground",
-  exhausted: "bg-warning/20 text-warning",
+  exhausted: "bg-warning/20 text-warning-ink",
   deactivated: "bg-destructive/10 text-destructive/70",
 };
 
@@ -137,7 +138,9 @@ function optionalDate(v: unknown): Date | null | "invalid" {
  * POST/PATCH) — the Dialog calls the same function for instant inline feedback, but the server
  * never trusts that. Notably rejects a `percentage` value over 100 (SRS 3.5.4).
  */
-export function parseDiscountInput(raw: unknown): DiscountInputResult {
+export const DISCOUNT_USAGE_LIMIT_MAX = 1_000_000;
+
+export function parseDiscountInput(raw: unknown, opts: { isEdit?: boolean } = {}): DiscountInputResult {
   const body = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
 
   const code = typeof body.code === "string" ? normalizeDiscountCode(body.code) : "";
@@ -170,9 +173,13 @@ export function parseDiscountInput(raw: unknown): DiscountInputResult {
     return { ok: false, field: "usageLimitGlobal", message: "Total uses must be a whole number of at least 1, or left blank for unlimited." };
   }
 
+  if (usageLimitGlobal !== null && usageLimitGlobal > DISCOUNT_USAGE_LIMIT_MAX) {
+    return { ok: false, field: "usageLimitGlobal", message: "Total uses can be at most 1,000,000." };
+  }
+
   // usageLimitPerCustomer "defaults to 1" (SRS 3.5.4): an ABSENT key means 1. An explicit null/""
   // means the tenant deliberately cleared it to unlimited.
-  const perCustomerRaw = "usageLimitPerCustomer" in body ? body.usageLimitPerCustomer : 1;
+  const perCustomerRaw = "usageLimitPerCustomer" in body ? body.usageLimitPerCustomer : opts.isEdit ? null : 1;
   const usageLimitPerCustomer = optionalNumber(perCustomerRaw);
   if (
     usageLimitPerCustomer === "invalid" ||
@@ -181,9 +188,16 @@ export function parseDiscountInput(raw: unknown): DiscountInputResult {
     return { ok: false, field: "usageLimitPerCustomer", message: "Uses per customer must be a whole number of at least 1, or blank for unlimited." };
   }
 
+  if (usageLimitPerCustomer !== null && usageLimitPerCustomer > DISCOUNT_USAGE_LIMIT_MAX) {
+    return { ok: false, field: "usageLimitPerCustomer", message: "Uses per customer can be at most 1,000,000." };
+  }
+
   const minimumOrderValue = optionalNumber(body.minimumOrderValue);
   if (minimumOrderValue === "invalid" || (minimumOrderValue !== null && minimumOrderValue < 0)) {
     return { ok: false, field: "minimumOrderValue", message: "Minimum order value can't be negative." };
+  }
+  if (minimumOrderValue !== null && Math.round(minimumOrderValue * 100) / 100 !== minimumOrderValue) {
+    return { ok: false, field: "minimumOrderValue", message: "Use at most two decimal places." }; // F-2120
   }
   if (minimumOrderValue !== null && minimumOrderValue >= 100_000_000) {
     return { ok: false, field: "minimumOrderValue", message: "That value is too large." };

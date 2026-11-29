@@ -10,7 +10,8 @@ import {
   Repeat, Share2, ShieldAlert, ShieldCheck, ShoppingCart, Sprout, Timer, WifiOff, ChevronUp, X,
   Coffee, Flower2, Wheat, Apple,
 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
+import { actionSuccess } from "@/lib/storefront/action-toast";
 import { Container } from "@/components/shared/Container";
 import { CATEGORY_ICON_MAP, getCategoryIconComponent } from "@/components/dashboard/categories/category-icon-map";
 import { SafeImg } from "@/components/storefront/sections/SafeImg";
@@ -18,10 +19,12 @@ import { useStoreBrand } from "@/components/storefront/layout/BrandContext";
 import { cartToasts, TOAST_DURATION } from "@/lib/toasts";
 import { cn } from "@/lib/utils";
 import { findMixConflicts, MAX_MIX_PRODUCTS, MIX_DISCLAIMER } from "@/lib/dosage/mix";
+import { cropOnLabel } from "@/lib/dosage/crop-fit";
 import { TARGET_KIND_LABELS, SEVERITY_HINTS, SEVERITY_LABELS, SEVERITY_LEVELS, DOSAGE_UNIT_SYMBOLS, type DosageConfigDTO, type SeverityLevel } from "@/lib/dosage/shared";
-import { AREA_UNITS, AREA_UNIT_LABELS, TANK_SIZES_LITERS, DEFAULT_TANK_LITERS, MAX_PACKS, checkArea, convertAreaText, parseSavedInputs, type AreaUnit, type SavedInputs } from "@/lib/dosage/calc";
+import { AREA_UNITS, AREA_UNIT_LABELS, TANK_SIZES_LITERS, DEFAULT_TANK_LITERS, MAX_PACKS, checkArea, convertAreaText, isValidTankLiters, parseSavedInputs, type AreaUnit, type SavedInputs } from "@/lib/dosage/calc";
 import { METHOD_LABELS, computeDosePlan, isGuidanceVerified, type DoseMethod, type DosePlan } from "@/lib/dosage/plan";
 import { qtyText, parseDecimal, type UnitSystem } from "@/lib/dosage/exact";
+import { safetySummaryLines } from "@/lib/dosage/summary-safety";
 import type { CalculatorData } from "@/lib/dosage/storefront";
 import { addRecommendedDoseToCartAction } from "./actions";
 
@@ -63,6 +66,21 @@ function FieldError({ children }: { children: React.ReactNode }) {
   return <p role="alert" className="text-sm text-destructive">{children}</p>;
 }
 
+// A failed load is retried in place (router.refresh re-runs the server read) instead of asking the visitor to reload the whole page.
+function LoadRetry({ what }: { what: string }) {
+  const router = useRouter();
+  const [busy, start] = useTransition();
+  return (
+    <div role="alert" className="flex flex-wrap items-center gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm">
+      <span className="text-destructive">Couldn&apos;t load {what}.</span>
+      <button type="button" disabled={busy} onClick={() => start(() => router.refresh())} className="inline-flex min-h-11 items-center gap-2 rounded-lg border bg-background px-4 font-semibold transition-[transform,background-color] duration-200 hover:bg-muted active:scale-95 disabled:opacity-70 motion-reduce:transition-none">
+        {busy && <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
+        {busy ? "Trying again..." : "Try again"}
+      </button>
+    </div>
+  );
+}
+
 function formatMoneyMinor(minor: number, currency: string): string {
   try {
     return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(minor / 100);
@@ -92,7 +110,12 @@ function StepCard({ n, title, icon, open, done, summary, onToggle, children, id 
           <ChevronDown className={cn("size-5 shrink-0 text-muted-foreground transition-transform duration-300 motion-reduce:transition-none", open && "rotate-180")} aria-hidden="true" />
         </button>
       </h2>
-      <div id={`${id}-body`} role="group" aria-label={title} hidden={!open} className={cn("px-4 pb-5 sm:px-5", open && "sf-fade-up")}>{children}</div>
+      {/* Height + fade animate (grid 0fr to 1fr) instead of popping, so opening/closing a step and the auto-advance never make the page jump. inert keeps the closed body out of tab order and the accessibility tree. */}
+      <div id={`${id}-body`} role="group" aria-label={title} inert={!open || undefined} className={cn("grid transition-[grid-template-rows,opacity] duration-300 ease-out motion-reduce:transition-none print:!grid-rows-[1fr] print:!opacity-100", open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0")}>
+        <div className="min-h-0 overflow-hidden">
+          <div className="px-4 pb-5 pt-1 sm:px-5">{children}</div>
+        </div>
+      </div>
     </li>
   );
 }
@@ -151,6 +174,7 @@ export function PrecisionDoseClient({ data, initial }: { data: CalculatorData; i
   const [areaText, setAreaText] = useState(seed.area);
   const [unit, setUnit] = useState<AreaUnit>(seed.unit);
   const [tank, setTank] = useState<number>(seed.tank);
+  const [tankOtherText, setTankOtherText] = useState("");
   const [method, setMethod] = useState<DoseMethod>(seed.method);
   const [system, setSystem] = useState<UnitSystem>(seed.system);
   const [waterText, setWaterText] = useState("");
@@ -169,6 +193,13 @@ export function PrecisionDoseClient({ data, initial }: { data: CalculatorData; i
   const [pending, startTransition] = useTransition();
   const [justAdded, setJustAdded] = useState(false);
   const [areaTouched, setAreaTouched] = useState(false);
+  // After 4 s of waiting on Add to cart, say so instead of leaving a silent spinner (slow connection / busy server).
+  const [slowAdd, setSlowAdd] = useState(false);
+  useEffect(() => {
+    if (!pending) { setSlowAdd(false); return; } // eslint-disable-line react-hooks/set-state-in-effect
+    const t = setTimeout(() => setSlowAdd(true), 4000);
+    return () => clearTimeout(t);
+  }, [pending]);
   const addingRef = useRef(false);
   const addedTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const advanceTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -327,6 +358,7 @@ export function PrecisionDoseClient({ data, initial }: { data: CalculatorData; i
     for (const m of mixPlans) if (m.plan) lines.push(`Also in the tank: ${m.config.productName}, ${qtyText(m.plan.tank!.perTank)} per tank, ${m.plan.packs ?? "?"} pack(s)`);
     if (plan.applications) lines.push(`Applications: ${plan.applications}${plan.intervalDays ? `, every ${plan.intervalDays} days` : ""}`);
     if (plan.preHarvestDays !== null) lines.push(`Last application ${plan.preHarvestDays} days before harvest`);
+    lines.push(...safetySummaryLines(config));
     lines.push(`Guidance: ${config.guidanceSource ?? ""}${config.guidanceVersion ? ` ${config.guidanceVersion}` : ""}`.trim());
     lines.push("Always read the product label.");
     return lines.join("\n");
@@ -377,7 +409,7 @@ export function PrecisionDoseClient({ data, initial }: { data: CalculatorData; i
           if (!r2.ok) toast.error(`${m.config.productName}: ${r2.message}`, { duration: TOAST_DURATION.error });
         }
         if (res.capped) toast.info(`${res.item.name}: Max available: ${res.maxAvailable} - your cart has the maximum.`, { duration: TOAST_DURATION.info });
-        else if (res.quantity > 1) toast.info(cartToasts.increaseQuantity.success(res.item.name), { duration: TOAST_DURATION.info });
+        else if (res.quantity > 1) actionSuccess(cartToasts.increaseQuantity.success(res.item.name), "cart");
         else toast.success(cartToasts.add.success(res.item.name), { duration: TOAST_DURATION.success });
         router.refresh();
         setJustAdded(true);
@@ -392,6 +424,8 @@ export function PrecisionDoseClient({ data, initial }: { data: CalculatorData; i
   }
 
   const filteredProducts = (products ?? []).filter((p) => p.productName.toLowerCase().includes(productQuery.trim().toLowerCase()));
+  // F-2752: once a crop is chosen, only products whose label lists that crop (or lists none) are offered; the server refuses the rest too.
+  const cropProducts = crop ? filteredProducts.filter((p) => cropOnLabel(p.labelCrops, crop.name)) : filteredProducts;
   const unitLabel = (u: AreaUnit) => AREA_UNIT_LABELS[u].many;
   const areaStep = unit === "acre" || unit === "hectare" ? 0.5 : unit === "sqm" ? 100 : 1;
   const presets = unit === "marla" ? [5, 10, 20, 40] : unit === "kanal" ? [1, 2, 4, 8] : unit === "sqm" ? [100, 500, 1000, 4000] : [1, 2, 5, 10];
@@ -458,7 +492,7 @@ export function PrecisionDoseClient({ data, initial }: { data: CalculatorData; i
               <ol className="m-0 flex list-none flex-col gap-3 p-0">
                 <StepCard id={`${uid}-s1`} n={1} title="What crop do you grow?" icon={<Sprout className="size-5" />} open={open === 1} done={done[1]} onToggle={() => setOpen(open === 1 ? 0 : 1)} summary={crop?.name}>
                   {crops === null ? (
-                    <FieldError>Couldn&apos;t load crop options - refresh to try again</FieldError>
+                    <LoadRetry what="crop options" />
                   ) : (
                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Crop">
                       {crops.map((c) => {
@@ -478,7 +512,7 @@ export function PrecisionDoseClient({ data, initial }: { data: CalculatorData; i
 
                 <StepCard id={`${uid}-s2`} n={2} title="Which product?" icon={<Beaker className="size-5" />} open={open === 2} done={done[2]} onToggle={() => setOpen(open === 2 ? 0 : 2)} summary={config?.productName}>
                   {products === null ? (
-                    <FieldError>Couldn&apos;t load products - refresh to try again</FieldError>
+                    <LoadRetry what="products" />
                   ) : (
                     <>
                       {products.length > 6 && (
@@ -488,7 +522,7 @@ export function PrecisionDoseClient({ data, initial }: { data: CalculatorData; i
                         </>
                       )}
                       <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Product">
-                        {filteredProducts.map((p) => {
+                        {cropProducts.map((p) => {
                           const on = p.productId === productId;
                           const verified = isGuidanceVerified(p);
                           return (
@@ -505,14 +539,14 @@ export function PrecisionDoseClient({ data, initial }: { data: CalculatorData; i
                           );
                         })}
                       </div>
-                      {filteredProducts.length === 0 && <p className="mt-2 text-sm text-muted-foreground">No product matches that search.</p>}
+                      {cropProducts.length === 0 && <p className="mt-2 text-sm text-muted-foreground">{crop ? `No product on this store is registered for ${crop.name}. Ask the store.` : "No product matches that search."}</p>}
                     </>
                   )}
                 </StepCard>
 
                 <StepCard id={`${uid}-s3`} n={3} title="How bad is the problem?" icon={<ShieldAlert className="size-5" />} open={open === 3} done={done[3]} onToggle={() => setOpen(open === 3 ? 0 : 3)} summary={severity ? SEVERITY_LABELS[severity] : undefined}>
                   {multipliers === null ? (
-                    <FieldError>Couldn&apos;t load severity levels - refresh to try again</FieldError>
+                    <LoadRetry what="severity levels" />
                   ) : (
                     <div className="grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="Severity">
                       {SEVERITY_LEVELS.map((l) => {
@@ -609,6 +643,14 @@ export function PrecisionDoseClient({ data, initial }: { data: CalculatorData; i
                             <button key={t} type="button" role="radio" aria-checked={tank === t} onClick={() => setTank(t)} className={cn("min-h-11 rounded-full border bg-background px-4 text-sm font-semibold tabular-nums", PRESS, FOCUS, tank === t && "border-primary-ink bg-primary/15")}>{t} L</button>
                           ))}
                         </div>
+                        {/* F-2755: the farmer's own tank size (any 5-1000 L, one decimal) when no preset matches. */}
+                        <label htmlFor={`${uid}-tank-other`} className="mt-3 block text-sm text-muted-foreground">Other tank size (litres)</label>
+                        <input id={`${uid}-tank-other`} type="text" inputMode="decimal" autoComplete="off" value={tankOtherText} onChange={(e) => {
+                          const v = e.target.value;
+                          setTankOtherText(v);
+                          const n = Number(v.trim());
+                          if (v.trim() !== "" && isValidTankLiters(n)) setTank(n);
+                        }} placeholder="e.g. 14 or 22.5" className={cn("mt-1.5 h-11 w-full rounded-xl border bg-background px-4 text-base tabular-nums", FOCUS)} />
                       </div>
                       <div>
                         <label htmlFor={`${uid}-water`} className="text-sm font-medium">Spray water per acre (litres)</label>
@@ -663,6 +705,7 @@ export function PrecisionDoseClient({ data, initial }: { data: CalculatorData; i
                   <section key="needs-choice" data-testid="dose-needs-choice" className="sf-fade-up flex flex-col gap-2 rounded-3xl border border-primary/30 bg-card p-6 shadow-sm">
                     <p className="flex items-center gap-2 text-lg font-semibold"><Sprout className="size-5 shrink-0 text-primary-ink" aria-hidden="true" />One more choice</p>
                     <p className="text-sm text-muted-foreground">{refusal.message}</p>
+                    <button type="button" onClick={() => { setOpen(3); setSheetOpen(false); setTimeout(() => document.getElementById(`${uid}-s3-body`)?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" }), 120); }} className={cn("mt-2 inline-flex min-h-11 items-center gap-2 self-start rounded-xl bg-primary px-4 text-sm font-semibold text-primary-foreground", PRESS, FOCUS)}>Choose it now<ChevronDown className="size-4 -rotate-90" aria-hidden="true" /></button>
                   </section>
                 ) : refusal && config ? (
                   <section key="refused" data-testid="dose-refused" className="sf-fade-up rounded-3xl border border-warning/60 bg-card p-6 shadow-sm">
@@ -768,11 +811,13 @@ export function PrecisionDoseClient({ data, initial }: { data: CalculatorData; i
                           </div>
                         </div>
                         <p role="status" className="mt-2 h-5 text-sm text-warning-ink" data-testid="dose-stock-slot">{lowStock === null ? "" : lowStock > 0 ? `Only ${lowStock} in stock right now.` : "Out of stock right now."}</p>
+                        {packs < recommendedPacks ? <p className="mt-2 text-sm text-warning-ink" data-testid="dose-fewer-packs">This is less than your field needs ({recommendedPacks} {recommendedPacks === 1 ? "pack" : "packs"}). Using less product than the plan means a weaker mix.</p> : null}
                         <button type="button" onClick={onAddToCart} disabled={pending || !canAdd || !online} aria-busy={pending}
                           className={cn("mt-3 inline-flex h-14 w-full items-center justify-start gap-2 rounded-xl bg-primary px-6 text-base font-bold text-primary-foreground shadow-md hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-70", PRESS, FOCUS)}>
                           {pending ? <Loader2 className="size-5 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : justAdded ? <Check className="size-5" aria-hidden="true" /> : <ShoppingCart className="size-5" aria-hidden="true" />}
                           {pending ? "Adding to cart..." : justAdded ? "Added to cart" : `Add ${packs} ${packs === 1 ? "pack" : "packs"}${mixPlans.length > 0 ? ` + ${mixPlans.length} more` : ""} to cart`}{!justAdded && plan.costMinor !== null && config.currency && units === null ? ` · ${formatMoneyMinor(plan.costMinor, config.currency)}` : ""}
                         </button>
+                        {pending && slowAdd ? <p role="status" className="mt-2 animate-in fade-in-0 text-sm text-muted-foreground duration-300 motion-reduce:animate-none">Still adding to your cart. Your connection looks slow, so please keep this page open.</p> : null}
                         {restricted && !licenceAck ? <p className="mt-2 text-xs text-muted-foreground">Confirm the licence notice above to add this product.</p> : null}
                         {justAdded && <Link href="/cart" className={cn("mt-2 inline-flex min-h-11 items-center rounded text-sm font-semibold text-primary-ink underline-offset-4 hover:underline", FOCUS)}>View cart</Link>}
                       </div>

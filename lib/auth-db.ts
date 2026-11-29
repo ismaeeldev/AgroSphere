@@ -13,7 +13,7 @@ import { prisma } from "./prisma";
 // with no app.tenant_id / app.is_platform_context session variable set silently returns ZERO
 // ROWS, not an error. This is a correctness requirement, not a convenience wrapper.
 
-type PrismaTransactionClient = Prisma.TransactionClient;
+export type PrismaTransactionClient = Prisma.TransactionClient;
 
 // Prisma's default maxWait (2000ms, the time allowed to even ACQUIRE a transaction slot — not
 // the time the transaction may run once started) is too tight against this environment's real
@@ -35,7 +35,10 @@ const TRANSACTION_OPTIONS = { maxWait: 15_000, timeout: 15_000 };
 // query site that happens to read session.user.tenantId.
 export async function withTenantContext<T>(
   tenantId: string,
-  fn: (tx: PrismaTransactionClient) => Promise<T>
+  fn: (tx: PrismaTransactionClient) => Promise<T>,
+  // Optional per-call override for the rare long-running, many-statement transaction (e.g. the tenant hard-delete purge).
+  // Everything else keeps the default 15 s.
+  options?: { timeout?: number; maxWait?: number }
 ): Promise<T> {
   return prisma.$transaction(
     async (tx) => {
@@ -44,7 +47,7 @@ export async function withTenantContext<T>(
       await tx.$executeRaw`SELECT set_config('app.tenant_id', ${tenantId}, true)`;
       return fn(tx);
     },
-    TRANSACTION_OPTIONS
+    options ? { ...TRANSACTION_OPTIONS, ...options } : TRANSACTION_OPTIONS
   );
 }
 

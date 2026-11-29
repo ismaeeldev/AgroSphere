@@ -6,12 +6,20 @@ import {
   PREFIX_MAX_CHARS,
   type ChatTone,
 } from "./constants";
+import { TOOL_NAMES } from "@/lib/ai/tools/tool-names";
 
 export interface PersonaInput {
   chatbotEnabled: boolean;
   chatAssistantName: string | null;
   chatTone: ChatTone;
   chatSystemPromptPrefix: string | null;
+  /** RAG-2: optional so older clients that omit them leave the stored values untouched. */
+  chatAgentEnabled?: boolean;
+  chatAgentToolsDisabled?: string[];
+  /** F-3323: diagnosis follow-up has its own switch (it used to ride on chatAgentEnabled). Optional for older clients. */
+  diagnosisFollowupEnabled?: boolean;
+  /** F-2773: the store's photo-diagnosis switch (off = /diagnose and the diagnosis API are not served). */
+  diagnosisEnabled?: boolean;
 }
 
 export type PersonaParse =
@@ -51,9 +59,36 @@ export function parsePersonaInput(raw: unknown): PersonaParse {
     };
   const prefix = prefixRaw.trim();
 
+  let agentEnabled: boolean | undefined;
+  if (b.chatAgentEnabled !== undefined) {
+    if (typeof b.chatAgentEnabled !== "boolean") return { ok: false, field: "chatAgentEnabled", message: "chatAgentEnabled must be true or false." };
+    agentEnabled = b.chatAgentEnabled;
+  }
+  let followupEnabled: boolean | undefined;
+  if (b.diagnosisFollowupEnabled !== undefined) {
+    if (typeof b.diagnosisFollowupEnabled !== "boolean") return { ok: false, field: "diagnosisFollowupEnabled", message: "diagnosisFollowupEnabled must be true or false." };
+    followupEnabled = b.diagnosisFollowupEnabled;
+  }
+  let diagnosisEnabled: boolean | undefined;
+  if (b.diagnosisEnabled !== undefined) {
+    if (typeof b.diagnosisEnabled !== "boolean") return { ok: false, field: "diagnosisEnabled", message: "diagnosisEnabled must be true or false." };
+    diagnosisEnabled = b.diagnosisEnabled;
+  }
+  let toolsDisabled: string[] | undefined;
+  if (b.chatAgentToolsDisabled !== undefined) {
+    const list = b.chatAgentToolsDisabled;
+    if (!Array.isArray(list) || list.length > TOOL_NAMES.length || list.some((t) => typeof t !== "string" || !(TOOL_NAMES as readonly string[]).includes(t)))
+      return { ok: false, field: "chatAgentToolsDisabled", message: "Unknown tool in the list." };
+    toolsDisabled = [...new Set(list as string[])];
+  }
+
   return {
     ok: true,
     data: {
+      ...(agentEnabled !== undefined ? { chatAgentEnabled: agentEnabled } : {}),
+      ...(toolsDisabled !== undefined ? { chatAgentToolsDisabled: toolsDisabled } : {}),
+      ...(followupEnabled !== undefined ? { diagnosisFollowupEnabled: followupEnabled } : {}),
+      ...(diagnosisEnabled !== undefined ? { diagnosisEnabled } : {}),
       chatbotEnabled: b.chatbotEnabled,
       chatAssistantName: name || null,
       chatTone: tone as ChatTone,
@@ -62,7 +97,9 @@ export function parsePersonaInput(raw: unknown): PersonaParse {
   };
 }
 
-export type PersonaGateResult = { ok: true } | { ok: false; field: string; message: string };
+export type PersonaGateResult = { ok: true } | { ok: false; field: string; message: string; unavailable?: boolean };
+
+export const SCAN_UNAVAILABLE_MESSAGE = "Our safety review is temporarily unavailable, so your text could not be checked. Nothing was lost - please try again in a few minutes.";
 
 /**
  * Safety-scan gate run BEFORE the save. Both free-text fields go through the same classifier as
@@ -84,7 +121,8 @@ export async function scanPersonaText(
       if (r.flagged) return { ok: false, field, message: PREFIX_FLAGGED_MESSAGE };
     } catch (err) {
       console.error("[chat-settings] classifyContent failed; refusing save", err);
-      return { ok: false, field, message: PREFIX_FLAGGED_MESSAGE };
+      // Still fails closed, but say so: this is not a verdict on the owner's text.
+      return { ok: false, field, message: SCAN_UNAVAILABLE_MESSAGE, unavailable: true };
     }
   }
   return { ok: true };

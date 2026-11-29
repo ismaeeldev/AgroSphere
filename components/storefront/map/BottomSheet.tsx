@@ -110,7 +110,8 @@ export function BottomSheet({ expert, distanceKm, onClose }: { expert: NearbyOff
       <aside
         aria-label="Field officer details"
         data-testid="officer-side-panel"
-        className="absolute bottom-6 left-10 top-24 z-[500] w-[400px] overflow-y-auto rounded-3xl border border-border bg-background p-6 shadow-2xl"
+        // Sized to its content (up to the map's height) so a short profile does not leave a tall empty white card; slides in instead of popping.
+        className="absolute left-10 top-8 z-[500] max-h-[calc(100%-4rem)] w-[400px] overflow-y-auto rounded-3xl border border-border bg-background p-6 shadow-2xl animate-in fade-in-0 slide-in-from-left-4 duration-300 motion-reduce:animate-none"
       >
         <button
           type="button"

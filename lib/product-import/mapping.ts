@@ -56,11 +56,20 @@ export function missingRequired(mapping: ColumnMapping): TemplateColumn[] {
   return REQUIRED_COLUMNS.filter((c) => mapping[c] === null);
 }
 
+/**
+ * lib/csv.ts prefixes an apostrophe to exported/rejected cells that start with = + - @ so spreadsheets never
+ * run them. Undo exactly that prefix on import, so re-uploading an unmodified export keeps SKUs/names identical
+ * (a SKU "-A1" must not come back as "'-A1" and slip past the duplicate-SKU rule). The value stays plain text.
+ */
+export function unguardFormulaCell(s: string): string {
+  return /^'[=+\-@]/.test(s) ? s.slice(1) : s;
+}
+
 export function extractRecord(cells: readonly string[], mapping: ColumnMapping): Record<TemplateColumn, string> {
   const out = {} as Record<TemplateColumn, string>;
   for (const col of TEMPLATE_COLUMNS) {
     const idx = mapping[col];
-    out[col] = idx === null ? "" : (cells[idx] ?? "").trim();
+    out[col] = idx === null ? "" : unguardFormulaCell((cells[idx] ?? "").trim());
   }
   return out;
 }

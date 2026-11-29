@@ -2,9 +2,10 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
-import { Info, Loader2, X } from "lucide-react";
-import { toast } from "sonner";
+import { Info, X } from "lucide-react";
+import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
+import { FormFooter, FormSectionCard } from "@/components/dashboard/forms/FormCards";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
@@ -63,6 +64,7 @@ export function AppearanceEditor({ initial, storefront }: { initial: DashboardCo
   const [form, setForm] = useState<FormState>(() => toForm(initial, storefront));
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState<string | null>(null);
   // sessionStorage-backed, so the notice reappears in every new session. Server snapshot = shown.
   const bannerDismissed = useSyncExternalStore(subscribeBanner, readBannerDismissed, () => false);
   const bannerOpen = !bannerDismissed;
@@ -85,13 +87,15 @@ export function AppearanceEditor({ initial, storefront }: { initial: DashboardCo
   const setValue = (key: ColorKey, custom: string) => setForm((p) => ({ ...p, [key]: { ...p[key], custom } }));
 
   async function save() {
-    if (saving) return;
+    if (saving || !dirty || !allValid) return;
     setErrors({});
+    setFormError(null);
     setSaving(true);
     const res = await cmsRequest<{ theme: DashboardColors }>("/api/dashboard/settings/appearance", "PATCH", payload);
     setSaving(false);
     if (!res.ok) {
       if (res.error.fields) setErrors(res.error.fields);
+      setFormError(res.error.fields ? "Fix the highlighted fields and save again." : res.error.message);
       toast.error(res.error.message);
       return;
     }
@@ -109,17 +113,17 @@ export function AppearanceEditor({ initial, storefront }: { initial: DashboardCo
   return (
     <div className="flex flex-col gap-6">
       {bannerOpen && (
-        <div role="note" className="flex items-start gap-3 rounded-lg border bg-muted p-3 text-sm text-muted-foreground">
-          <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          <p className="flex-1">
+        <div role="note" className="flex items-start gap-3.5 rounded-xl border border-border/80 bg-muted/40 p-3.5 text-sm text-muted-foreground shadow-2xs backdrop-blur-xs">
+          <Info className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+          <p className="flex-1 leading-relaxed">
             These colors apply to <strong className="font-semibold text-foreground">your Dashboard only</strong>. Your Storefront&apos;s colors are
-            set separately under Storefront CMS / Theme.
+            set separately under Brand and theme.
           </p>
           <button
             type="button"
             onClick={dismissBanner}
             aria-label="Dismiss this notice"
-            className={cn("-m-1 rounded-md p-1 outline-none hover:text-foreground", FOCUS_RING)}
+            className={cn("-m-1 rounded-lg p-1.5 outline-none transition-colors duration-150 hover:bg-muted/60 hover:text-foreground motion-reduce:transition-none", FOCUS_RING)}
           >
             <X className="size-4" aria-hidden="true" />
           </button>
@@ -128,9 +132,15 @@ export function AppearanceEditor({ initial, storefront }: { initial: DashboardCo
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <aside data-cms-sticky className="order-first lg:order-last lg:col-span-1">
-          <div className="rounded-xl border bg-card p-4 shadow-sm lg:sticky lg:top-6" role="group" aria-label="Live preview">
-            <p className="mb-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">Live preview</p>
-            <div className="flex h-44 overflow-hidden rounded-lg border bg-background">
+          <div className="overflow-hidden rounded-2xl border border-border/80 bg-card p-5 shadow-xs backdrop-blur-xs lg:sticky lg:top-6" role="group" aria-label="Live preview">
+            <div className="mb-3.5 flex items-center justify-between gap-2">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Live preview</p>
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-muted/40 px-2 py-0.5 font-mono text-[10px] font-medium text-muted-foreground">
+                <span className="size-1.5 rounded-full bg-success" aria-hidden="true" />
+                Dashboard
+              </span>
+            </div>
+            <div className="flex h-44 overflow-hidden rounded-xl border border-border/80 bg-background shadow-2xs">
               <div className="flex w-16 shrink-0 flex-col items-center gap-3 border-r bg-card py-3" aria-hidden="true">
                 <div className="size-6 rounded-md" style={{ backgroundColor: `color-mix(in srgb, ${secondary} 18%, transparent)`, outline: `2px solid ${secondary}` }} />
                 <div className="size-6 rounded-md bg-muted" />
@@ -156,15 +166,12 @@ export function AppearanceEditor({ initial, storefront }: { initial: DashboardCo
           </div>
         </aside>
 
-        <section className="space-y-5 rounded-xl border bg-card p-4 sm:p-5 lg:col-span-2" aria-labelledby="appearance-colors">
-          <div>
-            <h2 id="appearance-colors" className="text-sm font-semibold">
-              Dashboard colors
-            </h2>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Leave &quot;Match my Storefront color&quot; on to follow your Storefront. Turn it off to set a color for the Dashboard alone.
-            </p>
-          </div>
+        <form className="space-y-5 lg:col-span-2" noValidate onSubmit={(ev) => { ev.preventDefault(); void save(); }}>
+          <FormSectionCard
+            id="appearance-colors"
+            title="Dashboard colors"
+            description="Leave Match my Storefront color on to follow your Storefront. Turn it off to set a color for the Dashboard alone."
+          >
           <div className="grid grid-cols-1 gap-6 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
             {FIELDS.map((f) => {
               const st = form[f.key];
@@ -188,7 +195,7 @@ export function AppearanceEditor({ initial, storefront }: { initial: DashboardCo
                       onCheckedChange={(c) => setMatch(f.key, c)}
                       aria-label={`Match my Storefront color for ${f.label.toLowerCase()}`}
                     />
-                    <Label htmlFor={switchId} className="flex-1 cursor-pointer self-stretch text-xs font-normal leading-8">
+                    <Label htmlFor={switchId} className="flex-1 cursor-pointer whitespace-nowrap text-xs font-normal leading-snug">
                       Match my Storefront color
                     </Label>
                   </div>
@@ -196,19 +203,15 @@ export function AppearanceEditor({ initial, storefront }: { initial: DashboardCo
               );
             })}
           </div>
-          <div className="flex items-center gap-3 border-t pt-4" aria-live="polite">
-            <Button type="button" onClick={save} disabled={saving || !dirty || !allValid} className={cn("h-11 min-w-32 md:h-8", FOCUS_RING)}>
-              {saving ? (
-                <>
-                  <Loader2 className="size-4 animate-spin" aria-hidden="true" /> Saving
-                </>
-              ) : (
-                "Save changes"
-              )}
-            </Button>
-            {dirty && !saving && <span className="text-xs text-muted-foreground">Unsaved changes</span>}
-          </div>
-        </section>
+          </FormSectionCard>
+          <FormFooter
+            dirty={dirty}
+            saving={saving}
+            error={formError}
+            disabled={!allValid}
+            onDiscard={() => { setForm(toForm(saved, storefront)); setErrors({}); setFormError(null); }}
+          />
+        </form>
       </div>
     </div>
   );

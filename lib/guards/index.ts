@@ -5,6 +5,8 @@ import { requireRole } from "./require-role";
 import { requireMfa } from "./require-mfa";
 import { requireEmailVerified } from "./require-email-verified";
 import { requirePlan } from "./require-plan";
+import { getFeatureKeyForRoute } from "./plan-route-map";
+import { guardTenantFor } from "./session-guard-data";
 import { rejectIfImpersonating } from "./reject-if-impersonating";
 import { rejectIfTenantSuspended } from "./reject-if-tenant-suspended";
 import { rejectIfTenantDeleted } from "./reject-if-tenant-deleted";
@@ -29,13 +31,19 @@ export { rejectIfImpersonating, rejectIfTenantSuspended, rejectIfTenantDeleted }
 // ============================================================================
 
 const requireSessionStep: GuardStep = async (ctx) => {
-  const { session, freshMfaEnabled } = await requireSession(ctx.authConfig);
+  const { session, freshMfaEnabled, mfaVerified } = await requireSession(ctx.authConfig);
   ctx.session = session;
   ctx.freshMfaEnabled = freshMfaEnabled;
+  ctx.mfaVerified = mfaVerified;
 };
 
 const requireTenantMatchStep: GuardStep = async (ctx) => {
-  if (!ctx.session || !ctx.resolvedTenantId) return;
+  if (!ctx.session) return;
+  // 16.1 sweep: a missing/empty tenant header (middleware bypassed, CVE-2025-29927 class) must DENY,
+  // not silently skip the tenant-match and plan steps. Fail closed.
+  if (!ctx.resolvedTenantId) {
+    throw new GuardError("tenant_mismatch", "No resolved tenant for this request", { redirectTo: "/dashboard/login" });
+  }
   await requireTenantMatch(ctx.session, ctx.resolvedTenantId);
 };
 
@@ -81,7 +89,7 @@ const rejectIfTenantDeletedStep: GuardStep = async (ctx) => {
 
 const requireMfaStep: GuardStep = async (ctx) => {
   if (!ctx.session) return;
-  await requireMfa(ctx.session, ctx.mfaContext, ctx.freshMfaEnabled);
+  await requireMfa(ctx.session, ctx.mfaContext, ctx.freshMfaEnabled, ctx.mfaVerified);
 };
 
 const requireEmailVerifiedStep: GuardStep = async (ctx) => {
@@ -93,7 +101,10 @@ const requireEmailVerifiedStep: GuardStep = async (ctx) => {
 
 const requirePlanStep: GuardStep = async (ctx) => {
   if (!ctx.minimumPlan || !ctx.resolvedTenantId) return;
-  const ok = await requirePlan(ctx.resolvedTenantId, ctx.minimumPlan);
+  // Module 13.1: a path-bearing call resolves its Feature Gating Matrix key so matrix edits take effect on the next check.
+  const featureKey = ctx.path ? getFeatureKeyForRoute(ctx.path) : undefined;
+  const known = ctx.session ? guardTenantFor(ctx.session, ctx.resolvedTenantId)?.plan : undefined;
+  const ok = await requirePlan(ctx.resolvedTenantId, ctx.minimumPlan, featureKey, known as PlanTier | undefined);
   if (!ok) {
     throw new GuardError("plan_required", "Tenant plan does not meet the minimum required for this route", {
       requiredPlan: ctx.minimumPlan,

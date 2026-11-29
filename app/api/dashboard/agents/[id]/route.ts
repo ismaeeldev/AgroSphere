@@ -5,6 +5,7 @@ import { tenantSubdomainFromRequest } from "@/lib/orders/route-guard";
 import { AUDIT_ACTIONS } from "@/lib/audit-actions";
 import { agentApiError, guardAgentsRoute, toAgentDTO } from "@/lib/agents/route-guard";
 import { EDITABLE_LISTING_KEYS, parseListingInput } from "@/lib/agents/shared";
+import { withErrorHandling } from "@/lib/with-error-handling";
 
 // PATCH /api/dashboard/agents/[id] — `id` is the OfficerTenantListing id (NOT Officer.id; the
 // guide's [listingId]/[officerId] pair collides in Next's router, so both live under [id] and
@@ -45,6 +46,9 @@ async function patchHandler(req: NextRequest, ...args: unknown[]) {
         field: unknown[0],
       });
     }
+    // A listing edit sends all four fields; parseListingInput defaults a MISSING availability to "available",
+    // which on PATCH would silently reset a Busy/Offline officer.
+    if (!("availability" in body)) return agentApiError(400, "validation_error", "Choose Available, Busy or Offline.", { field: "availability" });
     const parsed = parseListingInput(body);
     if (!parsed.ok) return agentApiError(400, "validation_error", parsed.message, { field: parsed.field });
     change = { data: { ...parsed.data }, action: AUDIT_ACTIONS.OFFICER_LISTING_UPDATED };
@@ -70,4 +74,4 @@ async function patchHandler(req: NextRequest, ...args: unknown[]) {
   return NextResponse.json({ agent: toAgentDTO(updated) });
 }
 
-export const PATCH = withCsrfCheck(tenantSubdomainFromRequest, patchHandler);
+export const PATCH = withErrorHandling(withCsrfCheck(tenantSubdomainFromRequest, patchHandler));

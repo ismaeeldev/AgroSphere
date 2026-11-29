@@ -4,6 +4,7 @@ import { withTenantContext } from "@/lib/auth-db";
 import { tenantSubdomainFromRequest } from "@/lib/orders/route-guard";
 import { AUDIT_ACTIONS } from "@/lib/audit-actions";
 import { agentApiError, guardAgentsRoute } from "@/lib/agents/route-guard";
+import { withErrorHandling } from "@/lib/with-error-handling";
 
 // POST { note } — flag the shared Officer identity for platform_staff review (SRS 3.6.2a).
 // `id` is THIS tenant's OfficerTenantListing id; the Officer is resolved from it, so a tenant can
@@ -52,4 +53,4 @@ async function postHandler(req: NextRequest, ...args: unknown[]) {
   return NextResponse.json({ success: true }, { status: 201 });
 }
 
-export const POST = withCsrfCheck(tenantSubdomainFromRequest, postHandler);
+export const POST = withErrorHandling(withCsrfCheck(tenantSubdomainFromRequest, postHandler));

@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { guardCustomersRoute, customerApiError } from "@/lib/customers/route-guard";
+import { guardCustomersRoute, customerApiError, checkCustomerExportRateLimit } from "@/lib/customers/route-guard";
 import { parseCustomerFilters, CUSTOMERS_PATH, type CustomerRowDTO } from "@/lib/customers/shared";
 import { listCustomers } from "@/lib/customers/queries";
 import { generateCsv, type CsvColumn } from "@/lib/csv";
 import { withTenantContext } from "@/lib/auth-db";
 import { AUDIT_ACTIONS } from "@/lib/audit-actions";
+import { withErrorHandling } from "@/lib/with-error-handling";
+import { getTenantTimezone } from "@/lib/tenant-timezone";
 
 const COLUMNS: CsvColumn<CustomerRowDTO>[] = [
   { header: "name", value: (r) => r.name },
@@ -17,10 +19,12 @@ const COLUMNS: CsvColumn<CustomerRowDTO>[] = [
 ];
 
 // GET - CSV of the customer list under the SAME filter params as the list route (one shared parser).
-export async function GET(req: NextRequest) {
+async function GETImpl(req: NextRequest) {
   const guard = await guardCustomersRoute(req, `${CUSTOMERS_PATH}/export`);
   if (!guard.ok) return guard.response;
-  const parsed = parseCustomerFilters(req.nextUrl.searchParams);
+  const limited = await checkCustomerExportRateLimit(guard.tenantId, guard.actor.id);
+  if (limited) return limited as NextResponse;
+  const parsed = parseCustomerFilters(req.nextUrl.searchParams, await getTenantTimezone(guard.tenantId));
   if (!parsed.ok) return customerApiError(400, "validation_error", parsed.message);
   const f = parsed.filters;
   const { rows, truncated } = await listCustomers(guard.tenantId, f, "export");
@@ -49,3 +53,5 @@ export async function GET(req: NextRequest) {
     },
   });
 }
+
+export const GET = withErrorHandling(GETImpl);

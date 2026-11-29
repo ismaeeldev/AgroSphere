@@ -47,6 +47,10 @@ export const TEMPLATE_COLUMNS = [
   "labelDocumentUrl",
   "requiresApplicatorCredential",
   "imageUrls",
+  "registrationNumber",
+  "registrationCountry",
+  "activeIngredient",
+  "formulation",
 ] as const;
 
 export type TemplateColumn = (typeof TEMPLATE_COLUMNS)[number];
@@ -68,6 +72,10 @@ export const COLUMN_LABELS: Record<TemplateColumn, string> = {
   labelDocumentUrl: "Label document URL",
   requiresApplicatorCredential: "Requires applicator credential",
   imageUrls: "Image URLs",
+  registrationNumber: "Registration number",
+  registrationCountry: "Registration country",
+  activeIngredient: "Active ingredient",
+  formulation: "Formulation",
 };
 
 /** Case/space/punctuation-insensitive header aliases used to pre-fill the mapping. */
@@ -85,11 +93,15 @@ export const COLUMN_ALIASES: Record<TemplateColumn, string[]> = {
   labelDocumentUrl: ["labeldocumenturl", "approvedlabelurl", "labelurl", "label", "labeldocument"],
   requiresApplicatorCredential: ["requiresapplicatorcredential", "applicatorcredential", "applicatorrequired", "requirescredential"],
   imageUrls: ["imageurls", "images", "imageurl", "image", "photos", "pictures"],
+  registrationNumber: ["registrationnumber", "regno", "registration", "epareg"],
+  registrationCountry: ["registrationcountry", "regcountry"],
+  activeIngredient: ["activeingredient", "ai", "activesubstance"],
+  formulation: ["formulation", "formulationtype"],
 };
 
 export const FAILURE_COLUMN = "failureReason";
 
-export const IMPORT_EVENT_NAME = "product-import/job.queued";
+export const IMPORT_EVENT_NAME = "product-import/job.queued.v1";
 export const IMPORT_PATH = "/dashboard/products/import";
 export const IMPORT_ROLES = ["product_manager", "tenant_owner", "tenant_admin"] as const;
 

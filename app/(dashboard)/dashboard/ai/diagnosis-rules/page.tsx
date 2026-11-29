@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/dashboard/PageHeader";
 import { SlidersHorizontal } from "lucide-react";
 import { PlanLockedPreview } from "@/components/dashboard/PlanLockedPreview";
 import { DiagnosisRulesClient } from "@/components/dashboard/diagnosis/DiagnosisRulesClient";
@@ -12,10 +13,10 @@ export default async function DiagnosisRulesPage() {
   if (gate.outcome === "plan_required") {
     return (
       <div className="flex min-w-0 flex-col gap-6">
-        <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground">Disease to Product Rules</h1>
+        <PageHeader title="Disease to product rules" breadcrumbs={[{ label: "Dashboard", href: "/dashboard" }, { label: "Disease to product rules" }]} />
         <PlanLockedPreview
           icon={SlidersHorizontal}
-          featureName="Disease to Product Rules"
+          featureName="Disease to product rules"
           requiredPlan="business"
           description="Pick which of your products is recommended for each disease category."
         />
@@ -24,3 +25,5 @@ export default async function DiagnosisRulesPage() {
   }
   return <DiagnosisRulesClient />;
 }
+
+export const metadata = { title: "Diagnosis rules | AgroSphere" };

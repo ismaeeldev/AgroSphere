@@ -1,9 +1,11 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Crosshair, Loader2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
+import { Field } from "@/components/dashboard/ui/Field";
+import { RadioGroup } from "@/components/dashboard/ui/ChoiceFields";
 import { cn } from "@/lib/utils";
 import { AVAILABILITY_LABELS, AVAILABILITY_VALUES, type AgentField, type OfficerAvailabilityValue } from "@/lib/agents/shared";
 
@@ -32,14 +34,12 @@ interface Props {
 export function ListingFields({ values, onChange, error, onClearError, idPrefix, autoFocusRole }: Props) {
   const [locating, setLocating] = useState(false);
   const [geoMessage, setGeoMessage] = useState<string | null>(null);
-  const availId = useId();
   // Latest values for the async geolocation callback (avoids overwriting fields typed while locating).
   const valuesRef = useRef(values);
   useEffect(() => {
     valuesRef.current = values;
   });
   const err = (f: AgentField) => (error?.field === f ? error.message : null);
-  const cls = (f: AgentField) => cn(FOCUS_RING, err(f) && "border-destructive");
 
   function useMyLocation() {
     if (!navigator.geolocation) {
@@ -64,89 +64,62 @@ export function ListingFields({ values, onChange, error, onClearError, idPrefix,
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor={`${idPrefix}-role`}>Role at your company</Label>
-        <Input
-          id={`${idPrefix}-role`}
-          value={values.role}
-          autoFocus={autoFocusRole}
-          maxLength={80}
-          placeholder="e.g. Senior Agronomist"
-          onChange={(e) => {
-            onChange({ ...values, role: e.target.value });
-            onClearError("role");
-          }}
-          aria-invalid={!!err("role") || undefined}
-          aria-describedby={err("role") ? `${idPrefix}-role-err` : undefined}
-          className={cls("role")}
-        />
-        {err("role") && (
-          <p id={`${idPrefix}-role-err`} className="text-sm text-destructive">
-            {err("role")}
-          </p>
+    <div className="flex flex-col gap-5">
+      <Field label="Role at your company" error={err("role")}>
+        {(p) => (
+          <Input
+            {...p}
+            value={values.role}
+            autoFocus={autoFocusRole}
+            maxLength={80}
+            placeholder="e.g. Senior Agronomist"
+            onChange={(e) => {
+              onChange({ ...values, role: e.target.value });
+              onClearError("role");
+            }}
+            className={FOCUS_RING}
+          />
         )}
-      </div>
+      </Field>
 
-      <fieldset className="flex flex-col gap-1.5">
-        <legend className="mb-1.5 text-sm font-medium">Coverage area (centre point)</legend>
+      <fieldset className="flex flex-col gap-3.5 rounded-xl border border-border/70 bg-muted/15 p-3.5 shadow-2xs">
+        <legend className="px-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Coverage area (centre point)</legend>
         <div className="grid grid-cols-1 gap-3 min-[420px]:grid-cols-2">
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor={`${idPrefix}-lat`} className="text-xs text-muted-foreground">
-              Latitude
-            </Label>
-            <Input
-              id={`${idPrefix}-lat`}
-              inputMode="decimal"
-              value={values.lat}
-              placeholder="31.5204"
-              onChange={(e) => {
-                onChange({ ...values, lat: e.target.value });
-                onClearError("lat");
-              }}
-              aria-invalid={!!err("lat") || undefined}
-              aria-describedby={err("lat") ? `${idPrefix}-lat-err` : undefined}
-              className={cls("lat")}
-            />
-            {err("lat") && (
-              <p id={`${idPrefix}-lat-err`} className="text-sm text-destructive">
-                {err("lat")}
-              </p>
+          <Field label="Latitude" error={err("lat")}>
+            {(p) => (
+              <Input
+                {...p}
+                inputMode="decimal"
+                value={values.lat}
+                placeholder="31.5204"
+                onChange={(e) => {
+                  onChange({ ...values, lat: e.target.value });
+                  onClearError("lat");
+                }}
+                className={cn("font-mono text-sm", FOCUS_RING)}
+              />
             )}
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor={`${idPrefix}-lng`} className="text-xs text-muted-foreground">
-              Longitude
-            </Label>
-            <Input
-              id={`${idPrefix}-lng`}
-              inputMode="decimal"
-              value={values.lng}
-              placeholder="74.3587"
-              onChange={(e) => {
-                onChange({ ...values, lng: e.target.value });
-                onClearError("lng");
-              }}
-              aria-invalid={!!err("lng") || undefined}
-              aria-describedby={err("lng") ? `${idPrefix}-lng-err` : undefined}
-              className={cls("lng")}
-            />
-            {err("lng") && (
-              <p id={`${idPrefix}-lng-err`} className="text-sm text-destructive">
-                {err("lng")}
-              </p>
+          </Field>
+          <Field label="Longitude" error={err("lng")}>
+            {(p) => (
+              <Input
+                {...p}
+                inputMode="decimal"
+                value={values.lng}
+                placeholder="74.3587"
+                onChange={(e) => {
+                  onChange({ ...values, lng: e.target.value });
+                  onClearError("lng");
+                }}
+                className={cn("font-mono text-sm", FOCUS_RING)}
+              />
             )}
-          </div>
+          </Field>
         </div>
-        <button
-          type="button"
-          onClick={useMyLocation}
-          disabled={locating}
-          className={cn("inline-flex w-fit items-center gap-1.5 rounded-sm text-xs text-primary underline-offset-4 hover:underline disabled:opacity-60", FOCUS_RING)}
-        >
-          {locating ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Crosshair className="h-3.5 w-3.5" aria-hidden="true" />}
+        <Button type="button" variant="outline" size="sm" onClick={useMyLocation} disabled={locating} className={cn("min-h-11 w-fit rounded-lg border-border/80 bg-background text-xs font-medium shadow-2xs transition-colors duration-150 hover:bg-muted/50 md:min-h-8 motion-reduce:transition-none", FOCUS_RING)}>
+          {locating ? <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Crosshair className="size-4" aria-hidden="true" />}
           Use my current location
-        </button>
+        </Button>
         {geoMessage && (
           <p role="status" className="text-xs text-muted-foreground">
             {geoMessage}
@@ -154,43 +127,15 @@ export function ListingFields({ values, onChange, error, onClearError, idPrefix,
         )}
       </fieldset>
 
-      <div className="flex flex-col gap-1.5">
-        <span id={availId} className="text-sm font-medium">
-          Availability
-        </span>
-        <div role="radiogroup" aria-labelledby={availId} className="inline-flex w-full rounded-lg border p-0.5 sm:w-fit">
-          {AVAILABILITY_VALUES.map((a) => {
-            const selected = values.availability === a;
-            return (
-              <button
-                key={a}
-                type="button"
-                role="radio"
-                aria-checked={selected}
-                tabIndex={selected ? 0 : -1}
-                onKeyDown={(e) => {
-                  const i = AVAILABILITY_VALUES.indexOf(a);
-                  const d = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
-                  if (!d) return;
-                  e.preventDefault();
-                  const next = AVAILABILITY_VALUES[(i + d + AVAILABILITY_VALUES.length) % AVAILABILITY_VALUES.length];
-                  onChange({ ...values, availability: next });
-                  (e.currentTarget.parentElement?.querySelector(`[data-av="${next}"]`) as HTMLElement | null)?.focus();
-                }}
-                data-av={a}
-                onClick={() => onChange({ ...values, availability: a })}
-                className={cn(
-                  "flex-1 rounded-md px-3 py-1.5 text-sm transition-colors sm:flex-none",
-                  selected ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted",
-                  FOCUS_RING
-                )}
-              >
-                {AVAILABILITY_LABELS[a]}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      <RadioGroup
+        legend="Availability"
+        name={`${idPrefix}-availability`}
+        orientation="horizontal"
+        className="[&_label]:w-auto"
+        value={values.availability}
+        onValueChange={(v) => onChange({ ...values, availability: v as OfficerAvailabilityValue })}
+        options={AVAILABILITY_VALUES.map((a) => ({ value: a, label: AVAILABILITY_LABELS[a] }))}
+      />
     </div>
   );
 }

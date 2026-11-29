@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { CheckCircle2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { AuthField } from "@/components/auth/AuthField";
 import { AuthHeader, StateBadge } from "@/components/auth/AuthCard";
 import { AuthNotice } from "@/components/auth/AuthNotice";

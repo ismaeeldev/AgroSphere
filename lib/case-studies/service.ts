@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { releaseAssetsTx, removedUrls } from "@/lib/storage-assets";
 import { withTenantContext } from "@/lib/auth-db";
 import { AUDIT_ACTIONS } from "@/lib/audit-actions";
 import { CASE_STUDY_INCLUDE, type CaseStudyRouteActor } from "./route-guard";
@@ -77,7 +78,8 @@ export type UpdateResult =
   | { kind: "published_requires_content"; field: PublishField; message: string };
 
 export async function updateCaseStudy(tenantId: string, actor: CaseStudyRouteActor, id: string, input: CaseStudyInput): Promise<UpdateResult> {
-  return withTenantContext(tenantId, async (tx) => {
+  let replaced: string[] = [];
+  const out = await withTenantContext(tenantId, async (tx) => {
     const current = await tx.caseStudy.findFirst({ where: { id, tenantId } });
     if (!current) return { kind: "not_found" as const };
 
@@ -126,8 +128,13 @@ export async function updateCaseStudy(tenantId: string, actor: CaseStudyRouteAct
       include: CASE_STUDY_INCLUDE,
     });
     await audit(tx, tenantId, actor, AUDIT_ACTIONS.CASE_STUDY_UPDATED, id, { fields: Object.keys(input) });
+    // An image that was replaced or cleared is no longer referenced: give its bytes back (the file is destroyed after commit).
+    replaced = removedUrls([current.beforeImageUrl, current.afterImageUrl, current.farmerAvatarUrl], [row.beforeImageUrl, row.afterImageUrl, row.farmerAvatarUrl]);
+    await releaseAssetsTx(tx, tenantId, replaced);
     return { kind: "updated" as const, row };
   });
+  if (out.kind === "updated" && replaced.length) void purgeCaseStudyImages(tenantId, replaced).catch(() => undefined);
+  return out;
 }
 
 export type PublishResult =
@@ -142,7 +149,7 @@ export type PublishResult =
 export const caseStudyModerationHook: { dispatch: (tenantId: string, caseStudyId: string) => void } = {
   dispatch(tenantId, caseStudyId) {
     void import("@/lib/inngest/client")
-      .then(({ inngest }) => inngest.send({ name: "moderation/case-study.published", data: { tenantId, caseStudyId } }))
+      .then(({ inngest }) => inngest.send({ name: "moderation/case-study.published.v1", data: { tenantId, caseStudyId } }))
       .catch((err: unknown) => console.error("[case-studies] could not queue moderation scan", err));
   },
 };
@@ -201,16 +208,50 @@ export async function unpublishCaseStudy(tenantId: string, actor: CaseStudyRoute
 
 export type DeleteResult = { kind: "deleted" } | { kind: "not_found" } | { kind: "ever_published" };
 
+/**
+ * Best-effort removal of a deleted draft's Cloudinary images (before / after / farmer avatar). Only URLs inside this tenant's
+ * own agrosphere/{tenantId}/ folder are touched; any failure is swallowed (an orphaned file must never fail the delete).
+ */
+export async function purgeCaseStudyImages(tenantId: string, urls: (string | null)[]): Promise<number> {
+  if (!process.env.CLOUDINARY_CLOUD_NAME || !process.env.CLOUDINARY_API_KEY || !process.env.CLOUDINARY_API_SECRET) return 0;
+  const { v2: cloudinary } = await import("cloudinary");
+  cloudinary.config({ cloud_name: process.env.CLOUDINARY_CLOUD_NAME, api_key: process.env.CLOUDINARY_API_KEY, api_secret: process.env.CLOUDINARY_API_SECRET });
+  let n = 0;
+  for (const url of urls) {
+    if (!url) continue;
+    const m = /^https:\/\/res\.cloudinary\.com\/([^/]+)\/image\/upload\/(?:v\d+\/)?(agrosphere\/([^/]+)\/.+?)(?:\.[a-z0-9]+)?$/i.exec(url);
+    if (!m || m[1] !== process.env.CLOUDINARY_CLOUD_NAME || m[3] !== tenantId) continue;
+    try {
+      await cloudinary.uploader.destroy(decodeURIComponent(m[2]), { resource_type: "image", invalidate: true });
+      n++;
+    } catch {
+      /* best effort */
+    }
+  }
+  return n;
+}
+
 export async function deleteCaseStudy(tenantId: string, actor: CaseStudyRouteActor, id: string): Promise<DeleteResult> {
-  return withTenantContext(tenantId, async (tx) => {
+  const result = await deleteCaseStudyRow(tenantId, actor, id);
+  return result.result;
+}
+
+async function deleteCaseStudyRow(tenantId: string, actor: CaseStudyRouteActor, id: string): Promise<{ result: DeleteResult }> {
+  let urls: (string | null)[] = [];
+  const result = await withTenantContext(tenantId, async (tx) => {
+    const row = await tx.caseStudy.findFirst({ where: { id, tenantId, publishedAt: null }, select: { beforeImageUrl: true, afterImageUrl: true, farmerAvatarUrl: true } });
+    urls = row ? [row.beforeImageUrl, row.afterImageUrl, row.farmerAvatarUrl] : [];
     // ONE atomic statement: the "never published" condition is part of the DELETE itself, so a
     // publish racing this delete can never be followed by a delete of the now-live row.
     const res = await tx.caseStudy.deleteMany({ where: { id, tenantId, publishedAt: null } });
     if (res.count === 1) {
+      await releaseAssetsTx(tx, tenantId, urls); // draft images no longer count against the tenant quota
       await audit(tx, tenantId, actor, AUDIT_ACTIONS.CASE_STUDY_DELETED, id, {});
       return { kind: "deleted" as const };
     }
     const exists = await tx.caseStudy.findFirst({ where: { id, tenantId }, select: { id: true } });
     return exists ? { kind: "ever_published" as const } : { kind: "not_found" as const };
   });
+  if (result.kind === "deleted") void purgeCaseStudyImages(tenantId, urls).catch(() => undefined);
+  return { result };
 }

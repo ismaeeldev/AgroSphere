@@ -8,7 +8,7 @@ import { HashScroll } from "@/components/marketing/layout/HashScroll";
 import { NavigationProgressBar } from "@/components/marketing/layout/NavigationProgressBar";
 import { ScrollProgress } from "@/components/marketing/motion";
 import { rootDomain, schemeFor, tenantStoreUrl } from "@/lib/tenant-host";
-import { getPlanSummary } from "@/lib/plans";
+import { getLivePlanSummary } from "@/lib/billing/live-plans";
 import { SkipLink } from "@/components/shared/SkipLink";
 
 // metadataBase makes every relative canonical / og:image in lib/seo/marketing-meta.ts absolute on the marketing host.
@@ -20,13 +20,13 @@ export const metadata: Metadata = {
 
 // Zero tenant context, per SRS 1.11: this layout never resolves a tenant or checks a session. "Already have a store?" is a
 // plain link to that store's own /dashboard/login (tenant login lives on the tenant host, there is no central sign-in).
-export default function MarketingLayout({
+export default async function MarketingLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
   const origin = `${schemeFor()}://${rootDomain()}`;
-  const offers = getPlanSummary().map((p) => ({ name: p.name, price: p.price }));
+  const offers = (await getLivePlanSummary()).map((p) => ({ name: p.name, price: p.price }));
   return (
     <>
       {/* useSearchParams() inside the bar needs a Suspense boundary or prerendering fails */}

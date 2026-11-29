@@ -1,7 +1,9 @@
 import NextAuth from "next-auth";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import { prisma } from "../prisma";
-import { withPlatformContext } from "../auth-db";
+import { withHashedSessionTokens } from "./session-token";
+import { loadSessionContext, guardDataFromRow, type SessionContextRow } from "./session-context";
+import { PLATFORM_SESSION_POLICY, nextSlidingExpiry } from "./session-policy";
 
 // NextAuth config for the platform system (admin.agrosphere.com) — platform_owner/platform_staff
 // ONLY. A genuinely separate config from tenant-auth.ts: distinct cookie name, distinct adapter
@@ -13,9 +15,26 @@ import { withPlatformContext } from "../auth-db";
 // provider is architecturally incompatible with `session.strategy: "database"`. Credential login
 // is implemented as a plain function (platformCredentialsLogin, in platform-credentials.ts) that
 // creates the database Session row directly via this same adapter instance.
-export const adapter = PrismaAdapter(prisma);
+const baseAdapter = withHashedSessionTokens(PrismaAdapter(prisma)); // stores HMAC(token), see session-token.ts
 
-export const SESSION_MAX_AGE_SECONDS = 30 * 24 * 60 * 60; // 30 days, NextAuth's own default
+// Module 5.4 hardening: an impersonation Session row (userId = the admin's own User.id) must be valid ONLY through
+// tenant-auth. Without this, replaying its token as the platform cookie yielded a full platform-admin session.
+export const adapter: typeof baseAdapter = {
+  ...baseAdapter,
+  // ONE round trip (get_session_context: Session + LIVE User, never cached) instead of adapter join + impersonation check + session re-read +
+  // 4-round-trip user transaction. Impersonation rows stay invalid here; expiry is still enforced by Auth.js from the returned `expires`.
+  async getSessionAndUser(sessionToken) {
+    const ctx = await loadSessionContext(sessionToken);
+    if (!ctx || ctx.is_impersonation) return null;
+    return {
+      session: { id: ctx.session_id, sessionToken, userId: ctx.user_id, expires: ctx.expires, sessionVersionAtCreation: ctx.session_version_at_creation, isImpersonation: false, mfaVerifiedAt: ctx.mfa_verified_at, __ctx: ctx } as never,
+      user: null as never,
+    };
+  },
+};
+
+// DEC-3: platform admin sessions are 30 min idle / 12 h absolute (lib/auth/session-policy.ts); Auth.js maxAge = the idle window.
+export const SESSION_MAX_AGE_SECONDS = PLATFORM_SESSION_POLICY.idleSeconds;
 
 export const platformSessionCookie = {
   name: "agrosphere.platform-session-token",
@@ -55,7 +74,7 @@ export const { handlers, auth, signOut } = NextAuth({
   // confirmed directly: adding this one line flips a real curl-with-valid-cookie request from a
   // false "unauthenticated" redirect back to /super-admin/login into the correct, real session.
   trustHost: true,
-  session: { strategy: "database" },
+  session: { strategy: "database", maxAge: PLATFORM_SESSION_POLICY.idleSeconds, updateAge: 60 },
   adapter,
   cookies: {
     sessionToken: platformSessionCookie,
@@ -69,7 +88,13 @@ export const { handlers, auth, signOut } = NextAuth({
       // session.userId (a plain Session column, no RLS) instead, then re-read the live User row
       // under the correct platform context.
       const userId = (session as unknown as { userId: string }).userId;
-      const liveUser = await withPlatformContext((tx) => tx.user.findUnique({ where: { id: userId } }));
+      delete (session as unknown as { sessionToken?: string }).sessionToken; // keep the token out of /api/auth/session JSON
+      const ctx = (session as unknown as { __ctx?: SessionContextRow }).__ctx;
+      delete (session as unknown as { __ctx?: unknown }).__ctx;
+      const liveUser = ctx
+        ? { id: ctx.user_id, name: ctx.user_name, email: ctx.user_email, tenantId: ctx.user_tenant_id, roles: ctx.user_roles as never, mfaEnabled: ctx.user_mfa_enabled, sessionVersion: ctx.user_session_version, emailVerified: ctx.user_email_verified }
+        : null;
+      if (ctx) (session as unknown as { __guard?: unknown }).__guard = guardDataFromRow(ctx);
       // session.user is null here for the same reason documented in tenant-auth.ts — build it
       // directly rather than mutating a null reference.
       if (liveUser) {

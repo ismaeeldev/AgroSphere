@@ -43,3 +43,12 @@ export function resolveIsoCountry(input: unknown): string | null {
   if (/^[a-z]{2}$/.test(t)) return codes!.has(t.toUpperCase()) ? t.toUpperCase() : null;
   return ALIASES[t] ?? byName!.get(t) ?? null;
 }
+
+let sortedNames: string[] | null = null;
+/** F-1046: every assigned country name in English, sorted, for the checkout country suggestions. */
+export function countryNames(): string[] {
+  if (sortedNames) return sortedNames;
+  build();
+  sortedNames = [...byName!.keys()].map((n) => n.replace(/\b\p{L}/gu, (c) => c.toUpperCase())).sort((a, b) => a.localeCompare(b));
+  return sortedNames;
+}

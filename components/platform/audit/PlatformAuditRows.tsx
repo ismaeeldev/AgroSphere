@@ -1,5 +1,5 @@
 import { ChevronRight } from "lucide-react";
-import { TABLE_SHELL, TABLE_HEAD_ROW, TABLE_ROW, TABLE_ROW_DETAIL, LIST_CARD } from "@/components/shared/table-styles";
+import { TABLE_ROW, TABLE_ROW_DETAIL, LIST_CARD } from "@/components/shared/table-styles";
 import { cn } from "@/lib/utils";
 import { DetailPanel, FOCUS_RING, formatWhen } from "@/components/dashboard/audit/AuditLogView";
 import type { PlatformAuditEntryDTO } from "@/lib/audit/platform-shared";

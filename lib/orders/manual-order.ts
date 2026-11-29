@@ -1,3 +1,4 @@
+import { snapshotLots } from "@/lib/orders/snapshot-lot";
 import { Prisma, type OrderStatus } from "@prisma/client";
 import { z } from "zod";
 import { withTenantContext } from "@/lib/auth-db";
@@ -5,6 +6,7 @@ import { AUDIT_ACTIONS } from "@/lib/audit-actions";
 import { transitionOrderStatus } from "./state-machine";
 import { enqueueOrderStatusNotification } from "./notifications";
 import { ORDER_NOTE_MAX_LENGTH } from "./notes";
+import { volumeUnitPriceOrNull } from "@/lib/pricing/volume-pricing";
 
 // Module 6.5 (SRS 3.5.1d) — manual (phone/offline) order entry from /dashboard/orders/new.
 // Creates an ordinary Order/OrderItem pair (no parallel data structure) in `pending` — the column
@@ -45,8 +47,17 @@ export const manualOrderSchema = z
     applicatorCredentialRef: z.string().trim().max(200).optional().default(""),
     paymentMethod: z.enum(["payment_link", "off_platform"]),
     paymentNote: z.string().trim().max(ORDER_NOTE_MAX_LENGTH).optional().default(""),
+    /** F-1401: staff-entered tax for the order (Stripe Tax does not run for counter/phone orders) and an optional goodwill discount with a reason. */
+    taxAmount: z.number().min(0, "Tax cannot be negative.").max(10_000_000).optional().default(0),
+    discountAmount: z.number().min(0, "Discount cannot be negative.").max(10_000_000).optional().default(0),
+    discountReason: z.string().trim().max(200).optional().default(""),
+    /** F-1334: money received now for an off-platform order; omitted = paid in full. The rest is a balance due. */
+    amountReceived: z.number().min(0, "Amount received cannot be negative.").max(10_000_000).optional(),
   })
   .superRefine((value, ctx) => {
+    if (value.discountAmount > 0 && value.discountReason.length === 0) {
+      ctx.addIssue({ code: "custom", path: ["discountReason"], message: "Give a reason for the discount." });
+    }
     // SRS 3.5.1d: marking paid off-platform REQUIRES a staff note explaining the payment method.
     if (value.paymentMethod === "off_platform" && value.paymentNote.length === 0) {
       ctx.addIssue({
@@ -69,30 +80,71 @@ export class ManualOrderError extends Error {
   }
 }
 
-const APPLICATION_FEE_RATE = new Prisma.Decimal("0.005"); // SRS 5.2.6's 0.5% take rate
+const MAX_ORDER_TOTAL = new Prisma.Decimal("99999999.99"); // Decimal(10,2) column ceiling
+const MAX_LINE_QUANTITY = 100_000;
 
 export async function createManualOrder(params: {
   tenantId: string;
   input: ManualOrderInput;
   actor: { id: string; nameSnapshot: string };
+  /** Optional client-supplied Idempotency-Key: a repeat within 24h returns the first order. */
+  idempotencyKey?: string | null;
 }): Promise<{ orderId: string; status: OrderStatus; paymentLink: null; paymentLinkPending: boolean }> {
   const { tenantId, input, actor } = params;
+  const idempotencyKey = params.idempotencyKey?.trim().slice(0, 200) || null;
+
+  // Payment-link generation is not implemented: creating such an order would leave it `pending`
+  // forever with no link. Only offline / paid-off-platform orders are accepted until it exists.
+  if (input.paymentMethod === "payment_link") {
+    throw new ManualOrderError(
+      "payment_link_unavailable",
+      "Payment links are not available yet. Record the order as paid off-platform instead."
+    );
+  }
 
   // Merge duplicate product lines into one line per product.
   const qtyByProduct = new Map<string, number>();
   for (const item of input.items) {
     qtyByProduct.set(item.productId, (qtyByProduct.get(item.productId) ?? 0) + item.quantity);
   }
+  for (const q of qtyByProduct.values()) {
+    if (q > MAX_LINE_QUANTITY) {
+      throw new ManualOrderError("quantity_too_large", `Quantity per product can't exceed ${MAX_LINE_QUANTITY}.`);
+    }
+  }
 
   const result = await withTenantContext(tenantId, async (tx) => {
+    // ---- Idempotency: serialise on the key, then replay the first order if it already exists ----
+    if (idempotencyKey) {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`manual-order:${tenantId}:${idempotencyKey}`}))`;
+      const prior = await tx.auditLog.findFirst({
+        where: {
+          tenantId,
+          action: AUDIT_ACTIONS.ORDER_CREATED_MANUALLY,
+          actorUserId: actor.id,
+          createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
+          metadata: { path: ["idempotencyKey"], equals: idempotencyKey },
+        },
+        select: { targetId: true },
+      });
+      if (prior?.targetId) {
+        const existingOrder = await tx.order.findFirst({ where: { id: prior.targetId, tenantId }, select: { id: true, status: true } });
+        if (existingOrder) return { orderId: existingOrder.id, status: existingOrder.status, changed: false };
+      }
+    }
+
     // ---- Customer: select existing, or create inline -------------------------------------
     let customerId: string;
     if (input.customer.mode === "existing") {
       const customer = await tx.user.findFirst({
         where: { id: input.customer.customerId, tenantId, roles: { has: "customer" } },
-        select: { id: true },
+        select: { id: true, isBlocked: true },
       });
       if (!customer) throw new ManualOrderError("customer_not_found", "That customer could not be found.", 404);
+      // A block means "no new orders" - staff entering one on the customer's behalf must not sidestep it.
+      if (customer.isBlocked) {
+        throw new ManualOrderError("customer_blocked", "This customer is blocked from placing orders. Unblock them on the Customers page first.", 409);
+      }
       customerId = customer.id;
     } else {
       const existing = await tx.user.findFirst({
@@ -118,7 +170,7 @@ export async function createManualOrder(params: {
     // ---- Products: live, tenant-owned, priced server-side (never trust client prices) ----
     const products = await tx.product.findMany({
       where: { id: { in: [...qtyByProduct.keys()] }, tenantId, archivedAt: null, isActive: true },
-      select: { id: true, name: true, price: true, currency: true, requiresApplicatorCredential: true },
+      select: { id: true, name: true, price: true, currency: true, requiresApplicatorCredential: true, priceBreaks: true },
     });
     if (products.length !== qtyByProduct.size) {
       throw new ManualOrderError("product_unavailable", "One or more selected products are no longer available.");
@@ -135,16 +187,28 @@ export async function createManualOrder(params: {
       );
     }
 
+    // F-1401: the same volume price tiers the website gives (Standard+), so a phone order for 50 bags is not charged list price.
+    const planRow = await tx.tenant.findUnique({ where: { id: tenantId }, select: { plan: true } });
+    const volumeEnabled = planRow?.plan === "standard" || planRow?.plan === "business";
     let subtotal = new Prisma.Decimal(0);
     const itemsData = products.map((p) => {
       const quantity = qtyByProduct.get(p.id)!;
-      subtotal = subtotal.add(p.price.mul(quantity));
-      return { productId: p.id, name: p.name, price: p.price, quantity };
+      const tier = volumeUnitPriceOrNull(Number(p.price), p.priceBreaks, quantity, volumeEnabled);
+      const unit = tier !== null ? new Prisma.Decimal(tier.toFixed(2)) : p.price;
+      subtotal = subtotal.add(unit.mul(quantity));
+      return { productId: p.id, name: p.name, price: unit, quantity };
     });
-    // Tax calculation is Module 8's job (SRS 5.2.5) — recorded as 0 for staff-entered orders.
-    const tax = new Prisma.Decimal(0);
-    const total = subtotal.add(tax);
-    const applicationFeeAmount = total.mul(APPLICATION_FEE_RATE).toDecimalPlaces(2);
+    // Counter/phone orders do not run Stripe Tax: the tax is entered by staff (default 0) and an optional goodwill discount needs a reason.
+    const tax = new Prisma.Decimal(Number(input.taxAmount ?? 0).toFixed(2));
+    const discount = new Prisma.Decimal(Number(input.discountAmount ?? 0).toFixed(2));
+    if (discount.greaterThan(subtotal)) throw new ManualOrderError("discount_too_large", "The discount cannot be more than the order subtotal.");
+    const total = subtotal.sub(discount).add(tax);
+    // Order.total/subtotal are Decimal(10,2): reject instead of letting Postgres overflow into a 500.
+    if (total.greaterThan(MAX_ORDER_TOTAL)) {
+      throw new ManualOrderError("total_too_large", `The order total can't exceed ${MAX_ORDER_TOTAL.toFixed(2)}.`);
+    }
+    // Off-platform orders have no PaymentIntent, so the platform takes no application fee.
+    const applicationFeeAmount = new Prisma.Decimal(0);
 
     const order = await tx.order.create({
       data: {
@@ -153,6 +217,8 @@ export async function createManualOrder(params: {
         subtotal,
         tax,
         total,
+        discountAmount: discount,
+        ...(input.paymentMethod === "off_platform" ? { offPlatformReceived: input.amountReceived === undefined ? total : new Prisma.Decimal(Math.min(input.amountReceived, Number(total)).toFixed(2)) } : {}),
         currency,
         applicationFeeAmount,
         shippingAddress: input.shippingAddress,
@@ -161,6 +227,7 @@ export async function createManualOrder(params: {
       },
       select: { id: true },
     });
+    await snapshotLots(tx, order.id); // F-1001
 
     await tx.auditLog.create({
       data: {
@@ -170,7 +237,7 @@ export async function createManualOrder(params: {
         action: AUDIT_ACTIONS.ORDER_CREATED_MANUALLY,
         targetType: "Order",
         targetId: order.id,
-        metadata: { paymentMethod: input.paymentMethod, itemCount: itemsData.length },
+        metadata: { paymentMethod: input.paymentMethod, itemCount: itemsData.length, ...(tax.greaterThan(0) ? { tax: tax.toString() } : {}), ...(discount.greaterThan(0) ? { discount: discount.toString(), discountReason: input.discountReason } : {}), ...(idempotencyKey ? { idempotencyKey } : {}) },
       },
     });
 
@@ -213,6 +280,6 @@ export async function createManualOrder(params: {
     orderId: result.orderId,
     status: result.status,
     paymentLink: null,
-    paymentLinkPending: input.paymentMethod === "payment_link",
+    paymentLinkPending: false, // payment_link orders are rejected up front (not implemented)
   };
 }

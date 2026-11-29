@@ -23,5 +23,29 @@ export function isValidRedirectTarget(target: string | null | undefined): target
   // backslash (which some browsers silently normalize to forward slash) is itself suspicious.
   if (/^\/\\/.test(target) || target.toLowerCase().startsWith("/%2f%2f")) return false;
 
-  return SAFE_REDIRECT_PATTERN.test(target);
+  if (!SAFE_REDIRECT_PATTERN.test(target)) return false;
+
+  // Dot-segment bypass: "/.//evil.com" passes the pattern above, but URL path normalization collapses the "/./" and
+  // leaves "//evil.com", which a downstream router/redirect helper may then treat as protocol-relative. Normalize with the
+  // platform URL parser against a dummy origin and require the result to stay a same-origin, single-slash path.
+  try {
+    const u = new URL(target, "http://same-origin.invalid");
+    if (u.origin !== "http://same-origin.invalid" || u.pathname.startsWith("//")) return false;
+  } catch {
+    return false;
+  }
+  return true;
+}
+
+// Round-trip helper for login <-> signup links: keeps a VALID ?returnTo= on the sibling auth page so
+// checkout -> login -> "Create one free" -> signup still lands back on /checkout. Invalid values are dropped.
+// SRS 5.1.2/5.1.9a literally name the param `?redirect=`; the build standardised on `?returnTo=`. Both are read (returnTo wins) and both go through isValidRedirectTarget.
+export function readRequestedRedirect(search: string): string | null {
+  const p = new URLSearchParams(search);
+  return p.get("returnTo") ?? p.get("redirect");
+}
+
+export function withReturnTo(path: string, search: string): string {
+  const requested = readRequestedRedirect(search);
+  return isValidRedirectTarget(requested) ? `${path}?returnTo=${encodeURIComponent(requested)}` : path;
 }

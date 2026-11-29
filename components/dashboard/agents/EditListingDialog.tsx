@@ -2,10 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { apiErrorMessage, parseApiError } from "@/lib/api-error";
+import { cn } from "@/lib/utils";
 import { parseListingInput, type AgentField, type AgentRowDTO } from "@/lib/agents/shared";
 import { EMPTY_LISTING_VALUES, FOCUS_RING, ListingFields, type ListingFormValues } from "./ListingFields";
 import { OfficerAvatar } from "./OfficerAvatar";
@@ -69,25 +70,25 @@ export function EditListingDialog({
 
   return (
     <Dialog open={!!agent} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-w-lg rounded-2xl border-border/80 shadow-2xl backdrop-blur-md">
         <DialogHeader>
           <DialogTitle>Edit listing</DialogTitle>
           <DialogDescription>These details apply to your company&apos;s listing only.</DialogDescription>
         </DialogHeader>
         {agent && (
-          <div className="flex items-center gap-3 rounded-lg bg-muted/50 p-3">
+          <div className="flex items-center gap-3.5 rounded-xl border border-border/80 bg-muted/30 p-3.5 shadow-2xs">
             <OfficerAvatar name={agent.name} image={agent.image} />
             <div className="min-w-0">
-              <p className="truncate text-sm font-medium">{agent.name}</p>
-              <p className="text-xs text-muted-foreground">Identity details are shared and can&apos;t be edited here. Use Flag correction instead.</p>
+              <p className="truncate text-sm font-semibold text-foreground">{agent.name}</p>
+              <p className="text-xs leading-relaxed text-muted-foreground">Identity details are shared and can&apos;t be edited here. Use Flag correction instead.</p>
             </div>
           </div>
         )}
         <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
           <ListingFields values={values} onChange={setValues} error={error} onClearError={(f) => setError((c) => (c?.field === f ? null : c))} idPrefix="edit-listing" autoFocusRole />
           <DialogFooter>
-            <DialogClose render={<Button type="button" variant="ghost" className={FOCUS_RING} />}>Cancel</DialogClose>
-            <Button type="submit" disabled={submitting} className={FOCUS_RING}>
+            <DialogClose render={<Button type="button" variant="ghost" className={cn("rounded-xl", FOCUS_RING)} />}>Cancel</DialogClose>
+            <Button type="submit" disabled={submitting} className={cn("rounded-xl shadow-xs transition-colors duration-150 motion-reduce:transition-none", FOCUS_RING)}>
               {submitting ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />

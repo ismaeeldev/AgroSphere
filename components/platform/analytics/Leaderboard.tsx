@@ -10,13 +10,13 @@ const METRIC_HEAD: Record<LeaderboardMetric, string> = { revenue: "Revenue", ord
 export function LeaderboardTable({ metric, rows }: { metric: LeaderboardMetric; rows: LeaderboardRow[] }) {
   if (rows.length === 0) {
     return (
-      <Card>
+      <Card className="rounded-xl border-border/80 shadow-2xs">
         <CardContent className="p-6 text-center text-sm text-muted-foreground">No tenant activity in this window yet.</CardContent>
       </Card>
     );
   }
   return (
-    <Card>
+    <Card className="rounded-xl border-border/80 py-0 shadow-2xs">
       <CardContent className="relative overflow-x-auto p-0">
         <Table>
           <caption className="sr-only">Top tenants by {METRIC_HEAD[metric].toLowerCase()}</caption>

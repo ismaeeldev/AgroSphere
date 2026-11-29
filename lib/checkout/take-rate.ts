@@ -1,10 +1,9 @@
 // Module 8.2 (SRS 5.2.5 / 5.2.6) — PURE helpers for the Stripe Checkout Session: minor-unit math,
-// the 0.5% take rate, the pre-Stripe gate (onboarding + demo live-mode lock) and the Session-params
-// builder. No I/O, so every rule here is unit-testable without a Stripe key or a database.
+// the Stripe-fee pass-through (NO platform take rate; the file name is historical), the pre-Stripe gate
+// (onboarding + demo live-mode lock) and the Session-params builder. No I/O, so every rule here is
+// unit-testable without a Stripe key or a database.
 import type Stripe from "stripe";
-
-/** SRS 5.2.6 — the platform's take rate. */
-export const TAKE_RATE = 0.005;
+import { estimateStripeFeeMinor } from "@/lib/payments/stripe-fee";
 
 // Stripe zero-decimal currencies (amounts are whole units, NOT cents). MVP is USD (Order.currency
 // defaults to "USD"; the rest of the app formats money with 2 decimals), so this is defensive: a
@@ -31,16 +30,16 @@ export function fromMinorUnits(minor: number, currency: string): number {
 }
 
 /**
- * The take rate, computed ONCE against the summed net amount in minor units (never per line, so
- * there is no cumulative rounding drift). Half rounds up. `netMinor` is the pre-tax amount the
- * farmer actually pays for the goods (list subtotal minus any coupon) — Stripe Tax is added on top
- * by Stripe and is the tenant's liability, so it is not part of the base.
+ * Application fee = Stripe's processing fee for this charge, passed through at cost (zero markup), computed
+ * ONCE against the summed net amount in minor units (never per line). Stripe Tax is added by Stripe after this
+ * point, so the base is the pre-tax net; the exact fee on the tax part is reconciled after payment
+ * (lib/payments/fee-reconcile.ts). Free orders (net 0) have no fee.
  */
-export function computeApplicationFeeMinor(netMinor: number): number {
-  return Math.round((netMinor * 5) / 1000);
+export function computeApplicationFeeMinor(netMinor: number, currency: string): number {
+  return estimateStripeFeeMinor(netMinor, currency);
 }
 
-export type CheckoutGateReason = "stripe_not_ready" | "demo_live_mode_blocked";
+export type CheckoutGateReason = "stripe_not_ready" | "demo_live_mode_blocked" | "store_closed";
 
 export type CheckoutGateResult = { ok: true } | { ok: false; reason: CheckoutGateReason; message: string };
 
@@ -54,7 +53,10 @@ export function assessCheckoutGate(input: {
   stripeOnboardingComplete: boolean;
   isDemo: boolean;
   stripeSecretKey: string | undefined;
+  /** SF-C: Tenant.storeClosedMessage; non-empty = the tenant closed the store, no new payment may start. */
+  storeClosedMessage?: string | null;
 }): CheckoutGateResult {
+  if (input.storeClosedMessage) return { ok: false, reason: "store_closed", message: input.storeClosedMessage };
   if (input.isDemo && !(input.stripeSecretKey ?? "").startsWith("sk_test_")) {
     return {
       ok: false,
@@ -76,7 +78,7 @@ export interface SessionOrder {
   id: string;
   tenantId: string;
   currency: string;
-  items: { name: string; price: number; quantity: number }[];
+  items: { name: string; price: number; quantity: number; taxCode?: string | null }[];
   /** Coupon amount taken off, major units (Order.discountAmount). */
   discountAmount: number;
 }
@@ -89,8 +91,22 @@ export interface SessionParamsResult {
   applicationFeeMinor: number;
 }
 
+/**
+ * F-2418: the store name as the card-statement suffix, so a farmer recognises the line. Stripe allows letters, digits and spaces only (no < >  ' " *),
+ * at most 22 characters, at least one letter. Returns undefined when nothing usable is left (the platform descriptor is then used alone).
+ */
+export function statementDescriptorSuffix(storeName: string): string | undefined {
+  const plain = storeName.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim().toUpperCase().slice(0, 22).trim();
+  return plain.length >= 2 && /[A-Z]/.test(plain) ? plain : undefined;
+}
+
+/** F-203: Checkout Session lifetime. The discount hold window in stripe-session.ts is this plus a small margin. */
+export const CHECKOUT_SESSION_TTL_MS = 60 * 60 * 1000;
+
 export function buildCheckoutSessionParams(input: {
   order: SessionOrder;
+  /** Unix seconds. Derived from the ORDER (not the clock) by the caller so a retry with the same idempotency key sends identical params. Default: now + TTL. */
+  expiresAtUnix?: number;
   connectAccountId: string;
   origin: string;
   customerEmail?: string;
@@ -102,6 +118,10 @@ export function buildCheckoutSessionParams(input: {
   stripeCustomerId?: string;
   /** Stripe coupon id covering order.discountAmount (created by the caller), if any. */
   couponId?: string;
+  /** Fingerprint of the checkout request (cart + address + code + license), compared on retry. Always written. */
+  fingerprint: string;
+  /** The store name; becomes the card-statement suffix (F-2418). */
+  storeName?: string;
 }): SessionParamsResult {
   const { order, connectAccountId, origin } = input;
   const currency = order.currency.toLowerCase();
@@ -110,23 +130,29 @@ export function buildCheckoutSessionParams(input: {
   const subtotalMinor = order.items.reduce((s, i, idx) => s + lineMinor[idx] * i.quantity, 0);
   const discountMinor = Math.min(toMinorUnits(order.discountAmount, order.currency), subtotalMinor);
   const netMinor = subtotalMinor - discountMinor;
-  const applicationFeeMinor = computeApplicationFeeMinor(netMinor);
+  const applicationFeeMinor = computeApplicationFeeMinor(netMinor, order.currency);
 
   const params: Stripe.Checkout.SessionCreateParams = {
     mode: "payment",
     client_reference_id: order.id,
+    // Session-level metadata: tenantId + orderId + fingerprint are ALWAYS present (never empty - Stripe drops empty values).
+    metadata: { tenantId: order.tenantId, orderId: order.id, fingerprint: input.fingerprint || "none" },
     line_items: order.items.map((i, idx) => ({
       quantity: i.quantity,
       price_data: {
         currency,
         unit_amount: lineMinor[idx],
         tax_behavior: "exclusive",
-        product_data: { name: i.name },
+        product_data: { name: i.name, ...(i.taxCode && /^txcd_[0-9]{8}$/.test(i.taxCode) ? { tax_code: i.taxCode } : {}) },
       },
     })),
     payment_intent_data: {
       transfer_data: { destination: connectAccountId },
-      // SAME create call as transfer_data (SRS 5.2.6). Stripe rejects/ignores a 0 fee, so omit it.
+      // F-2419: the SELLER is the merchant of record (Terms 6). on_behalf_of makes the connected account the settlement merchant on the card statement and for
+      // Stripe's seller-facing rules, while the platform keeps its role as software provider; funds still go to the connected account through transfer_data.
+      on_behalf_of: connectAccountId,
+      ...(input.storeName && statementDescriptorSuffix(input.storeName) ? { statement_descriptor_suffix: statementDescriptorSuffix(input.storeName) } : {}),
+      // SAME create call as transfer_data (SRS 5.2.6): the Stripe processing fee at cost. Stripe rejects/ignores a 0 fee, so omit it.
       ...(applicationFeeMinor > 0 ? { application_fee_amount: applicationFeeMinor } : {}),
       // Refund/dispute events carry the PaymentIntent, not the Session, so tag it for 8.4/8.5.
       metadata: { orderId: order.id, tenantId: order.tenantId },
@@ -136,7 +162,10 @@ export function buildCheckoutSessionParams(input: {
     // otherwise Checkout collects a billing address and Stripe Tax falls back to that.
     billing_address_collection: "required",
     success_url: `${origin}/checkout/success?orderId=${encodeURIComponent(order.id)}&session_id={CHECKOUT_SESSION_ID}`,
-    cancel_url: `${origin}/checkout`,
+    // F-2401: the order id rides on the return so the checkout page can release that attempt (releaseCancelledCheckout).
+    cancel_url: `${origin}/checkout?payment=cancelled&order=${encodeURIComponent(order.id)}`,
+    // F-203: an explicit short lifetime (Stripe's minimum is 30 min) so an abandoned session stops holding a coupon use or a pending order.
+    expires_at: input.expiresAtUnix ?? Math.floor(Date.now() / 1000) + Math.round(CHECKOUT_SESSION_TTL_MS / 1000),
   };
   if (input.stripeCustomerId) {
     params.customer = input.stripeCustomerId;

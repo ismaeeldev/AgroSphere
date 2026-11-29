@@ -2,6 +2,8 @@
 // Storefront CMS / Theme Editor. No server imports: the editor uses the same parsers for inline
 // errors and the API routes re-run them as the authoritative check.
 
+import { isTenantImageUrl } from "@/lib/case-studies/shared";
+
 export const CMS_LOCALE = "en"; // Module 0.8 localization is not active: a single locale.
 export const CMS_SETTINGS_PATH = "/dashboard/settings";
 
@@ -10,10 +12,10 @@ export const PAGE_KEYS = [
   "products",
   "case-studies",
   "nearby-help",
-  "field-mapping",
   "precision-dose",
   "cart",
   "profile",
+  "about",
 ] as const;
 export type PageKey = (typeof PAGE_KEYS)[number];
 
@@ -22,10 +24,10 @@ export const PAGE_LABELS: Record<PageKey, string> = {
   products: "Products",
   "case-studies": "Case Studies",
   "nearby-help": "Nearby Help",
-  "field-mapping": "Field Mapping",
   "precision-dose": "Precision Dose",
   cart: "Cart",
   profile: "Profile",
+  about: "About",
 };
 
 export const PAGE_ROUTES: Record<PageKey, string> = {
@@ -33,22 +35,22 @@ export const PAGE_ROUTES: Record<PageKey, string> = {
   products: "/products",
   "case-studies": "/case-studies",
   "nearby-help": "/nearby-help",
-  "field-mapping": "/field-mapping",
   "precision-dose": "/precision-dose",
   cart: "/cart",
   profile: "/profile",
+  about: "/about",
 };
 
-// SRS 3.10.3: EXACTLY these four pages are toggle-eligible. Home / Products / Cart / Profile (and
+// SRS 3.10.3 (+ addendum 3.10.3a, SF3: About): EXACTLY these pages are toggle-eligible. Home / Products / Cart / Profile (and
 // checkout) are structurally mandatory and never appear in the visibility UI.
-export const TOGGLEABLE_PAGE_KEYS = ["field-mapping", "nearby-help", "precision-dose", "case-studies"] as const;
+export const TOGGLEABLE_PAGE_KEYS = ["nearby-help", "precision-dose", "case-studies", "about"] as const;
 export type ToggleablePageKey = (typeof TOGGLEABLE_PAGE_KEYS)[number];
 
 export const TOGGLEABLE_PAGE_INFO: Record<ToggleablePageKey, { label: string; description: string }> = {
-  "field-mapping": { label: "Field Mapping", description: "Hides the /field-mapping page; visitors get this store's 404." },
   "nearby-help": { label: "Nearby Help", description: "Hides /nearby-help and the field-officer profile pages, and removes the nav link." },
   "precision-dose": { label: "Precision Dose", description: "Hides the dosage calculator at /precision-dose and removes the nav link." },
   "case-studies": { label: "Case Studies", description: "Hides /case-studies and every case-study detail page, and removes the nav link." },
+  about: { label: "About", description: "Hides /about and removes its nav and footer links. The page only appears once you have published its Our story section." },
 };
 
 export function isPageKey(v: unknown): v is PageKey {
@@ -63,7 +65,7 @@ export function isToggleablePageKey(v: unknown): v is ToggleablePageKey {
 // 7.2). `live: false` = FORWARD-PROVISIONED editing slots (Master Prompt step 3): the page's own build
 // module will read them later; documented as intentional, not a bug.
 
-export type FieldSpec = { key: string; label: string; kind: "text" | "textarea" | "icon"; max?: number; hint?: string };
+export type FieldSpec = { key: string; label: string; kind: "text" | "textarea" | "icon" | "image"; max?: number; hint?: string };
 export type ListSpec = { key: string; label: string; itemLabel: string; max: number; fields: FieldSpec[] };
 
 export type SectionSpec = {
@@ -120,7 +122,7 @@ const HOME_SECTIONS: SectionSpec[] = [
   },
   {
     key: "why-choose",
-    label: "WhyChoose",
+    label: "Why choose us",
     description: "The icon cards explaining why farmers should buy from this store.",
     live: true,
     bodyMode: "json",
@@ -142,7 +144,7 @@ const HOME_SECTIONS: SectionSpec[] = [
   },
   {
     key: "crop-solutions",
-    label: "CropSolutions",
+    label: "Crop solutions",
     description: "Quick links by crop problem (insects, weeds, fungal disease...).",
     live: true,
     bodyMode: "json",
@@ -192,7 +194,7 @@ const HOME_SECTIONS: SectionSpec[] = [
   },
   {
     key: "chat-faq",
-    label: "ChatFAQ",
+    label: "Chat FAQ",
     description: "The interactive FAQ chat window.",
     live: true,
     bodyMode: "json",
@@ -257,6 +259,29 @@ const HOME_SECTIONS: SectionSpec[] = [
   },
 ];
 
+// SF3 (decision, SRS addendum 3.10.2b): the tenant-editable About page. Story / Mission are Markdown-lite text (safe renderer, no HTML);
+// Values, Team (photos limited to the tenant's own uploads) and Trust badges are structured lists; the closing CTA is a headline + button label.
+const ABOUT_SECTIONS: SectionSpec[] = [
+  { key: "story", label: "Our story", description: "The page title, a short intro, your story and a photo. Publishing this section is what makes the About page appear.", live: true, bodyMode: "text", hasImage: true, headlineLabel: "Page title", subheadlineLabel: "Intro", bodyFields: [], lists: [] },
+  { key: "mission", label: "Mission", description: "What the company stands for, in a few sentences.", live: true, bodyMode: "text", hasImage: false, headlineLabel: "Heading", subheadlineLabel: "Short line under the heading", bodyFields: [], lists: [] },
+  {
+    key: "values", label: "Values", description: "Up to 6 icon cards: what farmers can expect from you.", live: true, bodyMode: "json", hasImage: false, headlineLabel: "Heading", subheadlineLabel: "Intro", bodyFields: [],
+    lists: [{ key: "items", label: "Value cards", itemLabel: "Card", max: 6, fields: [{ key: "icon", label: "Icon", kind: "icon" }, { key: "title", label: "Title", kind: "text", max: 80 }, { key: "description", label: "Description", kind: "textarea", max: 300 }] }],
+  },
+  {
+    key: "team", label: "Team", description: "Up to 8 people with an optional photo (uploaded here, stored in your own folder).", live: true, bodyMode: "json", hasImage: false, headlineLabel: "Heading", subheadlineLabel: "Intro", bodyFields: [],
+    lists: [{ key: "members", label: "Team members", itemLabel: "Member", max: 8, fields: [{ key: "photo", label: "Photo", kind: "image" }, { key: "name", label: "Name", kind: "text", max: 80 }, { key: "role", label: "Role", kind: "text", max: 80 }, { key: "bio", label: "Short bio", kind: "textarea", max: 300 }] }],
+  },
+  {
+    key: "trust", label: "Certifications and trust", description: "Up to 6 badges, e.g. licences, certifications, years in business. Only add what is true and verifiable.", live: true, bodyMode: "json", hasImage: false, headlineLabel: "Heading", subheadlineLabel: "Intro", bodyFields: [],
+    lists: [{ key: "badges", label: "Badges", itemLabel: "Badge", max: 6, fields: [{ key: "icon", label: "Icon", kind: "icon" }, { key: "title", label: "Title", kind: "text", max: 80 }, { key: "description", label: "Detail", kind: "textarea", max: 200 }] }],
+  },
+  {
+    key: "cta", label: "Closing call to action", description: "The band at the bottom of the page.", live: true, bodyMode: "json", hasImage: false, headlineLabel: "Heading", subheadlineLabel: "Line under the heading",
+    bodyFields: [{ key: "buttonLabel", label: "Button label", kind: "text", max: 40, hint: "The button opens the store's Contact section." }], lists: [],
+  },
+];
+
 function textSlot(key: string, label: string, description: string, withImage = false): SectionSpec {
   return { key, label, description, live: false, bodyMode: "text", hasImage: withImage, bodyFields: [], lists: [] };
 }
@@ -271,13 +296,13 @@ export const SECTION_INVENTORY: Record<PageKey, SectionSpec[]> = {
     textSlot("cta-banner", "Closing banner", "The call-to-action band under the list."),
   ],
   "nearby-help": [textSlot("page-header", "Page header", "Title and intro above the officer finder.")],
-  "field-mapping": [textSlot("page-header", "Page header", "Title and intro above the field map.")],
   "precision-dose": [textSlot("page-header", "Page header", "Title and intro above the calculator.")],
   cart: [
     textSlot("page-header", "Page header", "Title above the cart."),
     textSlot("empty-state", "Empty cart message", "Shown when the cart has no items."),
   ],
   profile: [textSlot("page-header", "Page header", "Title above the account page.")],
+  about: ABOUT_SECTIONS,
 };
 
 export function getSectionSpec(pageKey: PageKey, sectionKey: string): SectionSpec | undefined {
@@ -297,10 +322,13 @@ export const isHexColor = (v: unknown): v is string => typeof v === "string" && 
 /** Root-relative path or http(s) URL only. */
 export function isSafeImageUrl(v: unknown): v is string {
   if (typeof v !== "string" || v.length === 0 || v.length > 2048) return false;
+  // Whitespace, control characters and backslashes never occur in a Cloudinary/asset URL; a leading "/\host" is
+  // read by browsers as protocol-relative "//host", and an unquoted space/paren could break out of a CSS url().
+  if (/[\s\\\u0000-\u001f"'<>]/.test(v)) return false;
   if (v.startsWith("/") && !v.startsWith("//")) return true;
   try {
     const u = new URL(v);
-    return u.protocol === "https:" || u.protocol === "http:";
+    return (u.protocol === "https:" || u.protocol === "http:") && u.username === "" && u.password === "";
   } catch {
     return false;
   }
@@ -327,7 +355,7 @@ function asString(v: unknown): string | null {
 }
 
 /** Builds the stored columns from submitted form values; the single authoritative validator. */
-export function parseSectionInput(spec: SectionSpec, input: unknown, iconNames: readonly string[]): ParsedSection {
+export function parseSectionInput(spec: SectionSpec, input: unknown, iconNames: readonly string[], tenantId?: string): ParsedSection {
   const errors: Record<string, string> = {};
   if (typeof input !== "object" || input === null || Array.isArray(input)) return { ok: false, errors: { _form: "Invalid payload." } };
   const raw = input as Record<string, unknown>;
@@ -343,7 +371,8 @@ export function parseSectionInput(spec: SectionSpec, input: unknown, iconNames: 
   let imageUrl: string | null = null;
   if (raw.imageUrl !== null && raw.imageUrl !== undefined && raw.imageUrl !== "") {
     if (!spec.hasImage) errors.imageUrl = "This section has no image.";
-    else if (!isSafeImageUrl(raw.imageUrl)) errors.imageUrl = "Image must be an uploaded image URL.";
+    else if (!isSafeImageUrl(raw.imageUrl) || (tenantId && !raw.imageUrl.startsWith("/") && !isTenantImageUrl(raw.imageUrl, tenantId))) errors.imageUrl = "Image must be an uploaded image URL."; // SF-A: with a tenant, only a bundled /path or THIS tenant's own upload
+
     else imageUrl = raw.imageUrl as string;
   }
 
@@ -383,6 +412,7 @@ export function parseSectionInput(spec: SectionSpec, input: unknown, iconNames: 
           if (v === null) errors[path] = `${f.label} is invalid.`;
           else if (v.length > (f.max ?? 300)) errors[path] = `${f.label}: keep under ${f.max ?? 300} characters.`;
           else if (f.kind === "icon" && !iconNames.includes(v)) errors[path] = "Pick an icon from the list.";
+          else if (f.kind === "image" && v !== "" && (!isSafeImageUrl(v) || (tenantId ? !isTenantImageUrl(v, tenantId) : false))) errors[path] = "Photo must be an image uploaded from this page.";
           else parsed[f.key] = v;
         }
         items.push(parsed);

@@ -157,6 +157,10 @@ const KNOWN_KEYS = new Set([
 export function isTenantImageUrl(value: string, tenantId: string): boolean {
   try {
     const u = new URL(value);
+    // The cloud-name segment is checked when the server knows it (it is undefined in the client bundle): another
+    // Cloudinary account could otherwise host a file under a guessed /agrosphere/{tenantId}/ path.
+    const cloud = typeof process !== "undefined" ? process.env.CLOUDINARY_CLOUD_NAME : undefined;
+    if (cloud && !u.pathname.startsWith(`/${cloud}/`)) return false;
     return u.protocol === "https:" && u.hostname === "res.cloudinary.com" && u.pathname.includes(`/agrosphere/${tenantId}/`);
   } catch {
     return false;

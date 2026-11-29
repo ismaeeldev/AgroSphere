@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import { Search, ChevronLeft, ChevronRight, SearchX, PackageSearch, X } from "lucide-react";
+import { StorefrontSelect } from "@/components/storefront/ui/StorefrontSelect";
 import Image from "next/image";
 import { Container } from "@/components/shared/Container";
 import { EmptyState } from "@/components/shared/EmptyState";
@@ -343,19 +344,15 @@ export function CatalogClient({ savedIds = [], products, categories, total, page
                 <button type="submit" className={`h-11 rounded-full border border-border bg-card px-4 text-sm font-semibold text-foreground hover:text-primary-ink ${FOCUS_RING}`}>Apply</button>
               </form>
             )}
-            <label className="flex items-center gap-2 text-sm text-muted-foreground">
+            <label className="flex items-center gap-2.5 text-sm font-medium text-muted-foreground">
               <span>Sort by</span>
-              <select
+              <StorefrontSelect
+                ariaLabel="Sort products"
                 value={sort}
-                onChange={(e) => navigate({ sort: e.target.value as CatalogSort, page: 1 })}
-                className={`h-11 rounded-full border border-border bg-card px-3 text-sm text-foreground ${FOCUS_RING}`}
-              >
-                {CATALOG_SORTS.map((s) => (
-                  <option key={s} value={s}>
-                    {{ new: "Featured", price_asc: "Price: low to high", price_desc: "Price: high to low", name: "Name A to Z" }[s]}
-                  </option>
-                ))}
-              </select>
+                onChange={(v) => navigate({ sort: v as CatalogSort, page: 1 })}
+                options={CATALOG_SORTS.map((s) => ({ value: s, label: ({ new: "Newest", price_asc: "Price: low to high", price_desc: "Price: high to low", name: "Name A to Z" } as Record<string, string>)[s] }))}
+                className="min-w-[13rem]"
+              />
             </label>
           </div>
         </div>

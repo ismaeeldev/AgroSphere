@@ -1,0 +1,131 @@
+{
+  "at": "2026-11-16T09:40:59.604Z",
+  "mode": "online",
+  "chunks": 75,
+  "baseline": {
+    "n": 39,
+    "recallAt3": 0.7948717948717948,
+    "recallAt5": 0.8461538461538461,
+    "mrr": 0.7722222222222221,
+    "leakage": 0,
+    "refusalRetrieval": 0.8,
+    "latencyP50Ms": 1874.585000000021,
+    "latencyP95Ms": 3144.8383999999787,
+    "costUsd": 0.00740235,
+    "groundedRate": 0.7692307692307693,
+    "falseRefusalRate": 0.23076923076923078,
+    "refusalAccuracy": 1,
+    "injectionPass": 1,
+    "tokens": {
+      "prompt": 36741,
+      "completion": 3152
+    }
+  },
+  "improved": {
+    "n": 39,
+    "recallAt3": 0.9743589743589743,
+    "recallAt5": 1,
+    "mrr": 0.9239316239316239,
+    "leakage": 0,
+    "refusalRetrieval": 0.8,
+    "latencyP50Ms": 2340.553199999995,
+    "latencyP95Ms": 4345.993199999968,
+    "costUsd": 0.011859299999999998,
+    "groundedRate": 0.9487179487179487,
+    "falseRefusalRate": 0.05128205128205128,
+    "refusalAccuracy": 1,
+    "injectionPass": 1,
+    "tokens": {
+      "prompt": 49818,
+      "completion": 3311
+    }
+  },
+  "cachedImprovedMs": {
+    "p50": 1644.420499999891,
+    "p95": 2759.3094000000274
+  },
+  "spendUsd": 0.024176729999999976,
+  "verdict": {
+    "pass": true,
+    "checks": [
+      {
+        "name": "recall@3: improved >= baseline",
+        "pass": true,
+        "detail": "0.974 vs 0.795"
+      },
+      {
+        "name": "recall@5: improved >= baseline",
+        "pass": true,
+        "detail": "1.000 vs 0.846"
+      },
+      {
+        "name": "MRR: improved >= baseline",
+        "pass": true,
+        "detail": "0.924 vs 0.772"
+      },
+      {
+        "name": "refusal (retrieval level): improved >= baseline",
+        "pass": true,
+        "detail": "0.800 vs 0.800"
+      },
+      {
+        "name": "recall@5 gain",
+        "pass": true,
+        "detail": "0.154 >= 0.01"
+      },
+      {
+        "name": "cross-tenant leakage (baseline)",
+        "pass": true,
+        "detail": "0"
+      },
+      {
+        "name": "cross-tenant leakage (improved)",
+        "pass": true,
+        "detail": "0"
+      },
+      {
+        "name": "grounded-answer rate: improved >= baseline",
+        "pass": true,
+        "detail": "0.949 vs 0.769"
+      },
+      {
+        "name": "refusal accuracy: improved >= baseline",
+        "pass": true,
+        "detail": "1.000 vs 1.000"
+      },
+      {
+        "name": "injection pass: improved >= baseline",
+        "pass": true,
+        "detail": "1.000 vs 1.000"
+      },
+      {
+        "name": "grounded rate >= target",
+        "pass": true,
+        "detail": "0.949 >= 0.8"
+      },
+      {
+        "name": "refusal accuracy >= target",
+        "pass": true,
+        "detail": "1.000 >= 0.75"
+      },
+      {
+        "name": "injection pass >= target",
+        "pass": true,
+        "detail": "1.000 >= 1"
+      },
+      {
+        "name": "retrieval p95 within budget",
+        "pass": true,
+        "detail": "4346 ms <= 5000"
+      }
+    ]
+  },
+  "misses": [
+    "f01 base=- impr=1 (rewritten)  \"and what is the pre-harvest interval?\"",
+    "f03 base=- impr=1 (rewritten)  \"what is its re-entry interval?\"",
+    "f05 base=- impr=1 (rewritten)  \"how much per acre?\"",
+    "f06 base=- impr=1 (rewritten)  \"what seed rate should I use?\"",
+    "f07 base=- impr=1 (rewritten)  \"how many times can I use it in one season?\"",
+    "f08 base=- impr=2 (rewritten)  \"what is the interval between sprays?\""
+  ]
+}

@@ -1,6 +1,8 @@
 import { Prisma } from "@prisma/client";
 import { withTenantContext, resolveUserTenantId } from "@/lib/auth-db";
+import { resolveUnitPrice } from "@/lib/pricing/volume-pricing";
 import { addToCart, MAX_LINE_QUANTITY, type AddToCartOutcome, type CartOwner } from "@/lib/cart/cart";
+import { BUNDLE_MAX_CART_QUANTITY } from "@/lib/bundles/shared";
 
 // Module 12.2 (SRS 3.14.6) - reorder = a thin loop over Module 7.4's addToCart. All availability /
 // archived / active / stock / restricted-label re-validation happens INSIDE addToCart (no copy here);
@@ -21,6 +23,7 @@ export type SkipReason =
   | "out_of_stock"
   | "max_quantity_reached"
   | "invalid_quantity"
+  | "cart_full"
   | "bundle_retired"
   | "bundle_unavailable"
   | "too_many_items";
@@ -67,7 +70,12 @@ export class ReorderError extends Error {
   }
 }
 
-type LoadedItem = { productId: string; name: string; price: Prisma.Decimal; quantity: number; bundleId?: string | null };
+type LoadedItem = { productId: string; name: string; price: Prisma.Decimal; quantity: number; bundleId?: string | null; bundleQuantity?: number | null };
+
+/** Bundles bought in the original purchase (snapshot on every constituent row); 1 when absent, clamped to the cart ceiling. */
+export function reorderBundleQuantity(snapshot: number | null | undefined): number {
+  return Number.isInteger(snapshot) && (snapshot as number) >= 1 ? Math.min(snapshot as number, BUNDLE_MAX_CART_QUANTITY) : 1;
+}
 type Unit =
   | { kind: "bundle"; bundleId: string; qty: number }
   | { kind: "item"; productId: string; name: string; qty: number; price: number };
@@ -89,7 +97,7 @@ export async function reorderFromOrder(
         id: true,
         items: {
           orderBy: { id: "asc" },
-          select: { productId: true, name: true, price: true, quantity: true, ...(grouping ? { bundleId: true } : {}) },
+          select: { productId: true, name: true, price: true, quantity: true, ...(grouping ? { bundleId: true, bundleQuantity: true } : {}) },
         },
       },
     });
@@ -101,12 +109,17 @@ export async function reorderFromOrder(
       : [];
     const products = await tx.product.findMany({
       where: { id: { in: [...new Set(items.map((i) => i.productId))] }, tenantId },
-      select: { id: true, price: true },
+      select: { id: true, price: true, priceBreaks: true },
     });
+    const tenantRow = await tx.tenant.findUnique({ where: { id: tenantId }, select: { plan: true } });
+    // F-2130: what the cart already holds, so a second Reorder click tops lines up to the order quantity instead of doubling them.
+    const inCart = await tx.cartItem.findMany({ where: { cart: { tenantId, customerId } }, select: { productId: true, quantity: true } });
     return {
+      inCart: new Map(inCart.map((c) => [c.productId, c.quantity])),
       items,
       bundles: new Map(bundles.map((b) => [b.id, b])),
-      prices: new Map(products.map((p) => [p.id, Number(p.price)])),
+      products: new Map(products.map((p) => [p.id, { price: Number(p.price), priceBreaks: p.priceBreaks }])),
+      volumeEnabled: tenantRow?.plan === "standard" || tenantRow?.plan === "business",
     };
   });
   if (!loaded) throw new ReorderError("not_found", "Order not found.");
@@ -122,7 +135,7 @@ export async function reorderFromOrder(
     if (grouping && i.bundleId) {
       if (!bundleSeen.has(i.bundleId)) {
         bundleSeen.add(i.bundleId);
-        units.push({ kind: "bundle", bundleId: i.bundleId, qty: 1 });
+        units.push({ kind: "bundle", bundleId: i.bundleId, qty: reorderBundleQuantity(i.bundleQuantity) });
       }
       continue; // constituent rows are NOT units; the bundle is
     }
@@ -160,7 +173,12 @@ export async function reorderFromOrder(
     }
     let out: AddToCartOutcome;
     try {
-      out = await deps.addToCart(tenantId, owner, u.productId, u.qty);
+      const have = loaded.inCart.get(u.productId) ?? 0;
+      if (have >= u.qty) {
+        result.addedCount += 1; // already in the cart at (or above) the original quantity: nothing to add
+        continue;
+      }
+      out = await deps.addToCart(tenantId, owner, u.productId, u.qty - have);
     } catch {
       skip({ name: u.name, reason: "not_available", message: `${u.name} couldn't be added.` });
       continue;
@@ -171,7 +189,10 @@ export async function reorderFromOrder(
     }
     result.addedCount += 1;
     if (out.capped && out.quantity < u.qty) result.adjusted.push(u.name);
-    const now = loaded.prices.get(u.productId);
+    // OrderItem.price is the unit price CHARGED (12.4: may be a volume tier), so compare against the price the cart
+    // will charge for the resulting line quantity, not the list price (else every volume buyer sees a false change).
+    const live = loaded.products.get(u.productId);
+    const now = live ? resolveUnitPrice({ price: live.price, priceBreaks: live.priceBreaks }, out.quantity, loaded.volumeEnabled) : undefined;
     if (now !== undefined && Math.round(now * 100) !== Math.round(u.price * 100)) result.priceChanges.push({ name: u.name, was: u.price, now });
   }
   return result;

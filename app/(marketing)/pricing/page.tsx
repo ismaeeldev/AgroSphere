@@ -109,7 +109,7 @@ export default async function PricingPage() {
                     featured ? "bg-primary-foreground text-primary-glass hover:bg-primary-foreground/90" : "bg-brand-action text-white hover:bg-brand-action-hover"
                   )}
                 >
-                  Choose {plan.name}
+                  Apply for {plan.name}
                 </Button>
 
                 <div className={cn("my-7 border-t", featured ? "border-primary-foreground/15" : "border-border")} />
@@ -134,6 +134,8 @@ export default async function PricingPage() {
           })}
         </div>
 
+        {/* F-017: prices are what the store pays AgroSphere; say how tax works. */}
+        <p className="mx-auto mt-8 max-w-2xl text-center text-xs text-muted-foreground">Prices are in US dollars per month. Any sales tax or VAT that applies to your subscription is added on your invoice.</p>
         <p className="mx-auto mt-10 max-w-2xl text-center text-sm text-muted-foreground">
           No commission on your sales, on any plan. Stripe&apos;s card processing fee (about 2.9% + 30c) is passed through at cost, with no mark-up. You only pay your monthly plan. See the{" "}
           <Link href="#faq" className="font-medium text-primary-ink underline-offset-4 hover:underline">
@@ -240,8 +242,8 @@ export default async function PricingPage() {
 
         <div className="relative mx-auto mt-28 max-w-5xl overflow-hidden rounded-3xl bg-primary-glass px-6 py-14 text-center text-primary-foreground sm:px-12">
           <div aria-hidden="true" className="pointer-events-none absolute -left-20 -top-24 size-72 rounded-full bg-accent/15 blur-3xl" />
-          <h2 className="relative font-display text-3xl font-semibold tracking-[-0.02em] text-balance sm:text-4xl">Start selling this week</h2>
-          <p className="relative mx-auto mt-3 max-w-md text-primary-foreground/80">Pick a plan, set up your storefront, and change tiers whenever you need.</p>
+          <h2 className="relative font-display text-3xl font-semibold tracking-[-0.02em] text-balance sm:text-4xl">Apply to start selling</h2>
+          <p className="relative mx-auto mt-3 max-w-md text-primary-foreground/80">Pick a plan and apply. Our team reviews every application (usually within 5 business days) before your store goes live; nothing is charged to apply.</p>
           <Button render={<Link href="/get-started?plan=standard" />} nativeButton={false} className="mk-cta relative mt-7 h-12 min-h-11 rounded-full bg-primary-foreground px-8 text-base font-semibold text-primary-glass hover:bg-primary-foreground/90">Get started</Button>
         </div>
       </Container>

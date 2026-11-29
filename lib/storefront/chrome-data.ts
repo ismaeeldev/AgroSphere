@@ -1,3 +1,4 @@
+import { dealerLicenceLine, storeRegistrationLine } from "@/lib/store-policies/dealer-licence";
 import { revalidateTag, unstable_cache } from "next/cache";
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
@@ -7,11 +8,23 @@ import { withTenantContext } from "@/lib/auth-db";
 // "Products" column) renders. Read ONLY after the layout's suspended/deleted access check has
 // passed — never for a blocked tenant.
 
+export type StorefrontCategory = {
+  id: string;
+  name: string;
+  description?: string | null;
+  icon?: string | null;
+  image?: string | null;
+};
+
 export type StorefrontChromeData = {
   tenantName: string;
-  categories: { id: string; name: string }[];
+  categories: StorefrontCategory[];
   // Module 9.4 (SRS 3.9.1): tenant-owned support contact; null until the tenant sets it.
   support: { email: string | null; phone: string | null; hours: string | null };
+  /** F-1112: the dealer licence line for the footer (null when the store has not entered one). */
+  dealerLicence: string | null;
+  /** F-2770: business registration number and tax ID line for the footer (null when neither is on file). */
+  registrationLine: string | null;
 };
 
 const NO_SUPPORT = { email: null, phone: null, hours: null };
@@ -23,13 +36,13 @@ async function readChromeData(tenantId: string): Promise<StorefrontChromeData> {
   // context-free read of the same table); Category is tenant-scoped, so it goes through
   // withTenantContext like every other tenant-scoped read in this project.
   const [tenant, categories] = await Promise.all([
-    prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true, supportEmail: true, supportPhone: true, supportHours: true } }),
+    prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true, supportEmail: true, supportPhone: true, supportHours: true, dealerLicenceNo: true, dealerLicenceIssuer: true, dealerLicenceExpiry: true, businessRegistrationNumber: true, taxId: true } }),
     withTenantContext(tenantId, (tx) =>
       tx.category.findMany({
         // SF-B audit: only categories a farmer can actually shop (same rule as the catalog chips); an empty or all-inactive
         // category must not be a footer link that lands on "no products".
         where: { tenantId, products: { some: { tenantId, isActive: true, archivedAt: null } } },
-        select: { id: true, name: true },
+        select: { id: true, name: true, description: true, icon: true, image: true },
         orderBy: { name: "asc" },
         take: FOOTER_CATEGORY_LIMIT,
       })
@@ -39,6 +52,8 @@ async function readChromeData(tenantId: string): Promise<StorefrontChromeData> {
     tenantName: tenant?.name ?? "",
     categories,
     support: tenant ? { email: tenant.supportEmail, phone: tenant.supportPhone, hours: tenant.supportHours } : NO_SUPPORT,
+    dealerLicence: tenant ? dealerLicenceLine({ no: tenant.dealerLicenceNo, issuer: tenant.dealerLicenceIssuer, expiry: tenant.dealerLicenceExpiry }) : null,
+    registrationLine: tenant ? storeRegistrationLine({ registrationNumber: tenant.businessRegistrationNumber, taxId: tenant.taxId }) : null,
   };
 }
 
@@ -57,7 +72,7 @@ export async function getStorefrontChromeData(tenantId: string): Promise<Storefr
     })();
   } catch (err) {
     console.error("[storefront] chrome data read failed; rendering without tenant name/categories", err);
-    return { tenantName: "", categories: [], support: NO_SUPPORT };
+    return { tenantName: "", categories: [], support: NO_SUPPORT, dealerLicence: null, registrationLine: null };
   }
 }
 

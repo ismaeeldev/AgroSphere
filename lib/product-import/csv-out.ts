@@ -1,7 +1,8 @@
 import { prisma } from "@/lib/prisma";
+import { likeLiteral } from "@/lib/dashboard-list-params";
 import { withTenantContext } from "@/lib/auth-db";
 import { escapeCsvCell, generateCsv } from "@/lib/csv";
-import { isLowStock } from "@/lib/low-stock";
+import { matchesStockFilter } from "@/lib/low-stock";
 import { FAILURE_COLUMN, TEMPLATE_COLUMNS } from "./constants";
 import * as db from "./db";
 
@@ -28,6 +29,10 @@ export function templateCsv(): string {
     labelDocumentUrl: "",
     requiresApplicatorCredential: "false",
     imageUrls: "https://example.com/images/neem-front.jpg|https://example.com/images/neem-back.jpg",
+    registrationNumber: "",
+    registrationCountry: "",
+    activeIngredient: "Azadirachtin",
+    formulation: "EC",
   } as Record<string, string>;
   return generateCsv([example], TEMPLATE_COLUMNS.map((c) => ({ header: c, value: (r: Record<string, string>) => r[c] })));
 }
@@ -88,7 +93,7 @@ export function exportCsvStream(tenantId: string, filters: ExportFilters, pageSi
               tenantId,
               ...(filters.categoryId ? { categoryId: filters.categoryId } : {}),
               ...(filters.regulatoryClass ? { regulatoryClass: filters.regulatoryClass } : {}),
-              ...(filters.search ? { name: { contains: filters.search, mode: "insensitive" as const } } : {}),
+              ...(filters.search ? { name: { contains: likeLiteral(filters.search), mode: "insensitive" as const } } : {}),
               ...(filters.status === "archived" ? { archivedAt: { not: null } } : {}),
               ...(filters.status === "active" ? { archivedAt: null, isActive: true } : {}),
               ...(filters.status === "inactive" ? { archivedAt: null, isActive: false } : {}),
@@ -109,16 +114,11 @@ export function exportCsvStream(tenantId: string, filters: ExportFilters, pageSi
       if (rows.products.length < pageSize) finished = true;
       let out = "";
       for (const p of rows.products) {
-        if (stockFilter) {
-          const isOut = p.stock === 0;
-          const isLow = p.stock > 0 && isLowStock(p.stock, p.lowStockThreshold, defaultThreshold ?? 5);
-          if (stockFilter === "out_of_stock" && !isOut) continue;
-          if (stockFilter === "low_stock" && !isLow) continue;
-          if (stockFilter === "in_stock" && (isOut || isLow)) continue;
-        }
+        if (stockFilter && !matchesStockFilter(p, stockFilter, defaultThreshold ?? 5)) continue;
         out += line([
           p.name, p.description, Number(p.price).toFixed(2), p.currency, names.get(p.categoryId) ?? "", p.stock, p.sku ?? "",
           p.roleTag ?? "", p.isActive, p.regulatoryClass, p.approvedLabelUrl ?? "", p.requiresApplicatorCredential, p.images.join("|"),
+          p.registrationNumber ?? "", p.registrationCountry ?? "", p.activeIngredient ?? "", p.formulation ?? "",
         ]);
       }
       if (out) controller.enqueue(encoder.encode(out));

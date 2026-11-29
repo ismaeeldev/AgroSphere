@@ -56,7 +56,7 @@ export default async function FieldOfficerProfile({ params }: { params: Promise<
           </Link>
         </div>
 
-        <div className="relative z-10 mx-auto max-w-3xl overflow-hidden rounded-[2rem] border border-border bg-card shadow-xl">
+        <div className="relative z-10 mx-auto max-w-3xl overflow-hidden rounded-[2rem] border border-border bg-card shadow-xl animate-in fade-in-0 slide-in-from-bottom-3 duration-500 motion-reduce:animate-none">
           <div className="relative h-28 overflow-hidden bg-primary-glass sm:h-40">
             <Image src="/images/storefront/hero-sprayers.webp" alt="" aria-hidden="true" fill priority sizes="100vw" quality={60} className="object-cover object-center opacity-60" />
             <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-r from-primary-glass/90 via-primary-glass/50 to-primary/30" />
@@ -81,7 +81,7 @@ export default async function FieldOfficerProfile({ params }: { params: Promise<
             </div>
 
             <div className="mb-10 grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <div className="flex flex-col items-center rounded-3xl border border-border bg-muted/40 p-4">
+              <div className="flex flex-col items-center rounded-3xl border border-border bg-muted/40 p-4 transition-[translate,box-shadow,background-color] duration-300 hover:-translate-y-0.5 hover:bg-card hover:shadow-md motion-reduce:transition-none motion-reduce:hover:translate-y-0">
                 <Star className="mb-2 h-6 w-6 fill-accent text-accent" aria-hidden="true" />
                 {listing.reviewsCount > 0 ? (
                   <>
@@ -92,12 +92,12 @@ export default async function FieldOfficerProfile({ params }: { params: Promise<
                   <span data-testid="rating" className="text-base font-bold text-foreground">No reviews yet</span>
                 )}
               </div>
-              <div className="flex flex-col items-center rounded-3xl border border-border bg-muted/40 p-4">
+              <div className="flex flex-col items-center rounded-3xl border border-border bg-muted/40 p-4 transition-[translate,box-shadow,background-color] duration-300 hover:-translate-y-0.5 hover:bg-card hover:shadow-md motion-reduce:transition-none motion-reduce:hover:translate-y-0">
                 <Clock className="mb-2 h-6 w-6 text-primary-ink" aria-hidden="true" />
                 <span className="text-xl font-bold text-foreground">{o.experience || "Not listed"}</span>
                 <span className="mt-1 text-xs font-bold uppercase tracking-wider text-muted-foreground">Experience</span>
               </div>
-              <div className="flex flex-col items-center rounded-3xl border border-border bg-muted/40 p-4">
+              <div className="flex flex-col items-center rounded-3xl border border-border bg-muted/40 p-4 transition-[translate,box-shadow,background-color] duration-300 hover:-translate-y-0.5 hover:bg-card hover:shadow-md motion-reduce:transition-none motion-reduce:hover:translate-y-0">
                 <MapPin className="mb-2 h-6 w-6 text-secondary" aria-hidden="true" />
                 <span className="flex items-center gap-2 text-base font-bold text-foreground">
                   <span className={`h-2.5 w-2.5 rounded-full ${AVAILABILITY_DOT[listing.availability]}`} />
@@ -112,7 +112,7 @@ export default async function FieldOfficerProfile({ params }: { params: Promise<
                 <h2 className="mb-4 text-lg font-black text-foreground">Specializations</h2>
                 <div className="flex flex-wrap gap-3">
                   {o.specializations.map((spec) => (
-                    <span key={spec} className="rounded-full border-2 border-border bg-background px-5 py-2 text-sm font-bold text-foreground">
+                    <span key={spec} className="rounded-full border border-primary/20 bg-primary/5 px-5 py-2 text-sm font-bold text-primary-ink transition-colors duration-200 hover:bg-primary/10">
                       {spec}
                     </span>
                   ))}
@@ -120,7 +120,7 @@ export default async function FieldOfficerProfile({ params }: { params: Promise<
               </div>
             )}
 
-            <div className="rounded-[1.5rem] border border-border bg-muted/30 p-6">
+            <div className="rounded-[1.5rem] border border-primary/20 bg-gradient-to-br from-primary/8 via-card to-secondary/8 p-6">
               <h2 className="mb-1 text-xl font-black text-foreground">Need farm support?</h2>
               <p className="mb-4 text-sm text-muted-foreground">Reveal the contact details to reach {o.name} by phone or WhatsApp.</p>
               <RevealContact listingId={listing.id} officerName={o.name} hasPhone={!!o.phone} hasWhatsapp={!!o.whatsapp} ctaLabel="Connect Now" />

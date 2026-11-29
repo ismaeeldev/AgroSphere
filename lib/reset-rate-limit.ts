@@ -1,35 +1,35 @@
-import { Redis } from "@upstash/redis";
+import { limit } from "@/lib/rate-limit/limit";
 
-// A narrow, early rate limit on the password-reset-request endpoint specifically, per SRS 5.1.9
-// point 4. The full systematic rate-limiting infrastructure across every endpoint is Module
-// 14.1's job — this is a bare, working sliding-window limit on one sensitive route, built now
-// rather than leaving it fully unprotected until Module 14.
-//
-// Key-prefix convention `ratelimit:reset:{ip}` / `ratelimit:reset:{email}` — Module 3.2's
-// tenant-resolution cache uses its own `tenant:{subdomain}` prefix on the SAME Upstash instance;
-// this distinct, purpose-prefixed convention guarantees these independent Redis consumers can
-// never collide on the same key by coincidence, now or as Module 14.1 adds more key types later.
-const redis = new Redis({
-  url: process.env.UPSTASH_REDIS_REST_URL!,
-  token: process.env.UPSTASH_REDIS_REST_TOKEN!,
-});
-
-const WINDOW_SECONDS = 60 * 15; // 15-minute sliding window
+// Password-reset-request limit (SRS 5.1.9 / 5.6 row 5): 5 per 15 min, BOTH per IP and per email, keys
+// `ratelimit:reset:{ip}` / `ratelimit:reset:{email}`. Module 14.1: shared limiter; store errors still propagate.
+const WINDOW_SECONDS = 60 * 15;
+export const RESET_RATE_WINDOW_SECONDS = WINDOW_SECONDS; // the 429 body/Retry-After states this wait
 const MAX_REQUESTS = 5;
 
-async function checkAndIncrement(key: string): Promise<boolean> {
-  const count = await redis.incr(key);
-  if (count === 1) {
-    await redis.expire(key, WINDOW_SECONDS);
-  }
-  return count <= MAX_REQUESTS;
-}
+const hit = (key: string) => limit({ prefix: "ratelimit:reset", key, limit: MAX_REQUESTS, windowSec: WINDOW_SECONDS });
 
 // Returns true if the request is within limits (by BOTH IP and email), false if rate-limited.
 export async function checkResetRateLimit(ip: string, email: string): Promise<boolean> {
-  const [ipOk, emailOk] = await Promise.all([
-    checkAndIncrement(`ratelimit:reset:${ip}`),
-    checkAndIncrement(`ratelimit:reset:${email}`),
-  ]);
-  return ipOk && emailOk;
+  const [ipOk, emailOk] = await Promise.all([hit(ip), hit(email.trim().toLowerCase())]); // case variants share one bucket
+  return ipOk.success && emailOk.success;
+}
+
+// SRS 5.6 "Password reset request/confirm": the confirm step is limited per IP (the token is the only other identifier it carries, so
+// there is no email to key on). 10 attempts / 15 min; token guessing is infeasible anyway, this closes the spec row and bounds hashing cost.
+export async function checkResetConfirmRateLimit(ip: string): Promise<boolean> {
+  const r = await limit({ prefix: "ratelimit:reset-confirm", key: ip, limit: 10, windowSec: WINDOW_SECONDS });
+  return r.success;
+}
+
+// Per-tenant ceiling on reset REQUESTS (a flood against one store's staff/customers from many IPs and emails): 60 / 15 min.
+export async function checkResetTenantLimit(tenantId: string): Promise<boolean> {
+  const r = await limit({ prefix: "ratelimit:reset-tenant", key: tenantId, limit: 60, windowSec: WINDOW_SECONDS });
+  return r.success;
+}
+
+// Per-link attempt counter on CONFIRM (keyed by the token's hash, never the raw token): 10 tries / 15 min per link, so one stolen or
+// guessed-at link cannot be hammered with password candidates or races.
+export async function checkResetTokenAttempts(tokenHash: string): Promise<boolean> {
+  const r = await limit({ prefix: "ratelimit:reset-token", key: tokenHash, limit: 10, windowSec: WINDOW_SECONDS });
+  return r.success;
 }

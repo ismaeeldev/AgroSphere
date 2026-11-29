@@ -57,6 +57,10 @@ export default function LoginPage() {
     }
     /* eslint-enable react-hooks/set-state-in-effect */
   }, []);
+  // Autofocus the email field only where there is a mouse/trackpad: on a phone it would pop the keyboard up and hide the form.
+  useEffect(() => {
+    if (window.matchMedia("(hover: hover) and (pointer: fine)").matches) document.getElementById("email")?.focus();
+  }, []);
   // Synchronous guard: state updates are async, so two fast Enter presses could both pass `loading`.
   const submittingRef = useRef(false);
   const { user } = useAuth();
@@ -150,7 +154,7 @@ export default function LoginPage() {
         </div>
       )}
       <form ref={formRef} onSubmit={handleSubmit} className="mt-7 flex flex-col gap-4">
-        <AuthField label="Email" id="email" name="email" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus required disabled={done} error={fieldErrors.email} />
+        <AuthField label="Email" id="email" name="email" type="email" autoComplete="username" inputMode="email" autoCapitalize="none" spellCheck={false} value={email} onChange={(e) => setEmail(e.target.value)} required disabled={done} error={fieldErrors.email} />
         <PasswordInput label="Password" id="password" name="password" ref={passwordRef} value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" disabled={done} error={fieldErrors.password} />
         <div className="-mt-1 flex justify-end">
           <Link href="/forgot-password" className="auth-link">

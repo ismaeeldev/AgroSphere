@@ -74,10 +74,14 @@ export function uploadAuthenticated(
 /** Extracts resource type + public id from a stored authenticated URL. Returns null if it is not one. */
 export function parseAuthenticatedUrl(
   url: string,
-): { resourceType: CloudinaryResourceType; publicId: string; version?: string } | null {
+): { resourceType: CloudinaryResourceType; publicId: string; version?: string; format: string } | null {
   const m = /\/(image|raw|video)\/authenticated\/(?:s--[\w-]+--\/)?(?:v(\d+)\/)?(.+)$/.exec(url);
   if (!m) return null;
-  return { resourceType: m[1] as CloudinaryResourceType, version: m[2], publicId: decodeURIComponent(m[3]) };
+  const full = decodeURIComponent(m[3]);
+  // Image/video delivery URLs end in ".<format>" but the Cloudinary public_id does NOT include it (raw ids do). Using the
+  // extension-bearing id made destroy / Admin lookup / signed download miss the asset (found by the real-vendor test r11c).
+  const ext = m[1] === "raw" ? null : /\.([a-z0-9]{2,5})$/i.exec(full);
+  return { resourceType: m[1] as CloudinaryResourceType, version: m[2], publicId: ext ? full.slice(0, -ext[0].length) : full, format: ext ? ext[1] : "" };
 }
 
 /**
@@ -96,8 +100,7 @@ export function signedDeliveryUrl(
   // private_download_url signs an API download request with a real expires_at, so the link dies
   // on its own (a plain sign_url signature never expires). Raw assets already carry their
   // extension in the public id; for images the format is the part after the last dot, if any.
-  const format = parsed.resourceType === "raw" ? "" : (/.([a-z0-9]+)$/i.exec(parsed.publicId)?.[1] ?? "");
-  return client.utils.private_download_url(parsed.publicId, format, {
+  return client.utils.private_download_url(parsed.publicId, parsed.format, {
     resource_type: parsed.resourceType,
     type: "authenticated",
     expires_at: expiresAt,
@@ -108,6 +111,25 @@ export function signedDeliveryUrl(
 /** True only for a URL that is an authenticated-type delivery URL (i.e. not a public `/upload/` one). */
 export function isAuthenticatedDeliveryUrl(url: string): boolean {
   return parseAuthenticatedUrl(url) !== null && !/\/upload\//.test(url);
+}
+
+/**
+ * 14.5: size in bytes of a stored authenticated asset via the Admin API (0 when unknown/unreachable). Read BEFORE destroy so
+ * retention can decrement Tenant.storageUsedBytes by what was really stored (DiagnosisRequest keeps no size column).
+ */
+export async function authenticatedAssetBytes(
+  storedUrl: string,
+  client: { config: CloudinaryLike["config"]; api: { resource: (id: string, o: Record<string, unknown>) => Promise<{ bytes?: number }> } } = cloudinary as never,
+): Promise<number> {
+  const parsed = parseAuthenticatedUrl(storedUrl);
+  if (!parsed) return 0;
+  try {
+    ensureConfigured(client as unknown as CloudinaryLike);
+    const r = await client.api.resource(parsed.publicId, { resource_type: parsed.resourceType, type: "authenticated" });
+    return typeof r?.bytes === "number" && r.bytes > 0 ? r.bytes : 0;
+  } catch {
+    return 0;
+  }
 }
 
 /** Best-effort removal of a stored authenticated asset (used on document delete / failed row insert). */

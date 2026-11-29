@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { Loader2 } from "lucide-react";
 import { MapContainer, TileLayer, Marker, ZoomControl, useMap } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
@@ -54,6 +55,17 @@ const ICON_CACHE = new Map<string, L.DivIcon>();
 
 export default function MapUI({ userLocation, fallbackCenter, experts, activeExpert, onSelectExpert, isFallback }: MapUIProps) {
   const center = userLocation ?? fallbackCenter;
+
+  // Map picture loading: the grey map is covered by a clear "Loading map" layer until the first tile arrives (then it fades out and the rest
+  // fills in), and an honest message if the tiles are slow or cannot load, so the screen never looks empty or frozen.
+  const [tilesReady, setTilesReady] = useState(false);
+  const [tileProblem, setTileProblem] = useState<"slow" | "failed" | null>(null);
+  const tileErrors = useRef(0);
+  useEffect(() => {
+    if (tilesReady) return;
+    const t = setTimeout(() => setTileProblem((p) => p ?? "slow"), 10000);
+    return () => clearTimeout(t);
+  }, [tilesReady]);
 
   // Generate Custom HTML Markers for Leaflet
   const createCustomIcon = (expert: Expert, isActive: boolean, isNearest: boolean) => {
@@ -133,6 +145,17 @@ export default function MapUI({ userLocation, fallbackCenter, experts, activeExp
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
           className="map-tiles"
+          eventHandlers={{
+            tileload: () => {
+              tileErrors.current = 0;
+              setTilesReady(true);
+              setTileProblem(null);
+            },
+            tileerror: () => {
+              tileErrors.current += 1;
+              if (tileErrors.current >= 4) setTileProblem("failed");
+            },
+          }}
         />
 
         <MapController center={center} activeExpert={activeExpert} />
@@ -158,6 +181,27 @@ export default function MapUI({ userLocation, fallbackCenter, experts, activeExp
         ))}
 
       </MapContainer>
+
+      {/* Loading / problem layer: above Leaflet's own panes and controls (z up to 1000), fades out once the map picture has started to load. */}
+      <div
+        role="status"
+        aria-live="polite"
+        aria-hidden={tilesReady || undefined}
+        data-testid="nearby-map-loading"
+        className={`pointer-events-none absolute inset-0 z-[1100] flex flex-col items-center justify-center gap-3 bg-muted/85 px-6 text-center backdrop-blur-[2px] transition-opacity duration-500 motion-reduce:transition-none ${tilesReady ? "opacity-0" : "opacity-100"}`}
+      >
+        {!tilesReady && (
+          <>
+            <Loader2 className="size-9 animate-spin text-secondary motion-reduce:animate-none" aria-hidden="true" />
+            <p className="text-sm font-bold uppercase tracking-widest text-muted-foreground">Loading map</p>
+            {tileProblem && (
+              <p className="max-w-xs text-sm font-medium text-foreground">
+                {tileProblem === "failed" ? "The map pictures couldn't load." : "The map is taking longer than usual."} Use <strong>List view</strong> above to see every officer now.
+              </p>
+            )}
+          </>
+        )}
+      </div>
 
       {/* Map theming CSS lives in app/globals.css (Module 14.4: an inline <style> here could not carry the CSP nonce) */}
     </div>

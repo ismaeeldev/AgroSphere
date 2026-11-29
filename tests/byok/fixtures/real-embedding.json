@@ -1,0 +1,9 @@
+{
+  "provider": "openai",
+  "model": "text-embedding-3-small",
+  "capturedAt": "2026-11-20T19:39:10.679Z",
+  "usage": {
+    "prompt_tokens": 11,
+    "total_tokens": 11
+  }
+}

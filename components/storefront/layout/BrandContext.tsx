@@ -2,7 +2,7 @@
 
 import { createContext, useContext, type ReactNode } from "react";
 
-type Brand = { name: string; logoUrl: string | null; chatLive?: boolean; legalBaseUrl?: string };
+type Brand = { name: string; logoUrl: string | null; chatLive?: boolean; legalBaseUrl?: string; isDemo?: boolean };
 const BrandContext = createContext<Brand>({ name: "Store", logoUrl: null, chatLive: false });
 
 // The storefront layout resolves the tenant once on the server; client-only pages (login, signup)

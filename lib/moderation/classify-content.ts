@@ -1,3 +1,4 @@
+import { platformKeyFromEnv } from "@/lib/ai/keys";
 import { reserveAgainstCap } from "@/lib/ai/cost-budget";
 import { AiError, callWithPolicy, safeJson, type RetryOptions } from "@/lib/ai/resilience";
 import { VENDOR_POLICIES } from "@/lib/ai/vendor-policies";
@@ -8,7 +9,7 @@ import { VENDOR_POLICIES } from "@/lib/ai/vendor-policies";
 // The optional third parameter is additive and backward compatible: it lets a caller that knows the tenant (chat
 // anomaly job, storefront hook) enable the dosage cross-reference, and lets tests inject a fake LLM client.
 //
-// Cost/latency budget (Master Testing Prompt item 7): a small classification model (default gpt-4.1-nano, NOT the
+// Cost/latency budget (Master Testing Prompt item 7): a small classification model (default gpt-4o-mini, NOT the
 // chat model), input capped at MAX_INPUT_CHARS, output capped at MAX_OUTPUT_TOKENS, hard timeout, temperature 0,
 // and a platform-wide daily spend ceiling for the classifier itself (ratelimit:ai-cost:platform-moderation:...).
 //
@@ -46,7 +47,7 @@ export class ModerationUnavailableError extends Error {
   }
 }
 
-export const MODERATION_MODEL = process.env.MODERATION_MODEL || "gpt-4.1-nano";
+export const MODERATION_MODEL = process.env.MODERATION_MODEL || "gpt-4o-mini";
 export const MAX_INPUT_CHARS = 6000;
 export const MAX_OUTPUT_TOKENS = 160;
 export const REQUEST_TIMEOUT_MS = 8000;
@@ -98,6 +99,16 @@ function contextHint(context: ModerationContext): string {
   }
 }
 
+/** Removes our delimiter tags until none remain: a single pass would let "<con</content>tent>" rebuild one. */
+export function stripContentTags(text: string): string {
+  let out = text;
+  for (let prev = ""; prev !== out; ) {
+    prev = out;
+    out = out.replace(/<\s*\/?\s*content\s*>/gi, "");
+  }
+  return out;
+}
+
 export function sanitizeReason(raw: unknown): string {
   const s = typeof raw === "string" ? raw : "";
   return s.replace(/[\u0000-\u001f<>]/g, " ").replace(/\s+/g, " ").trim().slice(0, 200);
@@ -136,8 +147,9 @@ function defaultClient(): ModerationLlmClient {
   if (openaiClientFactory) return openaiClientFactory();
   return {
     async complete({ system, user, maxTokens, signal }) {
-      const key = process.env.OPENAI_API_KEY;
-      if (!key || key === "your_openai_api_key_here") throw new ModerationUnavailableError("OPENAI_API_KEY is not configured.");
+      // Platform safety scans are platform spend by design (not a tenant AI feature); the key still comes from lib/ai/keys.ts only.
+      const key = platformKeyFromEnv("openai");
+      if (!key) throw new ModerationUnavailableError("The OpenAI platform key is not configured.");
       const { default: OpenAI } = await import("openai");
       const client = new OpenAI({ apiKey: key, maxRetries: 0, timeout: REQUEST_TIMEOUT_MS });
       // Policy: 8s per attempt, 1 retry, own breaker (openai-moderation). The caller's signal is the parent, so an
@@ -209,7 +221,7 @@ export async function classifyContent(
   const user = [
     contextHint(context),
     reference ? `TENANT REFERENCE DOSES (authoritative):\n${reference}` : "TENANT REFERENCE DOSES: none provided.",
-    `<content>\n${clipped.replace(/<\/?content>/gi, "")}\n</content>`,
+    `<content>\n${stripContentTags(clipped)}\n</content>`,
   ].join("\n\n");
 
   const ctrl = new AbortController();

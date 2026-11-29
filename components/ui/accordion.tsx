@@ -32,13 +32,13 @@ function AccordionTrigger({
       <AccordionPrimitive.Trigger
         data-slot="accordion-trigger"
         className={cn(
-          "flex w-full items-center justify-between py-4 text-left text-sm font-medium outline-none transition-all hover:underline focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 [&[data-panel-open]>svg]:rotate-180",
+          "flex w-full items-center justify-between gap-4 py-4 text-start text-sm font-medium outline-none transition-all motion-reduce:transition-none hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring [&[data-panel-open]>svg]:rotate-180",
           className
         )}
         {...props}
       >
         {children}
-        <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground transition-transform duration-200" />
+        <ChevronDownIcon className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none" />
       </AccordionPrimitive.Trigger>
     </AccordionPrimitive.Header>
   )
@@ -61,7 +61,7 @@ function AccordionPanel({ className, children, ...props }: AccordionPrimitive.Pa
       // confirmed live). Fixed by driving BOTH height and opacity through one transition, keyed
       // off data-starting-style/data-ending-style, matching base-ui's own documented pattern —
       // no animate-in/animate-out classes here at all.
-      className="h-(--accordion-panel-height) overflow-hidden text-sm opacity-100 transition-[height,opacity] duration-300 ease-out data-[ending-style]:h-0 data-[ending-style]:opacity-0 data-[starting-style]:h-0 data-[starting-style]:opacity-0"
+      className="h-(--accordion-panel-height) overflow-hidden text-sm opacity-100 transition-[height,opacity] duration-300 ease-out motion-reduce:transition-none data-[ending-style]:h-0 data-[ending-style]:opacity-0 data-[starting-style]:h-0 data-[starting-style]:opacity-0"
       {...props}
     >
       <div className={cn("pb-4 text-muted-foreground", className)}>{children}</div>

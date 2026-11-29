@@ -50,7 +50,10 @@ import {
   Truck,
   Fence,
   Mountain,
-  HelpCircle,
+  Coffee,
+  Flower,
+  Users,
+  Shapes,
   type LucideIcon,
 } from "lucide-react";
 
@@ -111,11 +114,14 @@ export const CATEGORY_ICON_MAP: Record<string, LucideIcon> = {
   Mountain,
 };
 
-// Pass II bug-hunting item 8's fix: a previously-selected icon no longer in the curated list
-// (e.g. saved before the list was finalized, or a since-renamed lucide icon) must still render
-// SOME indication rather than silently clearing or crashing — HelpCircle is the deliberate
-// fallback glyph for exactly that case.
+// Legacy / seed keys that are real lucide icons but are not in the curated picker list
+// (lib/demo/content.ts seeds Coffee, Flower, Users). They render their own glyph instead of a
+// generic fallback; the picker still only offers the curated list.
+const EXTRA_ICON_ALIASES: Record<string, LucideIcon> = { Coffee, Flower, Users };
+
+// A previously-selected icon that is neither curated nor an alias must still render a neutral,
+// on-brand glyph (Shapes) rather than a "?" that reads as an error. Null/empty uses it too.
 export function getCategoryIconComponent(name: string | null | undefined): LucideIcon {
-  if (!name) return HelpCircle;
-  return CATEGORY_ICON_MAP[name] ?? HelpCircle;
+  if (!name) return Shapes;
+  return CATEGORY_ICON_MAP[name] ?? EXTRA_ICON_ALIASES[name] ?? Shapes;
 }

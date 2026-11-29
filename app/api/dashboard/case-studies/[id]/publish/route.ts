@@ -3,6 +3,7 @@ import { withCsrfCheck } from "@/lib/csrf";
 import { tenantSubdomainFromRequest } from "@/lib/orders/route-guard";
 import { caseStudyApiError, guardCaseStudiesRoute, toDetailDTO } from "@/lib/case-studies/route-guard";
 import { publishCaseStudy } from "@/lib/case-studies/service";
+import { withErrorHandling } from "@/lib/with-error-handling";
 
 // POST - make a case study live. Validates the PERSISTED row (never client-supplied content):
 // yieldIncrease + both images must be present, else 400 naming the missing field(s).
@@ -19,4 +20,4 @@ async function handler(req: NextRequest, ...args: unknown[]) {
   return NextResponse.json({ caseStudy: toDetailDTO(result.row) });
 }
 
-export const POST = withCsrfCheck(tenantSubdomainFromRequest, handler);
+export const POST = withErrorHandling(withCsrfCheck(tenantSubdomainFromRequest, handler));

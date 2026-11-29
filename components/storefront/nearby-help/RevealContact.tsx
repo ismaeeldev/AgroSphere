@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { TOAST_DURATION } from "@/lib/toasts";
 import { Loader2, MessageCircle, PhoneCall } from "lucide-react";
 import { MASKED_PHONE, REVEAL_RATE_LIMIT_MESSAGE, telHref, whatsappHref, type RevealedContact } from "@/lib/nearby-help/shared";

@@ -22,11 +22,11 @@ export function SetupChecklistWidget({
           <p className="text-sm font-medium">
             Setup progress — {completedCount}/{totalCount} steps complete
           </p>
-          <Progress value={percent} />
+          <Progress value={percent} aria-label={`Setup progress, ${completedCount} of ${totalCount} steps complete`} />
         </div>
         <Link
           href="/dashboard/setup"
-          className="shrink-0 text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 outline-none rounded-sm"
+          className="inline-flex min-h-11 shrink-0 items-center text-sm font-medium text-primary-ink underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 outline-none rounded-sm"
         >
           Continue setup
         </Link>

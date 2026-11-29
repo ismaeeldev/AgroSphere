@@ -9,6 +9,8 @@ import { createBackInStockRequest, type BackInStockResult } from "@/lib/storefro
 import { getCompareSnapshot, type CatalogProduct } from "@/lib/storefront/catalog";
 import { addToCart, type AddToCartOutcome } from "@/lib/cart/cart";
 import { resolveStorefrontCartContext } from "@/lib/cart/cart-owner";
+import { limit } from "@/lib/rate-limit/limit";
+import { headers } from "next/headers";
 
 // Module 7.3 — the catalog/detail page's server actions. The tenant is ALWAYS the one resolved
 // from this request's subdomain (proxy.ts's x-tenant-subdomain + Module 3.2's tenant record) —
@@ -26,6 +28,10 @@ export async function addToCartAction(productId: string, quantity: number = 1): 
   if (!ctx || !ctx.owner) {
     return { ok: false, error: "not_available", message: "This store is currently unavailable." };
   }
+  // F-2129: per-IP throttle (a script cannot create unlimited guest carts / hammer the DB). 120 adds a minute is far above any real shopper.
+  const ip = ((await headers()).get("x-forwarded-for") ?? "unknown").split(",")[0].trim();
+  const rl = await limit({ prefix: "ratelimit:storefront-cart-add", key: `${ctx.tenantId}:${ip}`, limit: 120, windowSec: 60, onError: "memory", logTag: "storefront-cart-add" });
+  if (!rl.success) return { ok: false, error: "invalid_quantity", message: "Too many requests - please wait a minute and try again." };
   const result = await addToCart(ctx.tenantId, ctx.owner, productId, quantity);
   // The navbar badge is server-rendered (getCartItemCount); the caller router.refresh()es.
   return result;

@@ -11,15 +11,29 @@ export function sniffDocumentMime(buf: Uint8Array): string | null {
   return null;
 }
 
+/** F-3019: text and CSV have no magic bytes; the content must be UTF-8 text with no NUL bytes. */
+export function looksLikePlainText(head: Uint8Array): boolean {
+  const n = Math.min(head.length, 8192);
+  for (let i = 0; i < n; i++) if (head[i] === 0) return false;
+  try {
+    new TextDecoder("utf-8", { fatal: true }).decode(head.subarray(0, n));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function validateDocumentUpload(file: { type: string; size: number; name: string }, head?: Uint8Array, maxBytes: number = MAX_DOCUMENT_BYTES): UploadValidation {
   if (!file.size) return { ok: false, code: "invalid_input", message: "The file is empty." };
   if (!ALLOWED_DOCUMENT_TYPES[file.type]) {
-    return { ok: false, code: "invalid_input", message: "Only PDF, DOC, or DOCX files are allowed." };
+    return { ok: false, code: "invalid_input", message: "Only PDF, DOC, DOCX, TXT or CSV files are allowed." };
   }
   if (file.size > maxBytes) {
     return { ok: false, code: "file_too_large", message: `Documents must be ${mbText(maxBytes)} or smaller on your plan.` };
   }
-  if (head) {
+  if (head && (file.type === "text/plain" || file.type === "text/csv")) {
+    if (!looksLikePlainText(head)) return { ok: false, code: "invalid_input", message: "The file content does not match its type." };
+  } else if (head) {
     const sniffed = sniffDocumentMime(head);
     if (!sniffed || sniffed !== file.type) {
       return { ok: false, code: "invalid_input", message: "The file content does not match its type." };

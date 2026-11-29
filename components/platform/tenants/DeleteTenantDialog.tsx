@@ -4,8 +4,9 @@ import { stepUpFetch } from "@/components/platform/step-up";
 import { useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 import { ConfirmDialog } from "@/components/shared/ConfirmDialog";
 
 // The highest-friction action in the entire Super Admin interface. Reuses the shared
@@ -57,21 +58,21 @@ export function DeleteTenantDialog({ tenantId, subdomain }: { tenantId: string; 
         <label htmlFor={reasonId} className="text-xs font-semibold text-foreground">
           Reason for deletion (required, audited)
         </label>
-        <textarea
+        <Textarea
           id={reasonId}
           value={reason}
           onChange={(e) => setReason(e.target.value)}
           maxLength={500}
           rows={2}
           required
-          className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+          className="w-full bg-background text-sm"
         />
       </div>
       {openOrdersMsg && (
         <div role="alert" className="mb-3 rounded-md border border-warning/50 bg-warning/10 p-3 text-xs text-foreground">
           <p>{openOrdersMsg}</p>
-          <label htmlFor={ackId} className="mt-2 flex items-start gap-2 font-semibold">
-            <input id={ackId} type="checkbox" checked={acknowledged} onChange={(e) => setAcknowledged(e.target.checked)} className="mt-0.5" />
+          <label htmlFor={ackId} className="mt-2 flex cursor-pointer items-start gap-2 font-semibold">
+            <input id={ackId} type="checkbox" checked={acknowledged} onChange={(e) => setAcknowledged(e.target.checked)} className="mt-0.5 cursor-pointer accent-primary" />
             I understand these customers will be stranded. Delete anyway.
           </label>
         </div>

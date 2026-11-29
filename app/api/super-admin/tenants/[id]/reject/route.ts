@@ -1,10 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
-import { withCsrfCheck } from "@/lib/csrf";
+import { withCsrfCheck, PLATFORM_ONLY } from "@/lib/csrf";
 import { guardSuperAdminRoute, type GuardContext } from "@/lib/guards";
 import { guardErrorToResponse } from "@/lib/guards/guard-error-response";
+import { enforceStepUp } from "@/lib/guards/step-up";
 import { withPlatformContext } from "@/lib/auth-db";
 import { sendTenantRejectionEmail } from "@/lib/notifications/tenant-applicant";
 import { AUDIT_ACTIONS } from "@/lib/audit-actions";
+import { withErrorHandling } from "@/lib/with-error-handling";
+import { reportError } from "@/lib/error-reporting";
+import { invalidateTenantCache } from "@/lib/tenant-cache";
 
 const REASON_MIN = 10;
 const REASON_MAX = 1000;
@@ -21,6 +25,9 @@ async function handler(req: NextRequest, ...args: unknown[]) {
     throw err;
   }
   const actor = guardCtx.session?.user;
+  // SA-A-07: reject is the sibling of approve (which needs step-up): a tenant-visible decision that e-mails the applicant.
+  const stepUp = enforceStepUp(req, actor?.id);
+  if (stepUp) return stepUp;
 
   const { params } = args[0] as { params: Promise<{ id: string }> };
   const { id: tenantId } = await params;
@@ -44,13 +51,14 @@ async function handler(req: NextRequest, ...args: unknown[]) {
     | { rejected: true; ownerEmail: string | null; ownerName: string | null; companyName: string }
     | { rejected: false };
   let result: RejectionResult;
+  let originalSubdomain: string | null = null;
 
   try {
     result = await withPlatformContext<RejectionResult>(async (tx) => {
       // FIRST statement: atomic pending -> rejected transition. Two concurrent reject (or
       // approve + reject) requests can never both pass this WHERE guard.
       const updated = await tx.tenant.updateMany({
-        where: { id: tenantId, status: "pending" },
+        where: { id: tenantId, status: "pending", deletedAt: null }, // audit B-007: a soft-deleted application is not reviewable
         // Stored as the raw (trimmed) plain-text string — never pre-escaped/HTML. Every renderer
         // must treat it as text (React's JSX text interpolation on the status page does; the
         // rejection email passes it through escapeHtml).
@@ -62,8 +70,13 @@ async function handler(req: NextRequest, ...args: unknown[]) {
 
       const tenant = await tx.tenant.findUniqueOrThrow({
         where: { id: tenantId },
-        select: { name: true, ownerEmail: true, ownerName: true },
+        select: { name: true, ownerEmail: true, ownerName: true, subdomain: true },
       });
+      // A-003 / SD-113 (SRS 2.2.1c): a rejected applicant may reapply with corrected details, so the name this never-issued application held is released.
+      // The unique constraint is on Tenant.subdomain, so the rejected row is renamed; the original is kept in the audit row below.
+      const releasedSubdomain = `rejected-${tenantId.toLowerCase()}`.slice(0, 63);
+      await tx.tenant.update({ where: { id: tenantId }, data: { subdomain: releasedSubdomain } });
+      originalSubdomain = tenant.subdomain;
 
       await tx.auditLog.create({
         data: {
@@ -73,7 +86,7 @@ async function handler(req: NextRequest, ...args: unknown[]) {
           action: AUDIT_ACTIONS.TENANT_REJECTED,
           targetType: "Tenant",
           targetId: tenantId,
-          metadata: { reason },
+          metadata: { reason, originalSubdomain: tenant.subdomain },
         },
       });
 
@@ -94,6 +107,8 @@ async function handler(req: NextRequest, ...args: unknown[]) {
     );
   }
 
+  if (originalSubdomain) await invalidateTenantCache(originalSubdomain).catch((e) => console.error("[reject] cache invalidation failed:", e instanceof Error ? e.name : "error"));
+
   // Post-commit, non-transactional. A rejection email failure is lower-stakes than an invite
   // failure (the applicant can still see the reason on their status page) — logged, never
   // reported as the rejection itself failing.
@@ -107,7 +122,7 @@ async function handler(req: NextRequest, ...args: unknown[]) {
         reason,
       });
     } catch (err) {
-      // TODO(Module 14.2): route through Sentry once the SDK is initialized.
+      reportError(err, { route: "super-admin/tenants/reject", tenantId, source: "server" });
       console.error(`Rejection email failed to send for tenant ${tenantId}:`, err);
       return NextResponse.json({ success: true, warnings: ["rejection_email_failed"] });
     }
@@ -119,4 +134,4 @@ async function handler(req: NextRequest, ...args: unknown[]) {
   return NextResponse.json({ success: true });
 }
 
-export const POST = withCsrfCheck(null, handler);
+export const POST = withErrorHandling(withCsrfCheck(PLATFORM_ONLY, handler));

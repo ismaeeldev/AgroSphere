@@ -1,4 +1,4 @@
-import { Building2, LineChart, LifeBuoy, ShieldAlert, CreditCard, Settings, ScrollText, Activity } from "lucide-react";
+import { Building2, LineChart, LifeBuoy, ShieldAlert, CreditCard, Settings, ScrollText, Activity, Server } from "lucide-react";
 
 // Single source for the Super Admin navigation, shared by the desktop/tablet PlatformSidebar (server) and the mobile drawer
 // (client). Per 5.1's access table Billing/Audit are owner-only and shown DISABLED (not hidden) to platform_staff; the real
@@ -16,7 +16,7 @@ export const PLATFORM_NAV_ITEMS: PlatformNavItem[] = [
   { href: "/super-admin/support", label: "Support", icon: LifeBuoy, ownerOnly: false },
   { href: "/super-admin/moderation", label: "Moderation", icon: ShieldAlert, ownerOnly: false },
   { href: "/super-admin/observability", label: "Observability", icon: Activity, ownerOnly: false },
-  { href: "/super-admin/system", label: "System", icon: Activity, ownerOnly: false },
+  { href: "/super-admin/system", label: "System", icon: Server, ownerOnly: false },
   { href: "/super-admin/billing", label: "Billing", icon: CreditCard, ownerOnly: true },
   // Module 13.3: Settings expands into its own children, each with its own gate.
   { href: "/super-admin/settings", label: "Settings", icon: Settings, ownerOnly: false },

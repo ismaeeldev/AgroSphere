@@ -24,6 +24,11 @@ export async function requestEmailChange(
 ): Promise<RequestEmailChangeResult> {
   if (newEmail.toLowerCase() === currentEmail.toLowerCase()) return { ok: false, reason: "same" };
   return withTenantContext(tenantId, async (tx): Promise<RequestEmailChangeResult> => {
+    // Serialise concurrent requests by ONE user (double click, two tabs): without the lock each
+    // transaction's DELETE sees none of the others' uncommitted tokens, so all of them commit and
+    // several links stay valid, breaking "a second request invalidates the first" (R115). Held until
+    // commit; the DELETE below then runs as a fresh READ COMMITTED statement and sees the winner's token.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"email-change:" + tenantId + ":" + userId}))`;
     const clash = await tx.user.findFirst({ where: { tenantId, email: newEmail }, select: { id: true } });
     if (clash) return { ok: false, reason: "exists" };
     await tx.emailVerificationToken.deleteMany({
@@ -70,8 +75,30 @@ export async function sendEmailChangeEmail(params: {
   });
 }
 
+/** F-1050: mask the requested address so the notice to the OLD address does not hand a full new address to a stranger. */
+export function maskEmail(e: string): string {
+  const [l, d = ""] = e.split("@");
+  return `${l.slice(0, 1)}***@${d}`;
+}
+
+/** F-1050: security notice for the CURRENT address when someone asks to change it (pure, so it is unit-tested). */
+export function buildEmailChangeNotice(params: { name: string; storeName: string; newEmail: string }): { subject: string; html: string } {
+  return {
+    subject: `Email change requested for your ${params.storeName} account`,
+    html:
+      `<p>Hi ${escapeHtml(params.name)},</p>` +
+      `<p>A request was made to change the email on your ${escapeHtml(params.storeName)} account to ${escapeHtml(maskEmail(params.newEmail))}.</p>` +
+      `<p>Your current email stays active until the new address is confirmed. If this was not you, do not confirm anything: reset your password right away and contact the store.</p>`,
+  };
+}
+
+export async function sendEmailChangeNotice(params: { to: string; name: string; storeName: string; newEmail: string }): Promise<void> {
+  const { subject, html } = buildEmailChangeNotice(params);
+  await sendEmailOrThrow({ to: params.to, subject, html });
+}
+
 export type ConsumeEmailChangeResult =
-  | { ok: true; newEmail: string }
+  | { ok: true; newEmail: string; oldEmail: string | null; name: string }
   | { ok: false; reason: "invalid" | "expired" | "used" | "taken" };
 
 class EmailTakenError extends Error {}
@@ -97,18 +124,23 @@ export async function consumeEmailChangeToken(tenantId: string, rawToken: string
       });
       if (claimed.count === 0) return { ok: false, reason: "used" };
 
-      // SINGLE atomic write; emailVerified deliberately untouched.
+      // F-2428: remember the previous address (it gets a notice) and the name for the greeting.
+      const before = await tx.user.findFirst({ where: { id: row.userId, tenantId }, select: { email: true, name: true } });
+      // F-2429: password-reset links issued to the old address stop working (a shared mailbox must not reset the new owner's password).
+      await tx.passwordResetToken.updateMany({ where: { userId: row.userId, usedAt: null }, data: { usedAt: new Date() } });
+      // SINGLE atomic write; emailVerified deliberately untouched. F-2428: sessionVersion +1 signs out every existing session (the account
+      // email is the login, so a takeover must not keep its session).
       let updated: number;
       try {
         updated = await tx.$executeRaw`
-          UPDATE "User" SET email = ${row.newEmail}, "updatedAt" = now()
+          UPDATE "User" SET email = ${row.newEmail}, "sessionVersion" = "sessionVersion" + 1, "updatedAt" = now()
           WHERE id = ${row.userId} AND "tenantId" = ${tenantId}`;
       } catch (err) {
         if (/23505|unique/i.test(String((err as Error)?.message))) throw new EmailTakenError();
         throw err;
       }
       if (updated !== 1) return { ok: false, reason: "invalid" };
-      return { ok: true, newEmail: row.newEmail };
+      return { ok: true, newEmail: row.newEmail, oldEmail: before?.email ?? null, name: before?.name ?? "" };
     });
   } catch (err) {
     if (err instanceof EmailTakenError || /23505|unique/i.test(String((err as Error)?.message))) {

@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import Link from "next/link";
-import { ChevronsUpDown, Leaf, LogOut, ShieldCheck, ShieldAlert } from "lucide-react";
+import { ChevronsUpDown, LogOut, ShieldCheck, ShieldAlert } from "lucide-react";
+import { AgroSphereIcon } from "@/components/brand/AgroSphereLogo";
 import { auth as platformAuth } from "@/lib/auth/platform-auth";
 import { SidebarFrame } from "@/components/shell/sidebar-frame";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -29,7 +30,7 @@ export async function PlatformSidebar() {
       <div className="sh-head">
         <Link href="/super-admin" className="sh-ws">
           <span aria-hidden="true" className="sh-tile">
-            <Leaf className="size-[18px]" strokeWidth={2} />
+            <AgroSphereIcon size={28} />
           </span>
           <span className="sh-hide-rail min-w-0 flex-1">
             <span className="sh-name block">AgroSphere</span>
@@ -74,7 +75,7 @@ export async function PlatformSidebar() {
               </DropdownMenuGroup>
               <DropdownMenuSeparator />
               <form action={platformSignOut}>
-                <DropdownMenuItem render={<button type="submit" className="min-h-11 w-full cursor-pointer text-destructive focus:text-destructive" />}>
+                <DropdownMenuItem nativeButton render={<button type="submit" className="min-h-11 w-full cursor-pointer text-destructive focus:text-destructive" />}>
                   <LogOut className="size-4" />
                   Log out of Platform
                 </DropdownMenuItem>

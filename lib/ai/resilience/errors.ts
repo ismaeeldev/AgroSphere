@@ -55,7 +55,8 @@ export class AiError extends Error {
   readonly retryAfterMs?: number;
 
   constructor(message: string, init: AiErrorInit) {
-    super(message, init.cause !== undefined ? { cause: init.cause } : undefined);
+    // Providers echo (a masked copy of) the API key in 401 messages: a key-shaped token never travels in an error message.
+    super(String(message).replace(/(?:sk|rk|pk)-[A-Za-z0-9_-]{6,}/g, "[redacted-key]"), init.cause !== undefined ? { cause: init.cause } : undefined);
     this.name = new.target.name;
     this.code = init.code;
     this.retryable = init.retryable;

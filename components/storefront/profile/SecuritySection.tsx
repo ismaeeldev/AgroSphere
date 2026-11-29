@@ -1,8 +1,9 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { KeyRound, Loader2, LogOut, ShieldCheck } from "lucide-react";
-import { toast } from "sonner";
+import { Eye, EyeOff, KeyRound, Loader2, LogOut, ShieldCheck } from "lucide-react";
+import { ModalHero } from "@/components/storefront/ui/ModalHero";
+import { toast } from "@/lib/toast";
 import { TOAST_DURATION } from "@/lib/toasts";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -86,6 +87,7 @@ function ChangePassword() {
   const [open, setOpen] = useState(false);
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
+  const [show, setShow] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inFlight = useRef(false);
@@ -137,17 +139,19 @@ function ChangePassword() {
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent>
           <form onSubmit={submit} className="grid gap-4">
-            <DialogHeader>
-              <DialogTitle>Change your password</DialogTitle>
-              <DialogDescription>Your other devices will be signed out. You stay signed in here.</DialogDescription>
-            </DialogHeader>
+            <ModalHero icon={<KeyRound />} title="Change your password" description="Your other devices will be signed out. You stay signed in here." />
             <div className="grid gap-1.5">
               <Label htmlFor="pw-current">Current password</Label>
-              <Input id="pw-current" type="password" required autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
+              <div className="relative">
+                <Input id="pw-current" type={show ? "text" : "password"} required autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} className="pe-11" />
+                <button type="button" onClick={() => setShow((v) => !v)} aria-label={show ? "Hide passwords" : "Show passwords"} aria-pressed={show} className="absolute end-1.5 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-lg text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none">
+                  {show ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
+                </button>
+              </div>
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="pw-new">New password ({MIN}+ characters)</Label>
-              <Input id="pw-new" type="password" required minLength={MIN} autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} aria-invalid={!!error} aria-describedby={error ? "pw-error" : undefined} />
+              <Input id="pw-new" type={show ? "text" : "password"} required minLength={MIN} autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} aria-invalid={!!error} aria-describedby={error ? "pw-error" : undefined} />
               {error && (
                 <p id="pw-error" role="alert" className="text-sm text-destructive">
                   {error}
@@ -155,9 +159,9 @@ function ChangePassword() {
               )}
             </div>
             <DialogFooter>
-              <Button type="submit" className="min-h-11 md:min-h-0" disabled={busy || !current || !next}>
-                {busy && <Loader2 className="animate-spin" aria-hidden="true" />}
-                Change password
+              <Button type="submit" className="min-h-11 md:min-h-10" disabled={busy || !current || !next} aria-busy={busy}>
+                {busy && <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" />}
+                {busy ? "Updating..." : "Change password"}
               </Button>
             </DialogFooter>
           </form>

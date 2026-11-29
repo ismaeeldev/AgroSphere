@@ -1,5 +1,6 @@
 import type { Session } from "next-auth";
-import { prisma } from "../prisma";
+import { getTenantGuardRow } from "./tenant-row";
+import { guardTenantFor } from "./session-guard-data";
 import { GuardError } from "./types";
 
 // Module 5.5 (SRS 2.2.3) — blocks a suspended tenant's OWN users from the Dashboard/Storefront,
@@ -40,10 +41,8 @@ export async function rejectIfTenantSuspended(session: Session, path: string | u
   if (session.user.isImpersonation) return;
   if (!session.user.tenantId) return;
 
-  const tenant = await prisma.tenant.findUnique({
-    where: { id: session.user.tenantId },
-    select: { status: true },
-  });
+  // Live row already read in this request's single session query when available (never cached across requests).
+  const tenant = guardTenantFor(session, session.user.tenantId) ?? (await getTenantGuardRow(session.user.tenantId));
   if (!tenant || tenant.status !== "suspended") return;
 
   if (path && (ALLOWED_PATHS.has(path) || ORDER_FULFILLMENT_ROUTES.has(path))) return;

@@ -18,14 +18,14 @@ export function ConfirmPrompt({ open, onOpenChange, title, description, confirmL
 }) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
+      <AlertDialogContent className="rounded-2xl border-border/80 shadow-2xl backdrop-blur-md">
         <AlertDialogHeader>
-          <AlertDialogTitle>{title}</AlertDialogTitle>
-          <AlertDialogDescription>{description}</AlertDialogDescription>
+          <AlertDialogTitle className="text-base font-semibold">{title}</AlertDialogTitle>
+          <AlertDialogDescription className="text-sm text-muted-foreground">{description}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel className="min-h-11 px-5">{cancelLabel}</AlertDialogCancel>
-          <Button variant={destructive ? "destructive" : "default"} className="min-h-11 px-5" loading={busy} onClick={onConfirm}>
+          <AlertDialogCancel className="min-h-11 rounded-xl border-border/80 px-5">{cancelLabel}</AlertDialogCancel>
+          <Button variant={destructive ? "destructive" : "default"} className="min-h-11 rounded-xl px-5 transition-colors duration-150 motion-reduce:transition-none" loading={busy} onClick={onConfirm}>
             {confirmLabel}
           </Button>
         </AlertDialogFooter>

@@ -1,19 +1,28 @@
+import { platformInbox } from "@/lib/notifications/platform-inbox";
+import { clientIp } from "@/lib/rate-limit/ip";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { withCsrfCheck } from "@/lib/csrf";
 import { checkContactRateLimit } from "@/lib/contact-rate-limit";
-import { resend, FROM_ADDRESS, escapeHtml } from "@/lib/resend";
+import { rateLimitedResponse } from "@/lib/rate-limit/response";
+import { sendEmailOrThrow, escapeHtml } from "@/lib/resend";
+import { withErrorHandling } from "@/lib/with-error-handling";
+import { isAbuseReport, abuseDeadline } from "@/lib/support/abuse-report";
+import { computeBusinessHoursDeadline, SLA_HOURS } from "@/lib/support/business-hours";
 
 // Same "no dedicated config yet" scoping as Module 4.5's PLATFORM_OWNER_NOTIFICATION_EMAIL.
-const PLATFORM_OWNER_NOTIFICATION_EMAIL =
-  process.env.PLATFORM_OWNER_NOTIFICATION_EMAIL ?? "owner@agrosphere.com";
+const PLATFORM_OWNER_NOTIFICATION_EMAIL = platformInbox() ?? ""; // F-011: no placeholder in production
 
 const TURNSTILE_SECRET_KEY = process.env.TURNSTILE_SECRET_KEY ?? "";
 
+// Name/company feed the ticket subject and an email subject line: collapse CR/LF (and Unicode line separators) so
+// they can never inject a header or a second line into either.
+const oneLine = (s: string) => s.replace(/[\r\n\u2028\u2029]+/g, " ").trim();
+
 const contactSchema = z.object({
-  name: z.string().trim().min(2).max(100),
-  company: z.string().trim().max(150).optional().or(z.literal("")),
+  name: z.string().transform(oneLine).pipe(z.string().min(2).max(100)),
+  company: z.string().transform(oneLine).pipe(z.string().max(150)).optional().or(z.literal("")),
   email: z.string().trim().email().max(200),
   message: z.string().trim().min(10).max(2000),
   turnstileToken: z.string().min(1),
@@ -23,29 +32,28 @@ const contactSchema = z.object({
 // API — never trusted from the client alone, since a client-side-only check is trivially
 // bypassable by hitting this route directly.
 async function verifyTurnstile(token: string, ip: string): Promise<boolean> {
-  const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ secret: TURNSTILE_SECRET_KEY, response: token, remoteip: ip }),
-  });
-  const data = (await res.json().catch(() => null)) as { success?: boolean } | null;
-  return data?.success === true;
+  try {
+    const res = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ secret: TURNSTILE_SECRET_KEY, response: token, remoteip: ip }),
+      signal: AbortSignal.timeout(8000),
+    });
+    const data = (await res.json().catch(() => null)) as { success?: boolean } | null;
+    return data?.success === true;
+  } catch {
+    // Verifier unreachable / timed out: fail closed with the normal "try again" answer, not a 500.
+    return false;
+  }
 }
 
 async function handler(req: NextRequest) {
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+  const ip = clientIp(req.headers);
 
   const withinLimit = await checkContactRateLimit(ip);
   if (!withinLimit) {
-    return NextResponse.json(
-      {
-        error: "rate_limited",
-        message: "Too many requests. Please try again shortly.",
-        retryable: true,
-        retryAfterSeconds: 60,
-      },
-      { status: 429 }
-    );
+    // Module 14.1: the one standard 429; the real wait is the 5-per-15-min window (lib/contact-rate-limit.ts).
+    return rateLimitedResponse(15 * 60, "Too many requests. Please try again shortly.") as NextResponse;
   }
 
   const json = await req.json().catch(() => null);
@@ -72,7 +80,9 @@ async function handler(req: NextRequest) {
   const trimmedCompany = company?.trim();
   // Never render literal "undefined"/"null" into the subject line — company is genuinely
   // optional (an individual farmer asking a general question has none).
-  const subject = trimmedCompany ? `New inquiry from ${trimmedCompany}` : "New general inquiry";
+  // F-1672: the public /report form prefixes the message "[Abuse report]": those tickets are labelled in the subject and get a 48-hour (calendar) first-response clock.
+  const isAbuse = isAbuseReport(message);
+  const subject = isAbuse ? `ABUSE REPORT from ${name}` : trimmedCompany ? `New inquiry from ${trimmedCompany}` : "New general inquiry";
   const body = trimmedCompany ? `Company: ${trimmedCompany}\n\n${message}` : message;
 
   // This INSERT only succeeds because of the pre_sales_anonymous_insert RLS policy
@@ -96,13 +106,26 @@ async function handler(req: NextRequest) {
   // other SupportTicket rows' cuid shape in a raw DB browse.
   const ticketId = crypto.randomUUID();
   await prisma.$executeRawUnsafe(
-    `INSERT INTO "SupportTicket" (id, "tenantId", type, "submittedBy", subject, body, "createdAt", "updatedAt")
-     VALUES ($1, NULL, 'pre_sales', $2, $3, $4, NOW(), NOW())`,
+    `INSERT INTO "SupportTicket" (id, "tenantId", type, "submittedBy", subject, body, "slaBreachAt", "createdAt", "updatedAt")
+     VALUES ($1, NULL, 'pre_sales', $2, $3, $4, $5, NOW(), NOW())`,
     ticketId,
     email,
     subject,
-    body
+    body,
+    // SD-130: pre-sales tickets carry the same first-response SLA clock as tenant tickets (normal priority).
+    isAbuse ? abuseDeadline() : computeBusinessHoursDeadline(new Date(), SLA_HOURS.normal)
   );
+  // SD-130: acknowledgement to the enquirer (best effort; never fails the submission).
+  try {
+    // F-022: sendEmailOrThrow throws on a Resend { error }; the old bare call treated a rejected send as success.
+    await sendEmailOrThrow({
+      to: email,
+      subject: "We received your enquiry",
+      html: `<p>Hi ${escapeHtml(name)},</p><p>Thanks for contacting AgroSphere. We received your message and will reply by email within ${SLA_HOURS.normal} business hours.</p><p>Reference: ${escapeHtml(ticketId)}</p>`,
+    });
+  } catch (err) {
+    console.error(`Failed to send enquiry acknowledgement for ticket ${ticketId}:`, err);
+  }
 
   // Platform-staff notification — a simple Resend email for now; the real Super Admin
   // ticket-queue UI is Module 13's job. Every field below is fully attacker-controlled (a
@@ -115,8 +138,8 @@ async function handler(req: NextRequest) {
   // just won't trigger an immediate staff notification). Swallow and log rather than let an
   // unhandled rejection 500 the response for a side-effect that already succeeded.
   try {
-    await resend.emails.send({
-      from: FROM_ADDRESS,
+    if (!PLATFORM_OWNER_NOTIFICATION_EMAIL) throw new Error("platform_inbox_not_configured");
+    await sendEmailOrThrow({
       to: PLATFORM_OWNER_NOTIFICATION_EMAIL,
       subject: `New pre-sales inquiry: ${name}`,
       html: `<p>New Contact form submission.</p><ul><li>Name: ${escapeHtml(name)}</li><li>Email: ${escapeHtml(email)}</li><li>Company: ${escapeHtml(trimmedCompany || "(not provided)")}</li></ul><p>${escapeHtml(message)}</p>`,
@@ -130,4 +153,4 @@ async function handler(req: NextRequest) {
 
 // null — Marketing Site root-domain route, no tenant subdomain context. Routes through
 // verifyOriginMatchesMarketingRoot internally (lib/csrf.ts), same helper Module 4.5 originates.
-export const POST = withCsrfCheck(null, handler);
+export const POST = withErrorHandling(withCsrfCheck(null, handler));

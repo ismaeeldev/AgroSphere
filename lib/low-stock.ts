@@ -15,3 +15,22 @@ export function resolveLowStockThreshold(productThreshold: number | null | undef
 export function isLowStock(stock: number, productThreshold: number | null | undefined, tenantDefault: number): boolean {
   return stock <= resolveLowStockThreshold(productThreshold, tenantDefault);
 }
+
+export type StockFilter = "in_stock" | "low_stock" | "out_of_stock";
+
+/**
+ * The ONE stock-filter predicate shared by the Products list (`?stock=`) and the CSV export, so the export of a filtered view equals what
+ * is on screen (audit C-001). `low_stock` follows the SRS rule `stock <= threshold` for LIVE (active, not archived) products, which
+ * includes stock 0; `out_of_stock` is stock 0 of any status; `in_stock` is neither out nor low.
+ */
+export function matchesStockFilter(
+  p: { stock: number; lowStockThreshold: number | null | undefined; isActive: boolean; archivedAt: Date | string | null | undefined },
+  filter: StockFilter,
+  tenantDefault: number,
+): boolean {
+  const isOut = p.stock === 0;
+  const isLow = p.stock > 0 && isLowStock(p.stock, p.lowStockThreshold, tenantDefault);
+  if (filter === "out_of_stock") return isOut;
+  if (filter === "low_stock") return !p.archivedAt && p.isActive && isLowStock(p.stock, p.lowStockThreshold, tenantDefault);
+  return !isOut && !isLow;
+}

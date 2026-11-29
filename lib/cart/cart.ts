@@ -4,6 +4,8 @@ import { withTenantContext } from "@/lib/auth-db";
 import { VISIBLE_PRODUCT, formatPrice } from "@/lib/storefront/home-catalog";
 import { safeImageUrl } from "@/lib/storefront/home-content";
 import { validateProductForCartTx, type CartProductSnapshot } from "@/lib/storefront/product-actions";
+import { parsePriceBreaks, toCents, volumeUnitPriceOrNull, type PriceBreak } from "@/lib/pricing/volume-pricing";
+import { BUNDLE_MAX_CART_QUANTITY } from "@/lib/bundles/shared";
 import { deriveSmartTags, type CartRole, type CartStrength } from "@/lib/cart/smart-tags";
 
 // ============================================================================================
@@ -38,6 +40,25 @@ import { deriveSmartTags, type CartRole, type CartStrength } from "@/lib/cart/sm
 //    stock check/decrement is checkout's (Module 6.4's decrementStock).
 // ============================================================================================
 
+/** SD-318: pure helper (cent-exact) so the notice never fires on float noise. */
+export function priceChanged(added: number | null, current: number): boolean {
+  return added !== null && Math.round(added * 100) !== Math.round(current * 100);
+}
+
+/**
+ * F-2103: addedPrice is the EFFECTIVE unit price (volume tier resolved) the customer last saw. Returns the value to store after the quantity
+ * changed: rebase to the new effective price unless a price change is still pending (the customer has not seen it yet), in which case keep the baseline.
+ */
+export function nextAddedPrice(existingAdded: number | null, oldEffective: number | null, newEffective: number): number {
+  if (existingAdded === null || oldEffective === null) return newEffective;
+  return priceChanged(existingAdded, oldEffective) ? existingAdded : newEffective;
+}
+
+/** SD-318: the lines whose price moved since they were added, formatted for PriceChangeNotice. */
+export function cartPriceNotices(items: CartLine[]): { productId: string; name: string; from: string; to: string }[] {
+  return items.filter((i) => i.priceChanged && i.addedPrice !== null).map((i) => ({ productId: i.productId, name: i.name, from: formatPrice(String(i.addedPrice), i.currency), to: formatPrice((i.volumeUnitPrice ?? i.price).toFixed(2), i.currency) }));
+}
+
 export type CartOwner = { customerId: string; anonymousId?: undefined } | { anonymousId: string; customerId?: undefined };
 
 export type CartLine = {
@@ -50,8 +71,18 @@ export type CartLine = {
   image: string;
   category: string;
   quantity: number;
+  /** SD-318: unit price when the line was first added (null for lines added before this was tracked). */
+  addedPrice: number | null;
+  /** SD-318: true when the current price differs from addedPrice. The charge always uses the CURRENT price. */
+  priceChanged: boolean;
   /** Current Product.stock — the quantity stepper's ceiling ("Max available: {stock}"). */
   stock: number;
+  /** F-2123: false when checkout would refuse the line (restricted_use product whose approved label is no longer on file). Checkout is disabled until it is removed. */
+  sellable: boolean;
+  /** Module 12.4 (display only): volume-tier unit price for this quantity, null when none applies. */
+  volumeUnitPrice: number | null;
+  /** Tiers below list price (empty when the plan does not include volume pricing). */
+  volumeTiers: PriceBreak[];
   role: CartRole;
   strength: CartStrength;
   coverage: string[];
@@ -71,9 +102,17 @@ export type CartWithItems = {
 
 /** Upper bound on any single line's quantity, independent of stock (garbage-input guard). */
 export const MAX_LINE_QUANTITY = 999;
+/** F-2128: cap on distinct product lines per cart. */
+export const MAX_CART_LINES = 100;
 const MAX_ID_LENGTH = 64;
 
 export class CartOwnerError extends Error {}
+
+/** Ids are cuids/uuids: anything else (NUL bytes, operators, whitespace) is refused before it reaches SQL. */
+const SAFE_ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
+function isSafeId(v: unknown): v is string {
+  return typeof v === "string" && SAFE_ID_RE.test(v);
+}
 
 function assertOwner(owner: CartOwner): { customerId: string } | { anonymousId: string } {
   const c = owner?.customerId;
@@ -147,6 +186,7 @@ async function readCart(tx: Prisma.TransactionClient, cartId: string): Promise<C
         select: {
           id: true,
           quantity: true,
+          addedPrice: true,
           product: {
             select: {
               id: true,
@@ -155,7 +195,10 @@ async function readCart(tx: Prisma.TransactionClient, cartId: string): Promise<C
               currency: true,
               images: true,
               stock: true,
+              priceBreaks: true,
               roleTag: true,
+              regulatoryClass: true,
+              approvedLabelUrl: true,
               category: { select: { name: true } },
             },
           },
@@ -164,6 +207,8 @@ async function readCart(tx: Prisma.TransactionClient, cartId: string): Promise<C
     },
   });
 
+  const planRow = await tx.tenant.findUnique({ where: { id: cart.tenantId }, select: { plan: true, defaultCurrency: true } });
+  const volumeEnabled = planRow?.plan === "standard" || planRow?.plan === "business";
   const items: CartLine[] = cart.items.map((it) => {
     const p = it.product;
     const price = Number(p.price);
@@ -177,13 +222,20 @@ async function readCart(tx: Prisma.TransactionClient, cartId: string): Promise<C
       image: safeImageUrl(p.images[0]) ?? "",
       category: p.category.name,
       quantity: it.quantity,
+      addedPrice: it.addedPrice === null ? null : Number(it.addedPrice),
+      priceChanged: priceChanged(it.addedPrice === null ? null : Number(it.addedPrice), volumeUnitPriceOrNull(price, p.priceBreaks, it.quantity, volumeEnabled) ?? price),
       stock: p.stock,
+      // F-2123: the same label rule checkout enforces (lib/checkout/cart.ts sellable), so the cart shows what checkout will refuse.
+      sellable: p.regulatoryClass !== "restricted_use" || safeImageUrl(p.approvedLabelUrl) !== null,
+      volumeTiers: volumeEnabled ? parsePriceBreaks(p.priceBreaks).filter((t) => toCents(t.price) < toCents(price)) : [],
+      volumeUnitPrice: volumeUnitPriceOrNull(price, p.priceBreaks, it.quantity, volumeEnabled),
       ...deriveSmartTags(p.category.name, p.roleTag),
     };
   });
-  const currency = items[0]?.currency ?? "USD";
+  // F-2186: a cart with no product lines (bundles only) uses the store's currency, not a hard-coded USD.
+  const currency = items[0]?.currency ?? planRow?.defaultCurrency ?? "USD";
   // Sum in integer minor units so 0.1 + 0.2-style float drift never reaches the displayed total.
-  const subtotalMinor = items.reduce((sum, i) => sum + Math.round(i.price * 100) * i.quantity, 0);
+  const subtotalMinor = items.reduce((sum, i) => sum + (i.volumeUnitPrice !== null ? toCents(i.volumeUnitPrice) : Math.round(i.price * 100)) * i.quantity, 0);
   const subtotal = subtotalMinor / 100;
   return {
     id: cart.id,
@@ -207,9 +259,58 @@ export async function getCart(tenantId: string, owner: CartOwner): Promise<CartW
   return withCartRetry(tenantId, async (tx) => readCart(tx, await upsertCartId(tx, tenantId, owner)));
 }
 
+/**
+ * SF-C: read-only cart lookup for the navbar mini-cart. Unlike getCart it NEVER creates a cart (a drawer open by a visitor with no cart is just
+ * one indexed SELECT, and does not mint an empty Cart row per anonymous id). Returns null when the owner has no cart yet.
+ */
+export async function peekCart(tenantId: string, owner: CartOwner): Promise<CartWithItems | null> {
+  assertOwner(owner);
+  return withTenantContext(tenantId, async (tx) => {
+    const found = await tx.cart.findUnique({ where: ownerWhere(tenantId, owner), select: { id: true } });
+    return found ? readCart(tx, found.id) : null;
+  });
+}
+
+/** F-2103: after a quantity change, store the effective (tier-resolved) unit price the customer now sees; keeps a not-yet-seen price change. */
+async function rebaseAddedPrice(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  cartId: string,
+  productId: string,
+  before: { quantity: number; addedPrice: Prisma.Decimal | null } | null,
+  newQty: number
+): Promise<void> {
+  const [p, planRow] = await Promise.all([
+    tx.product.findFirst({ where: { id: productId, tenantId }, select: { price: true, priceBreaks: true } }),
+    tx.tenant.findUnique({ where: { id: tenantId }, select: { plan: true } }),
+  ]);
+  if (!p) return;
+  const volumeEnabled = planRow?.plan === "standard" || planRow?.plan === "business";
+  const list = Number(p.price);
+  const eff = (q: number) => volumeUnitPriceOrNull(list, p.priceBreaks, q, volumeEnabled) ?? list;
+  const next = nextAddedPrice(before?.addedPrice == null ? null : Number(before.addedPrice), before ? eff(before.quantity) : null, eff(newQty));
+  await tx.cartItem.updateMany({ where: { cartId, productId }, data: { addedPrice: next.toFixed(2) } });
+}
+
+/**
+ * F-2104: the customer has seen the "price changed" notice for a line and dismissed it. Rebase the line's addedPrice to the CURRENT effective
+ * unit price so the notice does not come back on every cart view. The charge is unaffected (it always uses the current price).
+ */
+export async function acknowledgePriceChange(tenantId: string, owner: CartOwner, productId: unknown): Promise<{ acknowledged: boolean }> {
+  if (!isSafeId(productId)) return { acknowledged: false };
+  return withTenantContext(tenantId, async (tx) => {
+    const cart = await tx.cart.findUnique({ where: ownerWhere(tenantId, owner), select: { id: true } });
+    if (!cart) return { acknowledged: false };
+    const line = await tx.cartItem.findFirst({ where: { cartId: cart.id, productId }, select: { quantity: true } });
+    if (!line) return { acknowledged: false };
+    await rebaseAddedPrice(tx, tenantId, cart.id, productId, null, line.quantity);
+    return { acknowledged: true };
+  });
+}
+
 export type AddToCartOutcome =
   | { ok: true; item: CartProductSnapshot; quantity: number; maxAvailable: number; capped: boolean }
-  | { ok: false; error: "not_available" | "out_of_stock" | "max_quantity_reached" | "invalid_quantity"; message: string };
+  | { ok: false; error: "not_available" | "out_of_stock" | "max_quantity_reached" | "invalid_quantity" | "cart_full"; message: string };
 
 export function maxAvailableMessage(n: number): string {
   return `Max available: ${n}`;
@@ -230,16 +331,22 @@ export async function addToCart(
   if (typeof quantity !== "number" || !Number.isInteger(quantity) || quantity < 1 || quantity > MAX_LINE_QUANTITY) {
     return { ok: false, error: "invalid_quantity", message: "Choose a quantity between 1 and 999." };
   }
+  if (!isSafeId(productId)) return { ok: false, error: "not_available", message: "This product is no longer available." };
   return withCartRetry(tenantId, async (tx): Promise<AddToCartOutcome> => {
-    const v = await validateProductForCartTx(tx, tenantId, productId);
+    const v =await validateProductForCartTx(tx, tenantId, productId);
     if (!v.ok) return v;
     const ceiling = Math.min(v.stock, MAX_LINE_QUANTITY);
     const cartId = await upsertCartId(tx, tenantId, owner);
+    const before = await tx.cartItem.findUnique({ where: { cartId_productId: { cartId, productId: v.item.id } }, select: { quantity: true, addedPrice: true } });
+    // F-2128: a cart holds at most MAX_CART_LINES distinct products (a script or confused user cannot make every cart view heavy).
+    if (!before && (await tx.cartItem.count({ where: { cartId } })) >= MAX_CART_LINES) {
+      return { ok: false, error: "cart_full", message: `Your cart can hold up to ${MAX_CART_LINES} different products. Check out or remove some first.` };
+    }
     // ONE atomic statement: insert the line, or add to it, never above the stock ceiling. The
     // `WHERE quantity < ceiling` makes a click on an already-maxed line a no-op (0 rows returned).
     const rows = await tx.$queryRaw<{ quantity: number }[]>`
-      INSERT INTO "CartItem" ("id", "cartId", "productId", "quantity")
-      VALUES (${randomUUID()}, ${cartId}, ${v.item.id}, LEAST(${quantity}::int, ${ceiling}::int))
+      INSERT INTO "CartItem" ("id", "cartId", "productId", "quantity", "addedPrice")
+      VALUES (${randomUUID()}, ${cartId}, ${v.item.id}, LEAST(${quantity}::int, ${ceiling}::int), (SELECT "price" FROM "Product" WHERE "id" = ${v.item.id}))
       ON CONFLICT ("cartId", "productId") DO UPDATE
         SET "quantity" = LEAST("CartItem"."quantity" + ${quantity}::int, ${ceiling}::int)
         WHERE "CartItem"."quantity" < ${ceiling}::int
@@ -253,12 +360,13 @@ export async function addToCart(
     }
     await touchCart(tx, cartId);
     const newQty = Number(rows[0].quantity);
+    await rebaseAddedPrice(tx, tenantId, cartId, v.item.id, before, newQty);
     return { ok: true, item: v.item, quantity: newQty, maxAvailable: v.stock, capped: newQty >= ceiling };
   });
 }
 
 export type UpdateQuantityOutcome =
-  | { ok: true; quantity: number; maxAvailable: number; capped: boolean }
+  | { ok: true; quantity: number; maxAvailable: number; capped: boolean; volumeUnitPrice: number | null }
   | { ok: false; error: "not_found" | "not_available" | "out_of_stock" | "invalid_quantity"; message: string };
 
 /**
@@ -278,7 +386,7 @@ export async function updateCartItemQuantity(
   if (typeof quantity !== "number" || !Number.isInteger(quantity) || quantity < 1 || quantity > MAX_LINE_QUANTITY) {
     return { ok: false, error: "invalid_quantity", message: "Choose a quantity between 1 and 999." };
   }
-  if (typeof productId !== "string" || productId.length === 0 || productId.length > MAX_ID_LENGTH) {
+  if (!isSafeId(productId)) {
     return { ok: false, error: "not_found", message: "That item is no longer in your cart." };
   }
   return withTenantContext(tenantId, async (tx): Promise<UpdateQuantityOutcome> => {
@@ -286,7 +394,7 @@ export async function updateCartItemQuantity(
     if (!cart) return { ok: false, error: "not_found", message: "That item is no longer in your cart." };
     const product = await tx.product.findFirst({
       where: { id: productId, tenantId },
-      select: { name: true, stock: true, isActive: true, archivedAt: true },
+      select: { name: true, stock: true, isActive: true, archivedAt: true, price: true, priceBreaks: true },
     });
     if (!product || !product.isActive || product.archivedAt) {
       return { ok: false, error: "not_available", message: "This product is no longer available." };
@@ -296,16 +404,21 @@ export async function updateCartItemQuantity(
     }
     const ceiling = Math.min(product.stock, MAX_LINE_QUANTITY);
     const next = Math.min(quantity, ceiling);
+    const before = await tx.cartItem.findFirst({ where: { cartId: cart.id, productId }, select: { quantity: true, addedPrice: true } });
     const { count } = await tx.cartItem.updateMany({ where: { cartId: cart.id, productId }, data: { quantity: next } });
     if (count === 0) return { ok: false, error: "not_found", message: "That item is no longer in your cart." };
+    await rebaseAddedPrice(tx, tenantId, cart.id, productId, before, next);
     await touchCart(tx, cart.id);
-    return { ok: true, quantity: next, maxAvailable: product.stock, capped: next < quantity };
+    const planRow = await tx.tenant.findUnique({ where: { id: tenantId }, select: { plan: true } });
+    const volumeEnabled = planRow?.plan === "standard" || planRow?.plan === "business";
+    // Authoritative server-side tier price for the new quantity (the client display reconciles to this).
+    return { ok: true, quantity: next, maxAvailable: product.stock, capped: next < quantity, volumeUnitPrice: volumeUnitPriceOrNull(Number(product.price), product.priceBreaks, next, volumeEnabled) };
   });
 }
 
 /** Removes a line from the owner's cart. Idempotent: removing an absent line returns removed: false. */
 export async function removeCartItem(tenantId: string, owner: CartOwner, productId: unknown): Promise<{ removed: boolean }> {
-  if (typeof productId !== "string" || productId.length === 0 || productId.length > MAX_ID_LENGTH) return { removed: false };
+  if (!isSafeId(productId)) return { removed: false };
   return withTenantContext(tenantId, async (tx) => {
     const cart = await tx.cart.findUnique({ where: ownerWhere(tenantId, owner), select: { id: true } });
     if (!cart) return { removed: false };
@@ -372,17 +485,38 @@ export async function mergeCartOnLogin(tenantId: string, anonymousId: string, cu
 
     const lines = await tx.cartItem.findMany({
       where: { cartId: guestCartId, product: { ...VISIBLE_PRODUCT, stock: { gt: 0 } } },
-      select: { productId: true, quantity: true, product: { select: { stock: true } } },
+      select: { productId: true, quantity: true, addedPrice: true, product: { select: { stock: true } } },
+    });
+
+    // Module 12.3 bundle lines travel with the guest cart too (they would otherwise be lost to the
+    // guest-cart cascade delete below). Only active bundles; quantities summed, capped at BUNDLE_MAX_CART_QUANTITY (the same ceiling addBundleToCart enforces).
+    const bundleLines = await tx.bundleCartItem.findMany({
+      where: { cartId: guestCartId, bundle: { isActive: true } },
+      select: { bundleId: true, quantity: true },
     });
 
     let changed = 0;
-    if (lines.length > 0) {
+    if (lines.length > 0 || bundleLines.length > 0) {
+      // Defense in depth: the caller vouches for the customer, but a cart must never be created in this tenant for a
+      // user of another tenant (the Cart.customerId FK does not check tenants). Throws -> whole tx rolls back.
+      const owner = await tx.user.findFirst({ where: { id: customerId, tenantId }, select: { id: true } });
+      if (!owner) throw new CartOwnerError("The customer does not belong to this tenant.");
       const customerCartId = await upsertCartId(tx, tenantId, { customerId });
+      for (const b of bundleLines) {
+        const rows = await tx.$queryRaw<{ quantity: number }[]>`
+          INSERT INTO "BundleCartItem" ("id", "tenantId", "cartId", "bundleId", "quantity")
+          VALUES (${randomUUID()}, ${tenantId}, ${customerCartId}, ${b.bundleId}, LEAST(${b.quantity}::int, ${BUNDLE_MAX_CART_QUANTITY}::int))
+          ON CONFLICT ("cartId", "bundleId") DO UPDATE
+            SET "quantity" = LEAST("BundleCartItem"."quantity" + ${b.quantity}::int, ${BUNDLE_MAX_CART_QUANTITY}::int)
+            WHERE "BundleCartItem"."quantity" < ${BUNDLE_MAX_CART_QUANTITY}::int
+          RETURNING "quantity"`;
+        changed += rows.length;
+      }
       for (const line of lines) {
         const ceiling = Math.min(line.product.stock, MAX_LINE_QUANTITY);
         const rows = await tx.$queryRaw<{ quantity: number }[]>`
-          INSERT INTO "CartItem" ("id", "cartId", "productId", "quantity")
-          VALUES (${randomUUID()}, ${customerCartId}, ${line.productId}, LEAST(${line.quantity}::int, ${ceiling}::int))
+          INSERT INTO "CartItem" ("id", "cartId", "productId", "quantity", "addedPrice")
+          VALUES (${randomUUID()}, ${customerCartId}, ${line.productId}, LEAST(${line.quantity}::int, ${ceiling}::int), ${line.addedPrice === null ? null : line.addedPrice.toString()}::numeric)
           ON CONFLICT ("cartId", "productId") DO UPDATE
             SET "quantity" = LEAST("CartItem"."quantity" + ${line.quantity}::int, ${ceiling}::int)
             WHERE "CartItem"."quantity" < ${ceiling}::int
@@ -417,6 +551,8 @@ export async function getCartRecommendations(
         // restricted_use products need their label on file to be sellable (validateProductForCart
         // would refuse them) — never recommend something Add would reject.
         OR: [{ regulatoryClass: "general_use" }, { approvedLabelUrl: { not: null } }],
+        // F-2132: a licence-only product is not suggested to a customer who would only learn of the requirement at checkout.
+        requiresApplicatorCredential: false,
       },
       orderBy: { id: "asc" },
       take: limit,

@@ -28,13 +28,10 @@ const TENANT_STAFF_ROLES: Role[] = [
 export function getPostLoginDestination(params: {
   roles: Role[];
   requestedRedirect?: string | null;
-  // TODO(Module 6): this is a placeholder hook until Module 6 defines the real tenant-onboarding-
-  // checklist-completion check. Every call site MUST default this to `true`, never `false`, when
-  // Module 6's real check isn't available yet — `true`'s failure mode (an onboarded tenant_owner
-  // seeing /dashboard/setup unnecessarily) is a minor inconvenience; `false`'s failure mode
-  // (silently never surfacing critical onboarding steps, e.g. Stripe Connect setup, to a
-  // tenant_owner who actually needs them) is a worse, silent failure. Do not default to `false`
-  // here even though it may read as the more "neutral" choice at a glance.
+  // Callers default this to `true` (the safe failure mode: an onboarded owner seeing
+  // /dashboard/setup unnecessarily beats silently never surfacing onboarding). The real checklist
+  // gating lives on /dashboard itself (app/(dashboard)/dashboard/page.tsx redirects to setup only
+  // while the plan-adjusted checklist is incomplete and undismissed), so the login flow stays as is.
   onboardingIncomplete?: boolean;
 }): string {
   const { roles, requestedRedirect, onboardingIncomplete = true } = params;
@@ -68,3 +65,30 @@ export function getPostLoginDestination(params: {
 // simply redirect to "/super-admin" directly, never reading or honoring a ?redirect= param in
 // the first place. This is enforced by construction (the platform login flow never reads the
 // param), not by a runtime check inside this function that could be bypassed or forgotten.
+
+// Module 13 (flows): platform return URL. An expired/missing platform session sends the visitor to
+// /super-admin/login?returnTo=<the console page they asked for>. Only same-origin console paths are honoured
+// (never a tenant page, an API path, an auth page or a protocol-relative/absolute URL), so the post-login destination stays inside
+// /super-admin and the SRS 5.1.3 rule "a platform account never lands on a tenant-scoped page" still holds.
+const PLATFORM_RETURN_BLOCKED = ["/super-admin/login", "/super-admin/403", "/super-admin/accept-invite", "/super-admin/reset-password", "/super-admin/forgot-password", "/super-admin/mfa-setup"];
+
+export function safePlatformReturnTo(raw: string | null | undefined): string | null {
+  if (!isValidRedirectTarget(raw)) return null;
+  const path = raw.split(/[?#]/)[0].replace(/\/+$/, "") || "/";
+  // SA-A-13: dot-segments (also percent-encoded) resolve OUTSIDE the console once the browser normalises them ("/super-admin/../dashboard").
+  if (/(^|\/)(\.|%2e){1,2}(\/|$)/i.test(path) || path.includes("\\") || /%5c/i.test(path)) return null;
+  if (path !== "/super-admin" && !path.startsWith("/super-admin/")) return null;
+  if (PLATFORM_RETURN_BLOCKED.some((b) => path === b || path.startsWith(b + "/"))) return null;
+  return raw;
+}
+
+export function platformLoginUrl(returnPath?: string | null): string {
+  const back = safePlatformReturnTo(returnPath);
+  return back ? `/super-admin/login?returnTo=${encodeURIComponent(back)}` : "/super-admin/login";
+}
+
+export function platformMfaSetupUrl(base: string | undefined, returnPath?: string | null): string {
+  const target = base && base.startsWith("/super-admin/mfa-setup") ? base : "/super-admin/mfa-setup";
+  const back = safePlatformReturnTo(returnPath);
+  return back && !target.includes("?") ? `${target}?returnTo=${encodeURIComponent(back)}` : target;
+}

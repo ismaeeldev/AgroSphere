@@ -18,7 +18,7 @@ export function FadeImage({ className, onLoad, alt, ...props }: ImageProps) {
       {...props}
       alt={alt}
       className={cn(
-        "transition-opacity duration-500",
+        "transition-opacity duration-500 motion-reduce:transition-none",
         loaded ? "opacity-100" : "opacity-0",
         className
       )}

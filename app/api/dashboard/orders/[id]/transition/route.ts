@@ -5,6 +5,11 @@ import { guardOrdersRoute, apiError, tenantSubdomainFromRequest } from "@/lib/or
 import { transitionOrderStatus } from "@/lib/orders/state-machine";
 import { ORDER_STATUS_LABELS } from "@/lib/orders/transitions";
 import { ORDER_FULFILLMENT_TRANSITION_PATH } from "@/lib/guards/reject-if-tenant-suspended";
+import { expireOpenCheckoutSession } from "@/lib/orders/expire-session";
+import { withTenantContext } from "@/lib/auth-db";
+import { parseTracking } from "@/lib/orders/tracking";
+import { licenceCheckRequired, LICENCE_UNVERIFIED_MESSAGE } from "@/lib/orders/licence-check";
+import { withErrorHandling } from "@/lib/with-error-handling";
 
 // The two transitions SRS 2.2.3 lets a SUSPENDED tenant still perform on an order already in
 // flight. A request targeting one of these declares the registered fulfillment path to the guard
@@ -35,6 +40,19 @@ async function handler(req: NextRequest, ...args: unknown[]) {
   const { params } = args[0] as { params: Promise<{ id: string }> };
   const { id } = await params;
 
+  // F-1378: restricted-use orders cannot be processed until staff have recorded the licence check.
+  if (toStatus === "processing") {
+    const o = await withTenantContext(tenantId, (tx) => tx.order.findFirst({ where: { id, tenantId }, select: { applicatorCredentialRef: true, credentialVerifiedAt: true } }));
+    if (o && licenceCheckRequired(o)) return apiError(409, "licence_unverified", LICENCE_UNVERIFIED_MESSAGE);
+  }
+
+  // SD-319: optional tracking on the shipped transition. Saved BEFORE the transition so the shipped email (enqueued after commit) carries it.
+  if (toStatus === "shipped" && (body?.trackingNumber != null || body?.trackingCarrier != null)) {
+    const t = parseTracking(body);
+    if (!t.ok) return apiError(400, "validation_error", t.message);
+    await withTenantContext(tenantId, (tx) => tx.order.updateMany({ where: { id, tenantId, status: "processing" }, data: t.value }));
+  }
+
   const result = await transitionOrderStatus(id, toStatus as OrderStatus, {
     initiator: "staff",
     actorUserId: actor.id,
@@ -45,6 +63,12 @@ async function handler(req: NextRequest, ...args: unknown[]) {
 
   if (!result.success) {
     if (result.error === "not_found") return apiError(404, "not_found", "Order not found.");
+    if (result.error === "refund_required") {
+      return NextResponse.json(
+        { error: "refund_required", message: result.message, currentStatus: result.status, retryable: false },
+        { status: 409 }
+      );
+    }
     return NextResponse.json(
       {
         error: "invalid_transition",
@@ -59,7 +83,9 @@ async function handler(req: NextRequest, ...args: unknown[]) {
       { status: 409 }
     );
   }
+  // A-014: staff cancelled an order nobody paid: retire its still-open Stripe Checkout Session so it cannot be paid afterwards (best effort, never throws).
+  if (result.changed && result.status === "cancelled") await expireOpenCheckoutSession(tenantId, id);
   return NextResponse.json({ status: result.status, changed: result.changed });
 }
 
-export const POST = withCsrfCheck(tenantSubdomainFromRequest, handler);
+export const POST = withErrorHandling(withCsrfCheck(tenantSubdomainFromRequest, handler));

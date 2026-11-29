@@ -9,6 +9,7 @@ import { CartProvider } from "@/context/CartContext";
 import { BrandProvider } from "@/components/storefront/layout/BrandContext";
 import { AuthProvider } from "@/context/AuthContext";
 import { Suspense } from "react";
+import { RouteProgress } from "@/components/shared/RouteProgress";
 import { ChatWidget } from "@/components/storefront/chatbot/ChatWidget";
 import { getStorefrontChatbot } from "@/lib/ai/chat/storefront-gate";
 import { ErrorBoundary } from "@/components/shared/ErrorBoundary";
@@ -30,6 +31,7 @@ import { EmailVerificationBanner } from "@/components/storefront/auth/EmailVerif
 import { AccountDeletedNotice } from "@/components/storefront/profile/AccountDeletedNotice";
 import { CartMergedNotice } from "@/components/storefront/auth/CartMergedNotice";
 import { CustomerSessionExpiryGuard } from "@/components/storefront/layout/CustomerSessionExpiryGuard";
+import { isDemoTenantSubdomain } from "@/lib/diagnosis/demo-limit";
 import { isVerifyBannerDismissed, VERIFY_BANNER_DISMISS_COOKIE } from "@/lib/storefront/verify-banner";
 
 // Module 7.1 — the Storefront's tenant-aware chrome. Order of operations is load-bearing:
@@ -146,7 +148,9 @@ export default async function StorefrontLayout({
           </div>
         </>
       )}
-    <BrandProvider brand={{ name: tenantName, logoUrl: theme.logoUrl, chatLive: chatbot.live, legalBaseUrl: PLATFORM_LEGAL_BASE_URL }}>
+    {/* Thin top bar that starts the instant any internal link is clicked, so a slow connection never looks frozen. */}
+    <RouteProgress />
+    <BrandProvider brand={{ name: tenantName, logoUrl: theme.logoUrl, chatLive: chatbot.live, legalBaseUrl: PLATFORM_LEGAL_BASE_URL, isDemo: isDemoTenantSubdomain(resolved.subdomain) }}>
     <AuthProvider user={customer}>
       <CartProvider>
         <ClientLayoutWrapper
@@ -158,7 +162,7 @@ export default async function StorefrontLayout({
               cartCount={cartCount}
               categories={chrome.categories}
               chatLive={chatbot.live}
-              diagnoseLive={resolved.tenant.plan === "business"}
+              diagnoseLive={resolved.tenant.plan === "business" && resolved.tenant.diagnosisEnabled}
               hiddenPageKeys={navHiddenKeys}
             />
           }
@@ -168,21 +172,23 @@ export default async function StorefrontLayout({
               logoUrl={theme.logoUrl}
               categories={chrome.categories.slice(0, 4)}
               support={chrome.support}
+              dealerLicence={chrome.dealerLicence}
+              registrationLine={chrome.registrationLine}
               platformLegalBaseUrl={PLATFORM_LEGAL_BASE_URL}
               chatLive={chatbot.live}
-              diagnoseLive={resolved.tenant.plan === "business"}
+              diagnoseLive={resolved.tenant.plan === "business" && resolved.tenant.diagnosisEnabled}
               hiddenPageKeys={navHiddenKeys}
             />
           }
           floating={
             chatbot.live ? (
               <Suspense fallback={null}>
-                <ChatWidget assistantName={chatbot.assistantName} />
+                <ChatWidget assistantName={chatbot.assistantName} storeName={chatbot.storeName} />
               </Suspense>
             ) : null
           }
           announcement={notice ? <AnnouncementBar notice={notice} /> : null}
-          banner={showVerifyBanner && customer ? <EmailVerificationBanner userId={customer.id} /> : null}
+          banner={showVerifyBanner && customer ? <EmailVerificationBanner userId={customer.id} demo={isDemoTenantSubdomain(resolved.subdomain)} /> : null}
         >
           <CartMergedNotice />
           <AccountDeletedNotice />

@@ -14,6 +14,8 @@ export const FAILURE_COPY = {
   budget: "The daily AI usage budget was reached. Use Retry after the budget resets; finished work is kept.",
   ai_unavailable: "The AI service was unavailable. Use Retry in a few minutes; finished work is kept.",
   ai_rejected: "The AI service could not process part of this document. Try a simpler file.",
+  needs_reindex: "This document was built with an older embedding model, so it is paused for answers. Use Re-index to rebuild it; nothing is lost.",
+  trial_budget: "The free trial document-reading budget is used up. Connect your own OpenAI key in AI settings, then use Retry.",
   stalled: "Processing stalled and was stopped. Use Retry.",
   enqueue: "Processing could not be started. Use Retry.",
   unknown: "Processing failed. Use Retry, and contact support if it keeps happening.",

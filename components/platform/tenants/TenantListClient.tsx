@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { UrlPagination } from "@/components/dashboard/lists/UrlPagination";
 import Link from "next/link";
@@ -54,9 +54,9 @@ const REASON_SUB_LABELS: Record<string, string> = {
 };
 
 const PLAN_BADGES: Record<string, string> = {
-  startup: "bg-primary/10 text-foreground border-border",
-  standard: "bg-primary/10 text-foreground border-border",
-  business: "bg-success/15 text-foreground border-success/40 font-bold",
+  startup: "bg-muted/70 text-foreground border-border",
+  standard: "bg-primary/10 text-foreground border-primary/30 font-medium",
+  business: "bg-success/15 text-foreground border-success/40 font-semibold",
 };
 
 const STATUS_LABELS: Record<string, string> = {
@@ -220,7 +220,7 @@ function buildColumns(isPendingView: boolean): ColumnDef<TenantRow, unknown>[] {
     meta: { className: HIDE_BELOW_2XL },
     cell: ({ row }) => (
       <span className="text-xs text-muted-foreground">
-        {new Date(row.original.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
+        {row.original.createdAt.slice(0, 10)}
       </span>
     ),
   },
@@ -248,7 +248,7 @@ function buildColumns(isPendingView: boolean): ColumnDef<TenantRow, unknown>[] {
           ? "—"
           : row.original.lastActive === "never"
             ? "Never"
-            : new Date(row.original.lastActive).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
+            : row.original.lastActive.slice(0, 10)}
       </span>
     ),
   },
@@ -277,6 +277,7 @@ export function TenantListClient({ rows, initialStatus = "all", total, page, pag
   const router = useRouter();
   const pathname = usePathname();
   const sp = useSearchParams();
+  const [isPending, startTransition] = useTransition();
   const [search, setSearch] = useState(initialQuery);
   const statusFilter = initialStatus in STATUS_LABELS ? initialStatus : "all";
   const planFilter = initialPlan;
@@ -284,7 +285,9 @@ export function TenantListClient({ rows, initialStatus = "all", total, page, pag
     const next = new URLSearchParams(sp?.toString() ?? "");
     for (const [k, v] of Object.entries(changes)) { if (v === null || v === "" || v === "all") next.delete(k); else next.set(k, v); }
     next.delete("page");
-    router.replace(`${pathname}?${next.toString()}`, { scroll: false });
+    startTransition(() => {
+      router.replace(`${pathname}?${next.toString()}`, { scroll: false });
+    });
   };
   const setStatusFilter = (v: string) => push({ status: v });
   const setPlanFilter = (v: string) => push({ plan: v });
@@ -356,17 +359,19 @@ export function TenantListClient({ rows, initialStatus = "all", total, page, pag
         <FilterBarActions className="self-end"><SavedViews list="tenants" /></FilterBarActions>
       </FilterBar>
 
-      <DataTable
-        aria-label="Stores"
-        mobileCards
-        columns={columns}
-        data={filtered}
-        emptyState={{ icon: Building2, title: "No merchants match your search filters" }}
-        isFiltered={search.trim() !== "" || statusFilter !== "all" || planFilter !== "all"}
-        onClearFilters={() => { setSearch(""); router.replace(pathname, { scroll: false }); }}
-        totalCount={total}
-        server={{ footer: <UrlPagination total={total} page={page} pageSize={pageSize} />, sort: [], onSortChange: () => undefined }}
-      />
+      <div className={cn("transition-opacity duration-150", isPending && "opacity-60")} aria-busy={isPending || undefined}>
+        <DataTable
+          aria-label="Stores"
+          mobileCards
+          columns={columns}
+          data={filtered}
+          emptyState={{ icon: Building2, title: "No merchants match your search filters" }}
+          isFiltered={search.trim() !== "" || statusFilter !== "all" || planFilter !== "all"}
+          onClearFilters={() => { setSearch(""); startTransition(() => { router.replace(pathname, { scroll: false }); }); }}
+          totalCount={total}
+          server={{ footer: <UrlPagination total={total} page={page} pageSize={pageSize} />, sort: [], onSortChange: () => undefined }}
+        />
+      </div>
     </div>
   );
 }

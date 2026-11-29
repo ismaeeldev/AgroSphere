@@ -1,6 +1,8 @@
 import type { Session } from "next-auth";
+import { cookies } from "next/headers";
 import { prisma } from "../prisma";
-import { withTenantContext } from "../auth-db";
+import { tenantSessionCookie } from "../auth/tenant-auth";
+import { hashSessionToken } from "../auth/session-token";
 import { GuardError } from "./types";
 
 // Second dimension of SRS 5.1.2's pipeline. Compares the session's tenantId (re-derived from the
@@ -28,17 +30,11 @@ import { GuardError } from "./types";
 export async function requireTenantMatch(session: Session, resolvedTenantId: string): Promise<void> {
   if (session.user.tenantId === resolvedTenantId) return;
 
-  const sessionTenantId = session.user.tenantId;
-  if (sessionTenantId) {
-    await withTenantContext(sessionTenantId, (tx) =>
-      tx.session.deleteMany({ where: { userId: session.user.id } })
-    );
-  } else {
-    // Defensive: a platform-role session (tenantId null) should never reach a tenant-scoped
-    // guard at all, but if it somehow does, there is no tenant context to delete the Session row
-    // under (Session has no RLS, so a direct delete via the plain client is safe here).
-    await prisma.session.deleteMany({ where: { userId: session.user.id } });
-  }
+  // SA-A-17: delete ONLY the offending session (the cookie that carried this request), never every Session of the user. For an
+  // impersonating admin the user id is the admin's OWN, so the old deleteMany({ userId }) also destroyed their platform session
+  // and any other impersonation or login. Session has no RLS, so the plain client is correct.
+  const raw = (await cookies()).get(tenantSessionCookie.name)?.value;
+  if (raw) await prisma.session.deleteMany({ where: { sessionToken: hashSessionToken(raw), userId: session.user.id } });
 
   throw new GuardError("tenant_mismatch", "Session tenant does not match resolved tenant", {
     redirectTo: "/dashboard/login",

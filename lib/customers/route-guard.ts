@@ -3,6 +3,8 @@ import type { Role } from "@prisma/client";
 import { guardDashboardRoute } from "@/lib/guards";
 import { guardErrorToResponse } from "@/lib/guards/guard-error-response";
 import { actorNameSnapshotOf } from "@/lib/orders/notes";
+import { limit } from "@/lib/rate-limit/limit";
+import { rateLimitedResponse } from "@/lib/rate-limit/response";
 
 // Module 9.4 - SRS-gap-fill (the SRS 3.1.1 / 6.1 role table never lists Customer Management):
 // tenant_owner / tenant_admin ONLY. Blocking a customer is an owner/admin-level trust decision;
@@ -33,4 +35,14 @@ export async function guardCustomersRoute(
 
 export function customerApiError(status: number, error: string, message: string, extra: Record<string, unknown> = {}): NextResponse {
   return NextResponse.json({ error, message, retryable: false, ...extra }, { status });
+}
+
+// The customer CSV export reads up to EXPORT_LIMIT rows (PII) per call: ratelimit:cust-export:{tenantId}:{userId},
+// 10 / 10 min, per-process fallback on a store outage.
+export const CUSTOMER_EXPORT_RATE_LIMIT = { limit: 10, windowSec: 10 * 60 } as const;
+
+/** null = allowed; otherwise the 429 response to return. */
+export async function checkCustomerExportRateLimit(tenantId: string, userId: string): Promise<Response | null> {
+  const r = await limit({ prefix: "ratelimit:cust-export", key: `${tenantId}:${userId}`, ...CUSTOMER_EXPORT_RATE_LIMIT, onError: "memory", logTag: "cust-export" });
+  return r.success ? null : rateLimitedResponse(r.retryAfterSeconds, "Too many exports. Wait a moment and try again.");
 }

@@ -1,10 +1,11 @@
-/* eslint-disable @next/next/no-img-element */
 "use client";
 
+/* eslint-disable @next/next/no-img-element */
+
 import { useMemo, useState } from "react";
-import { Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
+import { FieldError, FormFooter, FormSectionCard } from "@/components/dashboard/forms/FormCards";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
@@ -45,6 +46,7 @@ export function BrandingEditor({
   const [saving, setSaving] = useState(false);
   const [uploadBusy, setUploadBusy] = useState(0);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [formError, setFormError] = useState<string | null>(null);
 
   const dirty = useMemo(() => JSON.stringify(values) !== JSON.stringify(saved), [values, saved]);
   const allValid = isHexColor(values.primaryColor) && isHexColor(values.secondaryColor) && isHexColor(values.accentColor);
@@ -52,12 +54,15 @@ export function BrandingEditor({
   const busyDelta = (b: boolean) => setUploadBusy((n) => Math.max(0, n + (b ? 1 : -1)));
 
   async function save() {
+    if (saving || !dirty || !allValid || uploadBusy > 0) return;
     setErrors({});
+    setFormError(null);
     setSaving(true);
     const res = await cmsRequest<{ theme: BrandingValues }>("/api/dashboard/settings/branding", "PUT", values);
     setSaving(false);
     if (!res.ok) {
       if (res.error.fields) setErrors(res.error.fields);
+      setFormError(res.error.fields ? "Fix the highlighted fields and save again." : res.error.message);
       toast.error(res.error.message);
       return;
     }
@@ -76,42 +81,46 @@ export function BrandingEditor({
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
       {/* Preview first on mobile (summary above the form), sticky third column from lg. */}
       <aside data-cms-sticky className="order-first lg:order-last lg:col-span-1">
-        <div className="rounded-xl border bg-card p-4 shadow-sm lg:sticky lg:top-6" aria-label="Live preview">
-          <p className="mb-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">Live preview</p>
-          <div className="overflow-hidden rounded-lg border" style={{ fontFamily: preview.font }}>
-            <div className="flex h-12 items-center gap-3 border-b bg-background px-3">
+        <div className="overflow-hidden rounded-2xl border border-border/80 bg-card p-5 shadow-xs backdrop-blur-xs lg:sticky lg:top-6" aria-label="Live preview">
+          <div className="mb-3.5 flex items-center justify-between gap-2">
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Live preview</p>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-border/60 bg-muted/40 px-2 py-0.5 font-mono text-[10px] font-medium text-muted-foreground">
+              <span className="size-1.5 rounded-full bg-success" aria-hidden="true" />
+              Interactive
+            </span>
+          </div>
+          <div className="overflow-hidden rounded-xl border border-border/80 bg-background shadow-2xs" style={{ fontFamily: preview.font }}>
+            <div className="flex h-12 items-center gap-3 border-b border-border/60 bg-card/80 px-3.5">
               {values.logoUrl ? (
                 <img src={values.logoUrl} alt="Logo preview" className="h-7 w-auto max-w-[90px] object-contain" />
               ) : (
-                <div className="size-7 shrink-0 rounded bg-muted" aria-hidden="true" />
+                <div className="size-7 shrink-0 rounded-md border border-border/70 bg-muted/60" aria-hidden="true" />
               )}
-              <span className="text-xs text-muted-foreground">Products</span>
-              <span className="text-xs text-muted-foreground">Nearby Help</span>
-              <span className="text-xs text-muted-foreground">Contact</span>
+              <span className="text-xs font-medium text-muted-foreground">Products</span>
+              <span className="text-xs font-medium text-muted-foreground">Nearby Help</span>
+              <span className="text-xs font-medium text-muted-foreground">Contact</span>
             </div>
             <div className="space-y-4 p-4">
               <h2 className="text-xl font-bold leading-tight">
                 Healthy Crops, Better <span style={{ color: preview.accent }}>Yields</span>
               </h2>
-              <Button type="button" tabIndex={-1} style={{ backgroundColor: preview.primary, color: readableForeground(preview.primary) }}>
+              <Button type="button" tabIndex={-1} className="rounded-lg shadow-xs" style={{ backgroundColor: preview.primary, color: readableForeground(preview.primary) }}>
                 Shop Now
               </Button>
             </div>
           </div>
-          <p className="mt-3 text-xs text-muted-foreground">Updates as you type. Nothing changes on your storefront until you save.</p>
+          <p className="mt-3 text-xs leading-relaxed text-muted-foreground">Updates as you type. Nothing changes on your storefront until you save.</p>
         </div>
       </aside>
 
-      <div className="space-y-6 lg:col-span-2">
-        <section className="space-y-5 rounded-xl border bg-card p-4 sm:p-5">
-          <h2 className="text-sm font-semibold">Colors</h2>
+      <form className="space-y-6 lg:col-span-2" noValidate onSubmit={(e) => { e.preventDefault(); void save(); }}>
+        <FormSectionCard id="branding-colors" title="Colors" description="Your storefront palette. Tenant colours drive every accent." className="[&>div]:gap-5">
           {COLOR_FIELDS.map((f) => (
             <ColorField key={f.key} label={f.label} hint={f.hint} value={values[f.key]} onChange={(v) => set(f.key, v)} invalid={!!errors[f.key]} />
           ))}
-        </section>
+        </FormSectionCard>
 
-        <section className="space-y-3 rounded-xl border bg-card p-4 sm:p-5">
-          <h2 className="text-sm font-semibold">Typeface</h2>
+        <FormSectionCard id="branding-typeface" title="Typeface" description="One font family for headings and body text.">
           <div className="space-y-1.5">
             <Label htmlFor="font-family">Font family</Label>
             <Select
@@ -119,10 +128,10 @@ export function BrandingEditor({
               onValueChange={(v) => v && set("fontFamily", v)}
               items={FONT_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
             >
-              <SelectTrigger id="font-family" className={cn("w-full sm:w-64", FOCUS_RING)}>
+              <SelectTrigger id="font-family" className={cn("w-full rounded-xl border-border/80 shadow-2xs transition-colors duration-150 sm:w-64 motion-reduce:transition-none", FOCUS_RING)} aria-invalid={!!errors.fontFamily} aria-describedby={errors.fontFamily ? "font-family-error" : undefined}>
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent className="rounded-xl border-border/80 shadow-xl backdrop-blur-md">
                 {FONT_OPTIONS.map((o) => (
                   <SelectItem key={o.value} value={o.value}>
                     {o.label}
@@ -130,12 +139,11 @@ export function BrandingEditor({
                 ))}
               </SelectContent>
             </Select>
-            {errors.fontFamily && <p className="text-xs text-destructive">{errors.fontFamily}</p>}
+            <FieldError id="font-family-error" message={errors.fontFamily} />
           </div>
-        </section>
+        </FormSectionCard>
 
-        <section className="space-y-4 rounded-xl border bg-card p-4 sm:p-5">
-          <h2 className="text-sm font-semibold">Logo and favicon</h2>
+        <FormSectionCard id="branding-logo" title="Logo and favicon" description="Shown in the storefront navbar, footer and browser tab.">
           <div className="flex flex-wrap gap-6">
             <CmsImageSlot
               label="Logo"
@@ -156,21 +164,16 @@ export function BrandingEditor({
               error={errors.faviconUrl}
             />
           </div>
-        </section>
+        </FormSectionCard>
 
-        <div className="flex items-center gap-3">
-          <Button type="button" onClick={save} disabled={saving || !dirty || !allValid || uploadBusy > 0} className={cn("min-w-28", FOCUS_RING)}>
-            {saving ? (
-              <>
-                <Loader2 className="size-4 animate-spin" aria-hidden="true" /> Saving
-              </>
-            ) : (
-              "Save changes"
-            )}
-          </Button>
-          {dirty && !saving && <span className="text-xs text-muted-foreground">Unsaved changes</span>}
-        </div>
-      </div>
+        <FormFooter
+          dirty={dirty}
+          saving={saving}
+          error={formError}
+          disabled={!allValid || uploadBusy > 0}
+          onDiscard={() => { setValues(saved); setErrors({}); setFormError(null); }}
+        />
+      </form>
     </div>
   );
 }

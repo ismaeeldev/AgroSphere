@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { Role } from "@prisma/client";
+import type { MfaContext } from "@/lib/guards/types";
 import { guardDashboardRoute } from "@/lib/guards";
 import { guardErrorToResponse } from "@/lib/guards/guard-error-response";
 import { actorNameSnapshotOf } from "./notes";
@@ -10,6 +11,10 @@ import { actorNameSnapshotOf } from "./notes";
 // resolution, PROJECT-STATE.md) — and are rejected server-side here regardless of nav visibility.
 export const ORDER_ROLES: Role[] = ["order_manager", "tenant_owner", "tenant_admin"];
 
+// finance_manager may READ one order's detail (GET /orders/[id] and its page) so it can reach the refund
+// action that REFUND_ROLES grants it. Every other orders route (list, transition, notes, ...) stays ORDER_ROLES.
+export const ORDER_DETAIL_READ_ROLES: Role[] = [...ORDER_ROLES, "finance_manager"];
+
 export interface OrdersRouteActor {
   id: string;
   roles: Role[];
@@ -18,14 +23,16 @@ export interface OrdersRouteActor {
 
 export async function guardOrdersRoute(
   req: NextRequest,
-  path: string
+  path: string,
+  allowedRoles: Role[] = ORDER_ROLES,
+  mfaContext?: MfaContext
 ): Promise<{ ok: true; tenantId: string; actor: OrdersRouteActor } | { ok: false; response: NextResponse }> {
   try {
     const ctx = await guardDashboardRoute(
-      ORDER_ROLES,
+      allowedRoles,
       req.headers.get("x-tenant-id") ?? "",
       undefined,
-      undefined,
+      mfaContext,
       req.method,
       path
     );

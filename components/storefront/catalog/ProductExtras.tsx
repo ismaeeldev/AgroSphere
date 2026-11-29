@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Printer, Share2, Check } from "lucide-react";
+import { clearRecentViewed } from "@/lib/storefront/recently-viewed";
 
 // SF1 gap work: share, print-friendly safety sheet and a localStorage "recently viewed" strip.
 // localStorage is a per-viewer convenience only (every access is guarded); entries carry no PII.
@@ -45,7 +46,7 @@ export function ShareAndPrint({ name }: { name: string }) {
         {copied ? <Check className="h-4 w-4" aria-hidden="true" /> : <Share2 className="h-4 w-4" aria-hidden="true" />}
         {copied ? "Link copied" : "Share"}
       </button>
-      <button type="button" onClick={() => { document.querySelectorAll("details").forEach((d) => d.setAttribute("open", "")); window.print(); }} className={btn}>
+      <button type="button" onClick={() => window.print()} className={btn}>
         <Printer className="h-4 w-4" aria-hidden="true" />
         Print safety sheet
       </button>
@@ -70,7 +71,12 @@ export function RecentlyViewed({ currentId, currentName }: { currentId: string; 
   return (
     <section aria-labelledby="recent-heading" className="bg-muted py-10 print:hidden">
       <div className="mx-auto max-w-7xl px-4">
-        <h2 id="recent-heading" className="mb-4 text-xl font-bold text-foreground">Recently viewed</h2>
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <h2 id="recent-heading" className="text-xl font-bold text-foreground">Recently viewed</h2>
+          <button type="button" onClick={() => { clearRecentViewed(window.localStorage); setItems([]); }} className={`inline-flex min-h-11 items-center rounded-full px-3 text-sm font-medium text-muted-foreground underline hover:text-primary-ink ${FOCUS_RING}`}>
+            Clear
+          </button>
+        </div>
         <ul className="flex flex-wrap gap-2">
           {items.map((r) => (
             <li key={r.id}>

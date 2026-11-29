@@ -1,6 +1,7 @@
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { stepUpFetch } from "@/components/platform/step-up";
 import { platformLoginUrl } from "@/lib/post-login-redirect";
+import { TOAST_DURATION } from "@/lib/toasts";
 
 // Module 13.3 - tiny fetch helper shared by the settings clients. Returns the project's standard error shape's message on failure.
 export const SESSION_EXPIRED_MESSAGE = "Your session expired. Sign in again to continue.";
@@ -9,7 +10,7 @@ export const NETWORK_ERROR_MESSAGE = "Network error. Check your connection and t
 // A 401 from any platform API means the staff session is gone: say so once and send the user to the platform login.
 export function handleSessionExpired(status: number): boolean {
   if (status !== 401) return false;
-  toast.error(SESSION_EXPIRED_MESSAGE);
+  toast.error(SESSION_EXPIRED_MESSAGE, { id: "platform-session-expired", duration: TOAST_DURATION.error });
   if (typeof window !== "undefined") setTimeout(() => window.location.assign(platformLoginUrl(window.location.pathname)), 1200); // sign-in returns to this console page
   return true;
 }
@@ -33,5 +34,5 @@ export const fmtDate = (iso: string) => {
 };
 // Error toast for a failed api() result; a 401 already raised the session-expired toast, so it is not repeated.
 export function failToast(r: { message: string; status?: number }) {
-  if (r.status !== 401) toast.error(r.message);
+  if (r.status !== 401) toast.error(r.message, { duration: TOAST_DURATION.error });
 }

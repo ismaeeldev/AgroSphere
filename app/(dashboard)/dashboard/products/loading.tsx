@@ -2,9 +2,10 @@ import { PageHeaderSkeleton, TableSkeleton } from "@/components/shared/LoadingSk
 
 export default function ProductsLoading() {
   return (
-    <div className="flex flex-col gap-6 max-w-7xl animate-in fade-in-50 duration-200">
-      <PageHeaderSkeleton hasBreadcrumbs={true} hasActions={true} />
-      <TableSkeleton rows={8} cols={5} />
+    <div role="status" aria-busy="true" className="flex min-w-0 flex-col gap-4 max-w-7xl animate-in fade-in-50 duration-200 motion-reduce:animate-none">
+      <span className="sr-only">Loading products</span>
+      <PageHeaderSkeleton hasActions className="pb-0" />
+      <TableSkeleton rows={10} cols={5} chips={4} footer cards />
     </div>
   );
 }

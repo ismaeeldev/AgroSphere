@@ -1,6 +1,6 @@
 "use client";
 
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { stepUpFetch } from "@/components/platform/step-up";
@@ -41,6 +41,8 @@ import { cn } from "@/lib/utils";
 interface ReviewChecklistProps {
   tenantId: string;
   businessRegistrationNumber: string | null;
+  /** F-104: true once the applicant clicked the confirm link sent to the owner email. */
+  ownerEmailConfirmed?: boolean;
   onApproved?: () => void;
   onRejected?: () => void;
 }
@@ -53,7 +55,7 @@ const CHECKLIST_ITEMS = [
 
 const STALE_MESSAGE = "This application was already reviewed by someone else. The page has been refreshed.";
 
-export function ReviewChecklist({ tenantId, businessRegistrationNumber, onApproved, onRejected }: ReviewChecklistProps) {
+export function ReviewChecklist({ tenantId, businessRegistrationNumber, ownerEmailConfirmed = true, onApproved, onRejected }: ReviewChecklistProps) {
   const router = useRouter();
   const [checked, setChecked] = useState<Record<string, boolean>>({});
   const [approving, setApproving] = useState(false);
@@ -64,7 +66,9 @@ export function ReviewChecklist({ tenantId, businessRegistrationNumber, onApprov
   const [registryEvidence, setRegistryEvidence] = useState("");
   const [rejectError, setRejectError] = useState<string | null>(null);
 
-  const allAddressed = CHECKLIST_ITEMS.every((item) => checked[item.key]);
+  const [emailOffline, setEmailOffline] = useState(false);
+  const emailOk = ownerEmailConfirmed || emailOffline;
+  const allAddressed = CHECKLIST_ITEMS.every((item) => checked[item.key]) && emailOk;
 
   function handleRejectOpenChange(open: boolean) {
     if (rejecting) return;
@@ -80,10 +84,15 @@ export function ReviewChecklist({ tenantId, businessRegistrationNumber, onApprov
       const res = await stepUpFetch(`/api/super-admin/tenants/${tenantId}/approve`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ registryEvidence: registryEvidence.trim() || undefined, checklist: { trademark: checked.trademark === true, registry: checked.registry === true, regulatory: checked.regulatory === true } }),
+        body: JSON.stringify({ registryEvidence: registryEvidence.trim() || undefined, emailConfirmedOffline: !ownerEmailConfirmed && emailOffline ? true : undefined, checklist: { trademark: checked.trademark === true, registry: checked.registry === true, regulatory: checked.regulatory === true } }),
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) {
+        if (res.status === 409 && body?.error === "owner_email_unconfirmed") {
+          setError(body.message);
+          toast.error(body.message);
+          return;
+        }
         if (res.status === 409) {
           setError(STALE_MESSAGE);
           toast.error(STALE_MESSAGE);
@@ -144,7 +153,7 @@ export function ReviewChecklist({ tenantId, businessRegistrationNumber, onApprov
   }
 
   return (
-    <Card className="min-w-0 rounded-lg border">
+    <Card className="min-w-0 rounded-xl border shadow-2xs">
       <CardHeader className="border-b border-border pb-4">
         <CardTitle className="text-base font-bold text-foreground font-[family-name:var(--font-heading)]">
           Manual Verification Protocol
@@ -183,16 +192,26 @@ export function ReviewChecklist({ tenantId, businessRegistrationNumber, onApprov
             </div>
           );
         })}
+        {ownerEmailConfirmed ? (
+          <p className="rounded-md border border-primary/30 bg-primary/5 p-3 text-sm">Owner email confirmed by the applicant.</p>
+        ) : (
+          <div className="flex items-start gap-3.5 rounded-md border border-warning/60 bg-warning/10 p-3.5">
+            <Checkbox id="email-offline" checked={emailOffline} onCheckedChange={(v) => setEmailOffline(v === true)} className="mt-0.5" />
+            <Label htmlFor="email-offline" className="flex-1 cursor-pointer text-sm font-medium leading-snug">
+              The applicant has NOT clicked the email confirmation link. I confirmed the owner email address with them another way (phone or a known contact). This is recorded in the audit log.
+            </Label>
+          </div>
+        )}
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="registry-evidence" className="text-xs font-medium">Registry check evidence (optional, kept in the audit log)</Label>
-          <textarea
+          <Textarea
             id="registry-evidence"
             value={registryEvidence}
             onChange={(e) => setRegistryEvidence(e.target.value.slice(0, 500))}
             maxLength={500}
             rows={2}
             placeholder="e.g. registry URL, extract reference, date checked"
-            className="min-h-11 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+            className="min-h-11 w-full bg-background text-sm"
           />
         </div>
         {/* Module 8.1 (Pass II step 2): platform staff do not connect Stripe on the tenant's behalf. */}

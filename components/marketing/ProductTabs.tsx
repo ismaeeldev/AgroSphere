@@ -4,7 +4,7 @@ import { useRef, useState, type KeyboardEvent } from "react";
 import { Check, LayoutDashboard, Map, ScanSearch, Store } from "lucide-react";
 import { Container } from "@/components/shared/Container";
 import { SectionHeading } from "@/components/marketing/ui";
-import { ProductFrame } from "@/components/marketing/ProductFrame";
+import { PhoneFrame, ProductFrame } from "@/components/marketing/ProductFrame";
 import { cn } from "@/lib/utils";
 
 // "See it in action": segmented tabs over real screenshots of a demo store. All panels share one grid cell so the section is as
@@ -18,7 +18,7 @@ const TABS = [
     alt: "A branded AgroSphere storefront home page with hero, categories and featured crop-protection products",
     title: "A branded store farmers can open on any phone", caption: "Your name, catalogue and subdomain.",
     points: ["Your brand, colours and catalogue on your own address", "Dosage guidance beside every product", "Checkout that works on a basic smartphone"] },
-  { id: "ai", label: "AI diagnosis", Icon: ScanSearch, src: "/images/marketing/real/s_diagnose.webp", url: "yourstore.agrosphere.com/diagnose",
+  { id: "ai", label: "AI diagnosis", Icon: ScanSearch, src: "/images/marketing/real/m_diagnose.webp", url: "yourstore.agrosphere.com/diagnose", phone: true,
     alt: "AI crop diagnosis result showing a detected disease, a confidence score and matching products from the store",
     title: "Photo diagnosis matched to your catalogue", caption: "Treatment advice that points at products you actually sell.",
     points: ["Farmers upload a leaf photo and get a likely issue", "Recommendations come only from your own products", "Hands off to a field officer when the AI is unsure"] },
@@ -99,7 +99,11 @@ export function ProductTabs() {
                   </ul>
                 </div>
                 <div className="order-1 lg:order-2">
-                  <ProductFrame src={t.src} alt={t.alt} url={t.url} sizes="(min-width: 1024px) 720px, 92vw" />
+                  {"phone" in t && t.phone ? (
+                    <PhoneFrame src={t.src} alt={t.alt} sizes="300px" className="mx-auto w-full max-w-[18rem]" />
+                  ) : (
+                    <ProductFrame src={t.src} alt={t.alt} url={t.url} sizes="(min-width: 1024px) 720px, 92vw" />
+                  )}
                   <p className="mt-3 text-center text-xs text-muted-foreground">Screenshot of a demo store with sample data.</p>
                 </div>
               </div>

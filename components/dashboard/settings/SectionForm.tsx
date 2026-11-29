@@ -1,8 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ChevronDown, Loader2, Plus, Trash2 } from "lucide-react";
-import { toast } from "sonner";
+import { ChevronDown, Plus, Trash2 } from "lucide-react";
+import { FieldError } from "@/components/dashboard/forms/FormCards";
+import { UnsavedChangesGuard } from "@/components/shared/UnsavedChangesGuard";
+import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -48,6 +50,7 @@ function FieldInput({
   onChange,
   error,
   iconNames,
+  onBusyChange,
 }: {
   field: FieldSpec;
   id: string;
@@ -55,17 +58,25 @@ function FieldInput({
   onChange: (v: string) => void;
   error?: string;
   iconNames: string[];
+  onBusyChange?: (busy: boolean) => void;
 }) {
   const max = field.max ?? 300;
+  if (field.kind === "image") {
+    return (
+      <div className="sm:col-span-2">
+        <CmsImageSlot label={field.label} shape="square" value={value || null} onChange={(u) => onChange(u ?? "")} onBusyChange={onBusyChange} error={error} hint={field.hint} />
+      </div>
+    );
+  }
   return (
     <div className={cn("space-y-1.5", field.kind === "textarea" && "sm:col-span-2")}>
       <Label htmlFor={id}>{field.label}</Label>
       {field.kind === "icon" ? (
         <Select value={value || null} onValueChange={(v) => v && onChange(v)} items={iconNames.map((n) => ({ value: n, label: n }))}>
-          <SelectTrigger id={id} className={cn("w-full", FOCUS_RING)} aria-invalid={!!error}>
+          <SelectTrigger id={id} className={cn("w-full rounded-xl border-border/80 shadow-2xs transition-colors duration-150 motion-reduce:transition-none", FOCUS_RING)} aria-invalid={!!error}>
             <SelectValue placeholder="Choose an icon" />
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent className="rounded-xl border-border/80 shadow-xl backdrop-blur-md">
             {iconNames.map((n) => (
               <SelectItem key={n} value={n}>
                 {n}
@@ -74,12 +85,12 @@ function FieldInput({
           </SelectContent>
         </Select>
       ) : field.kind === "textarea" ? (
-        <Textarea id={id} value={value} maxLength={max} rows={3} onChange={(e) => onChange(e.target.value)} aria-invalid={!!error} className={FOCUS_RING} />
+        <Textarea id={id} value={value} maxLength={max} rows={3} onChange={(e) => onChange(e.target.value)} aria-invalid={!!error} aria-describedby={error ? `${id}-error` : undefined} className={FOCUS_RING} />
       ) : (
-        <Input id={id} value={value} maxLength={max} onChange={(e) => onChange(e.target.value)} aria-invalid={!!error} className={FOCUS_RING} />
+        <Input id={id} value={value} maxLength={max} onChange={(e) => onChange(e.target.value)} aria-invalid={!!error} aria-describedby={error ? `${id}-error` : undefined} className={FOCUS_RING} />
       )}
       {field.hint && !error && <p className="text-xs text-muted-foreground">{field.hint}</p>}
-      {error && <p className="text-xs text-destructive">{error}</p>}
+      <FieldError id={`${id}-error`} message={error} />
     </div>
   );
 }
@@ -92,6 +103,7 @@ export function SectionForm({ pageKey, spec, section, iconNames, onDraftSaved, o
   const [busy, setBusy] = useState<null | "save" | "publish" | "preview" | "revert">(null);
   const [uploads, setUploads] = useState(0);
   const [confirmRevert, setConfirmRevert] = useState<string | null>(null);
+  const [confirmPublish, setConfirmPublish] = useState(false);
 
   const dirty = JSON.stringify(values) !== baseline;
   const hasDraft = section.draft !== null;
@@ -120,6 +132,7 @@ export function SectionForm({ pageKey, spec, section, iconNames, onDraftSaved, o
   }
 
   async function publish() {
+    setConfirmPublish(false);
     setBusy("publish");
     const res = await cmsRequest<{ live: VersionDTO }>("/api/dashboard/settings/content/publish", "POST", { pageKey, sectionKey: spec.key });
     setBusy(null);
@@ -165,7 +178,8 @@ export function SectionForm({ pageKey, spec, section, iconNames, onDraftSaved, o
   const listsToRender = useMemo(() => spec.lists, [spec.lists]);
 
   return (
-    <div className="max-w-2xl space-y-4 p-3 pt-1">
+    <div className="max-w-2xl space-y-4 p-4 pt-3 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:duration-150">
+      <UnsavedChangesGuard dirty={dirty && busy === null} />
       <div className="space-y-1.5">
         <Label htmlFor={`${uid}-headline`}>{spec.headlineLabel ?? "Headline"}</Label>
         <Input
@@ -173,10 +187,10 @@ export function SectionForm({ pageKey, spec, section, iconNames, onDraftSaved, o
           value={values.headline}
           maxLength={HEADLINE_MAX}
           onChange={(e) => patch({ headline: e.target.value })}
-          aria-invalid={!!errs.headline}
+          aria-invalid={!!errs.headline} aria-describedby={errs.headline ? `${uid}-headline-error` : undefined}
           className={FOCUS_RING}
         />
-        {errs.headline && <p className="text-xs text-destructive">{errs.headline}</p>}
+        <FieldError id={`${uid}-headline-error`} message={errs.headline} />
       </div>
       <div className="space-y-1.5">
         <Label htmlFor={`${uid}-sub`}>{spec.subheadlineLabel ?? "Subheadline"}</Label>
@@ -186,10 +200,10 @@ export function SectionForm({ pageKey, spec, section, iconNames, onDraftSaved, o
           value={values.subheadline}
           maxLength={SUBHEADLINE_MAX}
           onChange={(e) => patch({ subheadline: e.target.value })}
-          aria-invalid={!!errs.subheadline}
+          aria-invalid={!!errs.subheadline} aria-describedby={errs.subheadline ? `${uid}-sub-error` : undefined}
           className={FOCUS_RING}
         />
-        {errs.subheadline && <p className="text-xs text-destructive">{errs.subheadline}</p>}
+        <FieldError id={`${uid}-sub-error`} message={errs.subheadline} />
       </div>
 
       {spec.bodyMode === "text" && (
@@ -201,10 +215,10 @@ export function SectionForm({ pageKey, spec, section, iconNames, onDraftSaved, o
             value={values.bodyText}
             maxLength={BODY_TEXT_MAX}
             onChange={(e) => patch({ bodyText: e.target.value })}
-            aria-invalid={!!errs.bodyText}
+            aria-invalid={!!errs.bodyText} aria-describedby={errs.bodyText ? `${uid}-body-error` : undefined}
             className={FOCUS_RING}
           />
-          {errs.bodyText && <p className="text-xs text-destructive">{errs.bodyText}</p>}
+          <FieldError id={`${uid}-body-error`} message={errs.bodyText} />
         </div>
       )}
 
@@ -238,22 +252,22 @@ export function SectionForm({ pageKey, spec, section, iconNames, onDraftSaved, o
       {listsToRender.map((l) => {
         const items = values.lists[l.key] ?? [];
         return (
-          <fieldset key={l.key} className="space-y-3 rounded-lg border p-3">
-            <legend className="px-1 text-sm font-medium">
-              {l.label} <span className="font-normal text-muted-foreground">({items.length}/{l.max})</span>
+          <fieldset key={l.key} className="space-y-3.5 rounded-xl border border-border/80 bg-muted/15 p-4 shadow-2xs">
+            <legend className="px-1.5 text-xs font-semibold uppercase tracking-wider text-foreground">
+              {l.label} <span className="font-mono font-normal text-muted-foreground">({items.length}/{l.max})</span>
             </legend>
             {items.length === 0 && <p className="text-xs text-muted-foreground">None yet. This block is hidden on the storefront while the list is empty.</p>}
             {items.map((it, i) => (
-              <div key={i} className="space-y-3 rounded-md border bg-muted/30 p-3">
+              <div key={i} className="space-y-3 rounded-xl border border-border/70 bg-card p-3.5 shadow-2xs">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-muted-foreground">
+                  <span className="rounded-md border border-border/60 bg-muted/50 px-2 py-0.5 font-mono text-xs font-semibold text-foreground">
                     {l.itemLabel} {i + 1}
                   </span>
                   <Button
                     type="button"
                     variant="ghost"
                     size="xs"
-                    className={FOCUS_RING}
+                    className={cn("rounded-lg text-muted-foreground transition-colors duration-150 hover:bg-destructive/10 hover:text-destructive motion-reduce:transition-none", FOCUS_RING)}
                     aria-label={`Remove ${l.itemLabel.toLowerCase()} ${i + 1}`}
                     onClick={() => setValues((s) => ({ ...s, lists: { ...s.lists, [l.key]: s.lists[l.key].filter((_, idx) => idx !== i) } }))}
                   >
@@ -270,17 +284,18 @@ export function SectionForm({ pageKey, spec, section, iconNames, onDraftSaved, o
                       onChange={(v) => setItem(l.key, i, f.key, v)}
                       error={errs[`lists.${l.key}.${i}.${f.key}`]}
                       iconNames={iconNames}
+                      onBusyChange={(b) => setUploads((n) => Math.max(0, n + (b ? 1 : -1)))}
                     />
                   ))}
                 </div>
               </div>
             ))}
-            {errs[`lists.${l.key}`] && <p className="text-xs text-destructive">{errs[`lists.${l.key}`]}</p>}
+            <FieldError id={`${uid}-${l.key}-error`} message={errs[`lists.${l.key}`]} />
             <Button
               type="button"
               variant="outline"
               size="sm"
-              className={FOCUS_RING}
+              className={cn("rounded-lg border-border/80 bg-background text-xs font-semibold shadow-2xs transition-colors duration-150 motion-reduce:transition-none", FOCUS_RING)}
               disabled={items.length >= l.max}
               onClick={() =>
                 setValues((s) => ({
@@ -295,57 +310,66 @@ export function SectionForm({ pageKey, spec, section, iconNames, onDraftSaved, o
         );
       })}
 
-      <div className="flex flex-wrap items-center gap-2 border-t pt-4">
-        <Button type="button" variant="outline" onClick={saveDraft} disabled={disabled || !dirty} className={FOCUS_RING}>
-          {busy === "save" ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+      <div className="flex flex-wrap items-center gap-2.5 border-t border-border/60 pt-4">
+        <Button type="button" variant="outline" onClick={saveDraft} loading={busy === "save"} disabled={disabled || !dirty} className={cn("rounded-xl border-border/80 shadow-2xs active:scale-95 transition-all duration-150 motion-reduce:transition-none motion-reduce:transform-none", FOCUS_RING)}>
           Save Draft
         </Button>
-        <Button type="button" variant="outline" onClick={preview} disabled={disabled || !hasDraft} className={FOCUS_RING} title={!hasDraft ? "Save a draft first" : undefined}>
-          {busy === "preview" ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
+        <Button type="button" variant="outline" onClick={preview} loading={busy === "preview"} disabled={disabled || !hasDraft} className={cn("rounded-xl border-border/80 shadow-2xs active:scale-95 transition-all duration-150 motion-reduce:transition-none motion-reduce:transform-none", FOCUS_RING)} title={!hasDraft ? "Save a draft first" : undefined}>
           Preview
         </Button>
         <Button
           type="button"
           variant="default"
-          onClick={publish}
-          disabled={disabled || !hasDraft || dirty}
-          className={FOCUS_RING}
+          onClick={() => setConfirmPublish(true)}
+          loading={busy === "publish"} disabled={disabled || !hasDraft || dirty}
+          className={cn("rounded-xl shadow-2xs active:scale-95 transition-all duration-150 motion-reduce:transition-none motion-reduce:transform-none", FOCUS_RING)}
           title={dirty ? "Save your edits as a draft first" : !hasDraft ? "Save a draft first" : undefined}
         >
-          {busy === "publish" ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : null}
           Publish
         </Button>
         {dirty ? (
-          <span className="text-xs text-muted-foreground">Unsaved edits</span>
+          <span role="status" aria-live="polite" className="rounded-full border border-border/70 bg-muted/40 px-2.5 py-0.5 font-mono text-xs font-medium text-muted-foreground">Unsaved edits</span>
         ) : hasDraft ? (
-          <span className="text-xs text-muted-foreground">Draft saved — not live yet</span>
+          <span role="status" aria-live="polite" className="rounded-full border border-warning/30 bg-warning/10 px-2.5 py-0.5 font-mono text-xs font-semibold text-warning-ink">Draft saved · not live yet</span>
         ) : null}
       </div>
 
-      <Collapsible className="rounded-lg border">
-        <CollapsibleTrigger className={cn("group flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm font-medium outline-none", FOCUS_RING)}>
+      {confirmPublish && (
+        <div className="flex flex-wrap items-center gap-2.5 rounded-xl border border-warning/30 bg-warning/10 p-3.5 text-xs font-medium text-foreground shadow-2xs backdrop-blur-xs" role="alert">
+          <span>Publish {spec.label}? This replaces the live version on your storefront.</span>
+          <Button type="button" size="xs" onClick={() => void publish()} disabled={disabled} className={cn("rounded-lg active:scale-95 transition-all duration-150 motion-reduce:transition-none motion-reduce:transform-none", FOCUS_RING)}>
+            Publish now
+          </Button>
+          <Button type="button" size="xs" variant="ghost" onClick={() => setConfirmPublish(false)} className={cn("rounded-lg active:scale-95 transition-all duration-150 motion-reduce:transition-none motion-reduce:transform-none", FOCUS_RING)}>
+            Cancel
+          </Button>
+        </div>
+      )}
+
+      <Collapsible className="overflow-hidden rounded-xl border border-border/80 bg-muted/15 shadow-2xs">
+        <CollapsibleTrigger className={cn("group flex w-full items-center justify-between rounded-xl px-3.5 py-2.5 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground outline-none transition-colors duration-150 hover:text-foreground motion-reduce:transition-none", FOCUS_RING)}>
           Version History ({history.length})
-          <ChevronDown className="size-4 transition-transform group-data-[panel-open]:rotate-180" aria-hidden="true" />
+          <ChevronDown className="size-4 transition-transform duration-150 group-data-[panel-open]:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
         </CollapsibleTrigger>
         <CollapsibleContent>
-          <div className="space-y-2 px-3 pb-3">
+          <div className="space-y-2 border-t border-border/60 px-3.5 py-3">
             {history.length === 0 && <p className="text-xs text-muted-foreground">No earlier published versions yet.</p>}
             {history.map((h) => (
-              <div key={h.id} className="border-b py-1.5 last:border-0">
+              <div key={h.id} className="border-b border-border/50 py-1.5 last:border-0">
                 <div className="flex items-center justify-between">
-                  <span className="text-sm">Published {formatPublished(h.publishedAt)}</span>
-                  <Button type="button" variant="ghost" size="sm" className={FOCUS_RING} disabled={disabled} onClick={() => requestRevert(h.id)}>
-                    {busy === "revert" ? <Loader2 className="size-3.5 animate-spin" aria-hidden="true" /> : null}
+                  <span className="font-mono text-xs text-foreground/90">Published {formatPublished(h.publishedAt)}</span>
+                  <Button type="button" variant="ghost" size="sm" className={cn(FOCUS_RING, "min-h-11 rounded-lg text-xs font-semibold sm:min-h-7")} loading={busy === "revert"} disabled={disabled} onClick={() => requestRevert(h.id)}>
+                    
                     Revert
                   </Button>
                 </div>
                 {confirmRevert === h.id && (
-                  <div className="mt-2 flex flex-wrap items-center gap-2 rounded-md bg-warning/10 p-2 text-xs" role="alert">
+                  <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-warning/30 bg-warning/10 p-2.5 text-xs font-medium text-foreground shadow-2xs" role="alert">
                     <span>This replaces your current draft with that version.</span>
-                    <Button type="button" size="xs" onClick={() => void revert(h.id)} className={FOCUS_RING}>
+                    <Button type="button" size="xs" onClick={() => void revert(h.id)} className={cn("rounded-lg", FOCUS_RING)}>
                       Replace draft
                     </Button>
-                    <Button type="button" size="xs" variant="ghost" onClick={() => setConfirmRevert(null)} className={FOCUS_RING}>
+                    <Button type="button" size="xs" variant="ghost" onClick={() => setConfirmRevert(null)} className={cn("rounded-lg", FOCUS_RING)}>
                       Cancel
                     </Button>
                   </div>

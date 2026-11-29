@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Heart } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import { TOAST_DURATION } from "@/lib/toasts";
 import { toggleWishlistAction } from "@/app/(storefront)/products/actions";
@@ -25,23 +25,30 @@ export function WishlistButton({ productId, productName, className, initialSaved
     const next = !prev;
     setSaved(next);
     setPending(true);
+    // Feedback starts the instant the heart is tapped (the heart already flipped); the same toast then turns into the result.
+    const tid = toast.loading(next ? "Saving to your wishlist..." : "Removing from your wishlist...");
     try {
       const r = await toggleWishlistAction({ productId, desired: next });
       if (r.ok) {
         setSaved(r.wishlisted);
-        toast.info(r.wishlisted ? WISHLIST_SAVED : WISHLIST_REMOVED, { duration: TOAST_DURATION.info });
+        toast.success(r.wishlisted ? WISHLIST_SAVED : WISHLIST_REMOVED, {
+          id: tid,
+          duration: TOAST_DURATION.success,
+          icon: <Heart className="size-[22px]" strokeWidth={2.1} aria-hidden="true" />,
+          ...(r.wishlisted ? { action: { label: "View wishlist", onClick: () => router.push("/profile#wishlist") } } : {}),
+        });
       } else {
         setSaved(prev);
         if (r.error === "sign_in_required") {
-          toast.info(r.message, { duration: TOAST_DURATION.info });
+          toast.info(r.message, { id: tid, duration: TOAST_DURATION.info });
           router.push(`/login?returnTo=${encodeURIComponent(window.location.pathname + window.location.search)}`);
         } else {
-          toast.error(r.message, { duration: TOAST_DURATION.error });
+          toast.error(r.message, { id: tid, duration: TOAST_DURATION.error });
         }
       }
     } catch {
       setSaved(prev);
-      toast.error("Couldn't update your wishlist - try again.", { duration: TOAST_DURATION.error });
+      toast.error("Couldn't update your wishlist. Please try again.", { id: tid, duration: TOAST_DURATION.error });
     } finally {
       setPending(false);
     }

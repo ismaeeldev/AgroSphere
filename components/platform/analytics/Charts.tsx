@@ -18,7 +18,7 @@ const tooltipStyle = { contentStyle: { background: "var(--popover)", color: "var
 export function PlanTierChart({ data }: { data: { tier: string; count: number }[] }) {
   if (data.every((d) => !Number.isFinite(d.count) || d.count <= 0)) return <p className="py-8 text-center text-sm text-muted-foreground">No tenants on a plan yet.</p>;
   return (
-    <div>
+    <div className="relative">
       <div className="h-64 w-full" role="img" aria-label={`Tenants by plan: ${data.map((d) => `${d.tier} ${safeN(d.count)}`).join(", ")}`}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} layout="vertical" margin={{ top: 8, right: 16, bottom: 0, left: 8 }}>
@@ -47,7 +47,7 @@ export function TrendChart({ points, unit }: { points: TrendPoint[]; unit: "day"
   const total = (k: (typeof SERIES)[number]["key"]) => points.reduce((s, p) => s + (Number.isFinite(p[k]) ? p[k] : 0), 0);
   if (points.length === 0) return <p className="py-8 text-center text-sm text-muted-foreground">No tenant activity in this period yet.</p>;
   return (
-    <div>
+    <div className="relative">
       <div className="h-72 w-full" role="img" aria-label={`Signups, upgrades, downgrades and churn per ${unit}: ${SERIES.map((s) => `${s.label} ${total(s.key)}`).join(", ")}`}>
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={points} margin={{ top: 8, right: 12, bottom: 0, left: 0 }}>

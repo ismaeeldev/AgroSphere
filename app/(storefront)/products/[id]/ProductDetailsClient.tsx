@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Container } from "@/components/shared/Container";
-import { ArrowRight, Calculator, ChevronDown, ExternalLink, FileText, Headset, Minus, Plus, ShieldAlert, ShieldCheck, Star, Store } from "lucide-react";
+import { ArrowRight, Calculator, ExternalLink, FileText, Headset, Minus, Plus, ShieldAlert, ShieldCheck, Star, Store } from "lucide-react";
+import { Collapsible } from "@/components/storefront/catalog/Collapsible";
 import type { CatalogProduct, StorefrontProductDetail } from "@/lib/storefront/catalog";
 import { AddToCartButton } from "@/components/storefront/catalog/AddToCartButton";
 import { BackInStockButton } from "@/components/storefront/catalog/BackInStockButton";
@@ -39,18 +40,6 @@ function QuantityStepper({ value, max, onChange }: { value: number; max: number;
   );
 }
 
-function Accordion({ title, defaultOpen, children }: { title: string; defaultOpen?: boolean; children: React.ReactNode }) {
-  return (
-    <details open={defaultOpen} className="group border-b border-border [&[open]>summary_svg]:rotate-180">
-      <summary className={`flex min-h-14 cursor-pointer list-none items-center justify-between gap-4 py-4 text-lg font-semibold text-foreground [&::-webkit-details-marker]:hidden ${FOCUS_RING} rounded-md`}>
-        {title}
-        <ChevronDown className="size-5 shrink-0 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none" aria-hidden="true" />
-      </summary>
-      <div className="pb-5 text-base leading-relaxed text-muted-foreground">{children}</div>
-    </details>
-  );
-}
-
 export default function ProductDetailsClient({
   product,
   related,
@@ -67,8 +56,12 @@ export default function ProductDetailsClient({
   doseHref = null,
   reviewCount = 0,
   deliveryNote = null,
+  returnNote = null,
   minimumOrder = null,
+  children,
 }: {
+  /** Server-rendered sections (registration details, safety intervals, reviews) shown right after "Product information", before the related products. */
+  children?: React.ReactNode;
   product: StorefrontProductDetail;
   related: CatalogProduct[];
   backInStockEnabled: boolean;
@@ -86,6 +79,8 @@ export default function ProductDetailsClient({
   reviewCount?: number;
   /** SF2: the store's delivery lead time and minimum order (Dashboard > Settings). */
   deliveryNote?: string | null;
+  /** F-1080: one line about the store's return window (null = the store takes no online return requests). */
+  returnNote?: string | null;
   minimumOrder?: number | null;
 }) {
   const [qty, setQty] = useState(1);
@@ -140,6 +135,9 @@ export default function ProductDetailsClient({
                 {hasTiers && <span className="pb-1 text-sm font-medium text-primary-ink">Buy more, pay less per unit</span>}
               </div>
 
+              {/* F-1078: say what the price does not include, before the buyer adds to cart. */}
+              <p className="mt-1 text-xs text-muted-foreground" data-testid="pdp-price-note">Price excludes tax and delivery. Tax is calculated at payment; delivery is arranged and charged separately by the store.</p>
+
               {/* Stock state */}
               <p className="mt-3 flex items-center gap-2 text-sm font-semibold" data-testid="pdp-stock">
                 <span aria-hidden="true" className={`size-2.5 rounded-full ${outOfStock ? "bg-destructive" : product.lowStock ? "bg-warning" : "bg-success"}`} />
@@ -148,7 +146,7 @@ export default function ProductDetailsClient({
                 </span>
               </p>
 
-              <p className="mt-5 text-lg leading-relaxed text-muted-foreground">{product.description}</p>
+              <p className="mt-5 whitespace-pre-line text-lg leading-relaxed text-muted-foreground">{product.description}</p>
 
               {/* RESTRICTED-USE LABEL (SRS 4.3.2 / 5.14) */}
               {isRestricted && (
@@ -195,7 +193,7 @@ export default function ProductDetailsClient({
                 {hasTiers && canBuy && (
                   <VolumePriceStepper productId={product.id} basePrice={basePrice} currency={currency} tiers={volumeTiers} stock={product.stock} quantity={qty} onQuantityChange={setQty} />
                 )}
-                {hasTiers && <VolumePricingTable basePrice={basePrice} basePriceLabel={product.priceLabel} tiers={volumeTiers} />}
+                {hasTiers && <VolumePricingTable basePrice={basePrice} basePriceLabel={product.priceLabel} tiers={volumeTiers} stock={product.stock} />}
                 {canBuy && !hasTiers && (
                   <div className="flex items-center gap-3">
                     <span className="text-sm font-medium text-muted-foreground">Quantity</span>
@@ -209,13 +207,14 @@ export default function ProductDetailsClient({
                 ) : null}
               </div>
 
-              {(deliveryNote || minimumOrder) && (
+              {(deliveryNote || minimumOrder || returnNote) && (
                 <ul data-testid="store-delivery-notes" className="mt-4 space-y-1 text-sm text-muted-foreground">
                   {deliveryNote && (
                     <li>
                       <span className="font-semibold text-foreground">Delivery:</span> {deliveryNote}
                     </li>
                   )}
+                  {returnNote ? <li data-testid="return-window-note">{returnNote}</li> : null}
                   {minimumOrder ? (
                     <li>
                       <span className="font-semibold text-foreground">Minimum order:</span> {new Intl.NumberFormat("en-US", { style: "currency", currency: (product as { currency?: string }).currency ?? currency }).format(minimumOrder)}
@@ -251,16 +250,20 @@ export default function ProductDetailsClient({
               )}
 
               {/* Trust row: only statements that are true for every tenant product */}
-              <ul className="mt-6 grid gap-3 sm:grid-cols-3" aria-label="Why buy here">
+              <ul className="mt-6 divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card" aria-label="Why buy here">
                 {[
                   { icon: Store, title: "Sold by this store", desc: "Supplied and supported directly by the store." },
                   { icon: ShieldCheck, title: "Label and safety info", desc: "Read the guidance below before you apply." },
                   { icon: Headset, title: "Ask before you buy", desc: "Questions? Ask the store assistant." },
                 ].map((t) => (
-                  <li key={t.title} className="rounded-2xl border border-border bg-card p-4">
-                    <t.icon className="mb-2 size-5 text-primary-ink" aria-hidden="true" />
-                    <p className="text-sm font-semibold text-foreground">{t.title}</p>
-                    <p className="mt-0.5 text-sm leading-relaxed text-muted-foreground">{t.desc}</p>
+                  <li key={t.title} className="flex items-center gap-3 px-4 py-2.5">
+                    <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary-ink">
+                      <t.icon className="size-4" aria-hidden="true" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-sm font-semibold leading-tight text-foreground">{t.title}</span>
+                      <span className="mt-0.5 block text-sm leading-snug text-muted-foreground">{t.desc}</span>
+                    </span>
                   </li>
                 ))}
               </ul>
@@ -285,8 +288,8 @@ export default function ProductDetailsClient({
           <div className="mx-auto max-w-3xl">
             <h2 id="details-heading" className="mb-2 text-2xl font-bold text-foreground">Product information</h2>
             <div className="border-t border-border">
-              <Accordion title={`About ${product.name}`} defaultOpen>
-                <p>{product.description}</p>
+              <Collapsible title={`About ${product.name}`} defaultOpen>
+                <p className="whitespace-pre-line">{product.description}</p>
                 <dl data-testid="pdp-specs" className="mt-5 grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 rounded-xl border border-border bg-background p-4 text-sm">
                   <dt className="text-muted-foreground">Category</dt>
                   <dd className="font-medium text-foreground">{product.categoryName}</dd>
@@ -296,8 +299,8 @@ export default function ProductDetailsClient({
                   <dt className="text-muted-foreground">Availability</dt>
                   <dd className="font-medium text-foreground">{outOfStock ? "Out of stock" : product.lowStock ? `Only ${product.stock} left` : "In stock"}</dd>
                 </dl>
-              </Accordion>
-              <Accordion title="Using it safely">
+              </Collapsible>
+              <Collapsible title="Using it safely">
                 <ol className="list-decimal space-y-2 pl-5">
                   <li>Read the label first: crop, dose, timing and safety notes are printed on the pack.</li>
                   <li>Wear gloves, long sleeves, and eye and face protection as the label directs.</li>
@@ -305,14 +308,16 @@ export default function ProductDetailsClient({
                   <li>Apply in calm, dry weather, keep spray away from water sources, and store the product safely afterwards.</li>
                 </ol>
                 <p className="mt-3 text-sm">These are general good-practice steps. The product label always comes first.</p>
-              </Accordion>
-              <Accordion title="Storage and handling">
+              </Collapsible>
+              <Collapsible title="Storage and handling">
                 <p>Keep the product in its original, closed container, out of reach of children and animals, away from food and feed, and out of direct sun and heat. Never reuse empty containers.</p>
-              </Accordion>
+              </Collapsible>
             </div>
           </div>
         </Container>
       </section>
+
+      {children}
 
       {related.length > 0 && (
         <section className="bg-muted py-14" aria-labelledby="related-heading">

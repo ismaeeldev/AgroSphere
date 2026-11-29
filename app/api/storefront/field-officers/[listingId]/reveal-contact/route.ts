@@ -2,9 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { withCsrfCheck, tenantSubdomainFromRequest } from "@/lib/csrf";
 import { withTenantContext } from "@/lib/auth-db";
 import { resolveNearbyHelpGate } from "@/lib/nearby-help/gate";
-import { checkNearbyRateLimit, RATE_LIMIT_MESSAGES } from "@/lib/nearby-help/rate-limit";
+import { checkNearbyRateLimit, nearbyClientIp, RATE_LIMIT_MESSAGES } from "@/lib/nearby-help/rate-limit";
 import { getStorefrontCustomer } from "@/lib/storefront/customer-session";
 import { getOrCreateAnonymousIdForAction } from "@/lib/guest-identity";
+import { withErrorHandling } from "@/lib/with-error-handling";
 
 // POST /api/storefront/field-officers/[listingId]/reveal-contact - Module 10.3. The ONLY place a real
 // phone/whatsapp value leaves the server. Rate limit bucket is independent from the map endpoint's, keyed
@@ -27,7 +28,13 @@ async function handler(req: NextRequest, ...args: unknown[]): Promise<NextRespon
   const identity = customer ? `c:${customer.id}` : `anon:${await getOrCreateAnonymousIdForAction()}`;
   const rl = await checkNearbyRateLimit("reveal", gate.tenantId, identity);
   if (!rl.allowed) {
-    return err(429, "rate_limited", RATE_LIMIT_MESSAGES.reveal, { scope: "reveal", retryAfter: rl.retryAfterSeconds }, { "Retry-After": String(rl.retryAfterSeconds) });
+    return err(429, "rate_limited", RATE_LIMIT_MESSAGES.reveal, { scope: "reveal", retryAfterSeconds: rl.retryAfterSeconds, retryAfter: rl.retryAfterSeconds }, { "Retry-After": String(rl.retryAfterSeconds) });
+  }
+
+  // Backstop keyed by IP: the per-identity bucket above can be reset by a guest clearing cookies (fresh anonymousId).
+  const ipRl = await checkNearbyRateLimit("revealip", gate.tenantId, nearbyClientIp(req.headers));
+  if (!ipRl.allowed) {
+    return err(429, "rate_limited", RATE_LIMIT_MESSAGES.revealip, { scope: "reveal", retryAfterSeconds: ipRl.retryAfterSeconds, retryAfter: ipRl.retryAfterSeconds }, { "Retry-After": String(ipRl.retryAfterSeconds) });
   }
 
   const { listingId } = await ctx.params;
@@ -42,4 +49,4 @@ async function handler(req: NextRequest, ...args: unknown[]): Promise<NextRespon
   return NextResponse.json({ phone: listing.officer.phone || null, whatsapp: listing.officer.whatsapp || null }, { headers: NO_STORE });
 }
 
-export const POST = withCsrfCheck(tenantSubdomainFromRequest, handler);
+export const POST = withErrorHandling(withCsrfCheck(tenantSubdomainFromRequest, handler));

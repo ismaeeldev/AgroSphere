@@ -1,5 +1,6 @@
 import type { Session } from "next-auth";
-import { prisma } from "../prisma";
+import { getTenantGuardRow } from "./tenant-row";
+import { guardTenantFor } from "./session-guard-data";
 import { GuardError } from "./types";
 
 // Module 5.5 (SRS 2.2.3) — blocks a soft-deleted tenant's OWN users from the Dashboard/Storefront
@@ -21,10 +22,7 @@ export async function rejectIfTenantDeleted(session: Session, path: string | und
   if (session.user.isImpersonation) return;
   if (!session.user.tenantId) return;
 
-  const tenant = await prisma.tenant.findUnique({
-    where: { id: session.user.tenantId },
-    select: { deletedAt: true },
-  });
+  const tenant = guardTenantFor(session, session.user.tenantId) ?? (await getTenantGuardRow(session.user.tenantId));
   if (!tenant || tenant.deletedAt === null) return;
 
   if (path && ALLOWED_PATHS.has(path)) return;

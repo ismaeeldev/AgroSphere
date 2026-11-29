@@ -4,8 +4,11 @@ import { PriceChangeNotice, type PriceNotice } from "@/components/storefront/Pri
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, BadgeCheck, Loader2, Lock, ShieldAlert, ShoppingCart } from "lucide-react";
-import { toast } from "sonner";
+import { AlertTriangle, BadgeCheck, Loader2, Lock, ShieldAlert, ShoppingCart, Truck } from "lucide-react";
+import { DemoStoreNotice, PayingOverlay, SecureChips } from "./CheckoutExtras";
+import { toast } from "@/lib/toast";
+import { actionSuccess } from "@/lib/storefront/action-toast";
+import { formatGpsPin } from "@/lib/checkout/gps-pin";
 import { cartToasts, TOAST_DURATION } from "@/lib/toasts";
 import { removeCartItemAction, updateCartItemQuantityAction } from "@/app/(storefront)/cart/actions";
 import { attemptKeyFor, checkoutFingerprint } from "@/lib/checkout/attempt-key";
@@ -29,6 +32,7 @@ import type { SupportContact } from "@/lib/checkout/readiness";
 import { MAX_ADDRESSES, type SavedAddress } from "@/lib/addresses/shared";
 import { belowMinimumOrder, minimumOrderMessage } from "@/lib/store-policies/shared";
 import { CheckoutSummary, FOCUS_RING, type DiscountState, type SummaryBundle, type SummaryLine } from "./CheckoutSummary";
+import { countryNames } from "@/lib/checkout/country";
 
 // ============================================================================================
 // Module 7.6 (SRS 4.3.4) — the /checkout page's client half.
@@ -48,9 +52,10 @@ import { CheckoutSummary, FOCUS_RING, type DiscountState, type SummaryBundle, ty
 // change => new key.
 // ============================================================================================
 
-export type CheckoutLineProp = SummaryLine & { requiresApplicatorCredential: boolean };
+export type CheckoutLineProp = SummaryLine & { requiresApplicatorCredential: boolean; dangerousGoods?: boolean };
 
 type Props = {
+  initialTaxId?: string;
   /** SD-318 */
   priceNotices?: PriceNotice[];
   /** SD-316: false blocks Pay (the server enforces it too). Undefined = unknown, treated as verified. */
@@ -63,10 +68,12 @@ type Props = {
   /** F-2137: names of restricted products inside bundles in the cart (licence-gated like loose lines). */
   bundleRestrictedNames?: string[];
   currency: string;
+  /** F-1009: the licence from this customer's last restricted order, when still valid. */
+  rememberedLicence?: { ref: string; issuer: string; expiry: string } | null;
   initialAddress: ShippingAddress;
   removedProductNames: string[];
   /** SF2: the pre-Stripe gate evaluated up front (lib/checkout/readiness.ts). */
-  payments?: { ready: boolean; storeName: string; support: SupportContact; nearbyHelp: boolean };
+  payments?: { ready: boolean; storeName: string; support: SupportContact; nearbyHelp: boolean; /** The public demo store: payments are off on purpose. */ isDemo?: boolean };
   /** SF2: the customer came back from Stripe's hosted page without paying (cancel_url ?payment=cancelled). */
   cancelled?: boolean;
   /** SF2: the customer's address book (default first) and the tenant's shipping settings. */
@@ -81,38 +88,46 @@ const ADDRESS_FIELDS: Field[] = [
   { name: "phone", label: "Phone number", autoComplete: "tel", type: "tel", inputMode: "tel", span: 2 },
   { name: "line1", label: "Street address or farm name", autoComplete: "address-line1", span: 2 },
   { name: "line2", label: "Address line 2", autoComplete: "address-line2", optional: true, span: 2 },
+  { name: "landmark", label: "Village, landmark or directions", autoComplete: "off", optional: true, span: 2 },
+  { name: "gpsPin", label: "GPS pin", autoComplete: "off", optional: true, span: 2 },
   { name: "city", label: "Town / city", autoComplete: "address-level2" },
   { name: "region", label: "State / province", autoComplete: "address-level1", optional: true },
   { name: "postalCode", label: "Postal code", autoComplete: "postal-code", optional: true },
   { name: "country", label: "Country", autoComplete: "country-name" },
 ];
 
-const INPUT_CLASS = `h-11 w-full rounded-lg border border-input bg-background px-3 text-base placeholder:text-muted-foreground aria-invalid:border-destructive disabled:opacity-50 sm:text-sm ${FOCUS_RING}`;
+const INPUT_CLASS = `h-12 w-full rounded-xl border border-input bg-background px-3.5 text-base placeholder:text-muted-foreground transition-[border-color,box-shadow] duration-200 hover:border-foreground/30 aria-invalid:border-destructive disabled:opacity-50 sm:h-11 sm:text-sm ${FOCUS_RING}`;
 
 const PAY_REQUEST_TIMEOUT_MS = 25_000;
 const NO_SUPPORT: SupportContact = { email: null, phone: null, hours: null };
 
-export function CheckoutView({ lines: initialLines, bundles = [], unavailableBundleNames = [], bundleRestrictedNames = [], currency, initialAddress, removedProductNames, payments, cancelled = false, savedAddresses = [], policies, priceNotices = [], emailVerified = true }: Props) {
+export function CheckoutView({ lines: initialLines, bundles = [], unavailableBundleNames = [], bundleRestrictedNames = [], currency, rememberedLicence = null, initialAddress, removedProductNames, payments, cancelled = false, savedAddresses = [], policies, priceNotices = [], emailVerified = true, initialTaxId = "" }: Props) {
   const router = useRouter();
   const { name: storeName, legalBaseUrl } = useStoreBrand();
   const [lines, setLines] = useState(initialLines);
   const [address, setAddress] = useState<ShippingAddress>(initialAddress);
   const [fieldErrors, setFieldErrors] = useState<ShippingFieldErrors>({});
-  const [license, setLicense] = useState("");
+  // F-1009: pre-filled from the licence on the customer's last restricted order while it is still valid.
+  const [license, setLicense] = useState(rememberedLicence?.ref ?? "");
+  const [licenceIssuer, setLicenceIssuer] = useState(rememberedLicence?.issuer ?? "");
+  const [licenceExpiry, setLicenceExpiry] = useState(rememberedLicence?.expiry ?? "");
   const [licenseError, setLicenseError] = useState<string | null>(null);
   const [conflicts, setConflicts] = useState<Record<string, StockConflictItem>>({});
   const [busyLineId, setBusyLineId] = useState<string | null>(null);
   const [discount, setDiscount] = useState<DiscountState>({ kind: "idle", error: null });
   const [discountInput, setDiscountInput] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  // True only once the order has passed validation and the payment session is being created (drives the full-screen hand-off), so a client-side validation stop never flashes it.
+  const [paying, setPaying] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   // SF2: the store cannot take payments yet (gate), known up front or learned from the create-session response.
   const [paused, setPaused] = useState(payments ? !payments.ready : false);
   // SF2: address book selection, optional tax ID, "save this address".
   const sameAs = (a: SavedAddress) => ADDRESS_FIELDS.every((f) => (a[f.name] ?? "") === (initialAddress[f.name] ?? ""));
   const [selectedId, setSelectedId] = useState<string>(() => savedAddresses.find(sameAs)?.id ?? "new");
-  const [taxId, setTaxId] = useState("");
+  const [taxId, setTaxId] = useState(initialTaxId);
   const [saveAddress, setSaveAddress] = useState(false);
+  const [locating, setLocating] = useState(false);
   // SF2: offline guard: Pay Now explains itself instead of failing after a long spinner.
   const [online, setOnline] = useState(true);
   const [showCancelled, setShowCancelled] = useState(cancelled);
@@ -248,7 +263,7 @@ export function CheckoutView({ lines: initialLines, bundles = [], unavailableBun
         return;
       }
       const removedName = lines.find((l) => l.productId === productId)?.name;
-      if (removedName) toast.info(cartToasts.remove.success(removedName), { duration: TOAST_DURATION.info });
+      if (removedName) actionSuccess(cartToasts.remove.success(removedName), "removed");
       setLines((ls) => ls.filter((l) => l.productId !== productId));
       setConflicts((c) => {
         const next = { ...c };
@@ -278,6 +293,7 @@ export function CheckoutView({ lines: initialLines, bundles = [], unavailableBun
   const reEnable = () => {
     inFlightRef.current = false;
     setSubmitting(false);
+    setPaying(false);
     forceRender((n) => n + 1); // guarantees a render (and the layout-effect re-sync) even if no other state changed
   };
 
@@ -325,6 +341,7 @@ export function CheckoutView({ lines: initialLines, bundles = [], unavailableBun
       }
     }
 
+    setPaying(true);
     const idempotencyKey = attemptKeyFor(checkoutFingerprint(lines, appliedCode, bundles));
     let res: Response;
     let body: Record<string, unknown> | null;
@@ -338,6 +355,8 @@ export function CheckoutView({ lines: initialLines, bundles = [], unavailableBun
         body: JSON.stringify({
           shippingAddress: parsed.data,
           applicatorLicenseRef: needsLicense ? license.trim() : undefined,
+          applicatorLicenceIssuer: needsLicense && licenceIssuer.trim() ? licenceIssuer.trim() : undefined,
+          applicatorLicenceExpiry: needsLicense && licenceExpiry ? licenceExpiry : undefined,
           customerTaxId: taxId.trim() || undefined,
           discountCode: appliedCode ?? undefined,
           groupOrderMembers: groupOrderPayload(readGroupOrder(window.sessionStorage))?.filter((m) => !m.productId || lines.some((l) => l.productId === m.productId)),
@@ -437,6 +456,7 @@ export function CheckoutView({ lines: initialLines, bundles = [], unavailableBun
   };
 
   return (
+    <>
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:gap-8">
       {/* Summary first in the DOM => ABOVE the form below lg; lg:order-last => right column. */}
       <aside className="lg:order-last lg:col-span-1">
@@ -470,9 +490,7 @@ export function CheckoutView({ lines: initialLines, bundles = [], unavailableBun
           </p>
         )}
         <PriceChangeNotice notices={priceNotices} />
-        {paused && (
-          <PaymentsPausedNotice storeName={payments?.storeName ?? storeName} support={payments?.support ?? NO_SUPPORT} nearbyHelp={payments?.nearbyHelp ?? false} />
-        )}
+        {paused && (payments?.isDemo ? <DemoStoreNotice storeName={payments.storeName ?? storeName} /> : <PaymentsPausedNotice storeName={payments?.storeName ?? storeName} support={payments?.support ?? NO_SUPPORT} nearbyHelp={payments?.nearbyHelp ?? false} />)}
         {showCancelled && !paused && (
           <p role="status" className="flex items-start justify-between gap-3 rounded-lg border bg-muted/50 px-4 py-3 text-sm">
             <span>Payment was not completed and you have not been charged. Your cart is saved. Press Pay Now when you are ready.</span>
@@ -488,11 +506,16 @@ export function CheckoutView({ lines: initialLines, bundles = [], unavailableBun
           </p>
         )}
 
-        <section aria-labelledby="shipping-heading" className="rounded-xl border bg-card p-4 text-card-foreground shadow-sm sm:p-6">
-          <h2 id="shipping-heading" className="text-base font-semibold">
-            Shipping details
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">Where should we deliver your order?</p>
+        <section aria-labelledby="shipping-heading" className="page-rise rounded-3xl border bg-card p-5 text-card-foreground shadow-sm sm:p-7">
+          <div className="flex items-center gap-3.5">
+            <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary-ink ring-1 ring-primary/20" aria-hidden="true"><Truck className="size-5" /></span>
+            <div>
+              <h2 id="shipping-heading" className="text-lg font-bold tracking-tight">
+                Shipping details
+              </h2>
+              <p className="text-sm text-muted-foreground">Where should we deliver your order?</p>
+            </div>
+          </div>
           {savedAddresses.length > 0 && (
             <fieldset className="mt-5" disabled={submitting}>
               <legend className="text-sm font-medium">Deliver to</legend>
@@ -508,7 +531,7 @@ export function CheckoutView({ lines: initialLines, bundles = [], unavailableBun
                       setAddress({ fullName: a.fullName, phone: a.phone, line1: a.line1, line2: a.line2, city: a.city, region: a.region, postalCode: a.postalCode, country: a.country });
                       setFieldErrors({});
                     }}
-                    className={`min-h-11 rounded-xl border p-3 text-left text-sm transition-colors ${selectedId === a.id ? "border-primary bg-primary/5 ring-2 ring-primary/30" : "hover:bg-muted"} ${FOCUS_RING}`}
+                    className={`min-h-11 rounded-2xl border p-3.5 text-left text-sm transition-[background-color,border-color,box-shadow,translate] duration-200 active:scale-[0.99] ${selectedId === a.id ? "border-primary bg-primary/5 shadow-sm ring-2 ring-primary/30" : "hover:-translate-y-0.5 hover:bg-muted/60 hover:shadow-sm"} ${FOCUS_RING}`}
                   >
                     <span className="block font-semibold">{a.label || a.fullName}{a.isDefault ? " (default)" : ""}</span>
                     <span className="mt-0.5 block text-muted-foreground">{[a.line1, a.city, a.country].filter(Boolean).join(", ")}</span>
@@ -523,7 +546,7 @@ export function CheckoutView({ lines: initialLines, bundles = [], unavailableBun
                     setAddress({ ...EMPTY_SHIPPING_ADDRESS, fullName: initialAddress.fullName });
                     setFieldErrors({});
                   }}
-                  className={`min-h-11 rounded-xl border p-3 text-left text-sm transition-colors ${selectedId === "new" ? "border-primary bg-primary/5 ring-2 ring-primary/30" : "hover:bg-muted"} ${FOCUS_RING}`}
+                  className={`min-h-11 rounded-2xl border border-dashed p-3.5 text-left text-sm transition-[background-color,border-color,box-shadow,translate] duration-200 active:scale-[0.99] ${selectedId === "new" ? "border-primary bg-primary/5 shadow-sm ring-2 ring-primary/30" : "hover:-translate-y-0.5 hover:bg-muted/60 hover:shadow-sm"} ${FOCUS_RING}`}
                 >
                   <span className="block font-semibold">Use a different address</span>
                   <span className="mt-0.5 block text-muted-foreground">Type it in below</span>
@@ -532,6 +555,7 @@ export function CheckoutView({ lines: initialLines, bundles = [], unavailableBun
             </fieldset>
           )}
           <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <datalist id="ship-country-options">{countryNames().map((n) => <option key={n} value={n} />)}</datalist>
             {ADDRESS_FIELDS.map((f) => {
               const err = fieldErrors[f.name];
               return (
@@ -546,6 +570,7 @@ export function CheckoutView({ lines: initialLines, bundles = [], unavailableBun
                     type={f.type ?? "text"}
                     inputMode={f.inputMode}
                     autoComplete={`shipping ${f.autoComplete}`}
+                    list={f.name === "country" ? "ship-country-options" : undefined}
                     value={address[f.name] ?? ""}
                     onChange={(e) => setField(f.name, e.target.value)}
                     required={!f.optional}
@@ -563,6 +588,25 @@ export function CheckoutView({ lines: initialLines, bundles = [], unavailableBun
               );
             })}
           </div>
+          <div className="mt-2">
+            <button
+              type="button"
+              disabled={submitting || locating}
+              onClick={() => {
+                if (!navigator.geolocation) { toast.error("Your browser cannot share a location. Type the pin or describe the place above."); return; }
+                setLocating(true);
+                navigator.geolocation.getCurrentPosition(
+                  (p) => { setField("gpsPin", formatGpsPin(p.coords.latitude, p.coords.longitude)); setLocating(false); },
+                  () => { setLocating(false); toast.error("Could not get your location. You can skip this or type the pin."); },
+                  { enableHighAccuracy: true, timeout: 10_000, maximumAge: 60_000 }
+                );
+              }}
+              className={`min-h-11 rounded-lg border border-input px-3 text-sm font-medium hover:bg-muted/40 disabled:opacity-50 ${FOCUS_RING}`}
+            >
+              {locating ? "Finding your location..." : "Use my current location for the GPS pin"}
+            </button>
+            <p className="mt-1 text-xs text-muted-foreground">Optional. Helps the courier find a farm without a street address. Shared only with your order.</p>
+          </div>
           {selectedId === "new" && savedAddresses.length < MAX_ADDRESSES && (
             <label htmlFor="save-address" className="mt-4 flex min-h-11 cursor-pointer items-center gap-3 text-sm">
               <input id="save-address" type="checkbox" checked={saveAddress} onChange={(e) => setSaveAddress(e.target.checked)} disabled={submitting} className="size-5 accent-[color:var(--primary)]" />
@@ -576,6 +620,15 @@ export function CheckoutView({ lines: initialLines, bundles = [], unavailableBun
             <input id="ship-taxId" name="taxId" value={taxId} onChange={(e) => setTaxId(e.target.value)} maxLength={40} autoComplete="off" disabled={submitting} className={`mt-1.5 ${INPUT_CLASS}`} />
           </div>
         </section>
+
+        {lines.some((l) => l.dangerousGoods) && (
+          <section aria-labelledby="hazard-heading" className="rounded-xl border bg-card p-4 text-card-foreground shadow-sm sm:p-6">
+            <h2 id="hazard-heading" className="text-base font-semibold">Dangerous goods</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {lines.filter((l) => l.dangerousGoods).map((l) => l.name).join(", ")} {lines.filter((l) => l.dangerousGoods).length === 1 ? "is" : "are"} classed as dangerous goods. The store ships these only with carriers permitted to carry hazardous goods, so delivery may take longer or the store may contact you about delivery options.
+            </p>
+          </section>
+        )}
 
         {needsLicense && (
           <section aria-labelledby="license-heading" className="rounded-xl border bg-card p-4 text-card-foreground shadow-sm sm:p-6">
@@ -625,6 +678,16 @@ export function CheckoutView({ lines: initialLines, bundles = [], unavailableBun
                   aria-describedby={licenseError ? "applicator-license-error" : undefined}
                   className={`mt-1.5 ${INPUT_CLASS}`}
                 />
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="applicator-issuer" className="block text-sm font-medium">Issued by (optional)</label>
+                    <input id="applicator-issuer" value={licenceIssuer} onChange={(e) => setLicenceIssuer(e.target.value)} maxLength={80} autoComplete="off" disabled={submitting} className={`mt-1.5 ${INPUT_CLASS}`} />
+                  </div>
+                  <div>
+                    <label htmlFor="applicator-expiry" className="block text-sm font-medium">Expiry date (optional)</label>
+                    <input id="applicator-expiry" type="date" value={licenceExpiry} onChange={(e) => setLicenceExpiry(e.target.value)} disabled={submitting} className={`mt-1.5 ${INPUT_CLASS}`} />
+                  </div>
+                </div>
                 {licenseError && (
                   <p id="applicator-license-error" role="alert" className="mt-1 text-sm text-destructive">
                     {licenseError}
@@ -647,7 +710,7 @@ export function CheckoutView({ lines: initialLines, bundles = [], unavailableBun
             type="submit"
             disabled={payDisabled}
             aria-describedby={blockedReason ? "pay-blocked-reason" : undefined}
-            className={`inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[color:var(--primary)] px-6 text-base font-semibold text-primary-foreground shadow-sm transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS_RING}`}
+            className={`inline-flex min-h-14 w-full items-center justify-center gap-2.5 rounded-2xl bg-[color:var(--primary)] px-6 text-base font-bold text-primary-foreground shadow-lg shadow-primary/25 transition-[transform,box-shadow,opacity] duration-300 hover:shadow-xl hover:shadow-primary/30 active:scale-[0.985] disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none motion-reduce:transition-none ${FOCUS_RING}`}
           >
             {submitting ? (
               <>
@@ -655,7 +718,7 @@ export function CheckoutView({ lines: initialLines, bundles = [], unavailableBun
                 Setting up secure payment…
               </>
             ) : paused ? (
-              "Online payment unavailable"
+              payments?.isDemo ? "Payments are off in the demo" : "Online payment unavailable"
             ) : (
               <>
                 <Lock className="size-4" aria-hidden="true" />
@@ -672,6 +735,7 @@ export function CheckoutView({ lines: initialLines, bundles = [], unavailableBun
               You&apos;ll confirm payment on the next step. Tax is calculated there.
             </p>
           )}
+          {!paused && <SecureChips />}
           <p className="text-center text-xs text-muted-foreground" data-testid="checkout-shipping-separate">Shipping and delivery are arranged and charged separately by the seller; they are not included in this total.</p>
           {(policies?.deliveryLeadTime || policies?.shippingPolicy) && (
             <div className="rounded-xl border bg-card px-4 py-3 text-sm" data-testid="checkout-shipping-info">
@@ -699,5 +763,25 @@ export function CheckoutView({ lines: initialLines, bundles = [], unavailableBun
         </div>
       </form>
     </div>
+    <PayingOverlay open={paying} />
+    {/* Phones: the total and the pay button stay in reach while scrolling the long form. */}
+    <div className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/90 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 shadow-[0_-12px_30px_-18px_rgb(15_23_42/0.35)] backdrop-blur-md lg:hidden">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 pr-14">
+        <div className="min-w-0">
+          <p className="text-xs text-muted-foreground">Estimated total</p>
+          <p className="text-xl font-extrabold leading-tight tabular-nums">{fmtMoney(Math.max(0, clientNet))}</p>
+        </div>
+        <button
+          type="button"
+          disabled={payDisabled}
+          onClick={() => payButtonRef.current?.click()}
+          className={`inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-2xl bg-[color:var(--primary)] px-6 text-sm font-bold text-primary-foreground shadow-lg shadow-primary/25 transition-[transform,opacity] duration-300 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS_RING}`}
+        >
+          {submitting ? <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <Lock className="size-4" aria-hidden="true" />}
+          {submitting ? "Please wait" : paused ? (payments?.isDemo ? "Payments off" : "Unavailable") : "Pay Now"}
+        </button>
+      </div>
+    </div>
+    </>
   );
 }

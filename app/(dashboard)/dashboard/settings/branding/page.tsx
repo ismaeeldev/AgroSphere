@@ -1,8 +1,9 @@
 import { guardCmsPage } from "@/lib/cms/route-guard";
 import { readTheme } from "@/lib/cms/theme-service";
 import { fontFamilyCss } from "@/lib/theme/fonts";
-import { SettingsTabs } from "@/components/dashboard/settings/SettingsTabs";
+import { SettingsShell } from "@/components/dashboard/settings/SettingsShell";
 import { currentUserCanManageDashboardTheme } from "@/lib/theme/dashboard-theme-route-guard";
+import Link from "next/link";
 import { BrandingEditor } from "@/components/dashboard/settings/BrandingEditor";
 
 // Module 9.6 (SRS 3.10.1) - Brand & Theme. tenant_owner / tenant_admin / content_manager only.
@@ -15,13 +16,16 @@ export default async function BrandingPage() {
     lora: fontFamilyCss("lora") ?? "serif",
   };
   return (
-    <div className="mx-auto flex max-w-6xl flex-col gap-6">
-      <div className="space-y-1">
-        <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground">Storefront settings</h1>
-        <p className="text-sm text-muted-foreground">Colors, typeface, logo and favicon for your storefront.</p>
-      </div>
-      <SettingsTabs showAppearance={await currentUserCanManageDashboardTheme()} />
-      <BrandingEditor initial={theme} fontFamilies={fontFamilies} />
-    </div>
+    <SettingsShell title="Brand and theme" description="Colors, typeface, logo and favicon for your storefront." showAppearance={await currentUserCanManageDashboardTheme()}>
+    {/* SF-C task 2: SRS 0.6 (Tenant.name) + 2.2.1a - the store/legal name is corrected by platform_owner only; the subdomain is immutable. */}
+    <p data-store-name-note className="mb-4 rounded-lg border bg-muted/40 p-3 text-sm text-muted-foreground">
+      Your store name is your registered company name and is changed by the AgroSphere team, not from this page. To correct it,{" "}
+      <Link href="/dashboard/support" className="font-medium text-primary-ink underline underline-offset-2 outline-none focus-visible:ring-2 focus-visible:ring-ring">contact AgroSphere support</Link>.
+      Your store address (subdomain) cannot be changed.
+    </p>
+    <BrandingEditor initial={theme} fontFamilies={fontFamilies} />
+    </SettingsShell>
   );
 }
+
+export const metadata = { title: "Branding settings | AgroSphere" };

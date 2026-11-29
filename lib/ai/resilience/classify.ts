@@ -75,7 +75,8 @@ export function classifyVendorError(err: unknown, opts: ClassifyOptions = {}): A
     num(e.status) ?? num(e.statusCode) ?? num(e.http_code) ?? num(rec(e.response)?.status) ?? num(inner?.http_code) ?? num(inner?.status);
   const code = str(e.code) ?? str(inner?.code) ?? str(rec(e.cause)?.code);
   const type = str(inner?.type) ?? str(innerInner?.type) ?? str(e.type);
-  const detail = [message, str(inner?.message), str(innerInner?.message)].filter(Boolean).join(" | ");
+  // Providers echo (a masked copy of) the API key in 401 messages: never let a key-shaped token travel in an error message.
+  const detail = [message, str(inner?.message), str(innerInner?.message)].filter(Boolean).join(" | ").replace(/(?:sk|rk|pk)-[A-Za-z0-9_-]{6,}/g, "[redacted-key]");
   const base = { vendor, cause: err };
 
   if (name === "TimeoutError" || name === "APIConnectionTimeoutError" || (code && TIMEOUT_CODES.has(code))) {

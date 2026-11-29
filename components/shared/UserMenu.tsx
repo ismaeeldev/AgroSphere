@@ -29,8 +29,8 @@ export function UserMenu({ userName, userEmail, avatarUrl, children, triggerClas
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        aria-label={`Account menu for ${userName}`}
-        className={cn("outline-none focus-visible:ring-2 focus-visible:ring-ring/50 rounded-full", triggerClassName)}
+        aria-label={avatarUrl ? `Account menu for ${userName}` : `${getInitials(userName)} account menu for ${userName}`}
+        className={cn("relative outline-none max-md:after:absolute max-md:after:-inset-1.5 max-md:after:content-[''] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background rounded-full", triggerClassName)}
       >
         <Avatar>
           {avatarUrl && <AvatarImage src={avatarUrl} alt={userName} />}
@@ -40,8 +40,8 @@ export function UserMenu({ userName, userEmail, avatarUrl, children, triggerClas
       <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuGroup>
           <DropdownMenuLabel className="flex flex-col gap-0.5">
-            <span className="font-medium text-sm">{userName}</span>
-            <span className="text-xs text-muted-foreground font-normal">{userEmail}</span>
+            <span className="font-medium text-sm [overflow-wrap:anywhere]">{userName}</span>
+            <span className="text-xs text-muted-foreground font-normal [overflow-wrap:anywhere]">{userEmail}</span>
           </DropdownMenuLabel>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />

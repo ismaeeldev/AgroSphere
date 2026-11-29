@@ -11,12 +11,12 @@ import { RetryButton } from "./RetryButton";
 
 // Module 13.1 - per-tenant platform invoice history. Reads /api/super-admin/billing/invoices/[tenantId] (owner-only, newest 50).
 const STATUS: Record<InvoiceDisplayStatus, { label: string; cls: string }> = {
-  paid: { label: "Paid", cls: "bg-success text-success-foreground" },
-  open: { label: "Open", cls: "bg-muted text-muted-foreground" },
-  past_due: { label: "Past due", cls: "bg-destructive text-destructive-foreground" },
-  void: { label: "Void", cls: "bg-muted text-muted-foreground" },
-  uncollectible: { label: "Uncollectible", cls: "bg-destructive text-destructive-foreground" },
-  other: { label: "Other", cls: "bg-muted text-muted-foreground" },
+  paid: { label: "Paid", cls: "border border-success/40 bg-success/15 text-success-ink" },
+  open: { label: "Open", cls: "border border-border/80 bg-muted/60 text-muted-foreground" },
+  past_due: { label: "Past due", cls: "border border-destructive/40 bg-destructive/10 text-destructive" },
+  void: { label: "Void", cls: "border border-border/80 bg-muted/60 text-muted-foreground" },
+  uncollectible: { label: "Uncollectible", cls: "border border-destructive/40 bg-destructive/10 text-destructive" },
+  other: { label: "Other", cls: "border border-border/80 bg-muted/60 text-muted-foreground" },
 };
 const fmtMoney = (minor: number, currency: string) => {
   if (!Number.isFinite(minor)) minor = 0;
@@ -31,28 +31,28 @@ const fmtDate = (iso: string | null) => {
 export function InvoiceTable({ invoices }: { invoices: InvoiceRow[] }) {
   if (invoices.length === 0) return <EmptyState icon={Receipt} variant="inline" title="No invoices yet" description="This tenant has not been billed on the platform account." />;
   return (
-    <div className="relative overflow-x-auto rounded-lg border">
+    <div className="relative overflow-x-auto rounded-xl border border-border/80 bg-card shadow-xs">
       <Table className="min-w-[640px]">
         <caption className="sr-only">Platform invoices for this tenant, newest first (most recent 50)</caption>
         <TableHeader>
-          <TableRow className="bg-muted/50 hover:bg-muted/50">
-            <TableHead scope="col">Billing period</TableHead>
-            <TableHead scope="col">Status</TableHead>
-            <TableHead scope="col" className="text-right">Amount due</TableHead>
-            <TableHead scope="col" className="text-right">Amount paid</TableHead>
-            <TableHead scope="col">Paid on</TableHead>
-            <TableHead scope="col" className="text-right">Failed attempts</TableHead>
+          <TableRow className="bg-muted/40 hover:bg-muted/40 border-b border-border/80">
+            <TableHead scope="col" className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Billing period</TableHead>
+            <TableHead scope="col" className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Status</TableHead>
+            <TableHead scope="col" className="text-right text-xs font-medium uppercase tracking-wider text-muted-foreground">Amount due</TableHead>
+            <TableHead scope="col" className="text-right text-xs font-medium uppercase tracking-wider text-muted-foreground">Amount paid</TableHead>
+            <TableHead scope="col" className="text-xs font-medium uppercase tracking-wider text-muted-foreground">Paid on</TableHead>
+            <TableHead scope="col" className="text-right text-xs font-medium uppercase tracking-wider text-muted-foreground">Failed attempts</TableHead>
           </TableRow>
         </TableHeader>
-        <TableBody>
+        <TableBody className="divide-y divide-border/60">
           {invoices.map((i) => (
-            <TableRow key={i.id} data-testid="invoice-row">
-              <TableCell className="whitespace-nowrap">{i.periodStart || i.periodEnd ? `${fmtDate(i.periodStart)} to ${fmtDate(i.periodEnd)}` : fmtDate(i.createdAt)}</TableCell>
-              <TableCell><span className={cn("inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium", (STATUS[i.status] ?? STATUS.other).cls)}>{(STATUS[i.status] ?? STATUS.other).label}</span></TableCell>
-              <TableCell className="text-right tabular-nums">{fmtMoney(i.amountDueMinor, i.currency)}</TableCell>
-              <TableCell className="text-right tabular-nums">{fmtMoney(i.amountPaidMinor, i.currency)}</TableCell>
-              <TableCell className="whitespace-nowrap">{fmtDate(i.paidAt)}</TableCell>
-              <TableCell className="text-right tabular-nums">{Number.isFinite(i.failedAttempts) ? i.failedAttempts : 0}</TableCell>
+            <TableRow key={i.id} data-testid="invoice-row" className="hover:bg-muted/20 transition-colors motion-reduce:transition-none">
+              <TableCell className="whitespace-nowrap text-sm text-foreground">{i.periodStart || i.periodEnd ? `${fmtDate(i.periodStart)} to ${fmtDate(i.periodEnd)}` : fmtDate(i.createdAt)}</TableCell>
+              <TableCell><span className={cn("inline-block whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-medium", (STATUS[i.status] ?? STATUS.other).cls)}>{(STATUS[i.status] ?? STATUS.other).label}</span></TableCell>
+              <TableCell className="text-right font-mono text-sm tabular-nums text-foreground">{fmtMoney(i.amountDueMinor, i.currency)}</TableCell>
+              <TableCell className="text-right font-mono text-sm tabular-nums text-foreground">{fmtMoney(i.amountPaidMinor, i.currency)}</TableCell>
+              <TableCell className="whitespace-nowrap text-xs text-muted-foreground">{fmtDate(i.paidAt)}</TableCell>
+              <TableCell className="text-right font-mono text-sm tabular-nums text-muted-foreground">{Number.isFinite(i.failedAttempts) ? i.failedAttempts : 0}</TableCell>
             </TableRow>
           ))}
         </TableBody>

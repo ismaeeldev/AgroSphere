@@ -1,4 +1,4 @@
-import { productBaseSchema, validateRegulatoryGate, type ProductInput } from "@/lib/product-validation";
+import { productBaseSchema, validateRegulatoryGate, registrationRequiredError, priceCurrencyError, type ProductInput } from "@/lib/product-validation";
 import { IMPORT_LIMITS, type TemplateColumn } from "./constants";
 import { REASONS, RowFailure, type FailureCode } from "./failures";
 
@@ -23,6 +23,8 @@ export interface PreparedRow {
   labelUrl: string | null;
 }
 
+const MAX_NAME_CHARS = 200;
+const MAX_SKU_CHARS = 64;
 const ROLE_TAGS = ["pest", "fungal", "growth", "weed", "unknown"] as const;
 const collapse = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
 
@@ -59,8 +61,25 @@ const ISSUE_CODES: Record<string, FailureCode> = {
   approvedLabelUrl: "missing_label",
 };
 
+/**
+ * F-2112: turn a spreadsheet price into plain "digits[.digits]". Thousands separators (comma, space, or dot in European style) are dropped only when
+ * they sit in 3-digit groups; a lone comma followed by 1-2 digits is a decimal comma. Anything else is returned unchanged and fails the strict check.
+ */
+export function normalizeCsvPrice(raw: string): string {
+  const s = raw.replace(/ /g, " ").trim();
+  if (/^\d{1,3}([ ]\d{3})+(\.\d+)?$/.test(s)) return s.replace(/ /g, "");
+  if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(s)) return s.replace(/,/g, "");
+  if (/^\d{1,3}(\.\d{3})+(,\d{1,2})?$/.test(s)) return s.replace(/\./g, "").replace(",", ".");
+  if (/^\d+,\d{1,2}$/.test(s)) return s.replace(",", ".");
+  return s;
+}
+
 export function prepareRow(record: Record<TemplateColumn, string>, ctx: RowContext): PreparedRow {
   if (record.name.trim() === "") throw new RowFailure("missing_name", REASONS.missing_name());
+
+  // CSV-only length caps (the form has none): a 20,000-character cell must not become a 20,000-character product name / SKU.
+  if (record.name.trim().length > MAX_NAME_CHARS) throw new RowFailure("invalid_row", REASONS.invalid_row(`Name too long: ${record.name.trim().length} characters, the limit is ${MAX_NAME_CHARS}.`));
+  if (record.sku.trim().length > MAX_SKU_CHARS) throw new RowFailure("invalid_sku", `Invalid SKU: ${record.sku.trim().length} characters, the limit is ${MAX_SKU_CHARS}.`);
 
   const categoryRaw = record.category.trim();
   if (categoryRaw === "") throw new RowFailure("missing_category", REASONS.missing_category());
@@ -68,14 +87,20 @@ export function prepareRow(record: Record<TemplateColumn, string>, ctx: RowConte
   if (!categoryId) throw new RowFailure("unknown_category", REASONS.unknown_category(categoryRaw));
 
   const priceRaw = record.price.trim();
-  if (!/^\d+(\.\d+)?$/.test(priceRaw)) throw new RowFailure("invalid_price", REASONS.invalid_price(priceRaw));
+  // F-2112: spreadsheet exports in common locales ("1,250.00", "1 500", "1.250,00", "12,50") are normalised before the strict check.
+  const priceNormalised = normalizeCsvPrice(priceRaw);
+  if (!/^\d+(\.\d+)?$/.test(priceNormalised)) throw new RowFailure("invalid_price", REASONS.invalid_price(priceRaw));
   const stockRaw = record.stock.trim();
   if (!/^\d+$/.test(stockRaw)) throw new RowFailure("invalid_stock", REASONS.invalid_stock(stockRaw));
 
   let currency = ctx.defaultCurrency;
   if (record.currency.trim() !== "") {
     if (!/^[A-Za-z]{3}$/.test(record.currency.trim())) throw new RowFailure("invalid_currency", REASONS.invalid_currency());
-    currency = record.currency.trim().toUpperCase();
+    // F-2111: a differing CSV currency fails the row instead of being silently relabelled (12.00 USD must not become 12.00 PKR).
+    if (record.currency.trim().toUpperCase() !== ctx.defaultCurrency.toUpperCase()) {
+      throw new RowFailure("invalid_currency", `Currency ${record.currency.trim().toUpperCase()} does not match this store's currency (${ctx.defaultCurrency}). Convert the price or clear the currency column.`);
+    }
+    currency = ctx.defaultCurrency;
   }
 
   const roleRaw = record.roleTag.trim().toLowerCase();
@@ -102,7 +127,7 @@ export function prepareRow(record: Record<TemplateColumn, string>, ctx: RowConte
     name: record.name,
     description: record.description,
     categoryId,
-    price: priceRaw,
+    price: priceNormalised,
     currency,
     images: imageUrls,
     stock: stockRaw,
@@ -112,6 +137,10 @@ export function prepareRow(record: Record<TemplateColumn, string>, ctx: RowConte
     approvedLabelUrl: labelUrl,
     requiresApplicatorCredential,
     isActive,
+    registrationNumber: record.registrationNumber?.trim() || null,
+    registrationCountry: record.registrationCountry?.trim() || null,
+    activeIngredient: record.activeIngredient?.trim() || null,
+    formulation: record.formulation?.trim() || null,
   });
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
@@ -127,6 +156,8 @@ export function prepareRow(record: Record<TemplateColumn, string>, ctx: RowConte
   }
   const draft = parsed.data;
 
+  const priceErr = priceCurrencyError(draft);
+  if (priceErr) throw new RowFailure("invalid_price", priceErr);
   const gate = validateRegulatoryGate(draft);
   if (gate) throw new RowFailure("missing_label", REASONS.missing_label());
   if (draft.regulatoryClass === "restricted_use" && !draft.approvedLabelUrl) {
@@ -142,5 +173,7 @@ export function finalizeInput(prepared: PreparedRow, imageCloudUrls: string[], l
   const gate = validateRegulatoryGate(parsed.data);
   if (gate) throw new RowFailure("missing_label", REASONS.missing_label());
   if (parsed.data.regulatoryClass === "restricted_use" && !parsed.data.approvedLabelUrl) throw new RowFailure("missing_label", REASONS.missing_label());
+  const regErr = registrationRequiredError(parsed.data);
+  if (regErr) throw new RowFailure("invalid_row", regErr);
   return parsed.data;
 }

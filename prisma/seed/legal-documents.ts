@@ -1,14 +1,9 @@
-// Seeds the 3 legal document types (terms/privacy/dpa) with a clearly-labeled PLACEHOLDER —
-// NOT real legal text. Real legal text must come from actual counsel; see
-// docs/master-guide/04-marketing-site/4.9-legal-pages.md's Manual Instructions. This placeholder
-// exists only so the 3 pages render something on first load instead of crashing on an empty
-// query — it is deliberately NOT plausible-sounding legal prose, so nobody mistakes it for real
-// terms if they skim the page.
+// Seeds the 3 legal document types (terms/privacy/dpa) with standard template text
+// (prisma/seed/legal-default-text.ts) so new environments render real, structured documents with a table of contents.
+// Operator fields in [square brackets] and counsel review: see docs/LEGAL-TEMPLATE-NOTES.md.
 import { LegalDocumentType } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
-
-const PLACEHOLDER_CONTENT =
-  "[PLACEHOLDER — awaiting real legal text from counsel, see docs/master-guide/04-marketing-site/4.9-legal-pages.md Manual Instructions]";
+import { LEGAL_DEFAULTS } from "./legal-default-text";
 
 const TYPES: LegalDocumentType[] = ["terms", "privacy", "dpa"];
 
@@ -24,7 +19,7 @@ export async function seedLegalDocuments() {
       data: {
         type,
         version: 1,
-        content: PLACEHOLDER_CONTENT,
+        content: LEGAL_DEFAULTS[type],
         effectiveDate: now,
         isMaterialChange: false,
         publishedAt: now,

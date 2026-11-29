@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { toast } from "@/lib/toast";
+import { FormSectionCard } from "@/components/dashboard/forms/FormCards";
+import { Switch } from "@/components/ui/switch";
 import { Skeleton } from "@/components/ui/skeleton";
 import { apiErrorMessage, parseApiError } from "@/lib/api-error";
 
@@ -56,12 +57,7 @@ export function LowStockDigestCard() {
   }
 
   return (
-    <Card className="max-w-2xl">
-      <CardHeader>
-        <CardTitle>Low-stock email digest</CardTitle>
-        <CardDescription>Get one email a day listing the products that dropped to their low-stock level.</CardDescription>
-      </CardHeader>
-      <CardContent>
+    <FormSectionCard id="low-stock-digest" title="Low-stock email digest" description="Get one email a day listing the products that dropped to their low-stock level.">
         {state === "loading" && <Skeleton className="h-11 w-full" />}
         {state === "error" && (
           <p role="alert" className="text-sm text-destructive">
@@ -69,21 +65,16 @@ export function LowStockDigestCard() {
           </p>
         )}
         {state === "ready" && (
-          <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
-            <input
-              type="checkbox"
-              checked={enabled}
-              disabled={saving}
-              onChange={(e) => void toggle(e.target.checked)}
-              className="h-5 w-5 accent-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
-            />
-            <span>Email me a daily low-stock digest</span>
-          </label>
+          <div className="flex min-h-11 items-center gap-3.5 rounded-xl border border-border/80 bg-card/60 px-4 py-2.5 text-sm shadow-2xs backdrop-blur-xs transition-colors duration-150 hover:bg-muted/20 motion-reduce:transition-none" aria-busy={saving || undefined}>
+            <Switch id="low-stock-digest-switch" checked={enabled} disabled={saving} onCheckedChange={(c) => void toggle(!!c)} />
+            <label htmlFor="low-stock-digest-switch" className="flex-1 cursor-pointer self-stretch font-medium text-foreground leading-[2.75rem] sm:leading-normal sm:self-center">
+              Email me a daily low-stock digest
+            </label>
+          </div>
         )}
         <span className="sr-only" role="status" aria-live="polite">
           {status}
         </span>
-      </CardContent>
-    </Card>
+    </FormSectionCard>
   );
 }

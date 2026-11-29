@@ -22,7 +22,7 @@ export function ProductShowcase({ demoUrl }: { demoUrl: string }) {
         <SectionHeading
           eyebrow="One platform"
           title={<span id="showcase-title">Everything between the farm and the counter</span>}
-          intro="Four surfaces, one system. The live demo above is sample data; the demo store linked below is the real product, so open it and click through."
+          intro="Four surfaces, one system. Open the live demo store linked below and click through the real product: the storefront, the owner dashboard and the AI tools."
         />
         <div className="mt-14 grid items-start gap-10 lg:grid-cols-[1fr_1.05fr] lg:gap-14">
           <Reveal>

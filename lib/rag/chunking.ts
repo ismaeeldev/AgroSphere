@@ -41,14 +41,19 @@ export function normalizeText(raw: string): string {
 
 const MIN_LINES_FOR_EDGE_STRIP = 4;
 const PAGE_NUMBER_LINE = /^(page\s*)?[-–— ]*\d{1,5}[-–— ]*(\s*(of|\/)\s*\d{1,5})?$/i;
+const PAGE_LABEL_LINE = /^page\s*\d{1,5}(\s*(of|\/)\s*\d{1,5})?$/i; // explicit "Page 3" / "Page 3 of 9": safe to drop anywhere
 const lineKey = (l: string) => l.toLowerCase().replace(/\d+/g, "#").replace(/\s+/g, " ").trim();
 
 /** Drops page-number lines everywhere and repeated header/footer lines only at the page edges. */
 function stripEdges(lines: string[], repeated: Set<string>): string[] {
-  if (lines.filter((l) => l.trim()).length < MIN_LINES_FOR_EDGE_STRIP) return lines.filter((l) => !PAGE_NUMBER_LINE.test(l.trim()));
   const idx = lines.map((l, i) => (l.trim() ? i : -1)).filter((i) => i >= 0);
+  // A bare number ("250", "3/4", "- 7 -") is a page number only as the very first/last line of a page; anywhere
+  // else it is content (PDF tables put each cell on its own line: dosage "250" must survive).
+  const numEdges = new Set([idx[0], idx[idx.length - 1]]);
+  const isPageNo = (l: string, i: number) => PAGE_LABEL_LINE.test(l.trim()) || (numEdges.has(i) && PAGE_NUMBER_LINE.test(l.trim()));
+  if (idx.length < MIN_LINES_FOR_EDGE_STRIP) return lines.filter((l, i) => !isPageNo(l, i));
   const edges = new Set([...idx.slice(0, 2), ...idx.slice(-2)]);
-  return lines.filter((l, i) => !PAGE_NUMBER_LINE.test(l.trim()) && !(edges.has(i) && repeated.has(lineKey(l))));
+  return lines.filter((l, i) => !isPageNo(l, i) && !(edges.has(i) && repeated.has(lineKey(l))));
 }
 
 /** Removes page-number lines and lines repeated on most pages (running headers/footers). */
@@ -99,7 +104,12 @@ function splitLong(block: string, maxChars: number): string[] {
       continue;
     }
     const sep = block.includes("\n") ? "\n" : " ";
-    if (cur && cur.length + piece.length + 1 > maxChars) push();
+    if (cur && cur.length + piece.length + 1 > maxChars) {
+      push();
+      // Table/list split by lines: repeat the first line (the table header) so every piece keeps its column names.
+      const header = block.includes("\n") ? pieces[0] : "";
+      if (header && piece !== header && header.length + piece.length + 1 <= maxChars) cur = header;
+    }
     cur = cur ? cur + sep + piece : piece;
   }
   push();

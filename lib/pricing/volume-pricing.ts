@@ -13,6 +13,8 @@
 
 export const MAX_PRICE_BREAKS_PER_PRODUCT = 10;
 export const MAX_TIER_MIN_QTY = 100000;
+/** F-2147: a cart line can never exceed 999 (lib/cart/cart.ts MAX_LINE_QUANTITY), so a tier starting above it could never be reached. */
+export const MAX_TIER_START_QTY = 999;
 export const MAX_GROUP_ORDER_MEMBERS = 50;
 
 export interface PriceBreak {
@@ -35,7 +37,14 @@ export function parsePriceBreaks(raw: unknown): PriceBreak[] {
     if (!Number.isInteger(minQty) || minQty < 1 || !Number.isFinite(price) || price <= 0) continue;
     out.push({ minQty, price: fromCents(toCents(price)) });
   }
-  return out.sort((a, b) => a.minQty - b.minQty).slice(0, MAX_PRICE_BREAKS_PER_PRODUCT);
+  // Duplicate minQty (only possible from data written outside validatePriceBreaks): keep the LOWEST
+  // price so resolution is deterministic and never overcharges; the display table gets unique rows.
+  const byQty = new Map<number, PriceBreak>();
+  for (const t of out) {
+    const cur = byQty.get(t.minQty);
+    if (!cur || toCents(t.price) < toCents(cur.price)) byQty.set(t.minQty, t);
+  }
+  return [...byQty.values()].sort((a, b) => a.minQty - b.minQty).slice(0, MAX_PRICE_BREAKS_PER_PRODUCT);
 }
 
 export interface TierError {
@@ -66,8 +75,8 @@ export function validatePriceBreaks(input: unknown, basePrice: number): TierVali
     const minQty = typeof r.minQty === "number" ? r.minQty : NaN;
     const price = typeof r.price === "number" ? r.price : NaN;
     let bad = false;
-    if (!Number.isInteger(minQty) || minQty < 2 || minQty > MAX_TIER_MIN_QTY) {
-      errors.push({ index, field: "minQty", message: `Minimum quantity must be a whole number from 2 to ${MAX_TIER_MIN_QTY}.` });
+    if (!Number.isInteger(minQty) || minQty < 2 || minQty > MAX_TIER_START_QTY) {
+      errors.push({ index, field: "minQty", message: `Minimum quantity must be a whole number from 2 to ${MAX_TIER_START_QTY} (the most one cart line can hold).` });
       bad = true;
     }
     if (!Number.isFinite(price) || price <= 0 || Math.abs(price * 100 - Math.round(price * 100)) > 1e-6) {
@@ -171,6 +180,11 @@ export function savingsPercent(basePrice: number, tierPrice: number): number {
 }
 
 /** Nudge for the next unreached tier: { remaining, minQty, price } or null. */
+/** F-2148: the tiers a buyer can actually reach with `stock` units on hand (a tier needing more units than that is never shown or nudged to). */
+export function tiersReachableWithStock<T extends { minQty: number }>(tiers: T[], stock: number): T[] {
+  return tiers.filter((t) => t.minQty <= stock);
+}
+
 export function nextTierNudge(breaks: unknown, quantity: number, withinUnits = 5): { remaining: number; minQty: number; price: number } | null {
   const next = parsePriceBreaks(breaks).find((t) => t.minQty > quantity);
   if (!next) return null;
@@ -181,6 +195,8 @@ export function nextTierNudge(breaks: unknown, quantity: number, withinUnits = 5
 export interface GroupOrderMember {
   name: string;
   quantity: number;
+  /** Optional cart line this member entry belongs to (for stale-item reconciliation). */
+  productId?: string;
 }
 
 /** Informational-only breakdown: sanitised, bounded, never authoritative. null when empty/invalid. */
@@ -192,7 +208,104 @@ export function sanitizeGroupOrderMembers(raw: unknown): GroupOrderMember[] | nu
     const name = typeof (m as { name?: unknown }).name === "string" ? (m as { name: string }).name.replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, 80) : "";
     const quantity = Number((m as { quantity?: unknown }).quantity);
     if (!name || !Number.isInteger(quantity) || quantity < 1 || quantity > MAX_TIER_MIN_QTY) continue;
-    out.push({ name, quantity });
+    const pid = (m as { productId?: unknown }).productId;
+    out.push(typeof pid === "string" && pid.length > 0 && pid.length <= 64 ? { name, quantity, productId: pid } : { name, quantity });
   }
   return out.length ? out : null;
+}
+
+/** Single source of the plan-gate wording (spec text says "Business" in places; the shipped gate is Standard+). */
+export const VOLUME_PRICING_MIN_PLAN = "standard" as const;
+export const VOLUME_PRICING_PLAN_COPY = "Volume pricing is available on the Standard plan and above.";
+
+/** Drop tiers at/above a (new) list price. Returns kept tiers and how many were dropped. */
+export function pruneTiersForBasePrice(raw: unknown, basePrice: number): { kept: PriceBreak[]; dropped: number } {
+  const all = parsePriceBreaks(raw);
+  const base = toCents(basePrice);
+  const kept = all.filter((t) => toCents(t.price) < base);
+  return { kept, dropped: all.length - kept.length };
+}
+
+export interface CartDisplayLine {
+  productId: string;
+  price: number;
+  quantity: number;
+  priceBreaks?: unknown;
+}
+export interface CartDisplayResult {
+  unitPrice: number;
+  source: "base" | "volume" | "discount";
+  /** Resolution note, only when both a volume tier and the discount apply to the line. */
+  note: string | null;
+}
+
+/** Display-only cart resolution (server pricing stays authoritative). Same resolver as checkout. */
+export function resolveCartLineDisplay(line: CartDisplayLine, discount: DiscountLike | null, volumePricingEnabled: boolean): CartDisplayResult {
+  const r = resolveLineItemPrice(line, line.quantity, discount, volumePricingEnabled);
+  const vol = resolveUnitPriceCents(line.price, line.priceBreaks, line.quantity, volumePricingEnabled) < toCents(line.price);
+  let note: string | null = null;
+  if (discount && vol) {
+    note = r.source === "volume" ? "Volume pricing applied (better than your discount code for this item)" : r.source === "discount" ? "Discount code applied (better than volume pricing for this item)" : null;
+  }
+  return { unitPrice: r.unitPrice, source: r.source, note };
+}
+
+export interface ReconcilableMember {
+  name: string;
+  quantity: number;
+  productId?: string;
+}
+
+/** Remove group members whose cart line no longer exists (stale-item pass). */
+export function reconcileGroupMembers<T extends { productId?: string }>(members: T[], liveProductIds: string[]): { kept: T[]; removed: T[] } {
+  const live = new Set(liveProductIds);
+  const kept: T[] = [];
+  const removed: T[] = [];
+  for (const m of members) (m.productId && !live.has(m.productId) ? removed : kept).push(m);
+  return { kept, removed };
+}
+
+/** Client-side validation of the member form; returns per-row messages. */
+export function validateMemberRows(rows: { name: string; quantity: string }[]): (string | null)[] {
+  return rows.map((r) => {
+    if (!r.name.trim()) return "Enter a member name.";
+    const q = Number(r.quantity);
+    if (!Number.isInteger(q) || q < 1 || q > MAX_TIER_MIN_QTY) return "Quantity must be a whole number of 1 or more.";
+    return null;
+  });
+}
+
+/** The unit price actually charged for a cart line: the volume tier only when it won the line, else list. */
+export function chargedUnitPrice(appliedReduction: "coupon" | "volume" | "none", listPrice: number, volumeUnitPrice: number | null): number {
+  return appliedReduction === "volume" && volumeUnitPrice !== null ? volumeUnitPrice : listPrice;
+}
+
+export interface VolumeResolution {
+  unitCents: number;
+  /** minQty of the applied tier, null when list price applies. */
+  tierMinQty: number | null;
+  /** Exact-cents line total (unitCents x quantity). */
+  lineCents: number;
+  /** Explanation, e.g. "Volume price applied: 10+ units at 8.50 each". Null at list price. */
+  note: string | null;
+}
+
+/** Which tier applies at `quantity` and the exact minor-unit line total. `fmt` formats major units. */
+export function describeVolumeResolution(
+  basePrice: number,
+  breaks: unknown,
+  quantity: number,
+  fmt: (major: number) => string = (n) => n.toFixed(2),
+  volumePricingEnabled = true
+): VolumeResolution {
+  const baseCents = toCents(basePrice);
+  const unitCents = resolveUnitPriceCents(basePrice, breaks, quantity, volumePricingEnabled);
+  const qty = Number.isInteger(quantity) && quantity >= 1 ? quantity : 1;
+  const applied = unitCents < baseCents ? parsePriceBreaks(breaks).filter((t) => toCents(t.price) === unitCents && t.minQty <= qty).sort((a, b) => b.minQty - a.minQty)[0] : undefined;
+  return {
+    unitCents,
+    tierMinQty: applied?.minQty ?? null,
+    lineCents: unitCents * qty,
+    note: applied ? `Volume price applied: ${applied.minQty}+ units at ${fmt(fromCents(unitCents))} each (list price ${fmt(basePrice)})` : null,
+  };
 }

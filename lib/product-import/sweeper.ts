@@ -1,5 +1,4 @@
 import { prisma } from "@/lib/prisma";
-import { withTenantContext } from "@/lib/auth-db";
 import { inngest } from "@/lib/inngest/client";
 import { IMPORT_EVENT_NAME, IMPORT_LIMITS } from "./constants";
 import * as db from "./db";
@@ -20,14 +19,14 @@ export interface SweepDeps {
 export const realSweepDeps: SweepDeps = {
   tenants: async () => (await prisma.tenant.findMany({ where: { status: "active" }, select: { id: true } })).map((t) => t.id),
   stale: (tenantId, minutes) =>
-    withTenantContext(tenantId, (tx) =>
+    db.tenantTx(tenantId, (tx) =>
       tx.productImportJob.findMany({
         where: { tenantId, status: { in: ["queued", "processing"] }, heartbeatAt: { lt: new Date(Date.now() - minutes * 60_000) } },
         select: { id: true },
       }),
     ),
   abandoned: async (tenantId, hours) =>
-    (await withTenantContext(tenantId, (tx) => tx.productImportJob.deleteMany({ where: { tenantId, status: "uploaded", createdAt: { lt: new Date(Date.now() - hours * 3_600_000) } } }))).count,
+    (await db.tenantTx(tenantId, (tx) => tx.productImportJob.deleteMany({ where: { tenantId, status: "uploaded", createdAt: { lt: new Date(Date.now() - hours * 3_600_000) } } }))).count,
   requeue: (tenantId, jobId, attempt) => enqueueImport(tenantId, jobId, attempt),
   fail: (tenantId, jobId) => db.failJob(tenantId, jobId, "stalled", "The import stopped responding and was cancelled. Rows already imported are kept; upload the rejected rows again to finish."),
 };

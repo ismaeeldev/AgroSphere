@@ -1,16 +1,28 @@
+import { recentFailedPayments, tooManyFailedPayments } from "@/lib/checkout/card-testing";
+import { checkRollingLimits, rollingLimitMessage } from "@/lib/checkout/rolling-limit";
+import { parseLicenceDetails, licenceFormatProblem } from "@/lib/checkout/licence-format";
 import { NextRequest, NextResponse } from "next/server";
 import { withCsrfCheck, tenantSubdomainFromRequest } from "@/lib/csrf";
 import { withTenantContext } from "@/lib/auth-db";
 import { validateDiscountCode } from "@/lib/discounts";
 import { assertNotBlocked, CustomerBlockedError } from "@/lib/customers/block-check";
 import { prisma } from "@/lib/prisma";
+import { checkCheckoutRateLimit } from "@/lib/checkout/rate-limit";
+import { clientIp } from "@/lib/rate-limit/ip";
+import { rateLimitedResponse } from "@/lib/rate-limit/response";
 import { readCheckoutBundleLines } from "@/lib/bundles/server";
-import { CheckoutSessionError, CheckoutUnavailableError, createStripeCheckoutSession } from "@/lib/checkout/stripe-session";
+import { DISCOUNT_REASON_MESSAGES } from "@/lib/discounts/shared";
+import { CheckoutChargeTooSmallError, CheckoutCurrencyError, CheckoutMinimumError, CheckoutSessionError, CheckoutTotalTooLargeError, CheckoutUnavailableError, DiscountHeldError, createStripeCheckoutSession } from "@/lib/checkout/stripe-session";
+import { logErr } from "@/lib/payments/log-err";
+import { isNulByteDbError } from "@/lib/errors";
 import { sanitizeGroupOrderMembers } from "@/lib/pricing/volume-pricing";
+import { normaliseTaxId, taxIdError } from "@/lib/tax-id";
 import { apiError } from "@/lib/storefront/customer-api";
 import { resolveCheckoutCaller } from "@/lib/checkout/route-context";
 import {
-  applicatorRequiredProductIds,
+  applicatorRequiredProductIdsWithBundles,
+  checkoutSubtotalWithBundles,
+  findCombinedStockConflicts,
   findStockConflicts,
   readCheckoutCart,
 } from "@/lib/checkout/cart";
@@ -27,6 +39,9 @@ import {
   parseShippingAddress,
   type CheckoutSessionSuccess,
 } from "@/lib/checkout/shared";
+import { requestBodyHash } from "@/lib/checkout/fingerprint";
+import { withErrorHandling } from "@/lib/with-error-handling";
+import { currentTermsVersionLabel } from "@/lib/legal-acceptance";
 
 // ============================================================================================
 // POST /api/storefront/checkout/create-session — Module 7.6 (SRS 4.3.4, 5.1.10, 5.23).
@@ -57,11 +72,11 @@ import {
 // transitionOrderStatus at payment confirmation (oversell lands on payment_confirmed_oversold).
 // ============================================================================================
 
-export const maxDuration = 10; // SRS 5.9: checkout-session creation has a 10s hard ceiling
+export const maxDuration = 30; // F-825: raised from the SRS 5.9 10 s ceiling (cold start + Neon + Stripe could exceed 10 s at the most valuable step); each call keeps its own shorter timeout. DEC-F825 in docs/SRS-DEVIATIONS.md
 
 // Module 8.2 — the real Stripe Checkout Session creation (destination charge, application_fee_amount
 // on the same create call, Stripe Tax) lives in lib/checkout/stripe-session.ts; pure money/gate
-// logic in lib/checkout/take-rate.ts. The signature below is Module 7.6's, unchanged.
+// logic in lib/checkout/take-rate.ts (Stripe-fee pass-through). The signature below is Module 7.6's, unchanged.
 //
 // Handoff notes honoured: Order/OrderItems written via withTenantContext; the request idempotency
 // key goes to Stripe (derived with the order id, see stripe-session.ts); success_url is
@@ -74,6 +89,10 @@ async function createTenantCheckoutSession(params: {
   cartId: string;
   customerId: string;
   applicatorLicenseRef?: string;
+  applicatorLicenceIssuer?: string | null;
+  applicatorLicenceExpiry?: Date | null;
+  customerTaxId?: string;
+  termsVersion?: string | null;
   discountId?: string;
   groupOrderMembers?: unknown;
   idempotencyKey: string;
@@ -85,6 +104,11 @@ async function handler(req: NextRequest): Promise<NextResponse> {
   const resolved = await resolveCheckoutCaller(req);
   if (!resolved.ok) return resolved.response;
   const { tenantId, customer } = resolved.caller;
+
+  // SD-316: an unverified email cannot start checkout (server-enforced; the UI message is a courtesy).
+  if (!customer.emailVerified) {
+    return apiError(403, "email_not_verified", "Please verify your email address before checking out. Check your inbox for the verification link.", false);
+  }
 
   // Module 9.4 (SRS 3.9.0c) - tenant-scoped block gate. FIRST gate after identity: runs before the
   // idempotency replay, any cart read, order creation, or Stripe call. Reads the DB every time.
@@ -113,9 +137,21 @@ async function handler(req: NextRequest): Promise<NextResponse> {
   }
 
   // ---- Idempotency, part 1: replay a cached SUCCESS (never a failure — none is ever stored) ----
-  const cached = await getCachedCheckoutSuccess(tenantId, customer.id, idempotencyKey);
+  // Body is read once, early: its hash scopes the replay (a changed address must not replay the old session).
+  const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  const bodyHash = requestBodyHash(body && typeof body === "object" ? body : null);
+  const cached = await getCachedCheckoutSuccess(tenantId, customer.id, idempotencyKey, bodyHash);
   if (cached) {
     return NextResponse.json(cached, { headers: { "Idempotent-Replayed": "true", "Cache-Control": "no-store" } });
+  }
+
+  // ---- Module 14.1 rate limit (SRS 5.6 row 10): AFTER auth + the block gate + the idempotent-replay return above (a replay
+  // never consumes budget), BEFORE the lock, order creation and Stripe. Distinct from the idempotency cache. ----
+  const rl = await checkCheckoutRateLimit(tenantId, customer.id, clientIp(req.headers));
+  if (!rl.allowed) return rateLimitedResponse(rl.retryAfterSeconds) as NextResponse;
+  // F-1691: an account whose payments keep failing (card testing) cannot start new checkouts for an hour.
+  if (tooManyFailedPayments(await recentFailedPayments(tenantId, customer.id))) {
+    return NextResponse.json({ error: "too_many_failed_payments", message: "Too many payments were declined recently. Please wait an hour or contact the store before trying again.", retryable: false }, { status: 429, headers: { "Retry-After": "3600", "Cache-Control": "no-store" } });
   }
 
   // ---- Idempotency, part 2: one in-flight attempt per key (double-click's twin waits it out) ----
@@ -125,7 +161,6 @@ async function handler(req: NextRequest): Promise<NextResponse> {
   }
 
   try {
-    const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
     if (!body || typeof body !== "object") {
       return apiError(400, "validation_error", "The checkout request was malformed. Please refresh and try again.");
     }
@@ -137,10 +172,14 @@ async function handler(req: NextRequest): Promise<NextResponse> {
     if (!cart || (cart.lines.length === 0 && bundleLines.length === 0)) {
       return apiError(400, "cart_empty", "Your cart is empty — add a product before checking out.");
     }
-    const conflicts = findStockConflicts(cart.lines);
+    const lineConflicts = findStockConflicts(cart.lines);
     const bundleConflicts = bundleLines.filter((l) => !l.availability.available);
-    if (conflicts.length > 0 || bundleConflicts.length > 0) {
-      const n = conflicts.length + bundleConflicts.length;
+    // A-005: demand summed across loose lines and bundle constituents (each check above only sees one line / one bundle).
+    const combined = findCombinedStockConflicts(cart.lines, bundleLines);
+    const conflicts = [...lineConflicts, ...combined.items.filter((c) => !lineConflicts.some((x) => x.productId === c.productId))];
+    const combinedBundleItems = combined.bundleItems.filter((b) => !bundleConflicts.some((x) => x.bundleId === b.bundleId));
+    if (conflicts.length > 0 || bundleConflicts.length > 0 || combinedBundleItems.length > 0) {
+      const n = conflicts.length + bundleConflicts.length + combinedBundleItems.length;
       return NextResponse.json(
         {
           error: "insufficient_stock",
@@ -150,13 +189,16 @@ async function handler(req: NextRequest): Promise<NextResponse> {
               : `${n} items in your cart no longer have enough stock. Update them to continue.`,
           retryable: false,
           items: conflicts,
-          bundleItems: bundleConflicts.map((l) => ({
-            bundleId: l.bundleId,
-            name: l.name,
-            requested: l.quantity,
-            available: l.availability.maxUnits,
-            blocking: l.availability.blocking.map((b) => b.name),
-          })),
+          bundleItems: [
+            ...bundleConflicts.map((l) => ({
+              bundleId: l.bundleId,
+              name: l.name,
+              requested: l.quantity,
+              available: l.availability.maxUnits,
+              blocking: l.availability.blocking.map((b) => b.name),
+            })),
+            ...combinedBundleItems,
+          ],
         },
         { status: 409 }
       );
@@ -167,8 +209,10 @@ async function handler(req: NextRequest): Promise<NextResponse> {
     }
 
     // ---- (b) Applicator license: enforced HERE, whatever the client rendered or sent ----------
-    const restrictedIds = applicatorRequiredProductIds(cart.lines);
-    const licenseRaw = typeof body.applicatorLicenseRef === "string" ? body.applicatorLicenseRef.trim() : "";
+    const restrictedIds = applicatorRequiredProductIdsWithBundles(cart.lines, bundleLines); // F-2137: bundles count too
+    // SRS 5.23 names this request field `applicatorCredentialRef`; the build (Module 7.6) calls it `applicatorLicenseRef`. Both are accepted.
+    const licenseField = body.applicatorLicenseRef ?? body.applicatorCredentialRef;
+    const licenseRaw = typeof licenseField === "string" ? licenseField.trim() : "";
     if (restrictedIds.length > 0) {
       if (!licenseRaw) {
         return NextResponse.json(
@@ -181,10 +225,36 @@ async function handler(req: NextRequest): Promise<NextResponse> {
           { status: 400 }
         );
       }
+      const licenceProblem = licenseRaw.length <= APPLICATOR_LICENSE_MAX_LENGTH ? licenceFormatProblem(licenseRaw) : null;
+      if (licenceProblem) return apiError(400, "validation_error", licenceProblem);
       if (licenseRaw.length > APPLICATOR_LICENSE_MAX_LENGTH) {
         return apiError(400, "validation_error", `The license reference can be at most ${APPLICATOR_LICENSE_MAX_LENGTH} characters.`);
       }
     }
+
+    // F-214: optional issuer + expiry; an expired licence is refused.
+    const licenceDetails = parseLicenceDetails(body.applicatorLicenceIssuer, body.applicatorLicenceExpiry);
+    if (restrictedIds.length > 0 && !licenceDetails.ok) return apiError(400, "validation_error", licenceDetails.message);
+
+    // F-1008: rolling 30-day cap per customer / licence reference (loose lines + bundle constituents), enforced server-side.
+    const rolling = await checkRollingLimits(tenantId, customer.id, licenseRaw || null, cart.lines, bundleLines);
+    if (rolling.length > 0) {
+      return NextResponse.json(
+        { error: "quantity_limit_30_days", message: rolling.map(rollingLimitMessage).join(" "), retryable: false, items: rolling },
+        { status: 409 }
+      );
+    }
+
+    // SF2: optional customer tax ID / GST number (printed on the invoice). Invalid input is a field error, never silently dropped.
+    const taxRaw = typeof body.customerTaxId === "string" ? normaliseTaxId(body.customerTaxId) : "";
+    const taxErr = taxIdError(taxRaw);
+    if (taxErr) {
+      return NextResponse.json(
+        { error: "validation_error", message: "Check the tax ID.", retryable: false, fieldErrors: { customerTaxId: [taxErr] } },
+        { status: 400 }
+      );
+    }
+    if (taxRaw) await withTenantContext(tenantId, (tx) => tx.user.updateMany({ where: { id: customer.id, tenantId }, data: { taxId: taxRaw } })).catch(() => undefined); // F-1053 remember for next time
 
     // ---- (c) Shipping address -------------------------------------------------------------
     const address = parseShippingAddress(body.shippingAddress);
@@ -204,7 +274,7 @@ async function handler(req: NextRequest): Promise<NextResponse> {
     let discountId: string | undefined;
     const discountCode = typeof body.discountCode === "string" ? body.discountCode.trim() : "";
     if (discountCode) {
-      const result = await validateDiscountCode(tenantId, discountCode, cart.subtotal, customer.id);
+      const result = await validateDiscountCode(tenantId, discountCode, checkoutSubtotalWithBundles(cart.subtotal, bundleLines), customer.id, cart.lines);
       if (!result.valid) {
         // validateDiscountCode's own reason/message, passed through unchanged (not re-derived).
         return NextResponse.json(
@@ -228,18 +298,43 @@ async function handler(req: NextRequest): Promise<NextResponse> {
       cartId: cart.cartId,
       customerId: customer.id,
       applicatorLicenseRef: restrictedIds.length > 0 ? licenseRaw : undefined,
+      applicatorLicenceIssuer: restrictedIds.length > 0 && licenceDetails.ok ? licenceDetails.issuer : null,
+      applicatorLicenceExpiry: restrictedIds.length > 0 && licenceDetails.ok ? licenceDetails.expiry : null,
+      customerTaxId: taxRaw || undefined,
+      termsVersion: await currentTermsVersionLabel(),
       discountId,
       groupOrderMembers: sanitizeGroupOrderMembers(body.groupOrderMembers) ?? undefined,
       idempotencyKey,
     });
 
     // SUCCESS — the only outcome ever cached for replay.
-    await cacheCheckoutSuccess(tenantId, customer.id, idempotencyKey, session);
+    await cacheCheckoutSuccess(tenantId, customer.id, idempotencyKey, session, bodyHash);
     return NextResponse.json(session, { headers: { "Cache-Control": "no-store" } });
   } catch (err) {
     if (err instanceof CheckoutUnavailableError) {
       // Gate failure (store not onboarded / demo live-mode lock): clear message, no Stripe call made.
       return apiError(409, err.reason, err.message, false);
+    }
+    if (err instanceof CheckoutMinimumError) {
+      return NextResponse.json(
+        { error: "below_minimum_order", message: err.message, minimum: err.minimum, shortBy: err.shortBy, retryable: false },
+        { status: 400 }
+      );
+    }
+    if (err instanceof CheckoutTotalTooLargeError) {
+      return apiError(400, "order_total_too_large", err.message, false);
+    }
+    if (err instanceof CheckoutChargeTooSmallError) {
+      return apiError(400, "charge_too_small", err.message, false);
+    }
+    if (err instanceof CheckoutCurrencyError) {
+      return apiError(400, err.code, err.message, false);
+    }
+    if (err instanceof DiscountHeldError) {
+      return NextResponse.json(
+        { error: "discount_invalid", valid: false, reason: err.reason, message: DISCOUNT_REASON_MESSAGES[err.reason], retryable: false },
+        { status: 400 }
+      );
     }
     if (err instanceof CheckoutSessionError) {
       // Already logged with tenant/cart/key/Stripe error in stripe-session.ts.
@@ -249,7 +344,10 @@ async function handler(req: NextRequest): Promise<NextResponse> {
       }
       return apiError(502, "payment_provider_error", "We couldn't start your payment. Nothing was charged — please try again.", true);
     }
-    console.error("[checkout] create-session failed", err);
+    // A-010: this route answers its own errors, so the global NUL mapping (lib/errors.ts) never sees them: a NUL in the discount code or the license
+    // reference reaches PostgreSQL (22021 text / 22P05 jsonb) and used to come back as a 500.
+    if (isNulByteDbError(err)) return apiError(400, "validation_error", "Text fields cannot contain null characters.", false);
+    logErr("[checkout] create-session failed", err);
     return apiError(500, "internal_error", "We couldn't start your payment. Nothing was charged — please try again.", true);
   } finally {
     // Released on EVERY outcome (success, any failure, a crash) so a retry with the same key
@@ -258,4 +356,4 @@ async function handler(req: NextRequest): Promise<NextResponse> {
   }
 }
 
-export const POST = withCsrfCheck(tenantSubdomainFromRequest, handler);
+export const POST = withErrorHandling(withCsrfCheck(tenantSubdomainFromRequest, handler));

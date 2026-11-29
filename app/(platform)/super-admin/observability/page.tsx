@@ -24,7 +24,7 @@ export default async function ObservabilityPage() {
     loadError = true;
   }
   return (
-    <div className="flex max-w-6xl animate-in flex-col gap-6 duration-200 fade-in-50 motion-reduce:animate-none">
+    <div className="flex max-w-6xl flex-col gap-6">
       <PageHeader
         title="Observability"
         description="Synthetic uptime checks, AI cost anomalies and recent incidents."

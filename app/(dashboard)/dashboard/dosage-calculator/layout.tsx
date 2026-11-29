@@ -6,7 +6,7 @@ export default function DosageCalculatorLayout({ children }: { children: React.R
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
-        <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground">Dosage Calculator</h1>
+        <h1 className="font-heading mb-1 text-xl font-semibold tracking-tight text-foreground">Dosage Calculator</h1>
         <p className="text-sm text-muted-foreground">
           Configure what powers your storefront Precision Dose Calculator.
         </p>

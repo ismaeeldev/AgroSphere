@@ -2,10 +2,11 @@ import { PageHeaderSkeleton, ShimmeringSkeleton, TableSkeleton } from "@/compone
 
 export default function AiDocumentsLoading() {
   return (
-    <div className="flex max-w-5xl flex-col gap-6 animate-in fade-in-50 duration-200 motion-reduce:animate-none">
+    <div role="status" aria-busy="true" className="flex min-w-0 w-full flex-col gap-6 animate-in fade-in-50 duration-200 motion-reduce:animate-none">
+      <span className="sr-only">Loading…</span>
       <PageHeaderSkeleton hasBreadcrumbs={true} hasActions={false} />
-      <ShimmeringSkeleton className="h-44 w-full rounded-lg" />
-      <TableSkeleton rows={4} cols={5} />
+      <ShimmeringSkeleton className="h-44 w-full rounded-xl" />
+      <TableSkeleton rows={4} cols={6} />
     </div>
   );
 }

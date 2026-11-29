@@ -1,15 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
-import { withCsrfCheck } from "@/lib/csrf";
+import { withCsrfCheck, tenantSubdomainFromRequest } from "@/lib/csrf";
 import { guardDashboardRoute, type GuardContext } from "@/lib/guards";
 import { guardErrorToResponse } from "@/lib/guards/guard-error-response";
 import { withTenantContext } from "@/lib/auth-db";
 import { CATEGORY_ICON_NAME_LIST } from "@/lib/category-icons";
+import { withErrorHandling } from "@/lib/with-error-handling";
+import { categoryImageError } from "@/lib/categories/image-url";
+import { normalizeCategoryName } from "@/lib/categories/normalize-name";
+import { withStorefrontChromeRefresh } from "@/lib/storefront/chrome-data";
+import { AUDIT_ACTIONS } from "@/lib/audit-actions";
 
 const ALLOWED_ROLES = ["product_manager", "tenant_owner", "tenant_admin"] as const;
 
 // GET — list categories for /dashboard/categories' card grid, with LIVE (not cached) active
 // product counts per SRS 3.4.1. One grouped COUNT query, not N+1 per-category queries.
-export async function GET(req: NextRequest) {
+async function GETImpl(req: NextRequest) {
   let guardCtx: GuardContext;
   try {
     guardCtx = await guardDashboardRoute(
@@ -31,6 +36,7 @@ export async function GET(req: NextRequest) {
     const cats = await tx.category.findMany({
       where: { tenantId },
       orderBy: { name: "asc" },
+      take: 1000,
     });
     const counts = await tx.product.groupBy({
       by: ["categoryId"],
@@ -61,9 +67,10 @@ async function postHandler(req: NextRequest) {
     throw err;
   }
   const tenantId = guardCtx.resolvedTenantId!;
+  const actor = guardCtx.session!.user as { id: string; name?: string | null; email?: string | null };
 
   const body = await req.json().catch(() => null);
-  const name = typeof body?.name === "string" ? body.name.trim() : "";
+  const name = typeof body?.name === "string" ? normalizeCategoryName(body.name) : "";
   const description = typeof body?.description === "string" && body.description.trim() ? body.description.trim() : null;
   const icon = typeof body?.icon === "string" ? body.icon : null;
   const image = typeof body?.image === "string" && body.image.trim() ? body.image.trim() : null;
@@ -73,6 +80,22 @@ async function postHandler(req: NextRequest) {
       { error: "validation_error", message: "Category name is required.", retryable: false },
       { status: 400 }
     );
+  }
+  if (name.length > 80) {
+    return NextResponse.json(
+      { error: "validation_error", message: "Category name must be 80 characters or fewer.", retryable: false },
+      { status: 400 }
+    );
+  }
+  if (description && description.length > 300) {
+    return NextResponse.json(
+      { error: "validation_error", message: "Description must be 300 characters or fewer.", retryable: false },
+      { status: 400 }
+    );
+  }
+  const imageErr = image ? categoryImageError(image, tenantId) : null;
+  if (imageErr) {
+    return NextResponse.json({ error: "validation_error", message: imageErr, retryable: false }, { status: 400 });
   }
   // Icon must be one of the curated picker values — "required... NOT free text" per SRS 3.4.1.
   if (!icon || !CATEGORY_ICON_NAME_LIST.includes(icon)) {
@@ -96,9 +119,11 @@ async function postHandler(req: NextRequest) {
       if (existing) {
         throw Object.assign(new Error("duplicate_name"), { code: "DUPLICATE_NAME" });
       }
-      return tx.category.create({
+      const created = await tx.category.create({
         data: { tenantId, name, description, icon, image },
       });
+      await tx.auditLog.create({ data: { actorUserId: actor.id, actorNameSnapshot: actor.name ?? actor.email ?? "staff", tenantId, action: AUDIT_ACTIONS.CATEGORY_CREATED, targetType: "Category", targetId: created.id, metadata: { name: created.name } } });
+      return created;
     });
     return NextResponse.json({ category }, { status: 201 });
   } catch (err) {
@@ -129,4 +154,6 @@ async function postHandler(req: NextRequest) {
   }
 }
 
-export const POST = withCsrfCheck(null, postHandler);
+export const POST = withErrorHandling(withCsrfCheck(tenantSubdomainFromRequest, withStorefrontChromeRefresh(postHandler)));
+
+export const GET = withErrorHandling(GETImpl);

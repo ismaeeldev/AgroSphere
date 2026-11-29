@@ -2,7 +2,7 @@
 
 import { stepUpFetch } from "@/components/platform/step-up";
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { handleSessionExpired } from "@/components/platform/settings/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";

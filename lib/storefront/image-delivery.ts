@@ -29,3 +29,14 @@ export function deliveryImageUrl(url: string | null | undefined, width: number):
   const w = Math.min(2400, Math.max(32, Math.round(width * 2)));
   return `${m[1]}f_auto,q_auto,c_limit,w_${w}/${m[2]}`;
 }
+
+/**
+ * F-2168: the social-share (og:image) derivative: a 1200x630 crop of a Cloudinary upload, so a multi-megabyte original never goes into a link preview.
+ * Other URLs (local, bundled) are returned unchanged.
+ */
+export function socialImageUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  const m = UPLOAD_SEGMENT.exec(url);
+  if (!m) return url;
+  return `${m[1]}f_auto,q_auto,c_fill,w_1200,h_630/${m[2]}`;
+}

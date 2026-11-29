@@ -21,11 +21,11 @@ export function OrderTimeline({ steps, timeZone }: { steps: TimelineStep[]; time
         const last = i === steps.length - 1;
         const when = fmt(s.at);
         return (
-          <li key={s.key} aria-current={s.state === "current" ? "step" : undefined} className="relative flex gap-4 pb-6 last:pb-0">
+          <li key={s.key} aria-current={s.state === "current" ? "step" : undefined} className="relative flex gap-4 pb-7 last:pb-0 animate-in fade-in-0 slide-in-from-left-2 duration-500 [animation-fill-mode:backwards] motion-reduce:animate-none">
             {!last && (
               <span
                 aria-hidden="true"
-                className={`absolute left-[15px] top-8 h-[calc(100%-2rem)] w-0.5 ${s.state === "done" ? "bg-primary" : "bg-border"}`}
+                className={`absolute left-[15px] top-8 h-[calc(100%-2rem)] w-0.5 origin-top rounded-full ${s.state === "done" ? "bg-primary animate-in zoom-in-y-0 duration-700 [animation-fill-mode:backwards] motion-reduce:animate-none" : "bg-border"}`}
               />
             )}
             <span
@@ -34,7 +34,7 @@ export function OrderTimeline({ steps, timeZone }: { steps: TimelineStep[]; time
                 s.state === "done"
                   ? "border-primary bg-primary text-primary-foreground"
                   : s.state === "current"
-                    ? "border-primary bg-card text-primary-ink ring-4 ring-primary/15"
+                    ? "border-primary bg-card text-primary-ink ring-4 ring-primary/15 animate-pulse motion-reduce:animate-none"
                     : s.state === "problem"
                       ? "border-warning bg-warning/15 text-foreground"
                       : "border-border bg-card text-muted-foreground"

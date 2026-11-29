@@ -1,10 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { withCsrfCheck } from "@/lib/csrf";
+import { tenantSubdomainFromRequest, withCsrfCheck } from "@/lib/csrf";
 import * as db from "@/lib/product-import/db";
 import { missingRequired, parseMapping } from "@/lib/product-import/mapping";
 import { COLUMN_LABELS } from "@/lib/product-import/constants";
 import { apiError, guardImportRoute } from "@/lib/product-import/route-guard";
 import { enqueueImport } from "@/lib/product-import/sweeper";
+import { withErrorHandling } from "@/lib/with-error-handling";
 
 // Module 12.1 - confirm the mapping and queue the Inngest job. Returns immediately (never waits for rows).
 async function handler(req: NextRequest, ctx: unknown) {
@@ -22,12 +23,17 @@ async function handler(req: NextRequest, ctx: unknown) {
     return apiError(400, "missing_required_columns", `Map a column for: ${missing.map((m) => COLUMN_LABELS[m]).join(", ")}.`, false, { missing });
   }
   try {
-    const queued = await db.queueJob(g.tenantId, id, mapping, { id: g.userId, name: g.userName });
+    // SD-214: opt-in update-existing-by-SKU, stored with the mapping (default create-only).
+    const updateExisting = (body as { updateExisting?: unknown } | null)?.updateExisting === true;
+    // F-2109: stock is overwritten only when the store also opts in (default: the live stock is kept).
+    const updateStock = updateExisting && (body as { updateStock?: unknown } | null)?.updateStock === true;
+    const stored = updateExisting ? ({ ...mapping, __updateExisting: true, ...(updateStock ? { __updateStock: true } : {}) } as unknown as typeof mapping) : mapping;
+    const queued = await db.queueJob(g.tenantId, id, stored, { id: g.userId, name: g.userName });
     if (!queued) return apiError(409, "already_started", "This import has already been started.");
     try {
       await enqueueImport(g.tenantId, id);
     } catch {
-      await db.failJob(g.tenantId, id, "enqueue_failed", "The import could not be started. Please try again.");
+      await db.unqueueJob(g.tenantId, id); // back to the preview step so a retry is possible
       return apiError(503, "enqueue_failed", "The import could not be started. Please try again.", true);
     }
     return NextResponse.json({ job: db.toJobDto(queued) }, { status: 202 });
@@ -37,4 +43,4 @@ async function handler(req: NextRequest, ctx: unknown) {
   }
 }
 
-export const POST = withCsrfCheck(null, handler);
+export const POST = withErrorHandling(withCsrfCheck(tenantSubdomainFromRequest, handler));

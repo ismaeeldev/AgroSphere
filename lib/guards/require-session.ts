@@ -1,10 +1,14 @@
+import { cache } from "react";
 import type { Session } from "next-auth";
 import { cookies } from "next/headers";
-import { auth as tenantAuth, signOut as tenantSignOut, tenantSessionCookie } from "../auth/tenant-auth";
+import { cachedAuth as tenantAuth, signOut as tenantSignOut, tenantSessionCookie } from "../auth/tenant-auth";
 import { auth as platformAuth, signOut as platformSignOut, platformSessionCookie } from "../auth/platform-auth";
 import { withTenantContext, withPlatformContext } from "../auth-db";
 import { prisma } from "../prisma";
+import { hashSessionToken } from "../auth/session-token";
 import { GuardError } from "./types";
+import { isPlatformMfaFresh } from "./require-mfa";
+import { guardDataOf } from "./session-guard-data";
 
 // Base guard — the first dimension of SRS 5.1.2's pipeline. Validates a session exists AND that
 // the User's sessionVersion hasn't changed since THIS SPECIFIC Session row was created (SRS
@@ -27,9 +31,9 @@ import { GuardError } from "./types";
 // requireMfa (which needs freshMfaEnabled) can reuse this read instead of querying twice. Two
 // separate "fresh" reads issued moments apart could reflect different transaction snapshots —
 // this function's single query is what makes that reuse actually safe, not just convenient.
-export async function requireSession(
+async function requireSessionImpl(
   config: "tenant" | "platform"
-): Promise<{ session: Session; freshMfaEnabled: boolean }> {
+): Promise<{ session: Session; freshMfaEnabled: boolean; mfaVerified: boolean }> {
   const session = config === "tenant" ? await tenantAuth() : await platformAuth();
 
   if (!session?.user) {
@@ -43,19 +47,38 @@ export async function requireSession(
   const cookieStore = await cookies();
   const cookieName = config === "tenant" ? tenantSessionCookie.name : platformSessionCookie.name;
   const sessionToken = cookieStore.get(cookieName)?.value;
-  const sessionRow = sessionToken
-    ? await prisma.session.findUnique({ where: { sessionToken }, select: { sessionVersionAtCreation: true } })
+  // The real tenant auth() already read Session + live User + live Tenant in ONE statement for this very request (get_session_context):
+  // use it instead of re-reading. The frozen Session.sessionVersionAtCreation and the LIVE User.sessionVersion both come from that
+  // single database read, so revocation is still evaluated against the database on every request.
+  const g = guardDataOf(session);
+  const sessionRow = g
+    ? { sessionVersionAtCreation: g.sessionVersionAtCreation, mfaVerifiedAt: config === "platform" && g.mfaVerifiedAt ? new Date(g.mfaVerifiedAt) : null }
+    : sessionToken
+    ? await prisma.session.findUnique({ where: { sessionToken: hashSessionToken(sessionToken) }, select: { sessionVersionAtCreation: true, mfaVerifiedAt: true } })
     : null;
 
   const userId = session.user.id;
+  // The tenant session callback (lib/auth/tenant-auth.ts) already re-reads the User row LIVE (sessionVersion, mfaEnabled) inside the same
+  // auth() call that produced `session`, moments before this point. Reusing that read saves a second 4-round-trip transaction per guard.
+  // Revocation is NOT weakened: the comparison below is still User.sessionVersion (live) against Session.sessionVersionAtCreation (the
+  // value FROZEN on the Session row, read separately above), never the session against itself. Impersonation and platform sessions keep
+  // their explicit reads unchanged.
+  const liveFromSession =
+    config === "tenant" && session.user.tenantId && !session.user.isImpersonation && typeof session.user.sessionVersion === "number"
+      ? { sessionVersion: session.user.sessionVersion, mfaEnabled: session.user.mfaEnabled === true }
+      : null;
   const fresh =
-    config === "tenant" && session.user.tenantId
+    (g && g.userId === userId ? { sessionVersion: g.sessionVersion, mfaEnabled: g.mfaEnabled } : null) ??
+    liveFromSession ??
+    (// An impersonating admin's own User row has tenantId NULL, so under the impersonated tenant's RLS context it is invisible
+    // (the read returned null -> "session revoked" -> every impersonation landed on /dashboard/login). Read it as the platform.
+    config === "tenant" && session.user.tenantId && !session.user.isImpersonation
       ? await withTenantContext(session.user.tenantId, (tx) =>
           tx.user.findUnique({ where: { id: userId }, select: { sessionVersion: true, mfaEnabled: true } })
         )
       : await withPlatformContext((tx) =>
           tx.user.findUnique({ where: { id: userId }, select: { sessionVersion: true, mfaEnabled: true } })
-        );
+        ));
 
   const frozenVersion = sessionRow?.sessionVersionAtCreation;
 
@@ -68,5 +91,12 @@ export async function requireSession(
     throw new GuardError("unauthenticated", "Session revoked (sessionVersion mismatch)", { redirectTo: loginPath });
   }
 
-  return { session, freshMfaEnabled: fresh.mfaEnabled };
+  // Platform sessions only: has THIS session proved a TOTP code (login-time or enrolment) within the platform MFA window?
+  const mfaVerified = config === "platform" && isPlatformMfaFresh(sessionRow?.mfaVerifiedAt);
+
+  return { session, freshMfaEnabled: fresh.mfaEnabled, mfaVerified };
 }
+
+// Memoised per request: the dashboard layout guard and each page guard run the same ~12 round trips (session, live user, session row);
+// within one render they now share one result. Revocation is still checked on every request, just not repeatedly inside one.
+export const requireSession = cache(requireSessionImpl);

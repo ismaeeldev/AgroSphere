@@ -80,15 +80,15 @@ export default async function AboutPage() {
         {/* Values */}
         {values && (
           <section aria-label="Our values" className="my-16">
-            <SectionHead heading={values.heading} intro={values.intro} />
+            <Reveal><SectionHead heading={values.heading} intro={values.intro} /></Reveal>
             <ul className="m-0 grid list-none gap-4 p-0 sm:grid-cols-2 lg:grid-cols-3">
               {values.items.map((v, i) => {
                 const Icon = getSectionIcon(v.icon, BadgeCheck);
                 return (
                   <li key={i}>
                     <Reveal delay={Math.min(i, 5) * 0.05} className="h-full">
-                      <div className="h-full rounded-2xl border bg-card p-6 shadow-sm transition-shadow duration-300 hover:shadow-md motion-reduce:transition-none">
-                        <span className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary-ink"><Icon className="size-6" aria-hidden="true" /></span>
+                      <div className="group h-full rounded-2xl border bg-card p-6 shadow-sm transition-[box-shadow,translate] duration-300 ease-out hover:-translate-y-1 hover:shadow-lg motion-reduce:transition-none motion-reduce:hover:translate-y-0">
+                        <span className="flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary-ink transition-colors duration-300 group-hover:bg-primary group-hover:text-primary-foreground motion-reduce:transition-none"><Icon className="size-6" aria-hidden="true" /></span>
                         <h3 className="mt-4 text-lg font-bold">{v.title}</h3>
                         {v.description && <p className="mt-1.5 text-muted-foreground">{v.description}</p>}
                       </div>
@@ -103,12 +103,12 @@ export default async function AboutPage() {
         {/* Team */}
         {team && (
           <section aria-label="Our team" className="my-16">
-            <SectionHead heading={team.heading} intro={team.intro} />
+            <Reveal><SectionHead heading={team.heading} intro={team.intro} /></Reveal>
             <ul className="m-0 flex list-none flex-wrap justify-center gap-5 p-0">
               {team.members.map((m, i) => (
                 <li key={i} className="w-full sm:w-64">
                   <Reveal delay={Math.min(i, 7) * 0.05} className="h-full">
-                    <div className="flex h-full flex-col items-center rounded-2xl border bg-card p-5 text-center shadow-sm">
+                    <div className="flex h-full flex-col items-center rounded-2xl border bg-card p-5 text-center shadow-sm transition-[box-shadow,translate] duration-300 ease-out hover:-translate-y-1 hover:shadow-lg motion-reduce:transition-none motion-reduce:hover:translate-y-0">
                       <span className="flex size-24 items-center justify-center overflow-hidden rounded-full bg-muted text-muted-foreground ring-4 ring-primary/10">
                         {m.photo ? (
                           <SafeImg src={m.photo} alt="" loading="lazy" decoding="async" width={96} height={96} className="size-24 object-cover" fallback={<User className="size-10" aria-hidden="true" />} />
@@ -130,17 +130,21 @@ export default async function AboutPage() {
         {/* Trust */}
         {trust && (
           <section aria-label="Certifications and trust" className="my-16">
-            <SectionHead heading={trust.heading} intro={trust.intro} />
+            <Reveal><SectionHead heading={trust.heading} intro={trust.intro} /></Reveal>
             <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
               {trust.badges.map((b, i) => {
                 const Icon = getSectionIcon(b.icon, BadgeCheck);
                 return (
-                  <li key={i} className="flex items-start gap-3 rounded-2xl border bg-card p-4">
-                    <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary-ink"><Icon className="size-5" aria-hidden="true" /></span>
-                    <div>
-                      <p className="font-bold leading-tight">{b.title}</p>
-                      {b.description && <p className="mt-1 text-sm text-muted-foreground">{b.description}</p>}
-                    </div>
+                  <li key={i}>
+                    <Reveal delay={Math.min(i, 5) * 0.05} className="h-full">
+                      <div className={`flex h-full items-start gap-3 rounded-2xl border bg-card p-4 transition-[box-shadow,translate] duration-300 ease-out hover:-translate-y-1 hover:shadow-lg motion-reduce:transition-none motion-reduce:hover:translate-y-0`}>
+                        <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary-ink"><Icon className="size-5" aria-hidden="true" /></span>
+                        <div>
+                          <p className="font-bold leading-tight">{b.title}</p>
+                          {b.description && <p className="mt-1 text-sm text-muted-foreground">{b.description}</p>}
+                        </div>
+                      </div>
+                    </Reveal>
                   </li>
                 );
               })}
@@ -154,7 +158,7 @@ export default async function AboutPage() {
             <section aria-label="Contact" className="my-16 flex flex-col items-center gap-4 rounded-[2rem] border bg-card px-6 py-12 text-center shadow-sm">
               <h2 className="text-3xl font-extrabold tracking-tight sm:text-4xl">{cta.heading}</h2>
               {cta.line && <p className="max-w-xl text-muted-foreground">{cta.line}</p>}
-              <Link href="/#contact" className={`mt-2 inline-flex h-12 items-center gap-2 rounded-full bg-primary px-8 text-base font-semibold text-primary-foreground shadow-md transition-transform hover:scale-[1.03] active:scale-[0.98] motion-reduce:transform-none ${FOCUS_RING}`}>
+              <Link href="/#contact" className={`mt-2 inline-flex h-12 items-center gap-2 rounded-full bg-primary px-8 text-base font-semibold text-primary-foreground shadow-md transition-[scale,box-shadow] duration-300 ease-out hover:scale-[1.03] hover:shadow-lg active:scale-[0.98] motion-reduce:transition-none motion-reduce:hover:scale-100 ${FOCUS_RING}`}>
                 {cta.buttonLabel}
                 <ArrowRight className="size-4" aria-hidden="true" />
               </Link>

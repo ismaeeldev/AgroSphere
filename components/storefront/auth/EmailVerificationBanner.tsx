@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { MailWarning, X, Loader2 } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { TOAST_DURATION } from "@/lib/toasts";
 import { Alert,AlertDescription } from "@/components/ui/alert";
 import { Container } from "@/components/shared/Container";
@@ -22,7 +22,7 @@ import { VERIFY_BANNER_DISMISS_COOKIE } from "@/lib/storefront/verify-banner";
 
 const FOCUS_RING = "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-sm";
 
-export function EmailVerificationBanner({ userId }: { userId: string }) {
+export function EmailVerificationBanner({ userId, demo = false }: { userId: string; demo?: boolean }) {
   const [hidden, setHidden] = useState(false);
   const [sending, setSending] = useState(false);
   const [status, setStatus] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
@@ -32,6 +32,28 @@ export function EmailVerificationBanner({ userId }: { userId: string }) {
   function dismiss() {
     document.cookie = `${VERIFY_BANNER_DISMISS_COOKIE}=${encodeURIComponent(`${userId}:${Date.now()}`)}; path=/; samesite=lax`;
     setHidden(true);
+  }
+
+  // Demo store only (the server refuses it anywhere else): its mail never reaches a visitor, so let them skip the step.
+  async function bypass() {
+    setSending(true);
+    setStatus(null);
+    try {
+      const res = await fetch("/api/customer/verify-email/demo-bypass", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+      if (res.ok) {
+        toast.success("Email verified (demo shortcut).", { duration: TOAST_DURATION.success });
+        window.location.reload();
+        return;
+      }
+      const body = await res.json().catch(() => null);
+      const text = body?.message ?? "We couldn't verify the account. Please try again.";
+      setStatus({ tone: "error", text });
+      toast.error(text, { duration: TOAST_DURATION.error });
+    } catch {
+      setStatus({ tone: "error", text: "Check your connection and try again." });
+    } finally {
+      setSending(false);
+    }
   }
 
   async function resend() {
@@ -64,13 +86,24 @@ export function EmailVerificationBanner({ userId }: { userId: string }) {
   }
 
   return (
-    <div className="pt-[calc(var(--offline-banner-offset,0px)+4.75rem)] -mb-[4.75rem] relative z-40">
+    <div className="pt-[calc(var(--offline-banner-offset,0px)+5.75rem)] -mb-[5rem] relative z-40">
       <Container>
         <Alert variant="warning" role="status" className="pr-12">
           <MailWarning aria-hidden="true" />
           <AlertDescription className="text-foreground">
             <p>Verify your email to receive order updates and enable password recovery.</p>
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              {demo && (
+                <button
+                  type="button"
+                  onClick={bypass}
+                  disabled={sending}
+                  data-testid="demo-verify-bypass"
+                  className={`inline-flex min-h-8 items-center gap-1.5 rounded-full bg-primary px-3 py-1 text-xs font-bold text-primary-foreground transition-[transform,opacity] duration-200 hover:opacity-90 active:scale-95 disabled:opacity-60 motion-reduce:transition-none ${FOCUS_RING}`}
+                >
+                  Skip verification (demo only)
+                </button>
+              )}
               <button
                 type="button"
                 onClick={resend}

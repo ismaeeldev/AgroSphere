@@ -3,7 +3,7 @@
 import { stepUpFetch } from "@/components/platform/step-up";
 import { TABLE_ROW } from "@/components/shared/table-styles";
 import { useMemo, useState } from "react";
-import { toast } from "sonner";
+import { toast } from "@/lib/toast";
 import { handleSessionExpired } from "@/components/platform/settings/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -89,20 +89,20 @@ export function FeatureMatrixClient({ rows, prices }: { rows: MatrixRow[]; price
       <div className="relative overflow-x-auto rounded-xl border bg-card shadow-xs">
         <table className="w-full min-w-[640px] text-sm">
           <caption className="sr-only">{title} by plan</caption>
-          <thead className="bg-muted/60 text-left text-xs font-semibold tracking-wide text-muted-foreground">
+          <thead className="bg-muted/60 text-start text-xs font-semibold tracking-wide text-muted-foreground">
             <tr>
-              <th scope="col" className="sticky left-0 z-10 bg-muted px-3 py-2 font-medium">Feature</th>
-              {TIERS.map((t) => <th key={t} scope="col" className="px-3 py-2 font-medium">{TIER_LABEL[t]}</th>)}
+              <th scope="col" className="sticky left-0 z-10 bg-muted px-3 py-2 text-start font-medium">Feature</th>
+              {TIERS.map((t) => <th key={t} scope="col" className="px-3 py-2 text-start font-medium">{TIER_LABEL[t]}</th>)}
             </tr>
           </thead>
           <tbody>
             {rows.filter((r) => r.kind === kind).map((r) => (
               <tr key={r.key} className={TABLE_ROW}>
-                <th scope="row" className="sticky left-0 z-10 bg-card px-3 py-2 text-left font-normal">{r.label}{r.core && <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">Core, always on</span>}</th>
+                <th scope="row" className="sticky left-0 z-10 bg-card px-3 py-2 text-start font-normal">{r.label}{r.core && <span className="ml-2 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">Core, always on</span>}</th>
                 {TIERS.map((t) => {
                   const c = draft[r.key][t];
                   return (
-                    <td key={t} className="px-3 py-2">
+                    <td key={t} className="px-3 py-2 text-start">
                       {kind === "module" ? (
                         <span className="inline-flex min-h-11 items-center" title={r.core ? "Core feature, always on" : undefined}>
                           <Switch checked={c.enabled} disabled={r.core} onCheckedChange={(v) => { setDone(null); setCell(r.key, t, { enabled: Boolean(v) }); }} aria-label={`${r.label} on ${TIER_LABEL[t]}`} />
@@ -206,7 +206,7 @@ function PlanPrices({ initial }: { initial: Record<Tier, number> }) {
       return;
     }
     setSaved((s) => ({ ...s, [pending.tier]: pending.minor }));
-    toast.success(`${TIER_LABEL[pending.tier]} price set to $${(pending.minor / 100).toFixed(2)}.`);
+    toast.success(`${TIER_LABEL[pending.tier]} price set to $${(pending.minor / 100).toFixed(2)}. Live on the public pricing page within a minute.`);
     setPending(null);
   }
 

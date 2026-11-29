@@ -22,6 +22,7 @@ export default async function TenantListPage({ searchParams }: { searchParams?: 
   const q = (sp?.q ?? "").trim().slice(0, 100);
   const { page: reqPage, pageSize } = parsePageParams({ get: (k) => (sp as Record<string, string | undefined> | undefined)?.[k] ?? null });
   const dormantFilter = sp?.filter === "dormant";
+  const inviteFailedFilter = sp?.filter === "invite_failed"; // F-630: owners whose invite email failed and was not re-sent yet
   const guardCtx = await guardConsolePage();
   const isOwner = guardCtx.session?.user?.roles?.includes("platform_owner") ?? false;
   // SA-A-08: cross-tenant reads are attributed to the admin who opened the page (audit row actor), not to "system".
@@ -45,6 +46,7 @@ export default async function TenantListPage({ searchParams }: { searchParams?: 
     ...(planParam ? { plan: planParam } : {}),
     ...(q ? { OR: [{ name: { contains: q, mode: "insensitive" } }, { subdomain: { contains: q, mode: "insensitive" } }] } : {}),
     ...(dormantIds ? { id: { in: [...dormantIds] } } : {}),
+    ...(inviteFailedFilter ? { inviteEmailFailedAt: { not: null }, status: "active" as TenantStatus, deletedAt: null } : {}),
   };
   // TTFB: count and page query run together; the page is re-read only when the requested page was past the end.
   const pageQuery = (pg: number) => prisma.tenant.findMany({
@@ -112,7 +114,7 @@ export default async function TenantListPage({ searchParams }: { searchParams?: 
   });
 
   return (
-    <div className="flex flex-col gap-6 max-w-7xl motion-reduce:animate-none animate-in fade-in-50 duration-200">
+    <div className="flex max-w-7xl flex-col gap-6">
       <PageHeader
         title="Tenants Directory"
         actions={isOwner ? <Button nativeButton={false} size="sm" render={<Link href="/super-admin/tenants/new" />} className="min-h-11">New tenant</Button> : undefined}
@@ -127,6 +129,12 @@ export default async function TenantListPage({ searchParams }: { searchParams?: 
           { label: "Tenants" },
         ]}
       />
+      {inviteFailedFilter && (
+        <p role="status" className="flex flex-wrap items-center gap-x-3 rounded-lg border bg-muted/40 px-4 py-2 text-sm text-foreground">
+          <span>Showing stores whose owner invite email failed ({total}). Open one and use Resend.</span>
+          <Link href="/super-admin/tenants" className="inline-flex min-h-11 items-center underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring">Show all tenants</Link>
+        </p>
+      )}
       {dormantFilter && (
         <p role={dormantFailed ? "alert" : "status"} className="flex flex-wrap items-center gap-x-3 rounded-lg border bg-muted/40 px-4 py-2 text-sm text-foreground">
           <span>{dormantFailed ? "Could not apply the dormant filter; showing all tenants." : `Showing dormant tenants only (${total}), using the rule set in Settings.`}</span>

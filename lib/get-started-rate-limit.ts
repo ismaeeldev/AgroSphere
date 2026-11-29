@@ -1,44 +1,45 @@
-import { Redis } from "@upstash/redis";
+import { limit } from "@/lib/rate-limit/limit";
 
-// Two distinctly-scoped limits for Module 4.5's two public, unauthenticated routes — reusing the
-// Upstash sliding-window pattern from lib/reset-rate-limit.ts, with this sub-module's own
-// `ratelimit:check-subdomain:*` / `ratelimit:resend-draft:*` key prefixes so these stay
-// collision-free against every other independent Redis consumer on the same instance.
-//
-// check-subdomain fires on every keystroke (debounced client-side, but nothing stops a direct
-// API hit bypassing the debounce) — a generous but real per-IP limit, since it's a low-cost read
-// with no email/Resend cost attached.
-//
-// resend-draft-link sends a real email per request (Resend cost) and is a genuine spam/email-
-// bombing vector against a real applicant's inbox — a materially STRICTER limit than
-// check-subdomain's, both per-IP and per-email, per 4.5's Master Prompt step 7.
-const redis = new Redis({
-  url: process.env.UPSTASH_REDIS_REST_URL!,
-  token: process.env.UPSTASH_REDIS_REST_TOKEN!,
-});
-
-async function checkAndIncrement(key: string, windowSeconds: number, maxRequests: number): Promise<boolean> {
-  const count = await redis.incr(key);
-  if (count === 1) {
-    await redis.expire(key, windowSeconds);
-  }
-  return count <= maxRequests;
-}
-
-const CHECK_SUBDOMAIN_WINDOW_SECONDS = 60;
-const CHECK_SUBDOMAIN_MAX_REQUESTS = 30; // ~1 every 2s — generous for genuine fast typing
-
+// Module 4.5's two public routes (Module 14.1: shared limiter, store errors still propagate).
+//   check-subdomain: `ratelimit:check-subdomain:{ip}`, 30 per 60 s (low-cost read, generous).
+//   resend-draft-link: `ratelimit:resend-draft:{ip}` and `ratelimit:resend-draft:{email}`, 3 per 15 min each
+//   (also costs a real Resend send, so materially stricter).
 export async function checkSubdomainRateLimit(ip: string): Promise<boolean> {
-  return checkAndIncrement(`ratelimit:check-subdomain:${ip}`, CHECK_SUBDOMAIN_WINDOW_SECONDS, CHECK_SUBDOMAIN_MAX_REQUESTS);
+  return (await limit({ prefix: "ratelimit:check-subdomain", key: ip, limit: 30, windowSec: 60 })).success;
 }
 
 const RESEND_DRAFT_WINDOW_SECONDS = 60 * 15;
-const RESEND_DRAFT_MAX_REQUESTS = 3; // stricter than reset-password's 5 — this also costs a real Resend send
+const RESEND_DRAFT_MAX_REQUESTS = 3;
 
 export async function checkResendDraftRateLimit(ip: string, email: string): Promise<boolean> {
-  const [ipOk, emailOk] = await Promise.all([
-    checkAndIncrement(`ratelimit:resend-draft:${ip}`, RESEND_DRAFT_WINDOW_SECONDS, RESEND_DRAFT_MAX_REQUESTS),
-    checkAndIncrement(`ratelimit:resend-draft:${email}`, RESEND_DRAFT_WINDOW_SECONDS, RESEND_DRAFT_MAX_REQUESTS),
+  const hit = (key: string) =>
+    limit({ prefix: "ratelimit:resend-draft", key, limit: RESEND_DRAFT_MAX_REQUESTS, windowSec: RESEND_DRAFT_WINDOW_SECONDS });
+  const [ipOk, emailOk] = await Promise.all([hit(ip), hit(email.trim().toLowerCase())]); // D-003: case variants must share one bucket
+  return ipOk.success && emailOk.success;
+}
+
+// Module 14 audit - the two remaining PUBLIC signup-wizard writes had no route-level limit (only the generic edge "api"
+// rule, 600/min/IP, fail-open): save-draft creates a DB row per cookie-less call, and submit creates a Tenant row, emails the
+// platform owner and emails an ARBITRARY applicant-supplied address (an email-bombing vector). Keys:
+//   ratelimit:get-started-draft:{ip}            60 per 15 min  (a real applicant saves ~4-8 times; fails open: best effort)
+//   ratelimit:get-started-submit:ip:{ip}         5 per hour
+//   ratelimit:get-started-submit:email:{email}   3 per hour     (case-insensitive)
+export async function checkDraftSaveRateLimit(ip: string): Promise<{ allowed: boolean; retryAfterSeconds: number }> {
+  const r = await limit({ prefix: "ratelimit:get-started-draft", key: ip, limit: 60, windowSec: 60 * 15, onError: "open", logTag: "get-started-draft" });
+  return { allowed: r.success, retryAfterSeconds: r.retryAfterSeconds };
+}
+
+// F-107: the per-applicant budget is the per-EMAIL bucket (tight); the per-IP bucket is only a flood guard and is wide enough for a shared office or
+// carrier-grade NAT with many real applicants behind one address.
+export const SUBMIT_PER_IP_PER_HOUR = 20;
+export const SUBMIT_PER_EMAIL_PER_HOUR = 3;
+export async function checkApplicationSubmitRateLimit(ip: string, email: string): Promise<{ allowed: boolean; retryAfterSeconds: number }> {
+  const [byIp, byEmail] = await Promise.all([
+    limit({ prefix: "ratelimit:get-started-submit", key: `ip:${ip}`, limit: SUBMIT_PER_IP_PER_HOUR, windowSec: 3600, onError: "memory", logTag: "get-started-submit" }),
+    limit({ prefix: "ratelimit:get-started-submit", key: `email:${email.trim().toLowerCase()}`, limit: SUBMIT_PER_EMAIL_PER_HOUR, windowSec: 3600, onError: "memory", logTag: "get-started-submit" }),
   ]);
-  return ipOk && emailOk;
+  return {
+    allowed: byIp.success && byEmail.success,
+    retryAfterSeconds: Math.max(byIp.retryAfterSeconds, byEmail.retryAfterSeconds),
+  };
 }

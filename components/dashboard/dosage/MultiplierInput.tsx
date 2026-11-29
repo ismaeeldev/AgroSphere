@@ -2,6 +2,7 @@
 
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import { FieldError } from "@/components/dashboard/ui/Field";
 import { MULTIPLIER_MAX, MULTIPLIER_MIN, parseMultiplier } from "@/lib/dosage/shared";
 
 /** Returns the inline error for a raw multiplier field value, or null when it is valid. */
@@ -40,16 +41,12 @@ export function MultiplierInput({ id, value, onChange, showError, className, ari
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error` : undefined}
         className={cn(
-          "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
+          "rounded-xl border-border/80 font-mono text-sm font-semibold tabular-nums shadow-2xs transition-colors duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none",
           error && "border-destructive",
           className
         )}
       />
-      {error && (
-        <p id={`${id}-error`} role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
+      <FieldError id={`${id}-error`}>{error}</FieldError>
     </div>
   );
 }

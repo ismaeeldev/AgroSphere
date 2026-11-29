@@ -22,7 +22,7 @@ export default async function SupportQueuePage() {
     loadError = true;
   }
   return (
-    <div className="flex flex-col gap-6 max-w-7xl animate-in fade-in-50 duration-200 motion-reduce:animate-none">
+    <div className="flex max-w-7xl flex-col gap-6">
       <PageHeader title="Support" description="Tenant and pre-sales tickets. SLA: 24 business hours (normal), 4 business hours (priority), Mon-Fri 09:00-17:00 UTC." breadcrumbs={[{ label: "Platform", href: "/super-admin" }, { label: "Support" }]} />
       <TicketQueueClient initialRows={rows} initialCursor={cursor} loadError={loadError} staff={staff} />
     </div>

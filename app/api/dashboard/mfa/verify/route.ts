@@ -4,7 +4,10 @@ import { withCsrfCheck, tenantSubdomainFromRequest } from "@/lib/csrf";
 import { withTenantContext } from "@/lib/auth-db";
 import { encrypt, decrypt } from "@/lib/encryption";
 import { MFA_PENDING_COOKIE_NAME } from "@/lib/mfa-pending-cookie";
-import { checkMfaVerifyRateLimit, verifyTotpCode } from "@/lib/mfa";
+import { checkMfaVerifyRateLimit, mfaRateLimitedResponse, totpGuardResponse, verifyTotpGuarded } from "@/lib/mfa";
+import { AUDIT_ACTIONS } from "@/lib/audit-actions";
+import { replaceRecoveryCodes } from "@/lib/mfa-recovery";
+import { withErrorHandling } from "@/lib/with-error-handling";
 
 async function handler(req: NextRequest) {
   // Full guard pipeline (sessionVersion revocation, subdomain tenant-match, read-only
@@ -15,10 +18,7 @@ async function handler(req: NextRequest) {
 
   const rateLimit = await checkMfaVerifyRateLimit(session.user.id);
   if (!rateLimit.allowed) {
-    return NextResponse.json(
-      { error: "rate_limited", message: "Too many attempts. Try again later.", retryable: true, retryAfterSeconds: rateLimit.retryAfterSeconds },
-      { status: 429 }
-    );
+    return mfaRateLimitedResponse(rateLimit) as NextResponse;
   }
 
   const body = await req.json().catch(() => null);
@@ -48,7 +48,10 @@ async function handler(req: NextRequest) {
     );
   }
 
-  const valid = await verifyTotpCode(secret, token, session.user.id);
+  const guard14 = await verifyTotpGuarded(secret, token, session.user.id);
+  const throttled14 = totpGuardResponse(guard14);
+  if (throttled14) return throttled14 as NextResponse;
+  const valid = guard14.status === "ok";
   if (!valid) {
     return NextResponse.json({ error: "invalid_code", message: "Incorrect code — try again.", retryable: true }, { status: 400 });
   }
@@ -59,12 +62,29 @@ async function handler(req: NextRequest) {
   // owner's TOTP secret with no password — exactly the takeover path the ownership-transfer MFA
   // confirmation exists to stop. The conditional update only enrolls a user who is NOT currently
   // enrolled; re-enrollment must go through /api/dashboard/mfa/reset (password-gated) first.
-  const enrolled = await withTenantContext(guard.tenantId, (tx) =>
-    tx.user.updateMany({
+  let recoveryCodes: string[] = [];
+  const enrolled = await withTenantContext(guard.tenantId, async (tx) => {
+    const r = await tx.user.updateMany({
       where: { id: session.user.id, mfaEnabled: false },
-      data: { mfaEnabled: true, mfaSecret: encrypt(secret) },
-    })
-  );
+      data: { mfaEnabled: true, mfaSecret: encrypt(secret), sessionVersion: { increment: 1 } },
+    });
+    if (r.count === 1) {
+      // DEC-2: 10 single-use recovery codes, atomic with the enrolment; shown to the user ONCE in this response.
+      recoveryCodes = await replaceRecoveryCodes(session.user.id, tx);
+      await tx.auditLog.create({
+        data: {
+          actorUserId: session.user.id,
+          actorNameSnapshot: session.user.name ?? session.user.email ?? "staff",
+          tenantId: guard.tenantId,
+          action: AUDIT_ACTIONS.ACCOUNT_MFA_ENROLLED,
+          targetType: "User",
+          targetId: session.user.id,
+          metadata: {},
+        },
+      });
+    }
+    return r;
+  });
   if (enrolled.count !== 1) {
     return NextResponse.json(
       {
@@ -76,9 +96,9 @@ async function handler(req: NextRequest) {
     );
   }
 
-  const response = NextResponse.json({ ok: true });
+  const response = NextResponse.json({ ok: true, recoveryCodes }, { headers: { "Cache-Control": "no-store" } });
   response.cookies.delete(MFA_PENDING_COOKIE_NAME);
   return response;
 }
 
-export const POST = withCsrfCheck(tenantSubdomainFromRequest, handler);
+export const POST = withErrorHandling(withCsrfCheck(tenantSubdomainFromRequest, handler));

@@ -1,9 +1,12 @@
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { auth } from "@/lib/auth/tenant-auth";
+import { dashboardLoginUrl } from "@/lib/dashboard-login-redirect";
+import { cachedAuth as auth } from "@/lib/auth/tenant-auth";
+import { redirectForGuardError } from "@/lib/dashboard-page-redirect";
 import { requireRole } from "@/lib/guards/require-role";
-import { GuardError } from "@/lib/guards";
-import { ORDER_ROLES } from "@/lib/orders/route-guard";
+import { ORDER_DETAIL_READ_ROLES } from "@/lib/orders/route-guard";
 import { OrderDetailClient } from "@/components/dashboard/orders/OrderDetailClient";
+import { getTenantTimezone } from "@/lib/tenant-timezone";
 
 interface OrderDetailPageProps {
   params: Promise<{ id: string }>;
@@ -11,15 +14,15 @@ interface OrderDetailPageProps {
 
 export default async function OrderDetailPage({ params }: OrderDetailPageProps) {
   const session = await auth();
-  if (!session?.user?.id) redirect("/dashboard/login");
+  if (!session?.user?.id) redirect(dashboardLoginUrl(`/dashboard/orders/${(await params).id}`));
 
   try {
-    await requireRole(session, ORDER_ROLES);
+    await requireRole(session, ORDER_DETAIL_READ_ROLES);
   } catch (err) {
-    if (err instanceof GuardError && err.type === "forbidden") redirect("/dashboard/403");
-    throw err;
+    await redirectForGuardError(err);
   }
 
   const { id } = await params;
-  return <OrderDetailClient orderId={id} />;
+  const timezone = await getTenantTimezone((await headers()).get("x-tenant-id") ?? session.user.tenantId ?? "").catch(() => "UTC");
+  return <OrderDetailClient orderId={id} timezone={timezone} />;
 }

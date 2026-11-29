@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { buildPageMetadata } from "@/lib/storefront/page-config";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { resolveStorefrontTenant } from "@/lib/storefront/resolve-tenant";
-import { getCatalogPage, isCatalogFilterActive, parseCatalogQuery } from "@/lib/storefront/catalog";
+import { getCatalogPage, isCatalogFilterActive, outOfRangeRedirect, parseCatalogQuery } from "@/lib/storefront/catalog";
 import { getStorefrontCustomer } from "@/lib/storefront/customer-session";
 import { getWishlistedIds } from "@/lib/wishlist";
 import { listStorefrontBundles } from "@/lib/bundles/server";
@@ -21,7 +21,8 @@ export async function generateMetadata({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }): Promise<Metadata> {
   const query = parseCatalogQuery(await searchParams);
-  const filtered = isCatalogFilterActive(query);
+  // F-2159: a non-default sort is another view of the same list; keep it out of the index like a filter.
+  const filtered = isCatalogFilterActive(query) || query.sort !== "new";
   return {
     title: "Products",
     // Search/filter result sets are thin duplicates of the base catalog: keep them out of the index.
@@ -42,7 +43,8 @@ export default async function ProductsPage({
   if (resolved.kind === "not_found") notFound();
   if (resolved.kind !== "active") return null;
 
-  const query = parseCatalogQuery(await searchParams);
+  const rawParams = await searchParams;
+  const query = parseCatalogQuery(rawParams);
   // SF1 perf: the catalog query, the session and the bundle count are independent: run them together.
   // Flow audit 16.2: /bundles had no inbound link anywhere; the catalog is where a farmer looks, so surface it here (Standard+ with at least one live bundle).
   const [catalog, customer, bundleCount] = await Promise.all([
@@ -50,6 +52,10 @@ export default async function ProductsPage({
     getStorefrontCustomer(resolved.tenant.tenantId),
     resolved.tenant.plan === "startup" ? Promise.resolve(0) : listStorefrontBundles(resolved.tenant.tenantId).then((b) => b.length).catch(() => 0),
   ]);
+
+  // F-2159: an out-of-range page moves permanently to the last page.
+  const moved = outOfRangeRedirect(rawParams, query.page, catalog.page);
+  if (moved) permanentRedirect(moved);
 
   // Module 12.5: initial heart state for the whole page in ONE tenant+customer-scoped query (guest = none saved).
   const savedIds = customer ? await getWishlistedIds(resolved.tenant.tenantId, customer.id, catalog.products.map((p) => p.id)) : [];

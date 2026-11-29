@@ -83,6 +83,11 @@ const PHONE_RE = /^\+?[\d\s\-()]{3,31}$/;
 // plant a tracking pixel on another tenant's storefront, since Officer rows are shared.
 const IMAGE_URL_RE = /^https:\/\/res\.cloudinary\.com\/[^\s]+$/;
 
+/** A phone/WhatsApp value must carry at least 5 digits: "---" or "(((" matched the character-class regex alone. */
+function isPhone(v: string): boolean {
+  return PHONE_RE.test(v) && v.replace(/\D/g, "").length >= 5;
+}
+
 function str(v: unknown): string {
   return typeof v === "string" ? v.trim() : "";
 }
@@ -95,10 +100,10 @@ export function parseNewOfficer(raw: unknown): Parsed<NewOfficerInput> {
 
   const phone = str(b.phone);
   if (!phone) return { ok: false, field: "phone", message: "Enter a phone number." };
-  if (!PHONE_RE.test(phone)) return { ok: false, field: "phone", message: "Enter a valid phone number (digits, +, spaces, dashes)." };
+  if (!isPhone(phone)) return { ok: false, field: "phone", message: "Enter a valid phone number (digits, +, spaces, dashes)." };
 
   const whatsapp = str(b.whatsapp);
-  if (whatsapp && !PHONE_RE.test(whatsapp)) {
+  if (whatsapp && !isPhone(whatsapp)) {
     return { ok: false, field: "whatsapp", message: "Enter a valid WhatsApp number, or leave it blank." };
   }
 
@@ -132,6 +137,8 @@ function parseCoordinate(v: unknown, field: "lat" | "lng"): Parsed<number> {
   if (v === null || v === undefined || (typeof v === "string" && v.trim() === "")) {
     return { ok: false, field, message: `Enter ${label.toLowerCase()}.` };
   }
+  // Only numbers and numeric strings: Number(true) === 1 and Number([5]) === 5 would otherwise slip through.
+  if (typeof v !== "number" && typeof v !== "string") return { ok: false, field, message: `${label} must be a number.` };
   const n = typeof v === "number" ? v : Number(v);
   if (!Number.isFinite(n)) return { ok: false, field, message: `${label} must be a number.` };
   if (n < -max || n > max) return { ok: false, field, message: `${label} must be between -${max} and ${max}.` };

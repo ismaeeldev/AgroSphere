@@ -1,7 +1,7 @@
 import { revalidateTag, unstable_cache } from "next/cache";
 import { withTenantContext } from "@/lib/auth-db";
 import { getStorefrontTheme, isValidHexColor, type StorefrontTheme } from "@/lib/storefront/tenant-theme";
-import { readableForeground } from "@/lib/theme/contrast";
+import { glassSurface, readableForeground, readableInkOnTint, readableInkOnDark } from "@/lib/theme/contrast";
 import { getDarkModeVariant, getDarkModeVariantHex } from "@/lib/theme/oklch-dark-variant";
 
 // Module 9.7 - the Dashboard's theme surface (mirrors Module 9.6's lib/storefront/tenant-theme.ts).
@@ -69,9 +69,10 @@ export function buildDashboardThemeCss(storefront: StorefrontTheme, dash: Dashbo
   ];
   const set = resolved.filter((r): r is [string, string] => r[1] !== null);
   if (set.length === 0) return null;
-  const light = set.map(([k, v]) => `${k}:${v};${k}-foreground:${readableForeground(v)};`).join("");
+  const ink = (k: string, v: string, dark: boolean) => (k === "--primary" ? `--primary-ink:${dark ? readableInkOnDark(v) : readableInkOnTint(v)};--primary-glass:${glassSurface(v)};` : "");
+  const light = set.map(([k, v]) => `${k}:${v};${k}-foreground:${readableForeground(v)};${ink(k, v, false)}`).join("");
   const dark = set
-    .map(([k, v]) => `${k}:${getDarkModeVariant(v)};${k}-foreground:${readableForeground(getDarkModeVariantHex(v))};`)
+    .map(([k, v]) => `${k}:${getDarkModeVariant(v)};${k}-foreground:${readableForeground(getDarkModeVariantHex(v))};${ink(k, getDarkModeVariantHex(v), true)}`)
     .join("");
   return `:root{${light}}.dark{${dark}}`;
 }

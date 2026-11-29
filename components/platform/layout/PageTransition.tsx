@@ -7,7 +7,7 @@ import { usePathname } from "next/navigation";
 export function PageTransition({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   return (
-    <div key={pathname} className="animate-in fade-in-0 duration-200 motion-reduce:animate-none">
+    <div key={pathname} className="min-w-0 animate-in fade-in-0 duration-150 motion-reduce:animate-none">
       {children}
     </div>
   );

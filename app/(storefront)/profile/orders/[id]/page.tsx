@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
+import { getPaymentReadiness } from "@/lib/checkout/readiness";
+import { storeStatusNoticeForOrder } from "@/lib/profile/store-status-notice";
+import { REFUND_TIMING_NOTE } from "@/lib/orders/refund-timing";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ArrowLeft, LifeBuoy, MapPin, Receipt } from "lucide-react";
+import { ArrowLeft, LifeBuoy, MapPin, Receipt, Truck } from "lucide-react";
 import { Container } from "@/components/shared/Container";
 import { resolveStorefrontTenant } from "@/lib/storefront/resolve-tenant";
 import { getStorefrontCustomer } from "@/lib/storefront/customer-session";
@@ -16,6 +19,7 @@ import { withTenantContext } from "@/lib/auth-db";
 import { formatCreditNoteNumber } from "@/lib/orders/credit-note-number";
 import { InvoiceDownloadButton } from "@/components/storefront/profile/InvoiceDownloadButton";
 import { ReorderButton } from "@/components/storefront/profile/ReorderButton";
+import { PayNowButton } from "@/components/storefront/profile/PayNowButton";
 import { ReturnRequestCard, type ReturnCardState } from "@/components/storefront/profile/ReturnRequestCard";
 import { getReturnState } from "@/lib/returns/server";
 import { getStorePolicies } from "@/lib/store-policies/server";
@@ -34,7 +38,7 @@ function money(amount: number, currency: string) {
   }
 }
 
-const ADDRESS_ORDER = ["fullName", "line1", "line2", "city", "region", "postalCode", "country", "phone"] as const;
+const ADDRESS_ORDER = ["fullName", "line1", "line2", "landmark", "city", "region", "postalCode", "country", "phone"] as const;
 
 export default async function OrderDetailPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -62,6 +66,9 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   const addressLines = ADDRESS_ORDER.map((k) => order.address[k]).filter(Boolean);
   const showInvoice = order.status !== "pending" && order.status !== "payment_failed";
   const note = TRACKING_COPY[order.status];
+  // The demo store has payments off by design: "the store paused payments" would be a false alarm there.
+  const readiness = await getPaymentReadiness(tenantId).catch(() => ({ ready: true as const }));
+  const storeNotice = !readiness.ready && readiness.isDemo ? null : storeStatusNoticeForOrder(readiness, order.status);
 
   return (
     <div className="pb-20 pt-28 lg:pt-32">
@@ -70,10 +77,10 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
           <ArrowLeft className="size-4" aria-hidden="true" />
           All orders
         </Link>
-        <header className="page-rise mt-2 flex flex-wrap items-end justify-between gap-3">
+        <header className="page-rise mt-2 flex flex-wrap items-end justify-between gap-3 rounded-3xl border bg-gradient-to-br from-primary/10 via-card to-secondary/10 p-5 shadow-sm sm:p-7">
           <div>
             <p className="text-sm text-muted-foreground">Placed {when}</p>
-            <h1 className="mt-1 font-mono text-2xl font-bold tracking-tight sm:text-3xl">Order {order.orderNumber}</h1>
+            <h1 className="mt-1 font-mono text-2xl font-extrabold tracking-tight sm:text-4xl">Order {order.orderNumber}</h1>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
             <OrderStatusBadge status={order.status} refundedAmount={order.refundedAmount} total={order.total} currency={order.currency} />
@@ -81,13 +88,16 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
         </header>
 
         <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3 lg:gap-8">
-          <section aria-labelledby="tracking-heading" className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6 lg:col-span-1">
-            <h2 id="tracking-heading" className="text-base font-semibold">
+          <section aria-labelledby="tracking-heading" className="rounded-3xl border bg-card p-5 shadow-[0_18px_40px_-28px_rgba(15,42,20,0.35)] animate-in fade-in-0 slide-in-from-bottom-3 duration-500 [animation-fill-mode:backwards] motion-reduce:animate-none sm:p-6 lg:col-span-1">
+            <h2 id="tracking-heading" className="flex items-center gap-2.5 text-lg font-bold tracking-tight">
+              <span className="flex size-9 items-center justify-center rounded-xl bg-primary/10 text-primary-ink" aria-hidden="true"><Truck className="size-[18px]" /></span>
               Tracking
             </h2>
             {note && <p className="mt-1 text-sm text-muted-foreground">{note}</p>}
+            {storeNotice && <p role="status" data-testid="store-status-notice" className="mt-2 rounded-lg border border-primary/25 bg-primary/5 p-3 text-sm text-foreground">{storeNotice}</p>}
+            {order.status === "pending" && <div className="mt-4"><PayNowButton orderId={order.id} /></div>}
             {order.trackingNumber && (
-              <p data-testid="tracking-number" className="mt-3 text-sm">
+              <p data-testid="tracking-number" className="mt-3 rounded-xl border bg-muted/40 px-3 py-2 text-sm">
                 {order.trackingCarrier ? <span className="font-medium">{order.trackingCarrier}: </span> : null}
                 <span className="font-mono">{order.trackingNumber}</span>
               </p>
@@ -98,14 +108,14 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
           </section>
 
           <div className="flex flex-col gap-6 lg:col-span-2">
-            <section aria-labelledby="items-heading" className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
-              <h2 id="items-heading" className="flex items-center gap-2 text-base font-semibold">
-                <Receipt className="size-4 text-muted-foreground" aria-hidden="true" />
+            <section aria-labelledby="items-heading" className="rounded-3xl border bg-card p-5 shadow-[0_18px_40px_-28px_rgba(15,42,20,0.35)] animate-in fade-in-0 slide-in-from-bottom-3 duration-500 [animation-fill-mode:backwards] motion-reduce:animate-none sm:p-6">
+              <h2 id="items-heading" className="flex items-center gap-2.5 text-lg font-bold tracking-tight">
+                <span className="flex size-9 items-center justify-center rounded-xl bg-primary/10 text-primary-ink" aria-hidden="true"><Receipt className="size-[18px]" /></span>
                 Items
               </h2>
               <ul className="mt-4 divide-y">
                 {order.lines.map((l, i) => (
-                  <li key={`${l.name}-${i}`} className="flex items-start justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                  <li key={`${l.name}-${i}`} className="flex items-start justify-between gap-3 rounded-xl py-3 transition-colors first:pt-0 last:pb-0 hover:bg-muted/40 motion-reduce:transition-none">
                     <div className="min-w-0">
                       <p className="break-words text-sm font-medium">
                         {l.name}
@@ -132,11 +142,12 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
                 )}
                 <div className="flex justify-between gap-3">
                   <dt className="text-muted-foreground">Tax</dt>
-                  <dd className="tabular-nums">{money(order.tax, order.currency)}</dd>
+                  {/* F-209: tax is calculated by Stripe at payment, so an unpaid order has none yet: say so instead of showing 0.00. */}
+                  <dd className="tabular-nums">{order.status === "pending" || order.status === "payment_failed" ? "Calculated at payment" : money(order.tax, order.currency)}</dd>
                 </div>
                 <div className="flex items-baseline justify-between gap-3 border-t pt-3">
                   <dt className="font-semibold">Total</dt>
-                  <dd className="text-lg font-bold tabular-nums">{money(order.total, order.currency)}</dd>
+                  <dd className="text-2xl font-extrabold tabular-nums">{money(order.total, order.currency)}</dd>
                 </div>
                 {order.refundedAmount > 0 && (
                   <div className="flex justify-between gap-3">
@@ -145,6 +156,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
                   </div>
                 )}
               </dl>
+              {order.refundedAmount > 0 && <p className="mt-2 text-xs text-muted-foreground">{REFUND_TIMING_NOTE}</p>}
               <div className="mt-5 flex flex-wrap items-center gap-2">
                 <InvoiceDownloadButton orderId={order.id} enabled={showInvoice} />
                 <ReorderButton orderId={order.id} enabled={order.status !== "cancelled"} />
@@ -152,7 +164,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
             </section>
 
             {creditNotes.length > 0 && (
-              <section aria-labelledby="cn-heading" className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
+              <section aria-labelledby="cn-heading" className="rounded-3xl border bg-card p-5 shadow-[0_18px_40px_-28px_rgba(15,42,20,0.35)] animate-in fade-in-0 slide-in-from-bottom-3 duration-500 [animation-fill-mode:backwards] motion-reduce:animate-none sm:p-6">
                 <h2 id="cn-heading" className="text-base font-semibold">Credit notes</h2>
                 <ul className="mt-3 divide-y text-sm">
                   {creditNotes.map((c) => (
@@ -169,9 +181,9 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
             {returnCard && <ReturnRequestCard orderId={order.id} initial={returnCard} hasPolicy={!!policies.returnsPolicy} />}
 
             <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
-              <section aria-labelledby="ship-heading" className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
-                <h2 id="ship-heading" className="flex items-center gap-2 text-base font-semibold">
-                  <MapPin className="size-4 text-muted-foreground" aria-hidden="true" />
+              <section aria-labelledby="ship-heading" className="rounded-3xl border bg-card p-5 shadow-[0_18px_40px_-28px_rgba(15,42,20,0.35)] animate-in fade-in-0 slide-in-from-bottom-3 duration-500 [animation-fill-mode:backwards] motion-reduce:animate-none sm:p-6">
+                <h2 id="ship-heading" className="flex items-center gap-2.5 text-lg font-bold tracking-tight">
+                  <span className="flex size-9 items-center justify-center rounded-xl bg-primary/10 text-primary-ink" aria-hidden="true"><MapPin className="size-[18px]" /></span>
                   Delivery address
                 </h2>
                 {addressLines.length > 0 ? (
@@ -186,9 +198,9 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
                   <p className="mt-3 text-sm text-muted-foreground">No address on this order.</p>
                 )}
               </section>
-              <section aria-labelledby="help-heading" className="rounded-2xl border bg-card p-5 shadow-sm sm:p-6">
-                <h2 id="help-heading" className="flex items-center gap-2 text-base font-semibold">
-                  <LifeBuoy className="size-4 text-muted-foreground" aria-hidden="true" />
+              <section aria-labelledby="help-heading" className="rounded-3xl border bg-card p-5 shadow-[0_18px_40px_-28px_rgba(15,42,20,0.35)] animate-in fade-in-0 slide-in-from-bottom-3 duration-500 [animation-fill-mode:backwards] motion-reduce:animate-none sm:p-6">
+                <h2 id="help-heading" className="flex items-center gap-2.5 text-lg font-bold tracking-tight">
+                  <span className="flex size-9 items-center justify-center rounded-xl bg-primary/10 text-primary-ink" aria-hidden="true"><LifeBuoy className="size-[18px]" /></span>
                   Need help?
                 </h2>
                 <p className="mt-3 text-sm leading-relaxed text-muted-foreground">

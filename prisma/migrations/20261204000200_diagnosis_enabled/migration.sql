@@ -1,0 +1,1 @@
+ALTER TABLE "Tenant" ADD COLUMN "diagnosisEnabled" BOOLEAN NOT NULL DEFAULT true;

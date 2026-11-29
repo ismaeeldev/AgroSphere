@@ -10,6 +10,13 @@ export class StripeNotConfiguredError extends Error {
   }
 }
 
+/** Pinned to the API version the installed stripe SDK (v23) is typed for. Webhook endpoints must use the same version. */
+export const STRIPE_API_VERSION = "2026-09-30.endive" as const;
+
+/** Secret (sk_live_) and restricted (rk_live_) live-mode keys. */
+export const LIVE_KEY_RE = /^(sk|rk)_live_/;
+
+
 let cached: Stripe | null = null;
 
 /**
@@ -25,11 +32,14 @@ export function getStripe(): Stripe {
   if (cached) return cached;
   const key = process.env.STRIPE_SECRET_KEY;
   if (!key) throw new StripeNotConfiguredError();
-  if (key.startsWith("sk_live_") && !liveKeyAllowed()) {
+  if (LIVE_KEY_RE.test(key) && !liveKeyAllowed()) {
     throw new StripeNotConfiguredError(
       "Refusing to use a live-mode Stripe key: it needs NODE_ENV=production AND STRIPE_ALLOW_LIVE=true."
     );
   }
-  cached = new Stripe(key, { maxNetworkRetries: 2 });
+  // SF-B audit: measured Stripe time per call is 0.4 to 0.8 s; the 12 to 16 s seen on the checkout error path is database round trips on the
+  // remote dev DB, not Stripe retries. A hung Stripe call must still never run past the 10 s checkout ceiling (default timeout is 80 s), so
+  // bound each request to 6 s with one network retry: the customer then gets the friendly "nothing was charged, try again" error quickly.
+  cached = new Stripe(key, { maxNetworkRetries: 1, timeout: 6000, apiVersion: STRIPE_API_VERSION });
   return cached;
 }
