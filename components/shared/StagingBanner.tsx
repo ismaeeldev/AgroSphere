@@ -11,6 +11,8 @@ export function isStagingFlag(value: string | undefined): boolean {
 
 export function StagingBanner() {
   if (!isStagingFlag(process.env.NEXT_PUBLIC_IS_STAGING)) return null;
+  // Optional cosmetic switch: a staging-mode deployment (test Stripe, sandboxed email, no-index) that should look like production to visitors.
+  if (process.env.NEXT_PUBLIC_HIDE_STAGING_BANNER === "true") return null;
   return (
     <div
       role="status"

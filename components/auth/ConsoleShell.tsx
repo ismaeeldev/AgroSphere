@@ -32,7 +32,7 @@ function Radar() {
  * `readout` = false renders the form pane alone (compact states such as 403).
  */
 export function ConsoleShell({ children, readout = true, wide = false }: { children: React.ReactNode; readout?: boolean; wide?: boolean }) {
-  const env = resolvePlatformEnv({ NODE_ENV: process.env.NODE_ENV, VERCEL_ENV: process.env.VERCEL_ENV, NEXT_PUBLIC_IS_STAGING: process.env.NEXT_PUBLIC_IS_STAGING });
+  const env = resolvePlatformEnv({ NODE_ENV: process.env.NODE_ENV, VERCEL_ENV: process.env.VERCEL_ENV, NEXT_PUBLIC_IS_STAGING: process.env.NEXT_PUBLIC_IS_STAGING, NEXT_PUBLIC_HIDE_STAGING_BANNER: process.env.NEXT_PUBLIC_HIDE_STAGING_BANNER });
   return (
     <div className="auth-root auth-console" data-auth="console">
       <SkipLink />
