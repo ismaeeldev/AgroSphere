@@ -10,7 +10,7 @@ export class StripeNotConfiguredError extends Error {
   }
 }
 
-/** Pinned to the API version the installed stripe SDK (v23) is typed for. Webhook endpoints must use the same version. */
+/** The pinned Stripe API version (webhook endpoints must use the same one). Cast at the call site so a newer SDK minor, which types only its own latest version, can never fail the type check: changing the API version is a deliberate edit here, not a side effect of a dependency bump. */
 export const STRIPE_API_VERSION = "2026-09-30.endive" as const;
 
 /** Secret (sk_live_) and restricted (rk_live_) live-mode keys. */
@@ -40,6 +40,6 @@ export function getStripe(): Stripe {
   // SF-B audit: measured Stripe time per call is 0.4 to 0.8 s; the 12 to 16 s seen on the checkout error path is database round trips on the
   // remote dev DB, not Stripe retries. A hung Stripe call must still never run past the 10 s checkout ceiling (default timeout is 80 s), so
   // bound each request to 6 s with one network retry: the customer then gets the friendly "nothing was charged, try again" error quickly.
-  cached = new Stripe(key, { maxNetworkRetries: 1, timeout: 6000, apiVersion: STRIPE_API_VERSION });
+  cached = new Stripe(key, { maxNetworkRetries: 1, timeout: 6000, apiVersion: STRIPE_API_VERSION as Stripe.StripeConfig["apiVersion"] });
   return cached;
 }
