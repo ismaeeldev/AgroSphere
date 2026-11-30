@@ -109,7 +109,7 @@ export function CustomerDetailClient({ customerId }: { customerId: string }) {
       {
         accessorKey: "createdAt",
         header: "Date",
-        cell: ({ row }) => <span className="whitespace-nowrap text-sm text-muted-foreground">{dateFormatter.format(new Date(row.original.createdAt))}</span>,
+        cell: ({ row }) => <span suppressHydrationWarning className="whitespace-nowrap text-sm text-muted-foreground">{dateFormatter.format(new Date(row.original.createdAt))}</span>,
       },
       {
         accessorKey: "itemCount",
@@ -353,7 +353,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex flex-col gap-0.5 rounded-lg border border-border/50 bg-muted/20 p-2.5">
       <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
-      <dd className="font-mono text-sm font-semibold tabular-nums text-foreground">{value}</dd>
+      <dd suppressHydrationWarning className="font-mono text-sm font-semibold tabular-nums text-foreground">{value}</dd>
     </div>
   );
 }
@@ -428,7 +428,7 @@ function AiActivityPanel({ customerId }: { customerId: string }) {
         <ul className="divide-y divide-border/60 rounded-xl border border-border/80 bg-card shadow-2xs">
           {data.chats.map((c) => (
             <li key={c.id} className="flex flex-col gap-1 p-3 text-sm transition-colors duration-150 hover:bg-muted/30 motion-reduce:transition-none">
-              <span className="font-mono text-xs text-muted-foreground">{dateTimeFormatter.format(new Date(c.startedAt))} &middot; {c.messageCount} message{c.messageCount === 1 ? "" : "s"}</span>
+              <span suppressHydrationWarning className="font-mono text-xs text-muted-foreground">{dateTimeFormatter.format(new Date(c.startedAt))} &middot; {c.messageCount} message{c.messageCount === 1 ? "" : "s"}</span>
               <span className="line-clamp-2 break-words text-foreground/90">{c.preview ?? "No messages"}</span>
             </li>
           ))}
@@ -443,7 +443,7 @@ function AiActivityPanel({ customerId }: { customerId: string }) {
         <ul className="divide-y divide-border/60 rounded-xl border border-border/80 bg-card shadow-2xs">
           {data.diagnoses.map((d) => (
             <li key={d.id} className="flex flex-col gap-1 p-3 text-sm transition-colors duration-150 hover:bg-muted/30 motion-reduce:transition-none">
-              <span className="font-mono text-xs text-muted-foreground">{dateTimeFormatter.format(new Date(d.createdAt))} &middot; {d.status}</span>
+              <span suppressHydrationWarning className="font-mono text-xs text-muted-foreground">{dateTimeFormatter.format(new Date(d.createdAt))} &middot; {d.status}</span>
               <span className="font-medium text-foreground">{d.detectedDisease ?? "No result"}{d.confidence !== null ? ` (${Math.round(d.confidence * 100)}% confidence)` : ""}</span>
             </li>
           ))}

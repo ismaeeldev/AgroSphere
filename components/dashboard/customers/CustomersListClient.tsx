@@ -237,7 +237,7 @@ export function CustomersListClient({ initial = null, timezone }: { initial?: Pr
         accessorKey: "joinDate",
         header: "Joined",
         cell: ({ row }) => (
-          <span className="whitespace-nowrap text-sm text-muted-foreground">
+          <span suppressHydrationWarning className="whitespace-nowrap text-sm text-muted-foreground">
             {dateFormatter.format(new Date(row.original.joinDate))}
           </span>
         ),
@@ -267,7 +267,7 @@ export function CustomersListClient({ initial = null, timezone }: { initial?: Pr
         header: "Last order",
         cell: ({ row }) =>
           row.original.lastOrderDate ? (
-            <span className="whitespace-nowrap text-sm text-muted-foreground">
+            <span suppressHydrationWarning className="whitespace-nowrap text-sm text-muted-foreground">
               {dateFormatter.format(new Date(row.original.lastOrderDate))}
             </span>
           ) : (
