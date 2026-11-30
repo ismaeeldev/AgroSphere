@@ -150,7 +150,7 @@ export default async function PricingPage() {
             <p className="mt-3 text-muted-foreground">Every plan includes a finance view. Standard and Business add refunds, disputes and payout reconciliation to it.</p>
           </div>
           <div>
-            <ProductFrame src="/images/marketing/real/d_finance.webp" alt="AgroSphere finance dashboard with revenue, payouts and fees for a demo store" url="yourstore.agrosphere.com/dashboard/finance" sizes="(min-width: 1024px) 600px, 92vw" />
+            <ProductFrame src="/images/marketing/real/d_finance.webp" alt="AgroSphere finance dashboard with revenue, payouts and fees for a demo store" url="yourstore.agrosphere.shop/dashboard/finance" sizes="(min-width: 1024px) 600px, 92vw" />
             <p className="mt-3 text-center text-xs text-muted-foreground">Screenshot of a demo store with sample data.</p>
           </div>
         </section>

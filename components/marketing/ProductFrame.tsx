@@ -7,7 +7,7 @@ import { cn } from "@/lib/utils";
 type Shot = { src: string; alt: string; sizes: string; priority?: boolean };
 
 /** Browser-window frame (traffic lights, URL pill) around a 1500x938 desktop screenshot. */
-export function ProductFrame({ src, alt, sizes, priority = false, url = "yourstore.agrosphere.com", className }: Shot & { url?: string; className?: string }) {
+export function ProductFrame({ src, alt, sizes, priority = false, url = "yourstore.agrosphere.shop", className }: Shot & { url?: string; className?: string }) {
   return (
     <figure className={cn("m-0 overflow-hidden rounded-2xl bg-card shadow-[0_1px_2px_rgb(0_0_0/0.06),0_12px_24px_-8px_rgb(0_0_0/0.14),0_40px_80px_-24px_rgb(0_0_0/0.28)] ring-1 ring-foreground/10", className)}>
       <div aria-hidden="true" className="flex items-center gap-3 border-b border-border/70 bg-muted/60 px-3.5 py-2.5">

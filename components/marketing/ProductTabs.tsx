@@ -10,19 +10,19 @@ import { cn } from "@/lib/utils";
 // "See it in action": segmented tabs over real screenshots of a demo store. All panels share one grid cell so the section is as
 // tall as its tallest panel (no layout shift); inactive panels crossfade out (transition disabled under prefers-reduced-motion).
 const TABS = [
-  { id: "dashboard", label: "Dashboard", Icon: LayoutDashboard, src: "/images/marketing/real/d_home.webp", url: "yourstore.agrosphere.com/dashboard",
+  { id: "dashboard", label: "Dashboard", Icon: LayoutDashboard, src: "/images/marketing/real/d_home.webp", url: "yourstore.agrosphere.shop/dashboard",
     alt: "AgroSphere dashboard home: revenue chart, order counts and recent orders for a demo crop-protection store",
     title: "Run the whole business from one screen", caption: "Revenue, orders and stock at a glance.",
     points: ["Live revenue, orders and low-stock alerts", "Orders, discounts, customers and payouts for your whole team", "A role for each person: owner, manager, agent"] },
-  { id: "storefront", label: "Storefront", Icon: Store, src: "/images/marketing/real/s_home.webp", url: "yourstore.agrosphere.com",
+  { id: "storefront", label: "Storefront", Icon: Store, src: "/images/marketing/real/s_home.webp", url: "yourstore.agrosphere.shop",
     alt: "A branded AgroSphere storefront home page with hero, categories and featured crop-protection products",
     title: "A branded store farmers can open on any phone", caption: "Your name, catalogue and subdomain.",
     points: ["Your brand, colours and catalogue on your own address", "Dosage guidance beside every product", "Checkout that works on a basic smartphone"] },
-  { id: "ai", label: "AI diagnosis", Icon: ScanSearch, src: "/images/marketing/real/m_diagnose.webp", url: "yourstore.agrosphere.com/diagnose", phone: true,
+  { id: "ai", label: "AI diagnosis", Icon: ScanSearch, src: "/images/marketing/real/m_diagnose.webp", url: "yourstore.agrosphere.shop/diagnose", phone: true,
     alt: "AI crop diagnosis result showing a detected disease, a confidence score and matching products from the store",
     title: "Photo diagnosis matched to your catalogue", caption: "Treatment advice that points at products you actually sell.",
     points: ["Farmers upload a leaf photo and get a likely issue", "Recommendations come only from your own products", "Hands off to a field officer when the AI is unsure"] },
-  { id: "network", label: "Field network", Icon: Map, src: "/images/marketing/real/s_nearby.webp", url: "yourstore.agrosphere.com/nearby-help",
+  { id: "network", label: "Field network", Icon: Map, src: "/images/marketing/real/s_nearby.webp", url: "yourstore.agrosphere.shop/nearby-help",
     alt: "Map of nearby agronomists and field officers with a verified badge, from a demo storefront",
     title: "Put your agronomists on the map", caption: "Farmers find the nearest officer you have verified.",
     points: ["List the officers who serve your farmers", "Your own verified badge on each profile", "Farmers call or message straight from the map"] },

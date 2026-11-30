@@ -40,10 +40,10 @@ const FEATURE_VIEWS: Record<string, MockView> = {
 
 // Real screenshots of the demo store (sample data), preferred over the CSS mock where the screenshot is clearly better.
 const FEATURE_SHOTS: Record<string, { src: string; alt: string; url: string }> = {
-  "storefront-theming": { src: "/images/marketing/real/s_home.webp", alt: "A branded AgroSphere storefront home page with hero, categories and featured products", url: "yourstore.agrosphere.com" },
-  "product-order-finance": { src: "/images/marketing/real/d_orders.webp", alt: "AgroSphere orders dashboard listing recent orders with status, customer and total", url: "yourstore.agrosphere.com/dashboard/orders" },
-  "field-officer-network": { src: "/images/marketing/real/s_nearby.webp", alt: "Map of nearby agronomists and field officers with verified badges", url: "yourstore.agrosphere.com/nearby-help" },
-  "image-diagnosis": { src: "/images/marketing/real/s_diagnose_v2.webp", alt: "AI crop diagnosis result with a detected disease, confidence score and matching store products", url: "yourstore.agrosphere.com/diagnose" },
+  "storefront-theming": { src: "/images/marketing/real/s_home.webp", alt: "A branded AgroSphere storefront home page with hero, categories and featured products", url: "yourstore.agrosphere.shop" },
+  "product-order-finance": { src: "/images/marketing/real/d_orders.webp", alt: "AgroSphere orders dashboard listing recent orders with status, customer and total", url: "yourstore.agrosphere.shop/dashboard/orders" },
+  "field-officer-network": { src: "/images/marketing/real/s_nearby.webp", alt: "Map of nearby agronomists and field officers with verified badges", url: "yourstore.agrosphere.shop/nearby-help" },
+  "image-diagnosis": { src: "/images/marketing/real/s_diagnose_v2.webp", alt: "AI crop diagnosis result with a detected disease, confidence score and matching store products", url: "yourstore.agrosphere.shop/diagnose" },
 };
 
 export default async function FeaturesPage() {
