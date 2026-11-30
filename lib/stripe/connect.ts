@@ -65,7 +65,9 @@ export async function ensureConnectAccount(
     ? `agrosphere-connect-account-${tenantId}-after-${opts.replacing}${countrySuffix}`
     : `agrosphere-connect-account-${tenantId}${countrySuffix}`;
   const base: Stripe.AccountCreateParams = {
-    type: "express",
+    // Express-equivalent via `controller` (the legacy `type: "express"` is rejected by Stripe once the platform is the losses collector,
+    // which is the default Connect setup): Stripe-hosted Express dashboard and onboarding, platform pays Stripe fees and bears losses.
+    controller: { stripe_dashboard: { type: "express" }, fees: { payer: "application" }, losses: { payments: "application" }, requirement_collection: "stripe" },
     email: tenant.ownerEmail ?? undefined,
     business_profile: { name: tenant.name },
     capabilities: { card_payments: { requested: true }, transfers: { requested: true } },
