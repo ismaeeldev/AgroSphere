@@ -62,8 +62,8 @@ export async function ensureConnectAccount(
   const stripe = opts.stripe ?? getStripe();
   const countrySuffix = tenant.country ? `-${tenant.country}` : ""; // a changed country must not replay an account created for another one
   const keyBase = opts.replacing
-    ? `agrosphere-connect-account-${tenantId}-after-${opts.replacing}${countrySuffix}`
-    : `agrosphere-connect-account-${tenantId}${countrySuffix}`;
+    ? `agrosphere-connect-account-v2-${tenantId}-after-${opts.replacing}${countrySuffix}`
+    : `agrosphere-connect-account-v2-${tenantId}${countrySuffix}`;
   const base: Stripe.AccountCreateParams = {
     // Express-equivalent via `controller` (the legacy `type: "express"` is rejected by Stripe once the platform is the losses collector,
     // which is the default Connect setup): Stripe-hosted Express dashboard and onboarding, platform pays Stripe fees and bears losses.
