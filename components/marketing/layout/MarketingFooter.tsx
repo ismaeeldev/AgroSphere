@@ -36,7 +36,7 @@ export async function MarketingFooter() {
   return (
     <footer className="relative isolate overflow-hidden border-t border-border/80 bg-gradient-to-b from-secondary/[0.06] via-card/60 to-card/60 print:hidden">
       <div aria-hidden="true" className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-secondary/50 to-transparent" />
-      <Container className="pt-16 pb-10">
+      <Container className="pt-16 pb-8">
         <div className="grid grid-cols-2 gap-x-6 gap-y-10 lg:grid-cols-6 lg:gap-10">
           <div className="col-span-2 flex flex-col items-start gap-4">
             <BrandMark size="lg" />
@@ -93,18 +93,6 @@ export async function MarketingFooter() {
         </div>
       </Container>
 
-      {/* Closing brand moment: faded wordmark over a faint leaf-vein line pattern. Decorative only. */}
-      <div aria-hidden="true" className="pointer-events-none relative -mt-2 select-none overflow-hidden">
-        <svg className="absolute inset-0 size-full text-primary-ink opacity-[0.07]" focusable="false">
-          <defs>
-            <pattern id="mk-leaf-lines" width="64" height="64" patternUnits="userSpaceOnUse">
-              <path d="M0 64C20 48 44 48 64 0M0 32C14 24 30 22 44 4" fill="none" stroke="currentColor" strokeWidth="1" />
-            </pattern>
-          </defs>
-          <rect width="100%" height="100%" fill="url(#mk-leaf-lines)" />
-        </svg>
-        <p className="relative text-center font-display [mask-image:linear-gradient(to_bottom,black_30%,transparent_92%)] text-[17vw] font-semibold leading-[0.78] tracking-[-0.05em] text-foreground/[0.06] sm:text-[13.5vw]">AgroSphere</p>
-      </div>
     </footer>
   );
 }
