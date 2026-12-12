@@ -7,6 +7,7 @@ import { resend, FROM_ADDRESS } from "@/lib/resend";
 import { checkResendDraftRateLimit } from "@/lib/get-started-rate-limit";
 import { generateDraftToken, hashDraftToken } from "@/lib/draft-token";
 import { withErrorHandling } from "@/lib/with-error-handling";
+import { schemeFor } from "@/lib/tenant-host";
 
 const ROOT_DOMAIN = process.env.ROOT_DOMAIN ?? "localhost:3000";
 
@@ -51,7 +52,7 @@ async function handler(req: NextRequest) {
         where: { id: draft.id },
         data: { draftToken: hashDraftToken(rawToken) },
       });
-      const resumeUrl = `https://${ROOT_DOMAIN}/get-started?draftToken=${rawToken}`;
+      const resumeUrl = `${schemeFor(ROOT_DOMAIN)}://${ROOT_DOMAIN}/get-started?draftToken=${rawToken}`;
       const { error } = await resend.emails.send({
         from: FROM_ADDRESS,
         to: draft.ownerEmail ?? lookupEmail,

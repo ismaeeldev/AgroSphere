@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import { validateDraftToken } from "@/lib/draft-token";
 import { DRAFT_COOKIE_NAME } from "@/lib/draft-cookie";
 import { SignupWizard } from "@/components/marketing/SignupWizard";
+import { ResumeDraftForm } from "@/components/marketing/ResumeDraftForm";
 import { Eyebrow } from "@/components/marketing/ui";
 import { Container } from "@/components/shared/Container";
 import type { PlanTier } from "@/lib/plans";
@@ -30,7 +31,7 @@ const VALID_PLAN_TIERS: readonly PlanTier[] = ["startup", "standard", "business"
 export default async function GetStartedPage({
   searchParams,
 }: {
-  searchParams: Promise<{ plan?: string; draftToken?: string }>;
+  searchParams: Promise<{ plan?: string; draftToken?: string; confirm?: string }>;
 }) {
   const params = await searchParams;
   const cookieStore = await cookies();
@@ -72,6 +73,11 @@ export default async function GetStartedPage({
             </Link>
           </p>
         </div>
+        {params.confirm === "invalid" && (
+          <p role="alert" className="mx-auto mb-8 max-w-3xl rounded-2xl border border-destructive/30 bg-destructive/10 p-4 text-center text-sm text-destructive">
+            That email confirmation link is invalid or has expired. If you changed your owner email, use the newest email we sent you, or open your application status page to request a new link.
+          </p>
+        )}
         <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-14">
           <aside className="order-2 rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-7 lg:sticky lg:top-28 lg:order-1" aria-label="What happens next">
             <h2 className="font-display text-2xl font-semibold tracking-[-0.005em] text-foreground">What happens next</h2>
@@ -95,6 +101,7 @@ export default async function GetStartedPage({
             <SignupWizard initialDraft={initialDraft} plans={await getLivePlanSummary()} />
           </div>
         </div>
+        {!draft && <ResumeDraftForm />}
       </Container>
     </div>
   );

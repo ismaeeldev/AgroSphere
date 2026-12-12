@@ -50,9 +50,9 @@ function submittedOn(d: Date | null | undefined): string | null {
 export default async function ApplicationStatusPage({
   searchParams,
 }: {
-  searchParams: Promise<{ token?: string }>;
+  searchParams: Promise<{ token?: string; confirmed?: string }>;
 }) {
-  const { token } = await searchParams;
+  const { token, confirmed } = await searchParams;
   const tenantId = token ? verifyStatusToken(token) : null;
 
   const found = tenantId
@@ -84,6 +84,9 @@ export default async function ApplicationStatusPage({
             </>
           ) : (
             <>
+              {confirmed === "1" && (
+                <p role="status" className="mb-5 rounded-xl border border-secondary/30 bg-secondary/10 p-3 text-sm font-medium text-primary-ink">Thanks, your email address is confirmed.</p>
+              )}
               <h1 className="font-display text-2xl font-semibold text-foreground [overflow-wrap:anywhere]">{tenant.name}</h1>
               <p className="mt-4 flex items-center justify-center gap-2 text-lg">
                 Status: <Badge variant={tenant.status === "active" ? "default" : (tenant.status === "rejected" && !isWithdrawn(tenant)) || tenant.status === "suspended" ? "destructive" : "secondary"}>{isWithdrawn(tenant) ? "Withdrawn" : statusLabel(tenant.status)}</Badge>
