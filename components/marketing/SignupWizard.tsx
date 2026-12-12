@@ -123,6 +123,8 @@ export function SignupWizard({ initialDraft, plans: livePlans }: { initialDraft:
     const merged = { ...useSignupWizardStore.getState().fields };
     const requested = parseStepParam(new URLSearchParams(window.location.search).get("step"));
     if (requested !== null) setStep(resolveStep(requested, merged));
+    // Resuming a saved draft (same device, or the emailed resume link) with no ?step= opens at the first step that is still incomplete.
+    else if (initialDraft) setStep(resolveStep(TOTAL_STEPS, merged));
     const onPop = () => {
       const n = parseStepParam(new URLSearchParams(window.location.search).get("step")) ?? 1;
       setStep(resolveStep(n, useSignupWizardStore.getState().fields));

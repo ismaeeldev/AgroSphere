@@ -26,7 +26,7 @@ export function WithdrawApplicationButton({ token }: { token: string }) {
 
   if (!asking) {
     return (
-      <button type="button" onClick={() => setAsking(true)} className="mt-6 inline-flex min-h-11 items-center text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
+      <button type="button" onClick={() => setAsking(true)} className="mx-auto mt-2 flex min-h-11 w-fit items-center text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline">
         Withdraw this application
       </button>
     );
@@ -38,7 +38,7 @@ export function WithdrawApplicationButton({ token }: { token: string }) {
       {error && <p role="alert" className="mt-2 text-destructive">{error}</p>}
       <div className="mt-3 flex flex-wrap gap-2">
         <button type="button" onClick={() => void withdraw()} disabled={busy} aria-busy={busy} className="inline-flex min-h-11 items-center rounded-full bg-destructive px-5 text-sm font-semibold text-white disabled:opacity-60">{busy ? "Withdrawing..." : "Yes, withdraw"}</button>
-        <button type="button" onClick={() => setAsking(false)} disabled={busy} className="inline-flex min-h-11 items-center rounded-full border px-5 text-sm font-medium">Keep it</button>
+        <button type="button" autoFocus onClick={() => setAsking(false)} disabled={busy} className="inline-flex min-h-11 items-center rounded-full border px-5 text-sm font-medium">Keep it</button>
       </div>
     </div>
   );

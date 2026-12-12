@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { tenantStoreUrl } from "@/lib/tenant-host";
 import { prisma } from "@/lib/prisma";
 import { verifyStatusToken } from "@/lib/application-status-token";
+import { WITHDRAWN_REASON } from "@/lib/applications/withdraw";
 import { Container } from "@/components/shared/Container";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -27,6 +28,8 @@ const STATUS_LABEL: Record<string, string> = {
   cancelled: "Cancelled",
 };
 const statusLabel = (s: string) => STATUS_LABEL[s] ?? "Unknown";
+// An applicant-withdrawn application is stored as `rejected` with a fixed reason (lib/applications/withdraw.ts); to the applicant it is "Withdrawn", not "Not approved".
+const isWithdrawn = (t: { status: string; rejectionReason: string | null }) => t.status === "rejected" && t.rejectionReason === WITHDRAWN_REASON;
 
 // Calendar date of submission, pinned to UTC (same reason as the legal pages: no server/browser day drift). Null when missing or invalid.
 function submittedOn(d: Date | null | undefined): string | null {
@@ -83,7 +86,7 @@ export default async function ApplicationStatusPage({
             <>
               <h1 className="font-display text-2xl font-semibold text-foreground [overflow-wrap:anywhere]">{tenant.name}</h1>
               <p className="mt-4 flex items-center justify-center gap-2 text-lg">
-                Status: <Badge variant={tenant.status === "active" ? "default" : tenant.status === "rejected" || tenant.status === "suspended" ? "destructive" : "secondary"}>{statusLabel(tenant.status)}</Badge>
+                Status: <Badge variant={tenant.status === "active" ? "default" : (tenant.status === "rejected" && !isWithdrawn(tenant)) || tenant.status === "suspended" ? "destructive" : "secondary"}>{isWithdrawn(tenant) ? "Withdrawn" : statusLabel(tenant.status)}</Badge>
               </p>
               {tenant.status === "pending" && (
                 <>
@@ -97,7 +100,20 @@ export default async function ApplicationStatusPage({
                   Your application has been approved — welcome to AgroSphere.
                 </p>
               )}
-              {tenant.status === "rejected" && (
+              {isWithdrawn(tenant) && (
+                <>
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    You withdrew this application. Your store name and address are free again, so you can apply again with corrected details whenever you like.
+                  </p>
+                  <Link
+                    href="/get-started"
+                    className="mx-auto mt-4 flex min-h-11 w-fit items-center text-sm font-medium text-primary-ink underline-offset-4 hover:underline"
+                  >
+                    Submit a new application →
+                  </Link>
+                </>
+              )}
+              {tenant.status === "rejected" && !isWithdrawn(tenant) && (
                 <>
                   <p className="mt-2 text-sm text-muted-foreground">
                     Unfortunately, we&apos;re unable to approve this application right now.
@@ -110,7 +126,7 @@ export default async function ApplicationStatusPage({
                   )}
                   <Link
                     href="/get-started"
-                    className="mt-4 inline-flex min-h-11 items-center text-sm font-medium text-primary-ink underline-offset-4 hover:underline"
+                    className="mx-auto mt-4 flex min-h-11 w-fit items-center text-sm font-medium text-primary-ink underline-offset-4 hover:underline"
                   >
                     Submit a new application →
                   </Link>

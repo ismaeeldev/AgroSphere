@@ -73,7 +73,7 @@ export default async function GetStartedPage({
           </p>
         </div>
         <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-14">
-          <aside className="hidden rounded-2xl border border-border bg-card p-7 shadow-sm lg:sticky lg:top-28 lg:block" aria-label="What happens next">
+          <aside className="order-2 rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-7 lg:sticky lg:top-28 lg:order-1" aria-label="What happens next">
             <h2 className="font-display text-2xl font-semibold tracking-[-0.005em] text-foreground">What happens next</h2>
             <ol className="mt-6 grid gap-6">
               {[
@@ -91,7 +91,7 @@ export default async function GetStartedPage({
               ))}
             </ol>
           </aside>
-          <div className="animate-in fade-in slide-in-from-bottom-4 duration-700">
+          <div className="order-1 animate-in fade-in slide-in-from-bottom-4 duration-700 lg:order-2">
             <SignupWizard initialDraft={initialDraft} plans={await getLivePlanSummary()} />
           </div>
         </div>

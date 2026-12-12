@@ -44,9 +44,9 @@ export function EditApplicationForm({ token, ownerEmail, plan }: { token: string
 
   if (!open) {
     return (
-      <div className="mt-6">
+      <div className="mt-6 text-center">
         {done && <p role="status" className="mb-2 text-sm text-foreground">{done}</p>}
-        <button type="button" onClick={() => { setOpen(true); setDone(null); }} className="inline-flex min-h-11 items-center text-sm font-medium text-primary-ink underline-offset-4 hover:underline">
+        <button type="button" onClick={() => { setOpen(true); setDone(null); }} className="mx-auto inline-flex min-h-11 items-center rounded-full border border-border px-5 text-sm font-medium text-primary-ink outline-none transition-colors hover:bg-secondary/10 focus-visible:ring-2 focus-visible:ring-ring">
           Change owner email or plan
         </button>
       </div>
