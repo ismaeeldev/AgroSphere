@@ -72,7 +72,7 @@ export default async function GetStartedPage({
             </Link>
           </p>
         </div>
-        <div className="grid items-start gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-14">
+        <div className="grid grid-cols-1 items-start gap-10 lg:grid-cols-[0.8fr_1.2fr] lg:gap-14">
           <aside className="hidden rounded-2xl border border-border bg-card p-7 shadow-sm lg:sticky lg:top-28 lg:block" aria-label="What happens next">
             <h2 className="font-display text-2xl font-semibold tracking-[-0.005em] text-foreground">What happens next</h2>
             <ol className="mt-6 grid gap-6">

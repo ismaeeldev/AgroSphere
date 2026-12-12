@@ -45,7 +45,7 @@ export function FormField({ name, label, required, tooltip, description, childre
         </Label>
         {tooltip && (
           <Tooltip>
-            <TooltipTrigger type="button" aria-label={`More information about ${label}`} className="inline-flex items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11 max-md:min-w-11">
+            <TooltipTrigger type="button" aria-label={`More information about ${label}`} className="inline-flex min-h-6 min-w-6 items-center justify-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-11 max-md:min-w-11">
               <Info className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
             </TooltipTrigger>
             <TooltipContent>{tooltip}</TooltipContent>

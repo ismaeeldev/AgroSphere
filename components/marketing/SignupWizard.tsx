@@ -215,6 +215,12 @@ export function SignupWizard({ initialDraft, plans: livePlans }: { initialDraft:
         if (form.getFieldState(fieldName).error) continue;
         form.setError(fieldName, { message: issue.message });
       }
+      // Take keyboard / screen-reader users to the first field that needs fixing (errors alone leave focus on the Continue button).
+      const firstBad = String(result.error.issues[0]?.path[0] ?? "");
+      requestAnimationFrame(() => {
+        const el = (document.getElementById(firstBad) ?? document.querySelector(`[name="${firstBad}"]`)) as HTMLElement | null;
+        el?.focus();
+      });
       return;
     }
 
@@ -290,7 +296,7 @@ export function SignupWizard({ initialDraft, plans: livePlans }: { initialDraft:
   }
 
   return (
-    <Card className="mx-auto max-w-2xl rounded-3xl p-8 shadow-[0_30px_70px_-40px_rgba(16,64,32,0.45)] sm:p-10">
+    <Card className="mx-auto max-w-2xl rounded-3xl p-6 shadow-[0_30px_70px_-40px_rgba(16,64,32,0.45)] sm:p-10">
       <WizardStepIndicator currentStep={step} />
 
       <FormProvider {...form}>
@@ -299,7 +305,7 @@ export function SignupWizard({ initialDraft, plans: livePlans }: { initialDraft:
             e.preventDefault();
             onContinue();
           }}
-          className="mt-10"
+          className="mt-8"
           noValidate
         >
           <AnimatePresence mode="wait" initial={false}>
@@ -330,19 +336,19 @@ export function SignupWizard({ initialDraft, plans: livePlans }: { initialDraft:
             </p>
           )}
 
-          <div className="mt-8 flex items-center justify-between">
+          <div className="mt-8 flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
             {step > 1 ? (
-              <Button type="button" variant="ghost" disabled={submitting} onClick={() => setStep(step - 1)} className="h-12 rounded-full px-6 transition-transform active:scale-[0.97]">
+              <Button type="button" variant="ghost" disabled={submitting} onClick={() => setStep(step - 1)} className="h-12 w-full rounded-full px-6 transition-transform active:scale-[0.97] sm:w-auto">
                 Back
               </Button>
             ) : (
-              <span />
+              <span className="hidden sm:block" />
             )}
             <Button
               type="submit"
               variant="marketing-cta"
               disabled={submitting}
-              className="mk-cta h-12 rounded-full px-8 text-base disabled:pointer-events-none disabled:opacity-70"
+              className="mk-cta h-12 w-full rounded-full px-8 text-base disabled:pointer-events-none disabled:opacity-70 sm:w-auto"
             >
               {submitting ? (
                 <span className="flex items-center gap-2">
@@ -429,6 +435,7 @@ function StepCompany({ setFirstField }: { setFirstField: SetFirstField }) {
             setFirstField(el);
           }}
           placeholder="Green Valley Agro"
+          autoComplete="organization"
         />
       </FormField>
 
@@ -490,10 +497,11 @@ function StepOwner({ setFirstField }: { setFirstField: SetFirstField }) {
             setFirstField(el);
           }}
           placeholder="Jane Doe"
+          autoComplete="name"
         />
       </FormField>
       <FormField name="ownerEmail" label="Email address" required>
-        <Input {...register("ownerEmail")} type="email" placeholder="jane@company.com" />
+        <Input {...register("ownerEmail")} type="email" placeholder="jane@company.com" autoComplete="email" inputMode="email" autoCapitalize="off" spellCheck={false} />
       </FormField>
     </>
   );

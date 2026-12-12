@@ -20,19 +20,23 @@ export function WizardStepIndicator({ currentStep, labels = STEP_LABELS }: { cur
     <p className="mb-3 text-center text-sm font-medium text-muted-foreground sm:hidden">
       Step {step} of {total}{currentLabel ? ` · ${currentLabel}` : ""}
     </p>
-    <ol aria-label="Application progress" className="flex items-start">
+    <ol aria-label="Application progress" className="grid grid-flow-col auto-cols-fr">
       {STEP_LABELS_ACTIVE.map((label, i) => {
         const stepNumber = i + 1;
         const isCompleted = stepNumber < step;
         const isCurrent = stepNumber === step;
 
         return (
-          <li key={label} aria-current={isCurrent ? "step" : undefined} className={cn("flex items-start", i < STEP_LABELS_ACTIVE.length - 1 && "flex-1")}>
-            <div className="flex flex-col items-center gap-1.5">
-              {/* A plain color-only transition, not a scale/bounce — this page's own spec calls
-                  for restraint over flashiness (no demo framing, business-registration-grade
-                  register), so the step indicator should feel settled rather than playful while
-                  still avoiding an instant, slightly jarring color snap between states. */}
+          <li key={label} aria-current={isCurrent ? "step" : undefined} className="relative flex flex-col items-center gap-1.5">
+            {/* Connector: from this circle's centre to the next one's, so every segment is the same length whatever the label widths. */}
+            {i < STEP_LABELS_ACTIVE.length - 1 && (
+              <div
+                aria-hidden="true"
+                className={cn("absolute left-1/2 top-4 h-0.5 w-full -translate-y-1/2 rounded-full transition-colors duration-300", isCompleted ? "bg-secondary" : "bg-border")}
+              />
+            )}
+            {/* Solid card-coloured disc under the circle so the connector never shows through its translucent states. */}
+            <div className="relative z-10 rounded-full bg-card">
               <div
                 className={cn(
                   "flex h-8 w-8 items-center justify-center rounded-full text-sm font-semibold transition-colors duration-300",
@@ -43,18 +47,9 @@ export function WizardStepIndicator({ currentStep, labels = STEP_LABELS }: { cur
               >
                 {isCompleted ? <Check className="size-4" aria-hidden="true" /> : stepNumber}
               </div>
-              <span className="sr-only">{isCompleted ? `${label}, completed` : isCurrent ? `${label}, current step` : label}</span>
-              <span aria-hidden="true" className="hidden text-xs text-muted-foreground sm:block">{label}</span>
             </div>
-            {i < STEP_LABELS_ACTIVE.length - 1 && (
-              <div
-                aria-hidden="true"
-                className={cn(
-                  "mx-2 mt-4 h-0.5 flex-1 rounded-full transition-colors duration-300",
-                  isCompleted ? "bg-secondary" : "bg-border"
-                )}
-              />
-            )}
+            <span className="sr-only">{isCompleted ? `${label}, completed` : isCurrent ? `${label}, current step` : label}</span>
+            <span aria-hidden="true" className="hidden text-xs text-muted-foreground sm:block">{label}</span>
           </li>
         );
       })}
