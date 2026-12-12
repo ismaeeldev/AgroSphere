@@ -109,19 +109,19 @@ export function ContactForm({ topic, messagePlaceholder, submitLabel = "Send mes
       <FormProvider {...form}>
         <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
           <FormField name="name" label="Name" required>
-            <Input id="name" {...form.register("name")} className="rounded-xl border-border/80 bg-background/80 shadow-2xs transition-colors focus:bg-background" />
+            <Input id="name" autoComplete="name" {...form.register("name")} className="rounded-xl border-border/80 bg-background/80 shadow-2xs transition-colors focus:bg-background" />
           </FormField>
 
           <FormField name="company" label="Company">
-            <Input id="company" {...form.register("company")} className="rounded-xl border-border/80 bg-background/80 shadow-2xs transition-colors focus:bg-background" />
+            <Input id="company" autoComplete="organization" {...form.register("company")} className="rounded-xl border-border/80 bg-background/80 shadow-2xs transition-colors focus:bg-background" />
           </FormField>
 
           <FormField name="email" label="Email" required>
-            <Input id="email" type="email" {...form.register("email")} className="rounded-xl border-border/80 bg-background/80 shadow-2xs transition-colors focus:bg-background" />
+            <Input id="email" type="email" autoComplete="email" inputMode="email" autoCapitalize="off" spellCheck={false} {...form.register("email")} className="rounded-xl border-border/80 bg-background/80 shadow-2xs transition-colors focus:bg-background" />
           </FormField>
 
           <FormField name="message" label="Message" required>
-            <Textarea id="message" rows={5} placeholder={messagePlaceholder} {...form.register("message")} className="rounded-xl border-border/80 bg-background/80 shadow-2xs transition-colors focus:bg-background" />
+            <Textarea id="message" rows={5} placeholder={messagePlaceholder} {...form.register("message")} className="min-h-36 rounded-xl border-border/80 bg-background/80 shadow-2xs transition-colors focus:bg-background" />
           </FormField>
 
           {/* CLS: the Cloudflare widget iframe (65px tall) mounts asynchronously; reserve its box so the footer never jumps. */}
