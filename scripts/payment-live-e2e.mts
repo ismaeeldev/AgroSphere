@@ -80,6 +80,44 @@ try {
     assert.equal(await H.stockOf(fx, 0), s0 - 2);
     await dbVsStripe(A.orderId, A.pi); await assertPaymentInvariants(fx.T, "after payment");
   });
+  await step("MONEY FLOW: the charge settles in the company's OWN Stripe account, platform keeps only the pass-through fee", async () => {
+    const o = await H.orderRow(fx, A!.orderId);
+    const p = await stripe.paymentIntents.retrieve(A!.pi, { expand: ["latest_charge.transfer", "latest_charge.application_fee"] });
+    const ch = p.latest_charge as import("stripe").Stripe.Charge;
+    const tr = ch.transfer as import("stripe").Stripe.Transfer;
+    const total = Math.round(Number(o.total) * 100);
+    assert.equal(ch.amount, total, "customer was charged exactly the order total");
+    assert.equal(ch.transfer_data?.destination, ACCT, "destination = the company's own connected account");
+    assert.equal(ch.on_behalf_of, ACCT, "company is the settlement merchant (on_behalf_of)");
+    assert.equal(ch.metadata.tenantId ?? p.metadata.tenantId, fx.T, "charge is tagged with the right tenant");
+    assert.equal(tr.destination, ACCT, "the transfer goes to the company");
+    const fee = ch.application_fee_amount ?? 0;
+    assert.equal(fee, Math.round(Number(o.applicationFeeAmount) * 100), "platform fee == the fee stored on the order");
+    assert.ok(fee > 0 && fee < total * 0.2, `fee ${fee} is a plausible Stripe pass-through, not a take rate`);
+    log("money flow raw", JSON.stringify({ total, fee, trAmount: tr.amount, trReversed: tr.amount_reversed, feeRefunded: (ch.application_fee as import("stripe").Stripe.ApplicationFee | null)?.amount_refunded }));
+    // the company's OWN balance (read with the Stripe-Account header): the payment arrived there
+    const bts = await stripe.balanceTransactions.list({ limit: 10, source: tr.destination_payment as string }, { stripeAccount: ACCT });
+    const bt = bts.data[0];
+    assert.ok(bt, "a balance transaction exists on the company's account");
+    assert.equal(tr.amount, total, "destination charge transfers the full customer payment to the company");
+    assert.equal(tr.amount_reversed, 0, "nothing was clawed back from the company");
+    assert.equal(bt.amount, total, "company-side gross == what the customer paid");
+    assert.equal(bt.fee, fee, "the only deduction on the company side is the platform's pass-through fee");
+    assert.equal(bt.net, total - fee, "company NET = customer total - pass-through fee, exactly");
+    assert.equal(bt.currency, ch.currency);
+    log("money flow", JSON.stringify({ customerPaid: total, platformFee: fee, companyReceived: tr.amount, companyBalanceTxn: bt.id, companyNet: bt.net, companyFee: bt.fee }));
+    // another store must NOT be able to see/receive this order's money: the order belongs to exactly one tenant
+    assert.equal(o.tenantId ?? fx.T, fx.T);
+  });
+  await step("gate: a store with no connected account / unfinished onboarding cannot start checkout (no Stripe call, no order)", async () => {
+    const before = await prisma.order.count({ where: { tenantId: fx.T } });
+    await prisma.tenant.update({ where: { id: fx.T }, data: { stripeOnboardingComplete: false } });
+    try {
+      const cartId = await H.fillCart(fx, fx.c1, [[0, 1]]);
+      await assert.rejects(() => createStripeCheckoutSession({ tenantId: fx.T, cartId, customerId: fx.c1, idempotencyKey: randomUUID() }), /can't take payments|not ready|stripe_not_ready/i);
+    } finally { await prisma.tenant.update({ where: { id: fx.T }, data: { stripeOnboardingComplete: true } }); }
+    assert.equal(await prisma.order.count({ where: { tenantId: fx.T } }), before, "no order was created by the refused checkout");
+  });
   await step("fee reconcile against the REAL balance transaction nets the platform to ~0", async () => {
     const r = await reconcileOrderStripeFeeSafe(fx.T, A!.orderId);
     log("fee reconcile result", JSON.stringify(r));
