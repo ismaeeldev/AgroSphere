@@ -27,5 +27,5 @@ test("the wizard resumes at the first incomplete step and focuses the first inva
   assert.ok(/firstBad/.test(wiz) && /\.focus\(\)/.test(wiz));
 });
 test("the withdraw confirmation puts focus on the safe option", () => {
-  assert.ok(/autoFocus[sS]*?>Keep it</.test(read("components/marketing/WithdrawApplicationButton.tsx")));
+  assert.ok(/autoFocus[\s\S]*?>Keep it</.test(read("components/marketing/WithdrawApplicationButton.tsx")));
 });
