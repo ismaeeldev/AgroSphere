@@ -177,7 +177,7 @@ for (const [label, total, collected, actual] of scenarios) {
     if (collected > actual) assert.deepEqual(w.calls.map((c) => [c.kind, c.amount]), [["refund_fee", collected - actual]]);
     else if (collected < actual) assert.deepEqual(w.calls.map((c) => [c.kind, c.amount]), [["reverse", actual - collected]]);
     else assert.equal(w.calls.length, 0);
-    for (const c of w.calls) assert.equal(c.key, feeReconcileKey("o1"));
+    for (const c of w.calls) assert.ok(c.key.startsWith(feeReconcileKey("o1") + ":"), "key = order key + kind + amount");
   });
 }
 await t("TAXED order: estimate on pre-tax net, shortfall path exercised, Net to you = amount - ACTUAL fee", async () => {
@@ -230,7 +230,7 @@ await t("Stripe failure: variance recorded, NOT reconciled, retry flagged; retry
   assert.deepEqual(w.variance[0], { actualMinor: 335, varianceMinor: 15 });
   const r2 = await reconcileOrderStripeFee("t1", "o1", deps(w));
   assert.equal(r2.status, "reconciled");
-  assert.equal(w.calls[0].key, "o1:fee-reconcile");
+  assert.equal(w.calls[0].key, "o1:fee-reconcile:reverse:15");
 });
 await t("balance transaction not ready / retrieve error -> failed with retry", async () => {
   const a = await reconcileOrderStripeFee("t1", "o1", deps(world({ collected: 320, actual: null })));

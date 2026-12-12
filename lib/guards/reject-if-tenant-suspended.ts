@@ -25,7 +25,10 @@ import { GuardError } from "./types";
 // is inserted in the pipeline AFTER rejectIfImpersonating's own mutation-check (lib/guards/
 // index.ts), so a MUTATING impersonation request is already rejected by that check — with the
 // correct read_only_impersonation error — before it would ever reach this guard's own bypass.
-const ALLOWED_PATHS = new Set(["/dashboard/login", "/dashboard/billing"]);
+// PAY-12: the pay-to-recover routes declare their OWN paths (the Subscribe and Manage-billing buttons), so they must be listed by exact path too; before
+// this a billing-suspended owner got 403 tenant_suspended on the very buttons meant to recover the store. Plan change, Connect onboarding and every
+// other money route stay blocked.
+const ALLOWED_PATHS = new Set(["/dashboard/login", "/dashboard/billing", "/dashboard/billing/subscribe", "/dashboard/billing/portal"]);
 
 // Module 6.5 registered its order status-transition route here. The transition route
 // (app/api/dashboard/orders/[id]/transition/route.ts) declares THIS path to the guard ONLY when

@@ -6,9 +6,9 @@ import { csvStreamHeader, csvStreamRow, type CsvColumn } from "@/lib/csv";
 // Revenue here is the line price x quantity (before order-level discount and tax); margin % is against the revenue of the lines that have a cost.
 export interface MarginRow { month: string; currency: string; revenue: number; revenueWithCost: number; cogs: number; grossMargin: number; marginPercent: number | null; lines: number; linesWithoutCost: number }
 
-export async function readMarginReport(tenantId: string, from: Date, to: Date): Promise<MarginRow[]> {
+export async function readMarginReport(tenantId: string, from: Date, to: Date, tz: string = "UTC"): Promise<MarginRow[]> {
   const rows = await withTenantContext(tenantId, (tx) => tx.$queryRaw<Record<string, unknown>[]>`
-    SELECT to_char(date_trunc('month', o."createdAt"), 'YYYY-MM') AS month, upper(o.currency) AS currency,
+    SELECT to_char(date_trunc('month', (o."createdAt" AT TIME ZONE 'UTC') AT TIME ZONE ${tz}::text), 'YYYY-MM') AS month, upper(o.currency) AS currency,
            coalesce(sum(oi.price * oi.quantity), 0) AS revenue,
            coalesce(sum(CASE WHEN oi."costPrice" IS NOT NULL THEN oi.price * oi.quantity END), 0) AS revenue_with_cost,
            coalesce(sum(oi."costPrice" * oi.quantity), 0) AS cogs,

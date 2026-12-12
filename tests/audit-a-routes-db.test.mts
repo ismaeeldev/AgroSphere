@@ -68,7 +68,7 @@ describe("role matrix (allowed AND denied) for the money routes", () => {
       { name: "notes", mod: "notes", method: "POST", allowed: ORD, params: { id: o.id }, body: { body: "" } },
       { name: "export", mod: "exp", method: "GET", allowed: ORD, query: "status=bogus" },
       { name: "lookup", mod: "lookup", method: "GET", allowed: ORD, query: "type=bogus" },
-      { name: "returns", mod: "returns", method: "GET", allowed: ORD },
+      { name: "returns", mod: "returns", method: "GET", allowed: ORDR }, // F-411: finance_manager may READ the returns queue (decisions stay with ORDER_ROLES)
       { name: "invoices", mod: "invoices", method: "GET", allowed: ORDR },
       { name: "discounts GET", mod: "discounts", method: "GET", allowed: ORD },
       { name: "discounts POST", mod: "discounts", method: "POST", allowed: ORD, body: {} },

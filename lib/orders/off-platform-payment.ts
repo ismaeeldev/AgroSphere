@@ -24,6 +24,8 @@ export async function recordOffPlatformPayment(
 ): Promise<RecordPaymentResult> {
   const cents = Math.round(amount * 100);
   if (!Number.isFinite(amount) || cents <= 0) return { ok: false, code: "invalid_amount", message: "Enter an amount greater than zero." };
+  // PAY-1 (same rule as the refund route, A-009): a sub-cent amount (10.005) was silently rounded to a different cent than the one typed.
+  if (Math.abs(amount * 100 - cents) > 1e-6) return { ok: false, code: "invalid_amount", message: "Enter an amount with at most 2 decimal places." };
   if (note.trim().length === 0 || note.length > PAYMENT_NOTE_MAX) return { ok: false, code: "invalid_amount", message: "Add a short note (how it was paid)." };
   return withTenantContext(tenantId, async (tx) => {
     const rows = await tx.$queryRaw<{ total: Prisma.Decimal; received: Prisma.Decimal | null; status: string }[]>`

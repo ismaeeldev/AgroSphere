@@ -32,10 +32,10 @@ test("a Connect account is created for the store's country", async () => {
   const id = await createTenant(`f1668-${run}`, "standard", `F1668 ${run}`);
   try {
     await prisma.tenant.update({ where: { id }, data: { country: "KE", ownerEmail: `o-${run}@f1668.invalid`, stripeConnectAccountId: null, stripeConnectAccountIdHash: null } });
-    let seen: { country?: string } | null = null; let key = "";
-    const fake = { accounts: { create: async (p: { country?: string }, o: { idempotencyKey: string }) => { seen = p; key = o.idempotencyKey; return { id: "acct_f1668" }; } }, accountLinks: {} } as never;
+    let seen: { identity?: { country?: string } } | null = null; let key = "";
+    const fake = { accounts: {}, accountLinks: {}, v2: { core: { accounts: { create: async (p: { identity?: { country?: string } }, o: { idempotencyKey: string }) => { seen = p; key = o.idempotencyKey; return { id: "acct_f1668" }; } } } } } as never;
     await ensureConnectAccount(id, { stripe: fake });
-    assert.equal((seen as { country?: string } | null)?.country, "KE");
+    assert.equal((seen as { identity?: { country?: string } } | null)?.identity?.country, "ke");
     assert.ok(key.endsWith("-KE"));
   } finally { await purgeTenant(id).catch(() => undefined); }
 });

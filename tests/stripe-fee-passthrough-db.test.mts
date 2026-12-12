@@ -49,7 +49,7 @@ try {
   };
   const r = await reconcileOrderStripeFee(T, target.id, fake);
   assert.equal(r.status, "reconciled");
-  assert.deepEqual(calls, [`reverse:17:${target.id}:fee-reconcile`]);
+  assert.deepEqual(calls, [`reverse:17:${target.id}:fee-reconcile:reverse:17`]);
   const row = await withTenantContext(T, (tx) => tx.order.findUniqueOrThrow({ where: { id: target.id }, select: { applicationFeeAmount: true, stripeFeeActualMinor: true, feeReconciledAt: true, feeVariance: true } }));
   assert.equal(Math.round(Number(row.applicationFeeAmount) * 100), actual);
   assert.equal(row.stripeFeeActualMinor, actual);

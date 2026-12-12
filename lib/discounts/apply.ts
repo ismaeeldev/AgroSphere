@@ -100,7 +100,9 @@ export function applyDiscountToLineItems(
     // One rounding on the eligible total, split across lines by largest remainder, so the per-line
     // shares always sum to exactly the rounded total.
     const idxs = items.map((_, idx) => idx).filter((idx) => inScope[idx] && listCents[idx] > 0);
-    const exactTotal = idxs.reduce((s, idx) => s + (listCents[idx] * discount.value) / 100, 0);
+    // PAY-10: sum the integer products first and divide ONCE; summing (cents*pct/100) per line accumulated float error (317374.49999999994) and rounded a half-cent DOWN.
+    const bp = Math.round(discount.value * 100); // percentage in basis points: integer math even for 7.1% / 12.5%
+    const exactTotal = idxs.reduce((s, idx) => s + listCents[idx] * bp, 0) / 10000;
     const alloc = allocateLargestRemainder(Math.round(exactTotal), idxs.map((idx) => listCents[idx]));
     idxs.forEach((idx, k) => (couponOff[idx] = Math.min(alloc[k], listCents[idx])));
   } else if (discount) {

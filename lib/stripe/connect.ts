@@ -7,7 +7,42 @@ import { getStripe } from "./client";
 
 // Module 8.1 — Express connected-account creation + Account Link generation.
 
-type StripeLike = Pick<Stripe, "accounts" | "accountLinks">;
+type CreateV2Account = (params: Record<string, unknown>, opts: { idempotencyKey: string; apiVersion?: string }) => Promise<{ id: string }>;
+// accounts/accountLinks: v1 reads and onboarding links (they work on v2 accounts). v2.core.accounts.create: account CREATION (Stripe rejects v1 creation for new platforms).
+type StripeLike = Pick<Stripe, "accounts" | "accountLinks"> & { v2?: { core: { accounts: { create: CreateV2Account } } } };
+
+/**
+ * Stripe no longer accepts v1 `accounts.create` (platform bears losses) for new Connect platforms. The same model is created through the
+ * v2 Accounts API: Express dashboard, Stripe-hosted onboarding, the PLATFORM collects fees and bears losses, merchant (card payments on
+ * the store's own account, needed for on_behalf_of) plus recipient (transfers) configurations. Verified live against a test platform:
+ * v1 accounts.retrieve / accountLinks.create / createLoginLink all work on these accounts and report the identical `controller`.
+ */
+/**
+ * Account CREATION is pinned to this API version. Verified live (Stripe test mode): on the app's newer default version Stripe rejects
+ * "platform as losses collector" at account creation, on this version the same request succeeds. Only creation is pinned; every other
+ * call (reads, links, charges) keeps the client's version, and accounts created here work with them.
+ * Revisit when Stripe retires this version (symptom: creation fails with "platform as the losses collector").
+ */
+export const CONNECT_ACCOUNT_CREATE_API_VERSION = "2026-01-28.clover";
+
+export function buildV2AccountParams(a: { email?: string | null; name: string; tenantId: string; country?: string; currency?: string | null }): Record<string, unknown> {
+  const params: Record<string, unknown> = {
+    display_name: a.name,
+    dashboard: "express",
+    defaults: {
+      ...(a.currency ? { currency: a.currency } : {}),
+      responsibilities: { fees_collector: "application", losses_collector: "application" },
+    },
+    configuration: {
+      merchant: { capabilities: { card_payments: { requested: true } } },
+      recipient: { capabilities: { stripe_balance: { stripe_transfers: { requested: true } } } },
+    },
+    metadata: { tenantId: a.tenantId },
+  };
+  if (a.email) params.contact_email = a.email;
+  if (a.country) params.identity = { country: a.country.toLowerCase() };
+  return params;
+}
 
 /**
  * Module 8 audit B4 — account country / currency. Tenant has NO country column (and a currency
@@ -62,31 +97,20 @@ export async function ensureConnectAccount(
   const stripe = opts.stripe ?? getStripe();
   const countrySuffix = tenant.country ? `-${tenant.country}` : ""; // a changed country must not replay an account created for another one
   const keyBase = opts.replacing
-    ? `agrosphere-connect-account-v2-${tenantId}-after-${opts.replacing}${countrySuffix}`
-    : `agrosphere-connect-account-v2-${tenantId}${countrySuffix}`;
-  const base: Stripe.AccountCreateParams = {
-    // Express-equivalent via `controller` (the legacy `type: "express"` is rejected by Stripe once the platform is the losses collector,
-    // which is the default Connect setup): Stripe-hosted Express dashboard and onboarding, platform pays Stripe fees and bears losses.
-    controller: { stripe_dashboard: { type: "express" }, fees: { payer: "application" }, losses: { payments: "application" }, requirement_collection: "stripe" },
-    email: tenant.ownerEmail ?? undefined,
-    business_profile: { name: tenant.name },
-    capabilities: { card_payments: { requested: true }, transfers: { requested: true } },
-    metadata: { tenantId },
-  };
+    ? `agrosphere-connect-account-v3-${tenantId}-after-${opts.replacing}${countrySuffix}`
+    : `agrosphere-connect-account-v3-${tenantId}${countrySuffix}`;
   const country = accountCountry(tenant.country);
-  if (country) base.country = country;
   const currency = /^[A-Za-z]{3}$/.test(tenant.defaultCurrency ?? "") ? tenant.defaultCurrency.toLowerCase() : null;
+  const common = { email: tenant.ownerEmail, name: tenant.name, tenantId, country };
+  const create: CreateV2Account = stripe.v2 ? stripe.v2.core.accounts.create.bind(stripe.v2.core.accounts) : (() => { throw new Error("Stripe client has no v2 accounts API"); });
 
-  let account: Stripe.Account;
+  let account: { id: string };
   try {
-    account = await stripe.accounts.create(
-      currency ? { ...base, default_currency: currency } : base,
-      { idempotencyKey: keyBase }
-    );
+    account = await create(buildV2AccountParams({ ...common, currency }), { idempotencyKey: keyBase, apiVersion: CONNECT_ACCOUNT_CREATE_API_VERSION });
   } catch (err) {
-    const e = err as { type?: string; param?: string };
-    if (currency && e?.type === "StripeInvalidRequestError" && e.param === "default_currency") {
-      account = await stripe.accounts.create(base, { idempotencyKey: `${keyBase}-nocur` });
+    const e = err as { type?: string; message?: string };
+    if (currency && /currenc/i.test(e?.message ?? "") && /invalid|support|not/i.test(e?.message ?? "")) {
+      account = await create(buildV2AccountParams({ ...common, currency: null }), { idempotencyKey: `${keyBase}-nocur`, apiVersion: CONNECT_ACCOUNT_CREATE_API_VERSION });
     } else {
       throw err;
     }

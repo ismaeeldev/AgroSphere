@@ -1,6 +1,7 @@
 import { sendEmailOrThrow, escapeHtml } from "@/lib/resend";
 import { formatOrderNumber } from "@/lib/orders/transitions";
-import { sendIndividually } from "@/lib/notifications/send-individually";
+import { sendIndividually, emailIdempotencyKey } from "@/lib/notifications/send-individually";
+import { withOrderEmailContext } from "@/lib/demo/order-context";
 
 // Module 8.5 — refund (customer) and dispute (tenant staff) emails. Plain functions over
 // sendEmailOrThrow, same shape as lib/notifications/order-confirmation.ts. Callers send strictly
@@ -45,9 +46,9 @@ export function buildRefundEmail(p: RefundEmailParams): { subject: string; html:
   return { subject, html };
 }
 
-export async function sendRefundEmail(p: RefundEmailParams): Promise<void> {
+async function sendRefundEmailInner(p: RefundEmailParams): Promise<void> {
   const { subject, html } = buildRefundEmail(p);
-  await sendEmailOrThrow({ to: p.customerEmail, subject, html });
+  await sendEmailOrThrow({ to: p.customerEmail, subject, html, idempotencyKey: emailIdempotencyKey(p.customerEmail, subject, html) });
 }
 
 export interface DisputeEmailParams {
@@ -95,15 +96,17 @@ export function buildDisputeEmail(p: DisputeEmailParams): { subject: string; htm
   };
 }
 
-export async function sendDisputeEmail(p: DisputeEmailParams): Promise<void> {
+async function sendDisputeEmailInner(p: DisputeEmailParams): Promise<void> {
   if (p.staffEmails.length === 0) return;
   const { subject, html } = buildDisputeEmail(p);
-  await sendIndividually(p.staffEmails, subject, html);
+  await sendIndividually(p.staffEmails, subject, html, { idempotent: true }); // retried by the outbox: never re-mail a recipient who already got it
 }
 
 // F-3607: a refund we e-mailed as issued later failed (or was cancelled). The customer is told it did not go through.
 export interface RefundFailedEmailParams {
   orderId: string;
+  /** Stripe refund id: two different refunds of the same amount that fail on one order must each notify the customer. */
+  refundId?: string;
   customerEmail: string;
   customerName: string;
   tenantName: string;
@@ -122,7 +125,12 @@ export function buildRefundFailedEmail(p: RefundFailedEmailParams): { subject: s
   return { subject, html };
 }
 
-export async function sendRefundFailedEmail(p: RefundFailedEmailParams): Promise<void> {
+async function sendRefundFailedEmailInner(p: RefundFailedEmailParams): Promise<void> {
   const { subject, html } = buildRefundFailedEmail(p);
-  await sendEmailOrThrow({ to: p.customerEmail, subject, html });
+  await sendEmailOrThrow({ to: p.customerEmail, subject, html, idempotencyKey: p.refundId ? `rf:${p.refundId}:${p.customerEmail.toLowerCase()}`.slice(0, 256) : emailIdempotencyKey(p.customerEmail, subject, html) });
 }
+
+// PAY-11: run inside the order's tenant email context so the central Resend patch redirects DEMO tenants and applies the per-tenant daily cap (same as order-confirmation.ts).
+export const sendRefundEmail = withOrderEmailContext(sendRefundEmailInner);
+export const sendDisputeEmail = withOrderEmailContext(sendDisputeEmailInner);
+export const sendRefundFailedEmail = withOrderEmailContext(sendRefundFailedEmailInner);

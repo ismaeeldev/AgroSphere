@@ -82,7 +82,7 @@ try {
   assert.equal(p.mode, "payment");
   assert.equal(p.automatic_tax?.enabled, true);
   assert.equal(p.payment_intent_data?.transfer_data?.destination, "acct_test");
-  assert.ok(p.cancel_url?.endsWith("/checkout?payment=cancelled"));
+  assert.ok(/\/checkout\?payment=cancelled&order=/.test(p.cancel_url ?? "")); // the cancel URL now also carries the order id
   assert.ok(p.success_url?.includes("/checkout/success?orderId=ord_x"));
   for (const li of p.line_items ?? []) {
     assert.equal(li.price_data?.tax_behavior, "exclusive");

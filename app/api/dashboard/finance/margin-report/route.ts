@@ -1,3 +1,5 @@
+import { getTenantTimezone } from "@/lib/tenant-timezone";
+import { zonedMidnightUtc } from "@/lib/tz";
 import { NextRequest, NextResponse } from "next/server";
 import { guardDashboardRoute, type GuardContext } from "@/lib/guards";
 import { guardErrorToResponse } from "@/lib/guards/guard-error-response";
@@ -27,11 +29,15 @@ async function getHandler(req: NextRequest) {
   const fromStr = sp.get("from") ?? new Date(now.getTime() - 365 * 86_400_000).toISOString().slice(0, 10);
   const bad = (message: string) => NextResponse.json({ error: "validation_error", message, retryable: false }, { status: 400 });
   if (!DAY.test(fromStr) || !DAY.test(toStr)) return bad("Dates must be YYYY-MM-DD.");
-  const from = new Date(fromStr + "T00:00:00Z");
-  const to = new Date(new Date(toStr + "T00:00:00Z").getTime() + 86_400_000);
+  // PAY-9: the dates are the store's LOCAL calendar days (same as Finance / Analytics / the order CSV), not UTC days.
+  const tz = await getTenantTimezone(tenantId);
+  const [fy, fm, fd] = fromStr.split("-").map(Number);
+  const [ty, tm, td] = toStr.split("-").map(Number);
+  const from = zonedMidnightUtc(fy, fm, fd, tz);
+  const to = zonedMidnightUtc(ty, tm, td + 1, tz);
   if (!(from < to)) return bad("The start date must be before the end date.");
   if (to.getTime() - from.getTime() > TAX_REPORT_MAX_MONTHS * 31 * 86_400_000) return bad(`Choose a range of at most ${TAX_REPORT_MAX_MONTHS} months.`);
-  const rows = await readMarginReport(tenantId, from, to);
+  const rows = await readMarginReport(tenantId, from, to, tz);
   const actor = ctx.session?.user as { id?: string; name?: string | null } | undefined;
   await writeTenantAudit(tenantId, { id: actor?.id ?? "", name: actor?.name ?? "Finance" }, AUDIT_ACTIONS.ORDERS_EXPORTED, { type: "Tenant", id: tenantId }, { kind: "margin_report", rows: rows.length, from: fromStr, to: toStr });
   return new NextResponse(marginReportCsv(rows), {

@@ -26,7 +26,7 @@ export async function runPriceReconcile(
   const batchSize = opts.batchSize ?? RECONCILE_BATCH_SIZE;
   const tenants = await prisma.tenant.findMany({
     where: { stripeSubscriptionId: { not: null }, status: { in: ["active", "suspended"] }, deletedAt: null, isDemo: false, ...(opts.afterId ? { id: { gt: opts.afterId } } : {}) },
-    select: { id: true, plan: true, stripeSubscriptionId: true, priceLockedAt: true, lockedPriceMinor: true, customPriceOverride: true },
+    select: { id: true, plan: true, pendingPlan: true, stripeSubscriptionId: true, priceLockedAt: true, lockedPriceMinor: true, customPriceOverride: true },
     orderBy: { id: "asc" },
     take: batchSize,
   });
@@ -35,16 +35,19 @@ export async function runPriceReconcile(
   let failed = 0;
   let checked = 0;
   for (const t of tenants) {
-    const list = plans.get(t.plan);
+    // PAY-4: a scheduled downgrade already moved Stripe to the TARGET price (requestPlanChange "relock"); Tenant.plan stays on the higher tier until
+    // period end. Pricing from t.plan pushed the higher price back and overbilled the next invoice, so price from the plan the tenant will be on.
+    const billedTier = t.pendingPlan ?? t.plan;
+    const list = plans.get(billedTier);
     if (list === undefined || !t.stripeSubscriptionId) continue;
     checked += 1;
     const price = effectivePrice(
-      { plan: t.plan, priceLockedAt: t.priceLockedAt, lockedPriceMinor: t.lockedPriceMinor, customPriceOverrideMajor: t.customPriceOverride === null ? null : Number(t.customPriceOverride) },
+      { plan: billedTier, priceLockedAt: t.priceLockedAt, lockedPriceMinor: t.lockedPriceMinor, customPriceOverrideMajor: t.customPriceOverride === null ? null : Number(t.customPriceOverride) },
       list,
       now
     );
     try {
-      await deps.updatePrice(t.stripeSubscriptionId, price.amountMinor, t.plan);
+      await deps.updatePrice(t.stripeSubscriptionId, price.amountMinor, billedTier);
     } catch (err) {
       failed += 1;
       console.error("[price-reconcile] failed for", t.id, errSummary(err));

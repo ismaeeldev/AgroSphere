@@ -1,14 +1,14 @@
 import type Stripe from "stripe";
 import { getStripe } from "@/lib/stripe/client";
-import { handleChargeRefunded } from "./refund";
+import { handleChargeRefunded, handleRefundFailed } from "./refund";
 import { defaultGuardDeps, recordWebhookAlert, WEBHOOK_ALERT_ACTIONS, type GuardDeps } from "../webhook-guards";
 import { payLog } from "@/lib/payments/log-err";
 
 // Module 8.3 (audit M8-3 B9) — `refund.updated` / `refund.failed` / `charge.refund.updated`.
 //   - A refund that settles (pending -> succeeded) re-runs the shared charge.refunded handler against
 //     the CURRENT charge, so Order.refundedAmount / status catch up (the handler is idempotent).
-//   - A refund that fails or is canceled is recorded as a durable staff-visible AuditLog row. The
-//     cumulative refundedAmount is monotonic and only ever counts succeeded refunds (8.5 owns that).
+//   - A refund that fails or is canceled first UNDOES what charge.refunded counted (handleRefundFailed, PAY-2: it was never wired before),
+//     then is recorded as a durable staff-visible AuditLog row and the customer is told.
 
 const idOf = (v: unknown): string | null =>
   typeof v === "string" ? v : v && typeof v === "object" && typeof (v as { id?: unknown }).id === "string" ? (v as { id: string }).id : null;
@@ -18,6 +18,8 @@ export interface RefundUpdatedDeps {
   notifyCustomer?: (located: { tenantId: string; orderId: string }, refund: Stripe.Refund) => Promise<void>;
   retrieveCharge: (chargeId: string, stripeAccount?: string) => Promise<Stripe.Charge>;
   replayChargeRefunded: (event: Stripe.Event) => Promise<void>;
+  /** PAY-2: a refund that failed AFTER charge.refunded counted it: lower Order.refundedAmount, reopen a `refunded` order, re-take restored stock. Idempotent. */
+  undoFailedRefund?: (event: Stripe.Event) => Promise<void>;
   guard: Pick<GuardDeps, "findOrderByPaymentIntent">;
   alert: typeof recordWebhookAlert;
 }
@@ -26,6 +28,7 @@ const defaultDeps: RefundUpdatedDeps = {
   retrieveCharge: (chargeId, stripeAccount) =>
     getStripe().charges.retrieve(chargeId, undefined, stripeAccount ? { stripeAccount } : undefined),
   replayChargeRefunded: handleChargeRefunded,
+  undoFailedRefund: handleRefundFailed,
   guard: defaultGuardDeps,
   alert: recordWebhookAlert,
   notifyCustomer: notifyCustomerOfFailedRefund,
@@ -44,6 +47,7 @@ export async function notifyCustomerOfFailedRefund(located: { tenantId: string; 
   if (!found?.order.customer?.email) return;
   await sendRefundFailedEmail({
     orderId: located.orderId,
+    refundId: refund.id,
     customerEmail: found.order.customer.email,
     customerName: found.order.customer.name,
     tenantName: found.tenantName,
@@ -71,6 +75,10 @@ export async function processRefundUpdated(event: Stripe.Event, deps: RefundUpda
   if (status === "failed" || status === "canceled" || event.type === "refund.failed") {
     const pi = idOf(refund.payment_intent);
     const located = pi ? await deps.guard.findOrderByPaymentIntent(pi) : null;
+    // PAY-2: undo the counted refund. A failure here must neither be swallowed (the event stays unprocessed and is retried, so money is never left shown
+    // as returned) nor hide the alert: staff are told and the customer corrected first, then the error is rethrown for the retry.
+    let undoError: unknown = null;
+    if (deps.undoFailedRefund) await deps.undoFailedRefund(event).catch((e: unknown) => { undoError = e; });
     await deps.alert({
       tenantId: located?.tenantId ?? null,
       action: WEBHOOK_ALERT_ACTIONS.REFUND_FAILED,
@@ -89,6 +97,7 @@ export async function processRefundUpdated(event: Stripe.Event, deps: RefundUpda
     if (located && deps.notifyCustomer) {
       await deps.notifyCustomer(located, refund).catch((err: unknown) => payLog.error(`[refund-updated] ${event.id}: customer correction not sent: ${err instanceof Error ? err.message : "error"}`));
     }
+    if (undoError) throw undoError;
     return "failure_recorded";
   }
   return `ignored_${status ?? "unknown"}`;

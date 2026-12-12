@@ -35,6 +35,7 @@
     "check:parity": "tsx --env-file-if-exists=.env.local scripts/check-migration-parity.mts --live",
     "check:launch": "npm run check:parity && npm run check:secrets && npm run check:readiness && npm run check:stripe && npm run check:env -- --check-example",
     "test": "tsx scripts/run-fast-tests.mts",
+    "test:payments": "node --env-file-if-exists=.env.local --import tsx --test --test-force-exit \"tests/payments-hardening/*.test.mts\" \"tests/fr-pay*.test.mts\"",
     "check:types": "tsc --noEmit",
     "lint:app": "eslint app lib components hooks stores proxy.ts"
   },

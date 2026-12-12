@@ -8,9 +8,9 @@ import { csvStreamHeader, csvStreamRow, type CsvColumn } from "@/lib/csv";
 export const TAX_REPORT_MAX_MONTHS = 36;
 export interface TaxRow { month: string; currency: string; orders: number; net: number; tax: number; gross: number; refundedGross: number; refundedTax: number; netOfRefundsTax: number }
 
-export async function readTaxReport(tenantId: string, from: Date, to: Date): Promise<TaxRow[]> {
+export async function readTaxReport(tenantId: string, from: Date, to: Date, tz: string = "UTC"): Promise<TaxRow[]> {
   const rows = await withTenantContext(tenantId, (tx) => tx.$queryRaw<Record<string, unknown>[]>`
-    SELECT to_char(date_trunc('month', o."createdAt"), 'YYYY-MM') AS month, upper(o.currency) AS currency, count(*)::int AS orders,
+    SELECT to_char(date_trunc('month', (o."createdAt" AT TIME ZONE 'UTC') AT TIME ZONE ${tz}::text), 'YYYY-MM') AS month, upper(o.currency) AS currency, count(*)::int AS orders,
            coalesce(sum(o.total - o.tax), 0) AS net, coalesce(sum(o.tax), 0) AS tax, coalesce(sum(o.total), 0) AS gross,
            coalesce(sum(o."refundedAmount"), 0) AS refunded_gross,
            coalesce(sum(CASE WHEN o.total > 0 THEN round(o."refundedAmount" * o.tax / o.total, 2) ELSE 0 END), 0) AS refunded_tax

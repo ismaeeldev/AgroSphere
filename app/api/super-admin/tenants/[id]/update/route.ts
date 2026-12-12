@@ -192,6 +192,9 @@ async function handler(req: NextRequest, ...args: unknown[]) {
   if (planChanging) {
     changes.push({ field: "plan", before: existing.plan, after: input.plan ?? null });
     data.plan = input.plan;
+    // PAY-7: a support plan change replaces any scheduled self-service downgrade; leaving it set made applyPendingPlanChange flip the plan to the stale target at period end.
+    data.pendingPlan = null;
+    data.pendingPlanAcknowledgedOverQuota = false;
 
     // Grandfathered-pricing interaction, per SRS 2.2.1a exactly: a plan change with no
     // customPriceOverride re-locks priceLockedAt at the new plan's CURRENT list price (the price

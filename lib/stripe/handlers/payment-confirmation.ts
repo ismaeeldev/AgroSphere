@@ -15,6 +15,7 @@ import {
   sendLatePaymentAlertEmail,
 } from "@/lib/notifications/order-confirmation";
 import { issueRefund } from "@/lib/payments/issue-refund";
+import { lateRefundKeyVersion } from "@/lib/payments/refund-retry-version";
 import { AUDIT_ACTIONS } from "@/lib/audit-actions";
 import { logErr, payLog } from "@/lib/payments/log-err";
 import { reconcileOrderStripeFeeSafe } from "@/lib/payments/fee-reconcile";
@@ -408,6 +409,7 @@ async function handleLatePayment(args: {
     amount: "full",
     initiatedBy: "system",
     paymentCaptured: { paymentIntentId },
+    keyVersion: lateRefundKeyVersion(event.created), // PAY-5: a cached Stripe failure is not replayed for 24h
   });
   const alreadyRefunded = !refund.success && refund.error === "already_fully_refunded";
   const staff = await withTenantContext(tenantId, async (tx) => ({

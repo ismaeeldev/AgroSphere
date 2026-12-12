@@ -5,6 +5,7 @@ import { isOrderAmountTooLarge } from "@/lib/checkout/order-limits";
 import { accountIdColumns, accountIdHash, accountIdWhere, decryptAccountId } from "@/lib/stripe/connect-account-crypto";
 import { withTenantContext } from "@/lib/auth-db";
 import { getStripe } from "@/lib/stripe/client";
+import type Stripe from "stripe";
 import { WEBHOOK_ALERT_ACTIONS } from "@/lib/stripe/webhook-guards";
 import { readAnonymousId } from "@/lib/guest-identity";
 import { linkDiagnosisToOrder } from "@/lib/diagnosis/outcome";
@@ -775,7 +776,28 @@ export async function createStripeCheckoutSession(
       couponId,
       storeName: tenant.name,
     });
-    const session = await stripe.checkout.sessions.create(built.params, { idempotencyKey: stripeKey });
+    let session: Stripe.Checkout.Session;
+    try {
+      session = await stripe.checkout.sessions.create(built.params, { idempotencyKey: stripeKey });
+    } catch (sessErr) {
+      // PAY-15: the shipping address is not a valid tax location for Stripe Tax (missing state/ZIP, unknown city). Do not fail the checkout: retry ONCE with no
+      // Customer so Checkout collects a billing address and Stripe Tax uses that (tax stays ON). Different params => a different idempotency key.
+      const code = (sessErr as { code?: string })?.code;
+      if (code !== "customer_tax_location_invalid" || !stripeCustomerId) throw sessErr;
+      console.error("[checkout] shipping address is not a valid tax location; retrying with billing-address tax", { orderId: pendingOrder.id });
+      const retry = buildCheckoutSessionParams({
+        order: orderInput,
+        expiresAtUnix,
+        fingerprint,
+        connectAccountId,
+        origin: tenantOrigin(tenant.subdomain),
+        customerEmail: customer?.email,
+        stripeCustomerId: undefined,
+        couponId,
+        storeName: tenant.name,
+      });
+      session = await stripe.checkout.sessions.create(retry.params, { idempotencyKey: `${stripeKey}:billing-tax` });
+    }
     createdSessionId = session.id;
     if (!session.url) throw new Error("Stripe returned a Session with no url");
 

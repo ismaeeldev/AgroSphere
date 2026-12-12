@@ -44,6 +44,8 @@ export async function reactivateTenant(
       where: {
         id: tenantId,
         status: "suspended",
+        // PAY-7: an automatic payment-recovery must never revive a soft-deleted store (void invoices from the deletion pause also reach here).
+        ...(trigger === "payment_recovery" ? { deletedAt: null } : {}),
         ...(trigger === "payment_recovery"
           ? { suspensionReason: "billing" as const }
           : trigger === "billing_override"

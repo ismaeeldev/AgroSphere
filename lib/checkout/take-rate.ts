@@ -157,7 +157,8 @@ export function buildCheckoutSessionParams(input: {
       // Refund/dispute events carry the PaymentIntent, not the Session, so tag it for 8.4/8.5.
       metadata: { orderId: order.id, tenantId: order.tenantId },
     },
-    automatic_tax: { enabled: true },
+    // PAY-14: Stripe requires the liable party whenever on_behalf_of is set. The seller is the merchant of record (F-2419), so the connected account is liable.
+    automatic_tax: { enabled: true, liability: { type: "account", account: connectAccountId } },
     // Tax location: the Customer's shipping address when we could build one (stripeCustomerId);
     // otherwise Checkout collects a billing address and Stripe Tax falls back to that.
     billing_address_collection: "required",

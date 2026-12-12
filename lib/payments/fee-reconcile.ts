@@ -103,14 +103,14 @@ export async function reconcileOrderStripeFee(tenantId: string, orderId: string,
     if (plan.kind === "refund_excess") {
       if (!facts.applicationFeeId) throw new Error("no application fee object to refund");
       const amt = Math.min(plan.amountMinor, collected);
-      await deps.refundApplicationFee(facts.applicationFeeId, amt, key, meta);
+      await deps.refundApplicationFee(facts.applicationFeeId, amt, `${key}:refund:${amt}`, meta); // key carries the amount: a retry after it moved must not reuse a key with other params
       adjusted = amt;
     } else if (plan.kind === "reverse_shortfall") {
       if (!facts.transferId) throw new Error("no destination transfer to reverse");
       const room = Math.max(0, facts.transferAmountMinor - facts.transferReversedMinor);
       const amt = Math.min(plan.amountMinor, room);
       unrecovered = plan.amountMinor - amt;
-      if (amt > 0) await deps.reverseTransfer(facts.transferId, amt, key, meta);
+      if (amt > 0) await deps.reverseTransfer(facts.transferId, amt, `${key}:reverse:${amt}`, meta);
       adjusted = amt;
     }
   } catch (err) {
