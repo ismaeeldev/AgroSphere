@@ -67,7 +67,7 @@ export default async function PricingPage() {
           <p className="max-w-xl text-lg leading-relaxed text-muted-foreground">Month-to-month, no contract. Upgrade or downgrade any time.</p>
         </div>
 
-        <div className="mx-auto mt-14 grid max-w-6xl grid-cols-1 items-stretch gap-6 md:grid-cols-3">
+        <div className="mx-auto mt-14 grid max-w-6xl grid-cols-1 items-stretch gap-6 md:grid-cols-3 md:grid-rows-[repeat(8,auto)] md:gap-y-0">
           {plans.length === 0 && (
             <p role="status" className="col-span-full rounded-2xl border bg-card p-8 text-center text-sm text-muted-foreground">
               Plan details are not available right now. Please refresh in a moment or <Link href="/contact" className="font-medium text-primary-ink underline-offset-4 hover:underline">contact us</Link>.
@@ -78,12 +78,12 @@ export default async function PricingPage() {
             const added = allFeatures.filter((f) => tiers[plan.tier as keyof typeof tiers].enabled.has(f.key) && !(previous && tiers[previous].enabled.has(f.key)));
             const featured = plan.featured;
             return (
-              <Reveal key={plan.tier} delay={(tierIndex(plan.tier) + 1) as 1 | 2 | 3} className="h-full">
+              <Reveal key={plan.tier} delay={(tierIndex(plan.tier) + 1) as 1 | 2 | 3} className="h-full md:row-span-8 md:grid md:grid-rows-subgrid">
               <div
                 className={cn(
-                  "mk-card relative flex h-full flex-col rounded-3xl p-8",
+                  "mk-card relative flex h-full flex-col rounded-3xl p-8 md:row-span-8 md:grid md:grid-rows-subgrid md:gap-y-0 md:p-6 lg:p-8",
                   featured
-                    ? "bg-primary-glass text-primary-foreground shadow-[0_40px_80px_-35px_rgba(15,61,28,0.8)] md:-my-3 md:py-11"
+                    ? "bg-primary-glass text-primary-foreground shadow-[0_40px_80px_-35px_rgba(15,61,28,0.8)] md:-my-3 md:py-11 lg:py-11"
                     : "bg-card text-foreground ring-1 ring-foreground/10 transition-shadow duration-300 hover:shadow-[0_30px_60px_-35px_rgba(16,64,32,0.35)] motion-reduce:transition-none"
                 )}
               >
@@ -95,8 +95,8 @@ export default async function PricingPage() {
                 )}
                 <h2 className="font-display text-2xl font-semibold tracking-[-0.005em]">{plan.name}</h2>
                 <p className="mt-4 flex items-baseline gap-1.5">
-                  <span className="font-display text-6xl font-semibold leading-none tracking-[-0.03em]">{priceText(plan.price)}</span>
-                  {Number.isFinite(plan.price) && <span className={cn("text-sm font-medium", featured ? "text-primary-foreground/70" : "text-muted-foreground")}>/ month</span>}
+                  <span className="font-display text-5xl font-semibold leading-none tracking-[-0.03em] lg:text-6xl">{priceText(plan.price)}</span>
+                  {Number.isFinite(plan.price) && <span className={cn("whitespace-nowrap text-sm font-medium", featured ? "text-primary-foreground/70" : "text-muted-foreground")}>/ month</span>}
                 </p>
                 <p className={cn("mt-4 min-h-[3.5rem] text-sm leading-relaxed", featured ? "text-primary-foreground/80" : "text-muted-foreground")}>{plan.description}</p>
 
@@ -144,7 +144,7 @@ export default async function PricingPage() {
           for details.
         </p>
 
-        <section className="mx-auto mt-24 grid max-w-5xl items-center gap-8 lg:grid-cols-[0.8fr_1.2fr] lg:gap-12" aria-labelledby="glimpse-title">
+        <section className="mx-auto mt-24 grid max-w-5xl grid-cols-1 items-center gap-8 lg:grid-cols-[0.8fr_1.2fr] lg:gap-12" aria-labelledby="glimpse-title">
           <div>
             <h2 id="glimpse-title" className="font-display text-2xl font-semibold tracking-[-0.01em] text-foreground sm:text-3xl">Finance and orders in one place</h2>
             <p className="mt-3 text-muted-foreground">Every plan includes a finance view. Standard and Business add refunds, disputes and payout reconciliation to it.</p>
@@ -164,14 +164,14 @@ export default async function PricingPage() {
             <p className="max-w-lg text-muted-foreground">Every plan starts with a full storefront. Higher tiers add finance, field and AI tooling.</p>
           </div>
           <div role="region" aria-label="Plan comparison table, scrolls horizontally" tabIndex={0} className="relative outline-none focus-visible:ring-2 focus-visible:ring-ring mt-10 overflow-x-auto rounded-3xl bg-card shadow-[0_24px_60px_-40px_rgba(16,64,32,0.35)] ring-1 ring-foreground/10">
-            <table className="w-full border-collapse min-w-[34rem] bg-card text-sm">
+            <table className="w-full border-collapse bg-card text-sm sm:min-w-[34rem]">
               <caption className="sr-only">Feature comparison across the Startup, Standard and Business plans</caption>
               <thead>
                 <tr className="border-b bg-muted text-left">
                   <th scope="col" className="sticky left-0 bg-muted px-3 py-4 font-semibold sm:px-5">Feature</th>
                   {plans.map((p) => (
-                    <th key={p.tier} scope="col" className={cn("w-[3.75rem] px-1 py-4 text-center text-xs font-semibold sm:w-auto sm:px-4 sm:text-sm", p.featured && "bg-primary-glass text-primary-foreground")}>
-                      <span className="block font-display text-sm sm:text-base">{p.name}</span>
+                    <th key={p.tier} scope="col" className={cn("w-[3.9rem] px-0.5 py-4 text-center text-xs font-semibold sm:w-auto sm:px-4 sm:text-sm", p.featured && "bg-primary-glass text-primary-foreground")}>
+                      <span className="block font-display text-[11px] leading-tight sm:text-base">{p.name}</span>
                       <span className={cn("hidden text-xs font-normal sm:block", p.featured ? "text-primary-foreground/75" : "text-muted-foreground")}>{priceText(p.price)} / mo</span>
                     </th>
                   ))}
@@ -184,7 +184,7 @@ export default async function PricingPage() {
                     {plans.map((p) => {
                       const included = tiers[p.tier as keyof typeof tiers].enabled.has(f.key);
                       return (
-                        <td key={p.tier} className={cn("px-2 py-3 text-center sm:px-4", p.featured && "bg-primary/5")}>
+                        <td key={p.tier} className={cn("px-1 py-3 text-center sm:px-4", p.featured && "bg-primary/5")}>
                           {included ? (
                             <>
                               <span className="mx-auto flex size-6 items-center justify-center rounded-full bg-secondary/10"><Check className="size-3.5 text-secondary" strokeWidth={3} aria-hidden="true" /></span>
@@ -202,22 +202,22 @@ export default async function PricingPage() {
                   </tr>
                 ))}
                 <tr className="border-b bg-muted last:border-0">
-                  <th scope="row" className="sticky left-0 bg-muted px-3 py-3 sm:px-5 text-left font-medium text-foreground/90">Commission on sales</th>
+                  <th scope="row" className="sticky left-0 bg-muted px-3 py-3 text-left text-xs font-medium text-foreground/90 sm:px-5 sm:text-sm">Commission on sales</th>
                   {plans.map((p) => (
-                    <td key={p.tier} className="px-2 py-3 text-center sm:px-4 font-medium">None</td>
+                    <td key={p.tier} className="px-1 py-3 text-center text-xs font-medium sm:px-4 sm:text-sm">None</td>
                   ))}
                 </tr>
                 <tr className="border-b bg-muted last:border-0">
-                  <th scope="row" className="sticky left-0 bg-muted px-3 py-3 sm:px-5 text-left font-medium text-foreground/90">Card fee (Stripe, at cost)</th>
+                  <th scope="row" className="sticky left-0 bg-muted px-3 py-3 text-left text-xs font-medium text-foreground/90 sm:px-5 sm:text-sm">Card fee (Stripe, at cost)</th>
                   {plans.map((p) => (
-                    <td key={p.tier} className="px-2 py-3 text-center text-xs sm:px-4 sm:text-sm font-medium">~2.9% + 30c</td>
+                    <td key={p.tier} className="px-1 py-3 text-center text-[10px] font-medium leading-tight sm:px-4 sm:text-sm">~2.9% + 30c</td>
                   ))}
                 </tr>
                 {(["Staff seats", "Storage"] as const).map((label) => (
                   <tr key={label} className="border-b bg-muted last:border-0">
-                    <th scope="row" className="sticky left-0 bg-muted px-3 py-3 sm:px-5 text-left font-medium text-foreground/90">{label}</th>
+                    <th scope="row" className="sticky left-0 bg-muted px-3 py-3 text-left text-xs font-medium text-foreground/90 sm:px-5 sm:text-sm">{label}</th>
                     {plans.map((p) => (
-                      <td key={p.tier} className="px-2 py-3 text-center sm:px-4 font-medium">{limitFor(p.tier, label)}</td>
+                      <td key={p.tier} className="px-1 py-3 text-center text-[11px] font-medium leading-tight sm:px-4 sm:text-sm">{limitFor(p.tier, label)}</td>
                     ))}
                   </tr>
                 ))}
@@ -227,7 +227,7 @@ export default async function PricingPage() {
         </section>
 
         {faqSections.length > 0 && (
-          <div id="faq" className="mx-auto mt-28 grid max-w-5xl scroll-mt-24 gap-10 lg:grid-cols-[1fr_1.6fr] lg:gap-16">
+          <div id="faq" className="mx-auto mt-28 grid max-w-5xl scroll-mt-24 grid-cols-1 gap-10 lg:grid-cols-[1fr_1.6fr] lg:gap-16">
             <div className="flex flex-col items-center gap-3 text-center lg:items-start lg:text-left">
               <Eyebrow>Questions</Eyebrow>
               <h2 className="font-display text-3xl font-semibold tracking-[-0.02em] sm:text-5xl">Pricing FAQ</h2>
