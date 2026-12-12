@@ -18,6 +18,7 @@ export function CapabilitySection({
   view,
   demoHref,
   shot,
+  anchorId,
 }: {
   index: number;
   headline: string;
@@ -26,12 +27,15 @@ export function CapabilitySection({
   demoHref: string;
   /** Real screenshot of the demo store (sample data); preferred over the CSS mock when present. */
   shot?: { src: string; alt: string; url?: string };
+  /** Target for the page's jump links. */
+  anchorId?: string;
 }) {
   const imageOnRight = index % 2 === 1;
   const number = String(index + 1).padStart(2, "0");
 
   return (
     <Reveal as="section" className={cn("py-14 lg:py-20", index % 2 === 1 ? "bg-muted/30" : "bg-background")}>
+      {anchorId && <span id={anchorId} aria-hidden="true" className="block h-0 scroll-mt-28" />}
       <Container>
         <div className={cn("grid grid-cols-1 items-center gap-12 lg:gap-16", (view || shot) && (imageOnRight ? "lg:grid-cols-[0.85fr_1.15fr]" : "lg:grid-cols-[1.15fr_0.85fr]"), (view || shot) && imageOnRight && "lg:grid-flow-col-dense")}>
           {(view || shot) && (

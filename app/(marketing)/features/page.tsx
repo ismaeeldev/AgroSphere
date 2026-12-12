@@ -30,6 +30,15 @@ const DEMO_LINKS: Record<string, string> = {
 };
 
 // Product views (sample data), keyed by CMS section. A section without a view renders text-only (never a placeholder).
+// Short labels for the jump links under the intro (the section headlines are too long for chips).
+const JUMP_LABELS: Record<string, string> = {
+  "storefront-theming": "Storefront",
+  "product-order-finance": "Orders & finance",
+  "field-officer-network": "Field officers",
+  "rag-chatbot": "AI chatbot",
+  "image-diagnosis": "Crop diagnosis",
+};
+
 const FEATURE_VIEWS: Record<string, MockView> = {
   "storefront-theming": "storefront",
   "product-order-finance": "orders",
@@ -70,6 +79,17 @@ export default async function FeaturesPage() {
           <p className="max-w-2xl text-lg leading-relaxed text-muted-foreground">
             Five capabilities, explained in depth. Every screenshot below is the live demo, so you can open it and try the same thing yourself.
           </p>
+          <nav aria-label="Jump to a capability" className="mt-2 max-w-3xl">
+            <ul className="flex flex-wrap justify-center gap-2">
+              {sections.filter((s) => JUMP_LABELS[s.sectionKey]).map((s) => (
+                <li key={s.id}>
+                  <a href={`#${s.sectionKey}`} className="inline-flex min-h-11 items-center rounded-full border border-border bg-background/80 px-4 text-sm font-medium text-foreground outline-none backdrop-blur-sm transition-colors hover:bg-secondary/10 focus-visible:ring-2 focus-visible:ring-ring">
+                    {JUMP_LABELS[s.sectionKey]}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
         </Container>
       </div>
 
@@ -82,6 +102,7 @@ export default async function FeaturesPage() {
           view={FEATURE_VIEWS[section.sectionKey] ?? null}
           shot={FEATURE_SHOTS[section.sectionKey]}
           demoHref={DEMO_LINKS[section.sectionKey] ?? `${DEMO}/`}
+          anchorId={section.sectionKey}
         />
       ))}
       <FinalCta demoUrl={DEMO} />
