@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ColumnDef } from "@tanstack/react-table";
-import { FilterBar } from "@/components/shared/FilterBar";
+import { FilterBar, FilterField } from "@/components/shared/FilterBar";
 import { toast } from "@/lib/toast";
 import { CheckCircle2, Clock, MailCheck, UserMinus } from "lucide-react";
 import { PageHeader } from "@/components/dashboard/PageHeader";
@@ -223,32 +223,33 @@ export function SubscribersClient() {
         className="pb-0"
         description="People who signed up to your storefront newsletter. Only confirmed addresses agreed (double opt-in) to receive your emails."
       />
-      <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3" aria-label="Subscriber totals">
+      <dl className="grid grid-cols-3 gap-2 sm:gap-3" aria-label="Subscriber totals">
         {(["confirmed", "pending", "unsubscribed"] as const).map((k) => {
           const Icon = BADGE[k][2];
           return (
-            <div key={k} className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-4 shadow-xs transition-all duration-150 motion-reduce:transition-none hover:border-border hover:shadow-sm">
+            <div key={k} className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-3 shadow-xs transition-all sm:p-4 duration-150 motion-reduce:transition-none hover:border-border hover:shadow-sm">
               <div className="flex items-center justify-between">
                 <dt className="text-xs font-medium text-muted-foreground">{BADGE[k][1]}</dt>
-                <div className="flex size-7 items-center justify-center rounded-lg border border-border/60 bg-muted/40 text-muted-foreground">
+                <div className="flex size-7 items-center justify-center rounded-lg border border-border/60 bg-muted/40 text-muted-foreground max-sm:hidden">
                   <Icon className="size-3.5" aria-hidden="true" />
                 </div>
               </div>
-              <dd className="mt-3 font-mono text-2xl font-bold tracking-tight tabular-nums text-foreground sm:text-3xl">
+              <dd className="mt-2 font-mono text-2xl font-bold tracking-tight tabular-nums text-foreground sm:text-3xl">
                 {counts[k]}
               </dd>
             </div>
           );
         })}
       </dl>
-      <FilterBar aria-label="Subscriber filters" className="items-center rounded-xl border border-border/80 bg-card/70 p-3 shadow-2xs backdrop-blur-xs">
+      <FilterBar aria-label="Subscriber filters">
+        <FilterField label="Show">
         <div role="group" aria-label="Filter subscribers" className="flex flex-wrap gap-2">
           {FILTERS.map((f) => (
             <Button
               key={f.value}
               type="button"
               size="sm"
-              className={cn("min-h-11 min-w-11 rounded-lg text-xs font-medium shadow-2xs transition-colors duration-150 sm:min-h-8 motion-reduce:transition-none", filter === f.value ? "border-primary/20 shadow-xs" : "border-border/80")}
+              className={cn("min-h-11 min-w-11 rounded-lg text-xs font-medium shadow-2xs transition-colors duration-150 sm:min-h-9 motion-reduce:transition-none", filter === f.value ? "border-primary/20 shadow-xs" : "border-border/80")}
               variant={filter === f.value ? "default" : "outline"}
               aria-pressed={filter === f.value}
               onClick={() => list.set({ status: f.value === "confirmed" ? null : f.value })}
@@ -257,7 +258,10 @@ export function SubscribersClient() {
             </Button>
           ))}
         </div>
-        <UrlSearchField list={list} label="Search subscribers" placeholder="Search by email" />
+        </FilterField>
+        <FilterField label="Search" grow>
+          <UrlSearchField list={list} label="Search subscribers" placeholder="Search by email" />
+        </FilterField>
       </FilterBar>
       <FilterChips chips={chips} onRemove={(k) => list.set({ [k]: null })} />
       {error && <ListErrorPanel error={error} noun="subscribers" onRetry={() => load()} />}

@@ -112,9 +112,9 @@ export function AuditLogView(p: AuditViewProps) {
               <thead>
                 <tr className={TABLE_HEAD_ROW}>
                   <th scope="col" className="w-12 px-2"><span className="sr-only">Expand</span></th>
-                  <th scope="col" aria-sort="descending" className="whitespace-nowrap px-4 font-semibold text-xs uppercase tracking-wider text-muted-foreground/80">When</th>
-                  <th scope="col" className="px-4 font-semibold text-xs uppercase tracking-wider text-muted-foreground/80">Staff member</th>
-                  <th scope="col" className="px-4 font-semibold text-xs uppercase tracking-wider text-muted-foreground/80">Activity</th>
+                  <th scope="col" aria-sort="descending" className="whitespace-nowrap px-4 text-left font-semibold text-xs uppercase tracking-wider text-muted-foreground/80">When</th>
+                  <th scope="col" className="px-4 text-left font-semibold text-xs uppercase tracking-wider text-muted-foreground/80">Staff member</th>
+                  <th scope="col" className="px-4 text-left font-semibold text-xs uppercase tracking-wider text-muted-foreground/80">Activity</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/60">
@@ -168,7 +168,7 @@ function FilterBar(p: AuditViewProps) {
             value={p.filters.search}
             maxLength={100}
             onChange={(e) => p.onFilterChange({ search: e.target.value })}
-            className={cn("h-11 w-full rounded-lg border-border/80 bg-background/80 pl-9 pr-10 shadow-2xs transition-colors focus:bg-background md:w-72 [&::-webkit-search-cancel-button]:hidden", FOCUS_RING)}
+            className={cn("h-11 w-full rounded-lg border-border/80 bg-background/80 pl-9 pr-10 shadow-2xs transition-colors focus:bg-background md:w-80 [&::-webkit-search-cancel-button]:hidden", FOCUS_RING)}
           />
           {p.filters.search && (
             <button type="button" aria-label="Clear search" onClick={() => p.onFilterChange({ search: "" })} className={cn("absolute right-0 top-1/2 flex size-11 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground/70 transition-colors duration-150 hover:text-foreground active:scale-95 motion-reduce:transform-none", FOCUS_RING)}>
@@ -180,7 +180,7 @@ function FilterBar(p: AuditViewProps) {
       <div className="flex flex-col gap-1.5">
         <span id="audit-staff-label" className="text-[11px] font-semibold uppercase leading-none tracking-wider text-muted-foreground/80">Staff member</span>
         <Select value={p.filters.staffId} onValueChange={(v) => p.onFilterChange({ staffId: String(v) })} items={staffItems}>
-          <SelectTrigger aria-labelledby="audit-staff-label" className={cn("min-h-11 w-full rounded-lg border-border/80 bg-background/80 shadow-2xs md:min-h-11 md:w-52", FOCUS_RING)}>
+          <SelectTrigger aria-labelledby="audit-staff-label" className={cn("min-h-11 w-full rounded-lg border-border/80 bg-background/80 shadow-2xs md:min-h-11 md:w-44", FOCUS_RING)}>
             <SelectValue placeholder="All staff" />
           </SelectTrigger>
           <SelectContent className="rounded-xl border-border/80 shadow-md">
@@ -191,7 +191,7 @@ function FilterBar(p: AuditViewProps) {
       <div className="flex flex-col gap-1.5">
         <span id="audit-action-label" className="text-[11px] font-semibold uppercase leading-none tracking-wider text-muted-foreground/80">Activity type</span>
         <Select value={p.filters.action} onValueChange={(v) => p.onFilterChange({ action: String(v) })} items={actionItems}>
-          <SelectTrigger aria-labelledby="audit-action-label" className={cn("min-h-11 w-full rounded-lg border-border/80 bg-background/80 shadow-2xs md:min-h-11 md:w-60", FOCUS_RING)}>
+          <SelectTrigger aria-labelledby="audit-action-label" className={cn("min-h-11 w-full rounded-lg border-border/80 bg-background/80 shadow-2xs md:min-h-11 md:w-52", FOCUS_RING)}>
             <SelectValue placeholder="All activity" />
           </SelectTrigger>
           <SelectContent className="rounded-xl border-border/80 shadow-md">
@@ -202,11 +202,11 @@ function FilterBar(p: AuditViewProps) {
       <div className="flex gap-3">
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <Label htmlFor="audit-from" className="text-[11px] font-semibold uppercase leading-none tracking-wider text-muted-foreground/80">From</Label>
-          <Input id="audit-from" type="date" value={p.filters.from} max={p.filters.to || undefined} onChange={(e) => p.onFilterChange({ from: e.target.value })} className={cn("h-11 rounded-lg border-border/80 bg-background/80 shadow-2xs md:w-40", FOCUS_RING)} />
+          <Input id="audit-from" type="date" value={p.filters.from} max={p.filters.to || undefined} onChange={(e) => p.onFilterChange({ from: e.target.value })} className={cn("h-11 rounded-lg border-border/80 bg-background/80 shadow-2xs md:w-36", FOCUS_RING)} />
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-1.5">
           <Label htmlFor="audit-to" className="text-[11px] font-semibold uppercase leading-none tracking-wider text-muted-foreground/80">To</Label>
-          <Input id="audit-to" type="date" value={p.filters.to} min={p.filters.from || undefined} onChange={(e) => p.onFilterChange({ to: e.target.value })} className={cn("h-11 rounded-lg border-border/80 bg-background/80 shadow-2xs md:w-40", FOCUS_RING)} />
+          <Input id="audit-to" type="date" value={p.filters.to} min={p.filters.from || undefined} onChange={(e) => p.onFilterChange({ to: e.target.value })} className={cn("h-11 rounded-lg border-border/80 bg-background/80 shadow-2xs md:w-36", FOCUS_RING)} />
         </div>
       </div>
       {p.hasFilters && (
@@ -261,7 +261,7 @@ interface RowProps {
 function DesktopRow({ e, open, onToggle, full, onViewFull, tz }: RowProps) {
   return (
     <>
-      <tr className={cn("min-h-12 align-top transition-colors duration-150 motion-reduce:transition-none", TABLE_ROW, open && "bg-muted/20 border-l-2 border-l-primary")} data-testid="audit-row">
+      <tr className={cn("min-h-12 align-middle transition-colors duration-150 motion-reduce:transition-none", TABLE_ROW, open && "bg-muted/20 border-l-2 border-l-primary")} data-testid="audit-row">
         <td className="w-12 px-2 py-1"><ToggleButton e={e} open={open} onToggle={onToggle} /></td>
         <td className="whitespace-nowrap px-4 py-3 text-muted-foreground"><time dateTime={e.createdAt} className="font-mono text-xs tabular-nums">{formatWhen(e.createdAt, tz)}</time></td>
         <td className="max-w-[16rem] px-4 py-3"><ActorCell e={e} /></td>

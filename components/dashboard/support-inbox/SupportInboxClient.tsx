@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FilterBar } from "@/components/shared/FilterBar";
+import { FilterBar, FilterField } from "@/components/shared/FilterBar";
 import { toast } from "@/lib/toast";
 import { Check, Inbox, RotateCcw } from "lucide-react";
 import { PageHeader } from "@/components/dashboard/PageHeader";
@@ -100,14 +100,15 @@ export function SupportInboxClient() {
         className="pb-0"
         description="Messages sent from your storefront contact form. Reply by email, then mark them resolved."
       />
-      <FilterBar aria-label="Message filters" className="items-center rounded-xl border border-border/80 bg-card/70 p-3 shadow-2xs backdrop-blur-xs">
+      <FilterBar aria-label="Message filters">
+        <FilterField label="Show">
         <div role="group" aria-label="Filter messages" className="flex flex-wrap gap-2">
           {FILTERS.map((f) => (
             <Button
               key={f.value}
               type="button"
               size="sm"
-              className={cn("min-h-11 rounded-lg text-xs font-medium shadow-2xs transition-colors duration-150 sm:min-h-8 motion-reduce:transition-none", filter === f.value ? "border-primary/20 shadow-xs" : "border-border/80")}
+              className={cn("min-h-11 rounded-lg text-xs font-medium shadow-2xs transition-colors duration-150 sm:min-h-9 motion-reduce:transition-none", filter === f.value ? "border-primary/20 shadow-xs" : "border-border/80")}
               variant={filter === f.value ? "default" : "outline"}
               aria-pressed={filter === f.value}
               onClick={() => list.set({ status: f.value === "open" ? null : f.value })}
@@ -116,7 +117,10 @@ export function SupportInboxClient() {
             </Button>
           ))}
         </div>
-        <UrlSearchField list={list} label="Search messages" placeholder="Search subject, name or email" />
+        </FilterField>
+        <FilterField label="Search" grow>
+          <UrlSearchField list={list} label="Search messages" placeholder="Search subject, name or email" />
+        </FilterField>
       </FilterBar>
       <FilterChips chips={chips} onRemove={(k) => list.set({ [k]: null })} />
       {error && (

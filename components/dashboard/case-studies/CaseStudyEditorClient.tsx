@@ -314,7 +314,10 @@ export function CaseStudyEditorClient({ initial }: { initial?: CaseStudyDetailDT
         >
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" /> Case Studies
         </Link>
-        <h1 className="font-heading mb-1 text-xl font-semibold tracking-tight text-foreground">{title}</h1>
+        <div className="flex items-center gap-2.5 pb-1">
+          <span aria-hidden="true" className="h-6 w-1 shrink-0 rounded-full bg-primary-ink sm:h-7" />
+          <h1 className="font-heading text-xl font-semibold tracking-[-0.015em] text-foreground text-balance sm:text-2xl">{title}</h1>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 lg:items-start">

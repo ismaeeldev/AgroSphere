@@ -5,11 +5,10 @@ import { FEE_COPY } from "@/lib/payments/fee-copy";
 import { PaymentBreakdown } from "@/components/dashboard/orders/PaymentBreakdown";
 import { SafeImg } from "@/components/dashboard/SafeImg";
 import { groupOrderLines } from "@/lib/bundles/shared";
-import Link from "next/link";
 import type { OrderStatus } from "@prisma/client";
 import { motion, useReducedMotion } from "framer-motion";
 import { toast } from "@/lib/toast";
-import { ArrowLeft, Loader2, PackageSearch, TriangleAlert } from "lucide-react";
+import { Loader2, PackageSearch, TriangleAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -25,6 +24,7 @@ import { OrderStatusBadge, PaymentStatusBadge } from "./OrderStatusBadge";
 import { OrderStatusControl } from "./OrderStatusControl";
 import { OrderNotesSection, type OrderNoteView } from "./OrderNotesSection";
 import { OrderConfirmDialog } from "./OrderConfirmDialog";
+import { PageHeader } from "@/components/dashboard/PageHeader";
 import { RefundDialog } from "./RefundDialog";
 import { RestockReturnedPanel } from "./RestockReturnedPanel";
 import { oversoldHoursLeft } from "@/lib/orders/oversold-window";
@@ -366,29 +366,30 @@ export function OrderDetailClient({ orderId, timezone }: { orderId: string; time
 
   return (
     <div className="flex min-w-0 flex-col gap-6">
-      <div className="flex flex-col gap-3">
-        <Link
-          href="/dashboard/orders"
-          className={cn("inline-flex min-h-11 w-fit items-center gap-1 rounded-sm text-sm text-muted-foreground hover:text-foreground md:min-h-0", FOCUS_RING)}
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Orders
-        </Link>
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="font-mono text-xl font-semibold tracking-tight">Order {formatOrderNumber(order.id)}</h1>
+      <PageHeader
+        className="pb-0"
+        backHref="/dashboard/orders"
+        backLabel="Orders"
+        title={`Order ${formatOrderNumber(order.id)}`}
+        badge={
           <OrderStatusBadge
             status={order.status}
             refundedAmount={order.refundedAmount}
             total={order.total}
             currency={order.currency}
           />
-          {order.status === "cancelled" && order.cancelledBy && (
-            <span className="text-xs text-muted-foreground">
-              by {order.cancelledBy === "customer" ? "the customer" : "staff"}{order.cancelReason ? ` (${cancelReasonLabel(order.cancelReason)})` : ""}
-            </span>
-          )}
-        </div>
-        <p className="text-sm text-muted-foreground">Placed <time dateTime={order.createdAt}>{formatPlaced(order.createdAt, timezone)}</time></p>
-      </div>
+        }
+        description={
+          <>
+            Placed <time dateTime={order.createdAt}>{formatPlaced(order.createdAt, timezone)}</time>
+            {order.status === "cancelled" && order.cancelledBy && (
+              <span className="ms-2 text-xs">
+                · cancelled by {order.cancelledBy === "customer" ? "the customer" : "staff"}{order.cancelReason ? ` (${cancelReasonLabel(order.cancelReason)})` : ""}
+              </span>
+            )}
+          </>
+        }
+      />
 
       {/* payment_confirmed_oversold: its OWN resolution UI, never part of the normal action buttons. */}
       {isOversold && (
@@ -567,14 +568,14 @@ export function OrderDetailClient({ orderId, timezone }: { orderId: string; time
                   </Button>
                 </div>
               )}
-              {!isPendingLike(order.status) && (
-                <div>
+              {(!isPendingLike(order.status) || canInvoice) && (
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {!isPendingLike(order.status) && (
                   <a href={`/api/dashboard/orders/${encodeURIComponent(order.id)}/packing-slip`} download className={cn("inline-flex min-h-11 items-center rounded-lg border border-input/80 bg-background/80 px-3 py-1.5 text-sm font-medium hover:bg-muted shadow-2xs transition-colors md:min-h-9", FOCUS_RING)}>Download packing slip (PDF)</a>
-                </div>
-              )}
-              {canInvoice && (
-                <div>
+                  )}
+                  {canInvoice && (
                   <InvoiceDownload endpoint={`/api/dashboard/orders/${encodeURIComponent(order.id)}/invoice`} className={cn("min-h-11 md:min-h-9", FOCUS_RING)} />
+                  )}
                 </div>
               )}
             </section>

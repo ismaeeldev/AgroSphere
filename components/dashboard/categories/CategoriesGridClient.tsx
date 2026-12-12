@@ -170,8 +170,8 @@ export function CategoriesGridClient() {
               <SelectContent>{SORT_ITEMS.map((i) => <SelectItem key={i.value} value={i.value}>{i.label}</SelectItem>)}</SelectContent>
             </Select>
           </FilterField>
-          <SavedViews storageKey="categories" presets={VIEW_PRESETS} apply={list.apply} />
-          {hasFilters && <Button variant="ghost" size="sm" className={FOCUS_RING} onClick={() => list.clearFilters()}>Clear filters</Button>}
+          <SavedViews storageKey="categories" presets={VIEW_PRESETS} apply={list.apply} className="sm:min-h-9" />
+          {hasFilters && <Button variant="ghost" size="sm" className={`sm:h-9 ${FOCUS_RING}`} onClick={() => list.clearFilters()}>Clear filters</Button>}
         </FilterBar>
         <FilterChips chips={chips} onRemove={(k) => list.set({ [k]: null })} onClearAll={() => list.clearFilters()} />
       </RevealItem>
@@ -202,7 +202,7 @@ export function CategoriesGridClient() {
                     />
                   </div>
 
-                  <div className="relative h-36 w-full overflow-hidden bg-muted/40">
+                  <div className="relative h-28 w-full overflow-hidden bg-muted/40 sm:h-36">
                     {category.image ? (
                       // eslint-disable-next-line @next/next/no-img-element -- remote Cloudinary origin, out of this sub-module's next/image config scope
                       <img src={category.image} alt="" loading="lazy" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none" />

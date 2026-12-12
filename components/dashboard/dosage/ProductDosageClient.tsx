@@ -145,7 +145,7 @@ export function ProductDosageClient({ highlightId }: { highlightId?: string }) {
         accessorKey: "description",
         header: "Description",
         enableSorting: false,
-        meta: { className: "hidden sm:table-cell" },
+        meta: { className: "hidden xl:table-cell" },
         cell: ({ row }) => (
           <span className="block max-w-[16rem] truncate text-sm text-muted-foreground" title={row.original.description}>
             {row.original.description || <span className="text-muted-foreground/60">—</span>}
@@ -160,7 +160,7 @@ export function ProductDosageClient({ highlightId }: { highlightId?: string }) {
         cell: ({ row }) => (
           <div className="flex justify-end gap-1.5">
             <Button
-              variant="ghost"
+              variant="outline"
               size="sm"
               onClick={() => openEdit(row.original)}
               aria-label={`Edit dosage for ${row.original.productName}`}
@@ -232,7 +232,7 @@ export function ProductDosageClient({ highlightId }: { highlightId?: string }) {
             </button>
           ))}
         </div>
-        <Button onClick={() => openAdd(null)} className="rounded-xl shadow-xs transition-all duration-150 max-md:min-h-11 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none">
+        <Button onClick={() => openAdd(null)} className="min-h-11 rounded-xl shadow-xs transition-all duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none">
           <Plus className="h-4 w-4" aria-hidden="true" /> Add Dosage Config
         </Button>
       </div>

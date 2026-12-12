@@ -1,0 +1,42 @@
+[
+ [
+  "blight early 2ac",
+  "1 kg"
+ ],
+ [
+  "mix chip present",
+  1
+ ],
+ [
+  "mix block",
+  {
+   "conflict": true,
+   "disclaimer": true,
+   "compatibleClaim": false
+  }
+ ],
+ [
+  "add disabled on conflict",
+  true
+ ],
+ [
+  "restricted notice",
+  1
+ ],
+ [
+  "restricted add disabled before ack",
+  true
+ ],
+ [
+  "restricted add enabled after ack",
+  true
+ ],
+ [
+  "restricted qty (0.6 L x1.25 = 0.75 L)",
+  "750 mL"
+ ],
+ [
+  "added state",
+  "Adding to cart... · $23.90"
+ ]
+]

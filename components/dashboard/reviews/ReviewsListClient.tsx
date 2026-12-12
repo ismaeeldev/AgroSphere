@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
-import { MessageSquareText, Star, CornerDownRight, Trash2, Eye, EyeOff } from "lucide-react";
+import { MessageSquareText, Star, CornerDownRight, Trash2 } from "lucide-react";
 import { toast } from "@/lib/toast";
 import { DataTable, type RowAction } from "@/components/dashboard/DataTable";
 import { PageHeader } from "@/components/dashboard/PageHeader";
@@ -189,7 +189,7 @@ export function ReviewsListClient({ timezone }: { timezone?: string } = {}) {
           </div>
         ),
       },
-      { accessorKey: "rating", header: "Rating", meta: { numeric: true, className: "max-md:hidden" }, cell: ({ row }) => <span className="tabular-nums font-semibold text-foreground">{row.original.rating}</span> },
+      { accessorKey: "rating", header: "Rating", meta: { numeric: true, className: "max-md:hidden", mobile: "hidden" }, cell: ({ row }) => <span className="tabular-nums font-semibold text-foreground">{row.original.rating}</span> },
       { accessorKey: "createdAt", header: "Date", cell: ({ row }) => <span className="whitespace-nowrap text-sm text-muted-foreground">{formatDay(row.original.createdAt, timezone)}</span> },
       {
         id: "state",
@@ -333,7 +333,7 @@ export function ReviewsListClient({ timezone }: { timezone?: string } = {}) {
                 className={cn("resize-none text-sm", FOCUS_RING)}
               />
             </div>
-            <DialogFooter className="gap-2 sm:gap-0 pt-2">
+            <DialogFooter className="gap-2 sm:gap-2 sticky -bottom-6 z-10 -mx-6 -mb-6 border-t bg-card px-6 py-4 sm:-bottom-7 sm:-mx-7 sm:-mb-7 sm:px-7 max-sm:-bottom-[calc(1.5rem+env(safe-area-inset-bottom))] max-sm:-mb-[calc(1.5rem+env(safe-area-inset-bottom))] max-sm:pb-[calc(1rem+env(safe-area-inset-bottom))]">
               <DialogClose render={<Button type="button" variant="ghost" className={cn("min-h-11 sm:min-h-9", FOCUS_RING)} />}>Cancel</DialogClose>
               <Button type="submit" loading={!!busyId} disabled={!draft.trim()} className={cn("min-h-11 sm:min-h-9 active:scale-95 transition-all motion-reduce:transition-none", FOCUS_RING)}>
                 Post reply

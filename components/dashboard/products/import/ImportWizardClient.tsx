@@ -227,9 +227,6 @@ export function ImportWizardClient() {
     <div className="mx-auto max-w-4xl space-y-6">
       <div className="space-y-2">
         <WizardStepIndicator currentStep={step} labels={STEP_LABELS} />
-        <p className="text-sm text-muted-foreground sm:hidden" aria-hidden="true">
-          Step {step} of 3: {STEP_LABELS[step - 1]}
-        </p>
       </div>
 
       <motion.div key={phase} ref={stepRegion} className="space-y-6" initial={reduce ? false : { opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: reduce ? 0 : 0.6, ease: [0.22, 1, 0.36, 1] }}>

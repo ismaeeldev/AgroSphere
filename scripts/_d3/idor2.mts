@@ -1,0 +1,24 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { readFileSync } from "node:fs";
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const st = JSON.parse(readFileSync(process.env.D3_STATE!, "utf8"));
+const H = "http://d3a.localhost:3300"; let n = Math.floor(Math.random() * 20000);
+const call = async (path: string, o: any = {}) => { n++; const r = await fetch(H + path, { method: o.method ?? "GET", redirect: "manual", headers: { "content-type": "application/json", origin: H, "x-forwarded-for": `10.${90 + (n % 100)}.${n % 250}.7`, ...(o.cookie ? { cookie: o.cookie } : {}) }, body: o.body === undefined ? undefined : JSON.stringify(o.body) }); const text = await r.text(); const sc = r.headers.getSetCookie?.() ?? []; const m = sc.map((c) => c.match(/agrosphere\.tenant-session-token=([^;]*)/)).find(Boolean); return { status: r.status, text, loc: r.headers.get("location"), cookie: m ? `agrosphere.tenant-session-token=${m[1]}` : null }; };
+const t = await prisma.tenant.findUniqueOrThrow({ where: { subdomain: "d3a" }, select: { id: true } });
+const rows = await withTenantContext(t.id, (tx) => tx.customerAddress.findMany({ where: { label: "MA" } }));
+console.log("MA rows", JSON.stringify(rows.map((r) => ({ cust: r.customerId, ten: r.tenantId, isX: r.customerId === st.X.id, isX2: r.customerId === st.X2.id }))), "tenantA", t.id);
+const l = await call("/api/customer/login", { method: "POST", body: { email: st.X.email, password: st.X.pw } });
+console.log("login", l.status, !!l.cookie);
+const ck = l.cookie!;
+const ex = await call("/api/storefront/profile/export", { method: "POST", cookie: ck, body: {} });
+console.log("export", ex.status, ex.text.length, ex.text.includes(st.X.email), ex.text.includes(st.X2.email), ex.text.includes(st.OX2), ex.text.includes(st.OY));
+const g = await call("/profile");
+console.log("GET /profile guest", g.status, g.loc, "marker redirect/login in body:", /NEXT_REDIRECT|\/login/.test(g.text), "has email?", g.text.includes(st.X.email));
+const fo = await call(`/profile/orders/${st.OX2}`, { cookie: ck });
+console.log("foreign order page", fo.status, "contains item name P / total:", /\$10|>P</.test(fo.text), "notfound marker:", /not found|NEXT_NOT_FOUND|404/i.test(fo.text), "noindex:", /noindex/.test(fo.text));
+const ow = await call(`/profile/orders/${st.OX}`, { cookie: ck });
+console.log("own order page", ow.status, "has addr:", /Nairobi|1/.test(ow.text), ow.text.length);
+const s2 = await call("/api/storefront/profile/addresses", { cookie: ck });
+console.log("session still valid after", s2.status);
+await prisma.$disconnect();

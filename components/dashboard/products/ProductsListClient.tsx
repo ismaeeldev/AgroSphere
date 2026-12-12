@@ -668,7 +668,7 @@ export function ProductsListClient({ initialCategoryId, initialStockFilter, init
             </SelectContent>
           </Select>
           </FilterField>
-          <FilterField half label="Regulatory">
+          <FilterField label="Regulatory" className="max-sm:w-full">
           <Select
             value={regulatoryFilter}
             onValueChange={(v) => { list.set({ regulatory: v === "all" ? null : (v as string) }); clearSelection(); }}

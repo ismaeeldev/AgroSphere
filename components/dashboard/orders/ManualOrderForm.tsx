@@ -2,10 +2,10 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { SafeImg } from "@/components/dashboard/SafeImg";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "@/lib/toast";
-import { ArrowLeft, Loader2, Minus, Plus, Search, TriangleAlert, UserPlus, X } from "lucide-react";
+import { Loader2, Minus, Plus, Search, TriangleAlert, UserPlus, X } from "lucide-react";
+import { PageHeader } from "@/components/dashboard/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -492,16 +492,13 @@ export function ManualOrderForm() {
 
   return (
     <div className="flex min-w-0 flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <Link
-          href="/dashboard/orders"
-          className={cn("inline-flex w-fit items-center gap-1 rounded-sm text-sm text-muted-foreground hover:text-foreground", FOCUS_RING)}
-        >
-          <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Orders
-        </Link>
-        <h1 className="font-heading mb-1 text-xl font-semibold tracking-tight text-foreground">New manual order</h1>
-        <p className="text-sm text-muted-foreground">For phone or in-person orders placed on a customer&apos;s behalf.</p>
-      </div>
+      <PageHeader
+        className="pb-0"
+        backHref="/dashboard/orders"
+        backLabel="Orders"
+        title="New manual order"
+        description="For phone or in-person orders placed on a customer's behalf."
+      />
 
       <div className="grid min-w-0 gap-6 lg:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-6 lg:col-span-2">

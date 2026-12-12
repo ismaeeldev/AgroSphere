@@ -143,6 +143,7 @@ export function InvoicesListClient({ timezone }: { timezone?: string } = {}) {
       {
         id: "order",
         header: "Order",
+        meta: { mobile: "field", className: "hidden xl:table-cell" },
         enableSorting: false,
         cell: ({ row }) => (
           <Link href={`/dashboard/orders/${row.original.orderId}`} className={cn("rounded-md font-mono text-xs font-medium text-primary-ink hover:underline max-md:inline-flex max-md:min-h-11 max-md:items-center", FOCUS_RING)}>
@@ -153,6 +154,7 @@ export function InvoicesListClient({ timezone }: { timezone?: string } = {}) {
       {
         accessorKey: "customerName",
         header: "Customer",
+        meta: { mobile: "field" },
         cell: ({ row }) => (
           <div className="min-w-0 max-w-60">
             <div className="truncate text-sm font-medium text-foreground">{row.original.customerName}</div>
@@ -163,20 +165,21 @@ export function InvoicesListClient({ timezone }: { timezone?: string } = {}) {
       {
         accessorKey: "createdAt",
         header: "Date",
+        meta: { mobile: "field" },
         cell: ({ row }) => <span className="whitespace-nowrap text-xs text-muted-foreground">{formatDay(row.original.createdAt, timezone)}</span>,
       },
       {
         accessorKey: "tax",
         header: "Tax",
-        meta: { numeric: true },
+        meta: { numeric: true, mobile: "hidden", className: "hidden xl:table-cell" },
         cell: ({ row }) => <span className="whitespace-nowrap font-mono text-xs tabular-nums text-muted-foreground">{formatMoney(row.original.tax, row.original.currency)}</span>,
       },
       {
         accessorKey: "total",
         header: "Total",
-        meta: { numeric: true },
+        meta: { numeric: true, mobile: "field" },
         cell: ({ row }) => (
-          <div className="flex flex-col items-end">
+          <div className="flex flex-col items-end max-md:items-start">
             <span className="whitespace-nowrap font-mono text-sm font-semibold tabular-nums text-foreground">{formatMoney(row.original.total, row.original.currency)}</span>
             {row.original.refundedAmount > 0 && (
               <span className="whitespace-nowrap font-mono text-[11px] text-muted-foreground tabular-nums">Refunded {formatMoney(row.original.refundedAmount, row.original.currency)}</span>
@@ -187,6 +190,7 @@ export function InvoicesListClient({ timezone }: { timezone?: string } = {}) {
       {
         id: "payment",
         header: "Payment",
+        meta: { mobile: "badge", className: "hidden xl:table-cell" },
         enableSorting: false,
         cell: ({ row }) => {
           const key = row.original.paymentStatus.toLowerCase();
@@ -211,6 +215,7 @@ export function InvoicesListClient({ timezone }: { timezone?: string } = {}) {
       {
         id: "pdf",
         header: () => <span className="sr-only">Invoice PDF</span>,
+        meta: { mobile: "subtitle" },
         enableSorting: false,
         cell: ({ row }) => (
           <InvoiceDownload

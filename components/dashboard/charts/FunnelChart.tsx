@@ -31,9 +31,10 @@ export function FunnelChart({ steps, ariaLabel, className }: { steps: FunnelStep
               </span>
               <span className="flex flex-wrap items-center gap-2">
                 <span className="font-mono text-sm font-bold text-foreground">{formatValue(s.value, { kind: "number" })}</span>
-                <span className="rounded-md bg-muted/70 px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
+                <span aria-hidden="true" className="rounded-md bg-muted/70 px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
                   {ofFirst === null ? "n/a" : `${ofFirst}%`} of first{fromPrev === null ? "" : ` · ${fromPrev}% of prev`}
                 </span>
+                <span className="sr-only">{ofFirst === null ? "n/a" : `${ofFirst}%`} of first{fromPrev === null ? "" : `, ${fromPrev}% of previous step`}</span>
               </span>
             </div>
             <svg className="h-2.5 w-full" aria-hidden="true" focusable="false">

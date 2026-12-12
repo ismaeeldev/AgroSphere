@@ -19,7 +19,7 @@ export function CheckboxField({ label, hint, error, checked, defaultChecked, onC
         <Checkbox id={`${uid}-c`} name={name} checked={checked} defaultChecked={defaultChecked} onCheckedChange={onCheckedChange} disabled={disabled} aria-invalid={error ? true : undefined} aria-describedby={describedBy(hint ? `${uid}-h` : null, error ? `${uid}-e` : null)} className="mt-0.5" />
         <span className="min-w-0 text-sm font-medium leading-snug [overflow-wrap:anywhere]">{label}</span>
       </label>
-      {hint && <FieldHint id={`${uid}-h`} className="ps-8">{hint}</FieldHint>}
+      {hint && <FieldHint id={`${uid}-h`} className="-mt-1.5 mb-1 ps-8">{hint}</FieldHint>}
       <FieldError id={`${uid}-e`} className="ps-8">{error}</FieldError>
     </div>
   );

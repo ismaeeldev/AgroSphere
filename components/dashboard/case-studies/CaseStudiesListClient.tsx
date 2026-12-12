@@ -3,7 +3,8 @@
 /* eslint-disable @next/next/no-img-element */
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { FilterBar } from "@/components/shared/FilterBar";
+import { FilterBar, FilterField } from "@/components/shared/FilterBar";
+import { PageHeader } from "@/components/dashboard/PageHeader";
 import Link from "next/link";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Loader2, Pencil, Plus, Trash2, TrendingUp } from "lucide-react";
@@ -280,22 +281,26 @@ export function CaseStudiesListClient({ initialRows }: { initialRows?: CaseStudy
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="font-heading mb-1 text-xl font-semibold tracking-tight text-foreground">Case Studies</h1>
-          <p className="text-sm text-muted-foreground">Before-and-after success stories shown on your storefront once published.</p>
-        </div>
-        <Link href={`${CASE_STUDIES_PATH}/new`} className={cn(buttonVariants(), "rounded-xl shadow-xs transition-all duration-150 motion-reduce:transition-none", FOCUS_RING)}>
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          Add Case Study
-        </Link>
-      </div>
+      <PageHeader
+        className="pb-0"
+        title="Case Studies"
+        description="Before-and-after success stories shown on your storefront once published."
+        actions={
+          <Link href={`${CASE_STUDIES_PATH}/new`} className={cn(buttonVariants(), "min-h-11 rounded-xl shadow-xs transition-all duration-150 motion-reduce:transition-none", FOCUS_RING)}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Add Case Study
+          </Link>
+        }
+      />
 
       {/* Error panel directly under the header so it is never below the fold on a phone. */}
       {loadError && !loading ? <ListErrorPanel noun="case studies" onRetry={() => load()} /> : null}
 
-      <FilterBar aria-label="Case study filters" className="items-center rounded-xl border border-border/80 bg-card/70 p-3 shadow-2xs backdrop-blur-xs">
-        <UrlSearchField list={list} label="Search case studies by crop or location" placeholder="Search crop or location" />
+      <FilterBar aria-label="Case study filters">
+        <FilterField label="Search" grow>
+          <UrlSearchField list={list} label="Search case studies by crop or location" placeholder="Search crop or location" />
+        </FilterField>
+        <FilterField label="Show">
         <div role="group" aria-label="Filter by status" className="flex flex-wrap gap-2">
           {([["", "All"], ["published", "Published"], ["draft", "Drafts"]] as const).map(([v, label]) => (
             <Button
@@ -304,19 +309,20 @@ export function CaseStudiesListClient({ initialRows }: { initialRows?: CaseStudy
               size="sm"
               variant={(list.status ?? "") === v ? "default" : "outline"}
               aria-pressed={(list.status ?? "") === v}
-              className={cn("min-h-11 rounded-lg text-xs font-medium shadow-2xs transition-colors duration-150 sm:min-h-8 motion-reduce:transition-none", (list.status ?? "") === v ? "border-primary/20 shadow-xs" : "border-border/80")}
+              className={cn("min-h-11 rounded-lg text-xs font-medium shadow-2xs transition-colors duration-150 sm:min-h-9 motion-reduce:transition-none", (list.status ?? "") === v ? "border-primary/20 shadow-xs" : "border-border/80")}
               onClick={() => list.set({ status: v || null })}
             >
               {label}
             </Button>
           ))}
         </div>
-        <FilterChips
+        </FilterField>
+      </FilterBar>
+      <FilterChips
           chips={[...(list.q ? [{ key: "q", label: "Search", value: list.q }] : []), ...(list.status ? [{ key: "status", label: "Status", value: list.status === "draft" ? "Drafts" : "Published" }] : [])]}
           onRemove={(k) => list.set({ [k]: null })}
           onClearAll={list.clearFilters}
         />
-      </FilterBar>
 
       {loadError && !loading ? null : (
       <RowActionsContext.Provider value={api}>

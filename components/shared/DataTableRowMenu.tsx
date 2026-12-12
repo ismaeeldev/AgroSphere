@@ -33,7 +33,7 @@ export function RowMenu({ actions, label, className }: { actions: RowAction[]; l
       >
         <MoreHorizontal className="size-4" aria-hidden="true" />
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-48 shadow-xl">
+      <DropdownMenuContent align="end" className="w-auto min-w-48 shadow-xl [&_[role=menuitem]]:whitespace-nowrap">
         {actions.map((a) => (
           <div key={a.label} className="contents">
             {a.separatorBefore && <DropdownMenuSeparator />}

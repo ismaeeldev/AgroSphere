@@ -396,7 +396,7 @@ export function StaffManagementClient({ currentUserId, isOwner, autoOpenInvite =
           </div>
         </CardHeader>
         <CardContent>
-          <FilterBar aria-label="Staff filters" className="mb-3.5 items-center rounded-xl border border-border/70 bg-muted/30 p-1 shadow-none">
+          <FilterBar aria-label="Staff filters" className="mb-3.5 items-center rounded-none border-0 bg-transparent p-0 shadow-none">
             <UrlSearchField list={list} label="Search staff by name or email" placeholder="Search name or email" />
             <FilterChips chips={list.q ? [{ key: "q", label: "Search", value: list.q }] : []} onRemove={(k) => list.set({ [k]: null })} />
           </FilterBar>

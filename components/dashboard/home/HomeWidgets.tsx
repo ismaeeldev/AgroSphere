@@ -184,9 +184,9 @@ export function SetupChecklistView({ items }: { items: LiveSetupItem[] }) {
   if (items.every((i) => i.done)) return null;
   const done = items.filter((i) => i.done).length;
   return (
-    <Card className="gap-3 p-5 sm:col-span-2 lg:col-span-1" role="group" aria-label="Setup checklist">
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold text-foreground">Finish setting up your store</h2>
+    <Card className="gap-3 rounded-xl border border-border/80 bg-card/90 p-4.5 shadow-2xs sm:col-span-2 sm:p-5 lg:col-span-1" role="group" aria-label="Setup checklist">
+      <div className="flex min-h-8 items-center justify-between gap-2 border-b border-border/50 pb-2.5">
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Finish setting up your store</h2>
         <span className="text-xs text-muted-foreground tabular-nums">
           {done} of {items.length} done
         </span>

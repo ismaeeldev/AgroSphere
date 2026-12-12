@@ -116,7 +116,7 @@ export function CropsClient() {
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-base font-semibold tracking-tight text-foreground">Crops</h2>
-        <Button onClick={openCreate} className="rounded-xl shadow-xs transition-all duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none">
+        <Button onClick={openCreate} className="min-h-11 rounded-xl shadow-xs transition-all duration-150 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none">
           <Plus className="h-4 w-4" aria-hidden="true" /> Add Crop
         </Button>
       </div>

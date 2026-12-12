@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FilterBar } from "@/components/shared/FilterBar";
+import { FilterBar, FilterField } from "@/components/shared/FilterBar";
 import type { ColumnDef } from "@tanstack/react-table";
 import { Plus, TicketPercent } from "lucide-react";
 import { toast } from "@/lib/toast";
@@ -280,10 +280,11 @@ export function DiscountsListClient() {
       {loadError && !loading ? <ListErrorPanel noun="discounts" onRetry={() => load()} /> : null}
 
       <RevealItem className="flex flex-col gap-3">
-        <FilterBar aria-label="Discount filters" className="items-center rounded-xl border border-border/80 bg-card/70 p-3 shadow-2xs backdrop-blur-xs">
-          <div className="min-w-[14rem] flex-1 sm:max-w-xs">
+        <FilterBar aria-label="Discount filters">
+          <FilterField label="Search" grow>
             <UrlSearchField list={list} label="Search discount codes" placeholder="Search by code…" />
-          </div>
+          </FilterField>
+          <FilterField half label="Status">
           <Select
             value={list.status ?? "all"}
             onValueChange={(v) => list.set({ status: v === "all" ? null : (v as string) })}
@@ -299,6 +300,7 @@ export function DiscountsListClient() {
               ))}
             </SelectContent>
           </Select>
+          </FilterField>
         </FilterBar>
         <FilterChips
           chips={[

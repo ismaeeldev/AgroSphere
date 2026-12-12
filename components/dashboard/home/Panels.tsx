@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { ArrowDownRight, ArrowRight, ArrowUpRight, Minus, PackageOpen, Plus, ShoppingCart, TrendingUp, UserPlus, type LucideIcon } from "lucide-react";
+import { ArrowDownRight, ArrowRight, ArrowUpRight, CheckCircle2, Minus, PackageOpen, Plus, ShoppingCart, TrendingUp, UserPlus, type LucideIcon } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { OrderStatusBadge } from "@/components/dashboard/orders/OrderStatusBadge";
@@ -51,12 +51,12 @@ export function TrendDelta({ percent }: { percent: number | null }) {
 export function HomeHero({ name, storeName, greeting, summary, actions }: { name: string | null; storeName: string; greeting: string; summary: string; actions?: ReactNode }) {
   return (
     <section aria-label="Today at a glance" className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div className="flex min-w-0 flex-col gap-1">
+      <div className="flex min-w-0 flex-col gap-1.5">
         <p className="text-sm font-medium text-primary-ink">{storeName}</p>
         <h1 className="font-heading text-2xl font-semibold tracking-tight text-foreground text-balance [overflow-wrap:anywhere] sm:text-3xl">
           {`${greeting}${name ? `, ${name}` : ""}.`}
         </h1>
-        <p className="max-w-2xl text-sm text-muted-foreground">{summary}</p>
+        <p className="mt-0.5 max-w-2xl text-sm text-muted-foreground">{summary}</p>
       </div>
       {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
     </section>
@@ -101,7 +101,7 @@ export function RevenueTrendView({ trend }: { trend: RevenueTrend }) {
                 {formatCount(trend.orderCount)} {trend.orderCount === 1 ? "paid order" : "paid orders"}
               </p>
             </div>
-            <div className="flex flex-col items-start gap-1 sm:items-end">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <TrendDelta percent={delta} />
               <p className="text-xs text-muted-foreground">full days only, second half vs first half</p>
             </div>
@@ -183,7 +183,10 @@ export function LowStockListView({ rows }: { rows: LowStockRow[] }) {
   return (
     <WidgetCard title="Needs restocking" href="/dashboard/products?stock=low_stock" linkLabel="Open low-stock products" icon={PackageOpen}>
       {rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Every product is above its low-stock threshold.</p>
+        <div className="flex flex-1 flex-col items-center justify-center gap-2 py-8 text-center">
+          <span aria-hidden="true" className="flex size-10 items-center justify-center rounded-full bg-success/10 text-success-ink ring-1 ring-inset ring-success/20"><CheckCircle2 className="size-5" /></span>
+          <p className="max-w-[16rem] text-sm text-muted-foreground">Every product is above its low-stock threshold.</p>
+        </div>
       ) : (
         <ul className="-mx-2 flex flex-col divide-y">
           {rows.map((r) => (

@@ -81,7 +81,7 @@ export function CategoryIconPicker({ value, onChange, label = "category" }: Cate
           onKeyDown={onGridKeyDown}
           role="group"
           aria-label={`Choose a ${label} icon`}
-          className="grid grid-cols-6 gap-1.5 max-h-64 overflow-y-auto p-0.5"
+          className="grid grid-cols-6 gap-1.5 max-h-[14.25rem] overflow-y-auto overscroll-contain p-0.5"
         >
           {CATEGORY_ICON_NAME_LIST.map((name) => {
             const Icon = getCategoryIconComponent(name);

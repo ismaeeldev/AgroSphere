@@ -60,7 +60,7 @@ export function ReturnsQueueClient({ timezone, canAct = true }: { timezone: stri
   };
 
   return (
-    <div className="flex w-full max-w-5xl flex-col gap-4">
+    <div className="flex w-full flex-col gap-4">
       <PageHeader
         title="Returns"
         description="Return requests from customers. Approve or reject, keep a note, then issue the refund from the order."

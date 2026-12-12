@@ -27,7 +27,7 @@ export default async function ChatbotSettingsPage() {
   return (
     <div className="flex min-w-0 flex-col gap-8">
       <ChatSettingsClient />
-      <AiKeysSection />
+      <div className="w-full max-w-3xl"><AiKeysSection /></div>
     </div>
   );
 }

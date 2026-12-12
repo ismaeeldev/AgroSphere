@@ -143,7 +143,7 @@ export function ChatSettingsClient() {
 
   if (loadError) {
     return (
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
+      <div className="flex w-full max-w-3xl flex-col gap-4">
         <h1 className="font-heading mb-1 text-xl font-semibold tracking-tight text-foreground">AI chatbot</h1>
         <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
           Could not load your chatbot settings.
@@ -164,7 +164,7 @@ export function ChatSettingsClient() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
+    <div className="flex w-full max-w-3xl flex-col gap-4">
       <PageHeader
         title="AI chatbot"
         description="Turn the storefront assistant on or off and shape how it talks to your farmers."

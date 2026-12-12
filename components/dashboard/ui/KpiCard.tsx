@@ -44,7 +44,7 @@ export interface KpiCardProps {
   className?: string;
 }
 
-const CARD_H = "min-h-[7rem] sm:min-h-[7.5rem]";
+const CARD_H = "min-h-[7.5rem] sm:min-h-[8.5rem]";
 
 export function KpiSkeleton({ label, className }: { label?: string; className?: string }) {
   return (
@@ -94,7 +94,7 @@ export function KpiDeltaChip({ delta }: { delta: KpiDelta }) {
   const capped = d.percent !== null && Math.abs(d.percent) > 999;
   const spoken = capped ? `more than 999%` : d.text.replace(/^[+-]/, "");
   return (
-    <span className="inline-flex flex-wrap items-center gap-x-1.5 text-xs text-muted-foreground">
+    <span className="inline-flex min-w-0 items-center gap-x-1.5 text-xs text-muted-foreground">
       <span
         title={capped && d.percent !== null ? `Exact change: ${d.percent.toLocaleString("en-US")}%` : undefined}
         className={cn(
@@ -108,7 +108,7 @@ export function KpiDeltaChip({ delta }: { delta: KpiDelta }) {
         <span aria-hidden="true">{d.text}</span>
         <span className="sr-only">{d.kind === "na" ? word : d.kind === "flat" ? word : `${word} ${spoken}`}</span>
       </span>
-      <span>{delta.periodLabel}</span>
+      <span className="truncate">{delta.periodLabel}</span>
     </span>
   );
 }
@@ -121,7 +121,7 @@ export function KpiCard({ label, value, format, icon, delta, sparkline, definiti
       role="group"
       aria-label={label}
       className={cn(
-        "group/kpi relative flex flex-col justify-between gap-1.5 rounded-xl border border-border/80 bg-card/90 p-4 shadow-2xs backdrop-blur-xs transition-[border-color,box-shadow,transform] duration-200 hover:border-border hover:shadow-xs motion-reduce:transition-none",
+        "group/kpi relative flex flex-col justify-between gap-2 rounded-xl border border-border/80 bg-card/90 p-4 shadow-2xs sm:p-5 backdrop-blur-xs transition-[border-color,box-shadow,transform] duration-200 hover:border-border hover:shadow-xs motion-reduce:transition-none",
         CARD_H,
         tone === "destructive" && "border-destructive/30 bg-destructive/5 ring-1 ring-destructive/20",
         className
@@ -157,26 +157,29 @@ export function KpiCard({ label, value, format, icon, delta, sparkline, definiti
         {empty ? (
           <p className="font-heading text-base font-medium text-muted-foreground">{emptyText ?? "No data yet"}</p>
         ) : (
-          <p className="font-heading text-2xl font-semibold tracking-tight text-foreground tabular-nums [overflow-wrap:anywhere] leading-none">
+          <p className="font-heading text-[1.75rem] font-semibold tracking-tight text-foreground tabular-nums [overflow-wrap:anywhere] leading-none">
             <CountUp target={value} format={format} animate={countUp} />
           </p>
         )}
       </div>
 
-      <div className="mt-auto flex min-w-0 items-center justify-between gap-1.5 pt-0.5">
-        {!empty && delta ? <KpiDeltaChip delta={delta} /> : null}
-        {!empty && footnote && !delta ? (
-          <span className="truncate text-[11px] tabular-nums text-muted-foreground whitespace-nowrap leading-none">
-            {footnote}
-          </span>
+      <div className="mt-auto flex min-w-0 flex-col gap-2.5 pt-1">
+        {!empty && (delta || footnote) ? (
+          <div className="flex min-w-0 items-center gap-1.5">
+            {delta ? <KpiDeltaChip delta={delta} /> : null}
+            {footnote && !delta ? <span className="truncate text-xs tabular-nums leading-none text-muted-foreground">{footnote}</span> : null}
+          </div>
         ) : null}
         {href ? (
-          <Link
-            href={href}
-            className="ms-auto shrink-0 inline-flex items-center rounded-sm text-[11px] font-medium text-muted-foreground whitespace-nowrap transition-colors hover:text-foreground hover:underline underline-offset-4 outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            {linkLabel ?? `View`}
-          </Link>
+          <div className="flex items-center border-t border-border/50 pt-2.5">
+            <Link
+              href={href}
+              className="group/link inline-flex items-center gap-1 rounded-sm text-xs font-medium text-muted-foreground whitespace-nowrap outline-none transition-colors duration-150 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none"
+            >
+              {linkLabel ?? `View`}
+              <ArrowUpRight className="size-3 transition-transform duration-150 group-hover/link:translate-x-0.5 group-hover/link:-translate-y-0.5 motion-reduce:transition-none" aria-hidden="true" />
+            </Link>
+          </div>
         ) : null}
       </div>
     </Card>

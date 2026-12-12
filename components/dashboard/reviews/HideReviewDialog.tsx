@@ -111,7 +111,7 @@ export function HideReviewDialog({
           )}
         </div>
 
-        <DialogFooter className="gap-2 sm:gap-0 pt-2">
+        <DialogFooter className="gap-2 sm:gap-2 sticky -bottom-6 z-10 -mx-6 -mb-6 border-t bg-card px-6 py-4 sm:-bottom-7 sm:-mx-7 sm:-mb-7 sm:px-7 max-sm:-bottom-[calc(1.5rem+env(safe-area-inset-bottom))] max-sm:-mb-[calc(1.5rem+env(safe-area-inset-bottom))] max-sm:pb-[calc(1rem+env(safe-area-inset-bottom))]">
           <DialogClose render={<Button type="button" variant="ghost" className={cn("min-h-11 sm:min-h-9", FOCUS_RING)} />}>
             Cancel
           </DialogClose>

@@ -30,7 +30,7 @@ export function Heatmap({ rowLabel, rowHeaders, colHeaders, cells, format, capti
         <caption className="sr-only">{caption}</caption>
         <thead>
           <tr className="border-b border-border/80 bg-muted/40 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-            <th scope="col" className="sticky left-0 z-10 bg-muted/40 px-4 py-2.5 text-left font-semibold">{rowLabel}</th>
+            <th scope="col" className="sticky left-0 z-10 bg-[color-mix(in_oklab,var(--muted)_40%,var(--card))] px-4 py-2.5 text-left font-semibold">{rowLabel}</th>
             {metaLabel ? <th scope="col" className="px-3 py-2.5 text-right font-semibold">{metaLabel}</th> : null}
             {colHeaders.map((c) => (
               <th key={c} scope="col" className="px-2.5 py-2.5 text-right font-semibold">{c}</th>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { FilterBar } from "@/components/shared/FilterBar";
+import { FilterBar, FilterField } from "@/components/shared/FilterBar";
 import type { SortingState } from "@tanstack/react-table";
 import { useUrlList } from "@/components/dashboard/lists/useUrlList";
 import { UrlSearchField } from "@/components/dashboard/lists/UrlSearchField";
@@ -132,7 +132,7 @@ export function BundlesListView({ rows, loading, error, onRetry, onChanged, curr
     { accessorKey: "name", header: "Bundle", cell: ({ row }) => (
       <div className="flex items-center gap-3">
         <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary-ink"><Boxes className="size-4" aria-hidden /></span>
-        <span className="min-w-0 max-w-[18rem] break-words font-medium">{row.original.name}</span>
+        <Link href={`/dashboard/bundles/${row.original.id}/edit`} className={cn("min-w-0 max-w-[18rem] break-words rounded font-medium text-foreground hover:text-primary-ink hover:underline underline-offset-4", FOCUS)}>{row.original.name}</Link>
       </div>
     ) },
     { accessorKey: "constituentCount", header: "Products", meta: { numeric: true }, cell: ({ row }) => <span className="font-mono text-xs tabular-nums text-muted-foreground">{row.original.constituentCount} items</span> },
@@ -286,16 +286,18 @@ export function BundlesListClient() {
           }}
           toolbar={
             <div className="flex flex-col gap-3">
-              <FilterBar aria-label="Bundle filters" className="items-center rounded-xl border border-border/80 bg-card/70 p-3 shadow-2xs backdrop-blur-xs">
-                <div className="min-w-[14rem] flex-1 sm:max-w-xs">
+              <FilterBar aria-label="Bundle filters">
+                <FilterField label="Search" grow>
                   <UrlSearchField list={list} label="Search bundles by name" placeholder="Search by name…" />
-                </div>
+                </FilterField>
+                <FilterField half label="Status">
                 <Select value={list.status ?? "all"} onValueChange={(v) => list.set({ status: v === "all" ? null : (v as string) })} items={STATUS_ITEMS}>
                   <SelectTrigger aria-label="Status filter" className={`min-h-11 sm:min-h-9 rounded-lg border-border/80 shadow-2xs ${FOCUS}`}><SelectValue placeholder="Status" /></SelectTrigger>
                   <SelectContent>
                     {STATUS_ITEMS.map((s) => <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>)}
                   </SelectContent>
                 </Select>
+                </FilterField>
               </FilterBar>
               <FilterChips
                 chips={[

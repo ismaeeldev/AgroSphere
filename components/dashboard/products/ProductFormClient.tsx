@@ -509,7 +509,7 @@ export function ProductFormClient({ initial, productId, timezone }: ProductFormC
           description={isEdit ? <span className="block max-w-prose truncate" title={value.name}>{value.name}</span> : "Fill in the details below. A product needs a name, a 20-word description, a category, a price and at least one image."}
           breadcrumbs={[{ label: "Products", href: "/dashboard/products" }, { label: isEdit ? "Edit" : "New" }]}
           actions={
-            <Button render={<Link href="/dashboard/products" />} nativeButton={false} variant="ghost" className="min-h-11">
+            <Button render={<Link href="/dashboard/products" />} nativeButton={false} variant="outline" className="min-h-11">
               Back to products
             </Button>
           }
@@ -657,13 +657,16 @@ export function ProductFormClient({ initial, productId, timezone }: ProductFormC
                 </Field>
               </div>
 
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="SKU" optional error={fieldErrors.sku}>
                 {(p) => <Input {...p} value={value.sku} maxLength={64} onChange={(e) => { setValue((v) => ({ ...v, sku: e.target.value })); productErrors.clearField("sku"); }} className="min-h-11 md:min-h-9" />}
               </Field>
               <Field label="Best-before date of this stock" optional hint="After this date the product can no longer be bought. Leave empty if it does not expire." error={fieldErrors.stockExpiryDate}>
                 {(p) => <Input {...p} type="date" value={value.stockExpiryDate} onChange={(e) => { setValue((v) => ({ ...v, stockExpiryDate: e.target.value })); productErrors.clearField("stockExpiryDate"); }} className="min-h-11 md:min-h-9" />}
               </Field>
+              </div>
 
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="Stripe tax code" optional hint="Only if your accountant gives you one for this kind of product (looks like txcd_99999999). Empty uses the default." error={fieldErrors.taxCode}>
                 {(p) => <Input {...p} value={value.taxCode} maxLength={13} onChange={(e) => { setValue((v) => ({ ...v, taxCode: e.target.value.trim() })); productErrors.clearField("taxCode"); }} className="min-h-11 font-mono md:min-h-9" />}
               </Field>
@@ -671,9 +674,11 @@ export function ProductFormClient({ initial, productId, timezone }: ProductFormC
               <Field label="Cost price per unit" optional hint="What you pay for one unit. Never shown to customers; used for the margin report on the Finance page." error={fieldErrors.costPrice}>
                 {(p) => <Input {...p} inputMode="decimal" value={value.costPrice} maxLength={12} onChange={(e) => { setValue((v) => ({ ...v, costPrice: e.target.value.replace(/[^\d.]/g, "") })); productErrors.clearField("costPrice"); }} className="min-h-11 tabular-nums md:min-h-9" />}
               </Field>
+              </div>
 
               <CheckboxField label="Dangerous goods (hazardous to carry)" checked={value.dangerousGoods} onCheckedChange={(checked) => setValue((v) => ({ ...v, dangerousGoods: checked }))} />
 
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="What one unit is" optional hint="For example 1 litre bottle or 50 kg bag. Shown on the product page so buyers can compare prices." error={fieldErrors.packLabel}>
                 {(p) => <Input {...p} value={value.packLabel} maxLength={60} onChange={(e) => setValue((v) => ({ ...v, packLabel: e.target.value }))} className="min-h-11 md:min-h-9" />}
               </Field>
@@ -681,6 +686,7 @@ export function ProductFormClient({ initial, productId, timezone }: ProductFormC
               <Field label="Crops on the label" optional hint="Comma separated, for example Rice, Maize, Tomato. Shown on the product page so buyers see what it is approved for." error={fieldErrors.targetCrops}>
                 {(p) => <Input {...p} value={value.targetCrops} maxLength={600} onChange={(e) => setValue((v) => ({ ...v, targetCrops: e.target.value }))} className="min-h-11 md:min-h-9" />}
               </Field>
+              </div>
 
               <Field label="Pack size" optional hint="The numeric size of one unit, for example 5 and l. The product page then shows the price per litre or per kg so buyers can compare pack sizes." error={fieldErrors.packSize}>
                 {(p) => (
@@ -697,6 +703,7 @@ export function ProductFormClient({ initial, productId, timezone }: ProductFormC
                 )}
               </Field>
 
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="Minimum quantity per order" optional hint="Customers cannot order fewer than this. Leave empty for no minimum." error={fieldErrors.minQtyPerOrder}>
                 {(p) => <Input {...p} inputMode="numeric" value={value.minQtyPerOrder} maxLength={3} onChange={(e) => { setValue((v) => ({ ...v, minQtyPerOrder: e.target.value.replace(/\D/g, "") })); productErrors.clearField("minQtyPerOrder"); }} className="min-h-11 md:min-h-9" />}
               </Field>
@@ -704,7 +711,9 @@ export function ProductFormClient({ initial, productId, timezone }: ProductFormC
               <Field label="Sold in packs of" optional hint="The quantity must be a multiple of this (for example cartons of 12). Leave empty for any quantity." error={fieldErrors.qtyStep}>
                 {(p) => <Input {...p} inputMode="numeric" value={value.qtyStep} maxLength={3} onChange={(e) => { setValue((v) => ({ ...v, qtyStep: e.target.value.replace(/\D/g, "") })); productErrors.clearField("qtyStep"); }} className="min-h-11 md:min-h-9" />}
               </Field>
+              </div>
 
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="Maximum quantity per order" optional hint="Limits how many units one order can contain. Useful for restricted-use products. Leave empty for no limit." error={fieldErrors.maxQtyPerOrder}>
                 {(p) => <Input {...p} inputMode="numeric" value={value.maxQtyPerOrder} maxLength={3} onChange={(e) => { setValue((v) => ({ ...v, maxQtyPerOrder: e.target.value.replace(/\D/g, "") })); productErrors.clearField("maxQtyPerOrder"); }} className="min-h-11 md:min-h-9" />}
               </Field>
@@ -712,6 +721,7 @@ export function ProductFormClient({ initial, productId, timezone }: ProductFormC
               <Field label="Maximum quantity per customer in 30 days" optional hint="Rolling limit per customer (and per licence reference) across all their orders in the last 30 days. Leave empty for no limit." error={fieldErrors.maxQtyPer30Days}>
                 {(p) => <Input {...p} inputMode="numeric" value={value.maxQtyPer30Days} maxLength={5} onChange={(e) => { setValue((v) => ({ ...v, maxQtyPer30Days: e.target.value.replace(/\D/g, "") })); productErrors.clearField("maxQtyPer30Days"); }} className="min-h-11 md:min-h-9" />}
               </Field>
+              </div>
 
               <Field label="Lot / batch number" optional hint="Printed on the pack. Lets you trace a recall." error={fieldErrors.lotNumber}>
                 {(p) => <Input {...p} value={value.lotNumber} maxLength={60} onChange={(e) => { setValue((v) => ({ ...v, lotNumber: e.target.value })); productErrors.clearField("lotNumber"); }} className="min-h-11 md:min-h-9" />}
@@ -719,18 +729,22 @@ export function ProductFormClient({ initial, productId, timezone }: ProductFormC
             </FormSection>
 
             <FormSection title="Regulatory details" description="Shown on the product page. A new restricted-use product needs the registration number and country.">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="Active ingredient" optional error={fieldErrors.activeIngredient}>
                 {(p) => <Input {...p} value={value.activeIngredient} maxLength={120} onChange={(e) => setValue((v) => ({ ...v, activeIngredient: e.target.value }))} className="min-h-11 md:min-h-9" />}
               </Field>
               <Field label="Formulation" optional hint="For example EC, WP, SC, granules." error={fieldErrors.formulation}>
                 {(p) => <Input {...p} value={value.formulation} maxLength={60} onChange={(e) => setValue((v) => ({ ...v, formulation: e.target.value }))} className="min-h-11 md:min-h-9" />}
               </Field>
+              </div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <Field label="Registration number" optional={value.regulatoryClass !== "restricted_use"} error={fieldErrors.registrationNumber}>
                 {(p) => <Input {...p} value={value.registrationNumber} maxLength={80} onChange={(e) => setValue((v) => ({ ...v, registrationNumber: e.target.value }))} className="min-h-11 md:min-h-9" />}
               </Field>
               <Field label="Registered in (country)" optional={value.regulatoryClass !== "restricted_use"} error={fieldErrors.registrationCountry}>
                 {(p) => <Input {...p} value={value.registrationCountry} maxLength={60} onChange={(e) => setValue((v) => ({ ...v, registrationCountry: e.target.value }))} className="min-h-11 md:min-h-9" />}
               </Field>
+              </div>
             </FormSection>
 
             <FormSection title="Classification" description="Used by the dosage calculator, image diagnosis and checkout rules.">

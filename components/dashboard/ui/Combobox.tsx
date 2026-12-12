@@ -221,7 +221,7 @@ function ComboboxCore({ options, selected, onSelectedChange, multiple, placehold
                 onMouseDown={(e) => e.preventDefault()}
                 onMouseMove={() => { if (!o.disabled && i !== active) setActive(i); }}
                 onClick={() => pick(o)}
-                className={cn("flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm font-medium transition-colors duration-100 md:min-h-9", i === active && "bg-accent/80 text-accent-foreground", sel && "font-semibold text-foreground", o.disabled && "cursor-not-allowed opacity-40")}
+                className={cn("flex min-h-11 cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm font-medium transition-colors duration-100 md:min-h-9", i === active && "bg-primary/10 text-primary-ink", sel && "font-semibold text-foreground", o.disabled && "cursor-not-allowed opacity-40")}
               >
                 <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{o.label}{o.hint && <span className="ms-2 text-xs text-muted-foreground">{o.hint}</span>}</span>
                 {sel && <Check className="size-4 shrink-0 text-primary-ink" aria-hidden="true" />}

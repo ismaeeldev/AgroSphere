@@ -100,9 +100,6 @@ export function CustomerDetailClient({ customerId }: { customerId: string }) {
             >
               {formatOrderNumber(row.original.id)}
             </Link>
-            <span className="flex flex-wrap items-center gap-1 sm:hidden">
-              <OrderStatusBadge status={row.original.status} refundedAmount={row.original.refundedAmount} total={row.original.total} currency={row.original.currency} />
-            </span>
           </div>
         ),
       },
@@ -158,7 +155,7 @@ export function CustomerDetailClient({ customerId }: { customerId: string }) {
   if (notFound) {
     return (
       <div className="flex min-w-0 flex-col gap-4">
-        <PageHeader title="Customer not found" breadcrumbs={[...CRUMBS, { label: "Not found" }]} />
+        <PageHeader title="Customer not found" backHref={CUSTOMERS_PATH} backLabel="Customers" />
         <EmptyState
           variant="page"
           icon={UserX}
@@ -174,12 +171,13 @@ export function CustomerDetailClient({ customerId }: { customerId: string }) {
     <div className="flex min-w-0 flex-col gap-4">
       <PageHeader
         title={customer?.name ?? "Customer"}
-        breadcrumbs={[...CRUMBS, { label: customer?.name ?? "Customer" }]}
+        backHref={CUSTOMERS_PATH}
+        backLabel="Customers"
         badge={customer?.isBlocked ? <StatusBadge status="destructive" icon={Ban}>Blocked</StatusBadge> : undefined}
         className="pb-0"
         actions={
           customer && customer.orderCount > 0 ? (
-            <Button variant="outline" render={<Link href={`/dashboard/orders?view=all&q=${encodeURIComponent(customer.email)}`} />} nativeButton={false} className={cn("min-h-11 md:min-h-0", FOCUS_RING)}>
+            <Button variant="outline" render={<Link href={`/dashboard/orders?view=all&q=${encodeURIComponent(customer.email)}`} />} nativeButton={false} className={cn("min-h-11", FOCUS_RING)}>
               Open in Orders
             </Button>
           ) : undefined
@@ -230,7 +228,6 @@ export function CustomerDetailClient({ customerId }: { customerId: string }) {
   );
 }
 
-const CRUMBS = [{ label: "Dashboard", href: "/dashboard" }, { label: "Customers", href: CUSTOMERS_PATH }];
 
 function CustomerInfoCard({ customer, currency, onChanged }: { customer: Customer; currency: string; onChanged: (c: Customer) => void }) {
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -282,7 +279,7 @@ function CustomerInfoCard({ customer, currency, onChanged }: { customer: Custome
           <Stat label="Orders" value={String(customer.orderCount)} />
           <Stat label="Average order" value={customer.orderCount > 0 ? formatMinor(averageOrderMinor(customer.totalSpend, customer.orderCount, currency), currency) : "-"} />
           <Stat label="Total spend" value={formatMoney(customer.totalSpend, currency)} />
-          <Stat label="Last order" value={customer.lastOrderDate ? dateFormatter.format(new Date(customer.lastOrderDate)) : "-"} />
+          <Stat className="col-span-2" label="Last order" value={customer.lastOrderDate ? dateFormatter.format(new Date(customer.lastOrderDate)) : "-"} />
         </dl>
         {customer.isBlocked && customer.blockedAt && (
           <div className="rounded-xl border border-destructive/20 bg-destructive/5 p-3 text-xs text-destructive-foreground">
@@ -349,9 +346,9 @@ function CopyEmail({ email }: { email: string }) {
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({ label, value, className }: { label: string; value: string; className?: string }) {
   return (
-    <div className="flex flex-col gap-0.5 rounded-lg border border-border/50 bg-muted/20 p-2.5">
+    <div className={cn("flex flex-col gap-0.5 rounded-lg border border-border/50 bg-muted/20 p-2.5", className)}>
       <dt className="text-xs font-medium text-muted-foreground">{label}</dt>
       <dd suppressHydrationWarning className="font-mono text-sm font-semibold tabular-nums text-foreground">{value}</dd>
     </div>

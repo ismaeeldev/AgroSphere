@@ -34,7 +34,7 @@ function Empty({ description }: { description: string }) {
 export function CohortTable({ rows }: { rows: CohortRow[] }) {
   if (rows.length === 0) return <Empty description="Cohorts appear once customers have signed up and placed orders." />;
   return (
-    <div className="flex flex-col gap-4 rounded-2xl border border-border/80 bg-card p-5 shadow-xs backdrop-blur-xs">
+    <div className="flex flex-col gap-4 rounded-xl border border-border/80 bg-card p-5 shadow-xs backdrop-blur-xs">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-4">
         <div>
           <h2 className="text-base font-semibold text-foreground">Cohort Retention Matrix</h2>
@@ -64,7 +64,7 @@ export async function CohortReport({ tenantId }: { tenantId: string }) {
 export function ClvView({ averageMinor, payingCustomers, currency }: { averageMinor: number; payingCustomers: number; currency: string }) {
   if (payingCustomers === 0) return <Empty description="Lifetime value needs at least one customer with a paid order." />;
   return (
-    <div className="flex min-h-64 flex-col justify-between rounded-2xl border border-border/80 bg-card p-6 shadow-xs backdrop-blur-xs">
+    <div className="flex min-h-64 flex-col justify-between rounded-xl border border-border/80 bg-card p-6 shadow-xs backdrop-blur-xs">
       <div className="space-y-2">
         <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Customer Value Benchmark</p>
         <h2 className="text-base font-semibold text-foreground">Average Customer Lifetime Value</h2>
@@ -92,7 +92,7 @@ export async function TrendReport({ tenantId }: { tenantId: string }) {
     const t = r.value;
     if (t.products.length === 0) return <Empty description="Product trends appear once paid orders exist in the last 6 months." />;
     return (
-      <div className="flex flex-col gap-5 rounded-2xl border border-border/80 bg-card p-5 shadow-xs backdrop-blur-xs">
+      <div className="flex flex-col gap-5 rounded-xl border border-border/80 bg-card p-5 shadow-xs backdrop-blur-xs">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-4">
           <div>
             <h2 className="text-base font-semibold text-foreground">Product Performance Trend</h2>
@@ -106,7 +106,7 @@ export async function TrendReport({ tenantId }: { tenantId: string }) {
             <caption className="sr-only">Monthly revenue for the top products</caption>
             <thead>
               <tr className={cn(TABLE_HEAD_ROW, "border-b border-border/80 bg-muted/40")}>
-                <th scope="col" className="py-2.5 pl-4 pr-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Product</th>
+                <th scope="col" className="py-2.5 pl-4 pr-3 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">Product</th>
                 {t.months.map((m) => (
                   <th key={m} scope="col" className="px-3 py-2.5 text-right text-xs font-semibold uppercase tracking-wider text-muted-foreground">{m}</th>
                 ))}
@@ -137,7 +137,7 @@ export function FunnelView({ f }: { f: DiagnosisFunnel }) {
     { label: "Resulting order placed", value: f.orderPlaced },
   ];
   return (
-    <div className="flex flex-col gap-4 rounded-2xl border border-border/80 bg-card p-5 shadow-xs backdrop-blur-xs">
+    <div className="flex flex-col gap-4 rounded-xl border border-border/80 bg-card p-5 shadow-xs backdrop-blur-xs">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-4">
         <div>
           <h2 className="text-base font-semibold text-foreground">Diagnosis to Purchase Funnel</h2>

@@ -33,8 +33,8 @@ export function StepUpload({
   onFile: (f: File) => void;
 }) {
   return (
-    <section aria-labelledby="import-upload-h" className="space-y-4">
-      <h2 id="import-upload-h" className="text-lg font-semibold">
+    <section aria-labelledby="import-upload-h" className="space-y-4 rounded-xl border border-border/80 bg-card p-5 shadow-xs sm:p-6">
+      <h2 id="import-upload-h" className="font-heading text-base font-semibold tracking-tight">
         Upload your CSV file
       </h2>
       {/* Kit FileDrop: the real file input is the focus target (Enter/Space opens the picker); size and type are checked before onFile. */}
@@ -57,7 +57,7 @@ export function StepUpload({
           </p>
         )}
       </div>
-      <p className="text-sm text-muted-foreground">
+      <p className="border-t border-border/60 pt-4 text-sm leading-6 text-muted-foreground [&_a]:min-h-0 [&_button]:inline-flex [&_button]:min-h-0 [&_button]:align-baseline">
         Not sure about the format?{" "}
         <CsvDownloadButton variant="link" url="/api/dashboard/products/import/template" fallbackName="products-template.csv" label="template">
           Download template

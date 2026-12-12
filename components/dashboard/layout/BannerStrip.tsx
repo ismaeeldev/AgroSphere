@@ -81,8 +81,8 @@ export function BannerStrip({ messages, defaultOpen = false }: { messages: Strip
   const more = ordered.length - 1;
   const urgent = isUrgent(top);
   return (
-    <section aria-label="Notices" data-testid="dashboard-banner-strip" data-open={open ? "true" : "false"} className={cn("border-b text-[13px] text-foreground", TONE[top.severity])}>
-      <div className="flex min-h-11 items-center gap-2 ps-4 pe-1">
+    <section aria-label="Notices" data-testid="dashboard-banner-strip" data-open={open ? "true" : "false"} className={cn("mx-4 mt-4 overflow-hidden rounded-xl border text-[13px] text-foreground sm:mx-6 lg:mx-8", TONE[top.severity])}>
+      <div className="flex min-h-11 items-center gap-2.5 ps-4 pe-2">
         <StripIcon m={top} className="size-4 shrink-0" />
         <div role={open && more > 0 ? undefined : urgent ? "alert" : "status"} data-strip-summary className={cn("min-w-0 flex-1 py-1.5", !open && more > 0 && "line-clamp-2")}>
           {open && more > 0 ? <span className="font-semibold">All notices ({ordered.length})</span> : <Body m={top} />}

@@ -50,7 +50,7 @@ export function BundleEditorView(p: {
   const priceMinor = p.price.trim() !== "" && Number.isFinite(priceNum) ? toMinor(priceNum, cur) : null;
   return (
     <form className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]" onSubmit={(e) => { e.preventDefault(); p.onSubmit(); }} noValidate>
-      <div className="flex min-w-0 flex-col gap-6">
+      <div className="flex min-w-0 flex-col gap-6 lg:col-start-1 lg:row-start-1">
         {p.notice && <p role="status" className="rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">{p.notice}</p>}
         {p.error && <p id="bundle-error" tabIndex={-1} role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive outline-none">{p.error}</p>}
 
@@ -75,7 +75,7 @@ export function BundleEditorView(p: {
                 {p.lines.map((l) => (
                   <li key={l.productId} className="flex flex-wrap items-center gap-3 rounded-xl border border-border/80 bg-background/60 p-3 shadow-2xs">
                     <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary-ink"><Package className="size-4" aria-hidden /></span>
-                    <span className="min-w-0 flex-1">
+                    <span className="min-w-0 flex-1 basis-40">
                       <span className="block truncate text-sm font-medium text-foreground">{l.name}</span>
                       <span className="block font-mono text-xs tabular-nums text-muted-foreground">{formatMoney(l.price, cur)} each</span>
                     </span>
@@ -93,13 +93,13 @@ export function BundleEditorView(p: {
                 <Input id="b-search" type="search" value={p.q} onChange={(e) => p.onQ(e.target.value)} className="pl-9" placeholder="Search products…" />
               </div>
             </div>
-            <ul className="flex max-h-56 flex-col gap-1 overflow-auto rounded-lg" aria-label="Matching products" aria-busy={p.optsLoading}>
+            <ul className="flex max-h-[14.75rem] flex-col gap-1 overflow-auto overscroll-contain rounded-lg" aria-label="Matching products" aria-busy={p.optsLoading}>
               {p.optsLoading && <li><Skeleton className="h-11 w-full" /></li>}
               {!p.optsLoading && p.optsError && <li role="alert" className="text-sm text-destructive">We could not search products. Check your connection and try again.</li>}
               {!p.optsLoading && !p.optsError && p.opts?.length === 0 && <li className="text-sm text-muted-foreground">No active products found.</li>}
               {p.opts?.filter((o) => !p.lines.some((l) => l.productId === o.id)).map((o) => (
                 <li key={o.id}>
-                  <button type="button" disabled={p.lines.length >= BUNDLE_MAX_CONSTITUENTS} className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-xl border border-border/70 bg-card px-3.5 py-2 text-left text-sm transition-colors motion-reduce:transition-none hover:bg-muted/50 disabled:opacity-50 ${FOCUS}`} onClick={() => p.onAdd(o)}>
+                  <button type="button" disabled={p.lines.length >= BUNDLE_MAX_CONSTITUENTS} className={`flex min-h-11 w-full items-center justify-between gap-3 max-sm:flex-col max-sm:items-start max-sm:gap-0.5 rounded-xl border border-border/70 bg-card px-3.5 py-2 text-left text-sm transition-colors motion-reduce:transition-none hover:bg-muted/50 disabled:opacity-50 ${FOCUS}`} onClick={() => p.onAdd(o)}>
                     <span className="flex min-w-0 items-center gap-2"><Plus className="size-4 shrink-0 text-primary-ink" aria-hidden /><span className="truncate font-medium text-foreground">{o.name}</span></span>
                     <span className="shrink-0 font-mono text-xs tabular-nums text-muted-foreground">{formatMoney(o.price, cur)} · {o.stock > 0 ? `${o.stock.toLocaleString("en-US")} in stock` : "Out of stock"}</span>
                   </button>
@@ -108,10 +108,9 @@ export function BundleEditorView(p: {
             </ul>
           </fieldset>
         </FormSectionCard>
-        <StickySaveBar dirty={p.dirty ?? true} saving={p.saving} disabled={p.loading} saveLabel="Save bundle" error={null} />
       </div>
 
-      <FormSectionCard id="bundle-pricing" title="Pricing & visibility" className="lg:sticky lg:top-4">
+      <FormSectionCard id="bundle-pricing" title="Pricing & visibility" className="lg:col-start-2 lg:row-start-1 lg:sticky lg:top-4">
         <div className="flex flex-col gap-1.5">
           <label htmlFor="b-price" className="text-sm font-medium">Bundle price</label>
           <CurrencyInput id="b-price" currency={cur} value={priceMinor} onValueChange={(m, ok) => p.onPrice(!ok ? "?" : m === null ? "" : String(fromMinor(m, cur)))} aria-describedby={fe.price ? "b-savings b-price-err" : "b-savings"} aria-invalid={fe.price ? true : undefined} />
@@ -129,6 +128,8 @@ export function BundleEditorView(p: {
           <span><span className="block font-medium text-foreground">Active on storefront</span><span className="block text-xs text-muted-foreground">Inactive bundles stay hidden from farmers.</span></span>
         </label>
       </FormSectionCard>
+      {/* Last in the DOM so on phones it comes after Pricing; on desktop it sits under the left column. */}
+      <StickySaveBar className="lg:col-start-1 lg:row-start-2" dirty={p.dirty ?? true} saving={p.saving} disabled={p.loading} saveLabel="Save bundle" error={null} />
     </form>
   );
 }

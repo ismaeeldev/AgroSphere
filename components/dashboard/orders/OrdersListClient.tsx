@@ -292,13 +292,13 @@ export function OrdersListClient({ timezone, initial = null }: { timezone?: stri
           }
           actions={
             <>
-              <Button variant="outline" render={<a href="/api/dashboard/orders/restricted-register" download />} nativeButton={false} className={cn("min-h-11 md:min-h-0", FOCUS_RING)} title="CSV of every restricted-use product sold in the last 12 months, with lot and applicator licence">
+              <Button variant="outline" render={<a href="/api/dashboard/orders/restricted-register" download />} nativeButton={false} className={cn("min-h-11", FOCUS_RING)} title="CSV of every restricted-use product sold in the last 12 months, with lot and applicator licence">
                 Restricted-use register
               </Button>
-              <Button variant="outline" render={<Link href="/dashboard/orders/returns" />} nativeButton={false} className={cn("min-h-11 md:min-h-0", FOCUS_RING)}>
+              <Button variant="outline" render={<Link href="/dashboard/orders/returns" />} nativeButton={false} className={cn("min-h-11", FOCUS_RING)}>
                 Returns
               </Button>
-              <Button render={<Link href="/dashboard/orders/new" />} nativeButton={false} className={cn("min-h-11 md:min-h-0", FOCUS_RING)}>
+              <Button render={<Link href="/dashboard/orders/new" />} nativeButton={false} className={cn("min-h-11", FOCUS_RING)}>
                 New order
               </Button>
             </>

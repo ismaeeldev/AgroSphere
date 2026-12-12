@@ -136,12 +136,12 @@ export function PriceBreaksEditor({ productId }: { productId: string }) {
   }
 
   return (
-    <section aria-labelledby="pricing-tiers-h" className="mt-8 rounded-lg border border-border bg-card p-4 text-card-foreground sm:p-6">
+    <section aria-labelledby="pricing-tiers-h" className="mt-8 rounded-xl border border-border/80 bg-card p-5 text-card-foreground shadow-xs sm:p-6">
       <UnsavedChangesGuard dirty={dirty} description="You have unsaved volume pricing changes. Leave this page and discard them?" />
-      <h2 id="pricing-tiers-h" className="text-lg font-semibold">
+      <h2 id="pricing-tiers-h" className="font-heading text-base font-semibold tracking-tight">
         Volume pricing
       </h2>
-      <p className="mt-1 text-sm text-muted-foreground">
+      <p className="mt-1 max-w-prose text-xs leading-relaxed text-muted-foreground">
         Lower the per-unit price as the quantity in a customer&apos;s cart grows. Applied automatically at checkout.
       </p>
       {state.kind === "loading" && (

@@ -72,7 +72,7 @@ export function SearchField({
           }
         }}
         placeholder={placeholder}
-        className="min-h-11 w-full [&::-webkit-search-cancel-button]:hidden rounded-lg border border-input bg-background pl-9 pr-16 text-sm shadow-xs outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-muted-foreground hover:border-foreground/25 focus-visible:border-primary-ink/60 focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none sm:min-h-9"
+        className="min-h-11 w-full sm:min-h-9 [&::-webkit-search-cancel-button]:hidden rounded-lg border border-input bg-background pl-9 pr-16 text-sm shadow-xs outline-none transition-[border-color,box-shadow] duration-150 placeholder:text-muted-foreground hover:border-foreground/25 focus-visible:border-primary-ink/60 focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none sm:min-h-9"
       />
       <span role="status" aria-live="polite" className="sr-only">
         {showSpinner ? "Searching" : ""}

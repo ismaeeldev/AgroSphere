@@ -236,6 +236,7 @@ export function CustomersListClient({ initial = null, timezone }: { initial?: Pr
       {
         accessorKey: "joinDate",
         header: "Joined",
+        meta: { className: "hidden xl:table-cell" },
         cell: ({ row }) => (
           <span suppressHydrationWarning className="whitespace-nowrap text-sm text-muted-foreground">
             {dateFormatter.format(new Date(row.original.joinDate))}
@@ -265,6 +266,7 @@ export function CustomersListClient({ initial = null, timezone }: { initial?: Pr
       {
         accessorKey: "lastOrderDate",
         header: "Last order",
+        meta: { className: "hidden xl:table-cell" },
         cell: ({ row }) =>
           row.original.lastOrderDate ? (
             <span suppressHydrationWarning className="whitespace-nowrap text-sm text-muted-foreground">
@@ -276,6 +278,7 @@ export function CustomersListClient({ initial = null, timezone }: { initial?: Pr
       },
       {
         accessorKey: "isBlocked",
+        meta: { mobile: "badge" },
         enableSorting: false,
         header: "Status",
         cell: ({ row }) =>

@@ -73,8 +73,8 @@ export function EmptyState({
         </div>
       )}
       <div className="space-y-1">
-        <Title className="font-heading text-base font-semibold tracking-tight text-foreground [overflow-wrap:anywhere]">{title}</Title>
-        {description && <p className="mx-auto max-w-sm text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{description}</p>}
+        <Title className="font-heading whitespace-normal text-base font-semibold tracking-tight text-foreground [overflow-wrap:anywhere]">{title}</Title>
+        {description && <p className="mx-auto max-w-sm whitespace-normal text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{description}</p>}
       </div>
       {(action || secondaryAction) && (
         <div className="mt-1 flex flex-wrap items-center justify-center gap-2">

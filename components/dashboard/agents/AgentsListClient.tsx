@@ -197,6 +197,7 @@ export function AgentsListClient({ autoOpenAdd = false, autoEditId = null, initi
       },
       {
         accessorKey: "isVerified",
+        meta: { mobile: "badge" },
         header: "Verified",
         cell: ({ row }) => (
           <Badge className={row.original.isVerified ? VERIFIED_CLASS : UNVERIFIED_CLASS}>{row.original.isVerified ? "Verified" : "Unverified"}</Badge>
@@ -204,6 +205,7 @@ export function AgentsListClient({ autoOpenAdd = false, autoEditId = null, initi
       },
       {
         accessorKey: "isActive",
+        meta: { mobile: "badge" },
         header: "Status",
         cell: ({ row }) => (
           <div className="flex flex-wrap items-center gap-1.5">
@@ -228,7 +230,7 @@ export function AgentsListClient({ autoOpenAdd = false, autoEditId = null, initi
         description="Consultants farmers can find on your storefront. Verified badges and ratings are yours alone, even for officers other companies list too."
         className="pb-0"
         actions={
-          <Button ref={addButtonRef} onClick={() => setAddOpen(true)} className={cn("rounded-xl shadow-xs transition-all duration-150 motion-reduce:transition-none", FOCUS_RING)}>
+          <Button ref={addButtonRef} onClick={() => setAddOpen(true)} className={cn("min-h-11 rounded-xl shadow-xs transition-all duration-150 motion-reduce:transition-none", FOCUS_RING)}>
             <Plus className="h-4 w-4" aria-hidden="true" />
             Add Officer
           </Button>

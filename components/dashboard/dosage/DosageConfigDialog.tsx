@@ -269,7 +269,7 @@ export function DosageConfigDialog({ open, onOpenChange, target, unconfigured, o
             </p>
           )}
 
-          <DialogFooter>
+          <DialogFooter className="sticky -bottom-6 z-10 -mx-6 -mb-6 mt-1 border-t bg-card px-6 py-4 sm:-bottom-7 sm:-mx-7 sm:-mb-7 sm:px-7 max-sm:-bottom-[calc(1.5rem+env(safe-area-inset-bottom))] max-sm:-mb-[calc(1.5rem+env(safe-area-inset-bottom))] max-sm:pb-[calc(1rem+env(safe-area-inset-bottom))]">
             <DialogClose render={<Button type="button" variant="ghost" className="rounded-xl" />}>Cancel</DialogClose>
             <Button type="submit" disabled={submitting} className="rounded-xl shadow-xs transition-colors duration-150 motion-reduce:transition-none">
               {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : isEdit ? "Save changes" : "Add config"}
