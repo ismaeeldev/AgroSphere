@@ -32,6 +32,10 @@ export function useFormErrors(fieldMap: FieldMap = {}) {
       setFields(mapped.fields);
       setFormError(mapped.toast ?? (Object.keys(mapped.fields).length ? "Fix the highlighted fields and save again." : null));
       if (mapped.toast && opts.toastFallback !== false) toast.error(mapped.toast);
+      // Long forms: take keyboard / screen-reader users to the first field that needs fixing instead of leaving them on the Save button.
+      if (Object.keys(mapped.fields).length > 0 && typeof document !== "undefined") {
+        requestAnimationFrame(() => (document.querySelector('[aria-invalid="true"]') as HTMLElement | null)?.focus());
+      }
       return mapped;
     },
     [fieldMap],

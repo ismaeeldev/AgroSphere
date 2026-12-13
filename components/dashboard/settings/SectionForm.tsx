@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ChevronDown, Plus, Trash2 } from "lucide-react";
 import { FieldError } from "@/components/dashboard/forms/FormCards";
 import { UnsavedChangesGuard } from "@/components/shared/UnsavedChangesGuard";
+import { CharCount } from "@/components/dashboard/forms/CharCount";
 import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,6 +35,8 @@ export interface SectionFormProps {
   iconNames: string[];
   /** Bumped by the parent when a Revert replaced the draft, so the form re-initialises from it. */
   onDraftSaved: (draft: VersionDTO) => void;
+  /** Reports typed-but-unsaved edits to the page editor (page-switch guard). */
+  onDirtyChange?: (dirty: boolean) => void;
   onPublished: (live: VersionDTO) => void;
   onReverted: (draft: VersionDTO) => void;
 }
@@ -89,13 +92,14 @@ function FieldInput({
       ) : (
         <Input id={id} value={value} maxLength={max} onChange={(e) => onChange(e.target.value)} aria-invalid={!!error} aria-describedby={error ? `${id}-error` : undefined} className={FOCUS_RING} />
       )}
+      {field.kind !== "icon" && max ? <CharCount value={value} max={max} /> : null}
       {field.hint && !error && <p className="text-xs text-muted-foreground">{field.hint}</p>}
       <FieldError id={`${id}-error`} message={error} />
     </div>
   );
 }
 
-export function SectionForm({ pageKey, spec, section, iconNames, onDraftSaved, onPublished, onReverted }: SectionFormProps) {
+export function SectionForm({ pageKey, spec, section, iconNames, onDraftSaved, onDirtyChange, onPublished, onReverted }: SectionFormProps) {
   const uid = `${pageKey}-${spec.key}`;
   const [values, setValues] = useState<SectionFormValues>(() => initialValues(spec, section));
   const [baseline, setBaseline] = useState(() => JSON.stringify(values));
@@ -107,6 +111,10 @@ export function SectionForm({ pageKey, spec, section, iconNames, onDraftSaved, o
 
   const dirty = JSON.stringify(values) !== baseline;
   const hasDraft = section.draft !== null;
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+    return () => onDirtyChange?.(false);
+  }, [dirty, onDirtyChange]);
   const patch = (p: Partial<SectionFormValues>) => setValues((v) => ({ ...v, ...p }));
   const setField = (k: string, v: string) => setValues((s) => ({ ...s, fields: { ...s.fields, [k]: v } }));
   const setItem = (list: string, i: number, k: string, v: string) =>
@@ -190,6 +198,7 @@ export function SectionForm({ pageKey, spec, section, iconNames, onDraftSaved, o
           aria-invalid={!!errs.headline} aria-describedby={errs.headline ? `${uid}-headline-error` : undefined}
           className={FOCUS_RING}
         />
+        <CharCount value={values.headline} max={HEADLINE_MAX} />
         <FieldError id={`${uid}-headline-error`} message={errs.headline} />
       </div>
       <div className="space-y-1.5">
@@ -218,6 +227,7 @@ export function SectionForm({ pageKey, spec, section, iconNames, onDraftSaved, o
             aria-invalid={!!errs.bodyText} aria-describedby={errs.bodyText ? `${uid}-body-error` : undefined}
             className={FOCUS_RING}
           />
+          <CharCount value={values.bodyText} max={BODY_TEXT_MAX} />
           <FieldError id={`${uid}-body-error`} message={errs.bodyText} />
         </div>
       )}
@@ -314,7 +324,7 @@ export function SectionForm({ pageKey, spec, section, iconNames, onDraftSaved, o
         <Button type="button" variant="outline" onClick={saveDraft} loading={busy === "save"} disabled={disabled || !dirty} className={cn("rounded-xl border-border/80 shadow-2xs active:scale-95 transition-all duration-150 motion-reduce:transition-none motion-reduce:transform-none", FOCUS_RING)}>
           Save Draft
         </Button>
-        <Button type="button" variant="outline" onClick={preview} loading={busy === "preview"} disabled={disabled || !hasDraft} className={cn("rounded-xl border-border/80 shadow-2xs active:scale-95 transition-all duration-150 motion-reduce:transition-none motion-reduce:transform-none", FOCUS_RING)} title={!hasDraft ? "Save a draft first" : undefined}>
+        <Button type="button" variant="outline" onClick={preview} loading={busy === "preview"} disabled={disabled || !hasDraft || dirty} title={dirty ? "Save your edits as a draft first: Preview shows saved drafts, not what is typed." : !hasDraft ? "Save a draft first" : undefined} className={cn("rounded-xl border-border/80 shadow-2xs active:scale-95 transition-all duration-150 motion-reduce:transition-none motion-reduce:transform-none", FOCUS_RING)}>
           Preview
         </Button>
         <Button

@@ -111,6 +111,8 @@ export function parsePolicyInput(body: unknown): PolicyParse {
   if (rawEnd !== undefined && rawEnd !== null && rawEnd !== "") {
     const d = typeof rawEnd === "string" ? new Date(rawEnd) : null;
     if (!d || Number.isNaN(d.getTime())) return { ok: false, field: "announcementEndsAt", message: "Enter a valid end date." };
+    // A bare date ("2026-12-31", what the date picker sends) means "through the END of that day", not the start of it (it used to be 00:00Z, hiding the bar a whole day early).
+    if (typeof rawEnd === "string" && /^\d{4}-\d{2}-\d{2}$/.test(rawEnd.trim())) d.setUTCHours(23, 59, 59, 999);
     endsAt = d.toISOString();
   }
   let min: number | null = null;
@@ -198,7 +200,9 @@ export function parseReturnInput(body: unknown): { ok: true; reason: ReturnReaso
 
 /** Announcement links: an internal path ("/products") or an https URL. Protocol-relative ("//x") and every other scheme are refused. */
 export function isSafeAnnouncementLink(v: string): boolean {
-  if (v.startsWith("/")) return !v.startsWith("//") && !v.includes("\\");
+  // Any control character, space or backslash is refused: browsers delete tabs / newlines inside a URL, so "/<TAB>/evil.com" would become "//evil.com".
+  if (/[\u0000-\u0020\u007f\\]/.test(v)) return false;
+  if (v.startsWith("/")) return !v.startsWith("//");
   try {
     return new URL(v).protocol === "https:";
   } catch {

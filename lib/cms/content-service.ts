@@ -146,6 +146,9 @@ export type PublishResult = { kind: "ok"; version: VersionDTO } | { kind: "no_dr
 
 export async function publishDraft(tenantId: string, pageKey: PageKey, sectionKey: string): Promise<PublishResult> {
   const result = await withTenantContext(tenantId, async (tx): Promise<PublishResult> => {
+    // Same row lock, same canonical order as reorderSections: a reorder that commits between our read of the live row and the update below could otherwise be undone
+    // (the promoted draft would inherit a stale order, leaving two sections with the same position).
+    await tx.$queryRaw`SELECT "id" FROM "SectionContent" WHERE "tenantId" = ${tenantId} AND "pageKey" = ${pageKey} AND "locale" = ${CMS_LOCALE} AND "supersededAt" IS NULL ORDER BY "sectionKey", "publishedAt" ASC NULLS LAST FOR UPDATE`;
     const draft = await tx.sectionContent.findFirst({ where: { ...scope(tenantId, pageKey, sectionKey), publishedAt: null } });
     if (!draft) return { kind: "no_draft" };
     const live = await tx.sectionContent.findFirst({ where: { ...scope(tenantId, pageKey, sectionKey), ...LIVE } });

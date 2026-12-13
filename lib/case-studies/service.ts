@@ -212,17 +212,31 @@ export type DeleteResult = { kind: "deleted" } | { kind: "not_found" } | { kind:
  * Best-effort removal of a deleted draft's Cloudinary images (before / after / farmer avatar). Only URLs inside this tenant's
  * own agrosphere/{tenantId}/ folder are touched; any failure is swallowed (an orphaned file must never fail the delete).
  */
+/** Cloudinary sub-folders written by the CMS and case-study upload routes (see app/api/dashboard/{settings,case-studies}/upload-image). */
+export const PURGEABLE_FOLDERS: ReadonlySet<string> = new Set(["cms", "case-studies"]);
+
+/**
+ * The Cloudinary public id to destroy for `url`, or null when it must NOT be touched: not this cloud, not this tenant, or a file owned by another module
+ * (products / categories / officers / labels). The same URL validation also accepts those images picked into a case study or a logo, so folder ownership is checked here.
+ */
+export function purgeTargetFor(url: string | null | undefined, tenantId: string, cloudName: string): string | null {
+  if (!url || !cloudName) return null;
+  const m = /^https:\/\/res\.cloudinary\.com\/([^/]+)\/image\/upload\/(?:v\d+\/)?(agrosphere\/([^/]+)\/([^/]+)\/.+?)(?:\.[a-z0-9]+)?$/i.exec(url);
+  if (!m || m[1] !== cloudName || m[3] !== tenantId) return null;
+  if (!PURGEABLE_FOLDERS.has(m[4].toLowerCase())) return null;
+  return decodeURIComponent(m[2]);
+}
+
 export async function purgeCaseStudyImages(tenantId: string, urls: (string | null)[]): Promise<number> {
   if (!process.env.CLOUDINARY_CLOUD_NAME || !process.env.CLOUDINARY_API_KEY || !process.env.CLOUDINARY_API_SECRET) return 0;
   const { v2: cloudinary } = await import("cloudinary");
   cloudinary.config({ cloud_name: process.env.CLOUDINARY_CLOUD_NAME, api_key: process.env.CLOUDINARY_API_KEY, api_secret: process.env.CLOUDINARY_API_SECRET });
   let n = 0;
   for (const url of urls) {
-    if (!url) continue;
-    const m = /^https:\/\/res\.cloudinary\.com\/([^/]+)\/image\/upload\/(?:v\d+\/)?(agrosphere\/([^/]+)\/.+?)(?:\.[a-z0-9]+)?$/i.exec(url);
-    if (!m || m[1] !== process.env.CLOUDINARY_CLOUD_NAME || m[3] !== tenantId) continue;
+    const publicId = purgeTargetFor(url, tenantId, process.env.CLOUDINARY_CLOUD_NAME ?? "");
+    if (!publicId) continue;
     try {
-      await cloudinary.uploader.destroy(decodeURIComponent(m[2]), { resource_type: "image", invalidate: true });
+      await cloudinary.uploader.destroy(publicId, { resource_type: "image", invalidate: true });
       n++;
     } catch {
       /* best effort */

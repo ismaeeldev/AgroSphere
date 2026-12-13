@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
+import { CharCount } from "@/components/dashboard/forms/CharCount";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -90,6 +91,8 @@ export function StorePoliciesCard() {
     const check = parsePolicyInput(form);
     if (!check.ok) {
       setErrors({ [check.field]: check.message });
+      server.setFormError(check.message); // visible near the Save bar (the field itself can be far off-screen in this long form)
+      requestAnimationFrame(() => (document.querySelector('[aria-invalid="true"]') as HTMLElement | null)?.focus());
       return;
     }
     setErrors({});
@@ -101,6 +104,7 @@ export function StorePoliciesCard() {
       const body = await res.json().catch(() => null);
       if (!res.ok) throw parseApiError(body);
       setSaved(form);
+      server.setFormError(null);
       toast.success("Shipping and policy settings saved. Your storefront will show them shortly.");
     } catch (err) {
       server.apply(err);
@@ -135,10 +139,10 @@ export function StorePoliciesCard() {
               <Input id="pol-min" inputMode="decimal" value={form.minimumOrderAmount} onChange={(e) => set("minimumOrderAmount", e.target.value)} placeholder="0.00" aria-invalid={!!errors.minimumOrderAmount} aria-describedby={errors.minimumOrderAmount ? "pol-min-error" : undefined} className={cn("font-mono text-sm tabular-nums", FOCUS_RING)} />
             </Field>
           </div>
-          <Field id="pol-ship" label="Shipping policy (optional)" error={errors.shippingPolicy}>
+          <Field id="pol-ship" count={{ value: form.shippingPolicy, max: POLICY_TEXT_MAX }} label="Shipping policy (optional)" error={errors.shippingPolicy}>
             <Textarea id="pol-ship" rows={4} value={form.shippingPolicy} maxLength={POLICY_TEXT_MAX} onChange={(e) => set("shippingPolicy", e.target.value)} aria-invalid={!!errors.shippingPolicy} aria-describedby={errors.shippingPolicy ? "pol-ship-error" : undefined} className={FOCUS_RING} />
           </Field>
-          <Field id="pol-ret" label="Returns policy (optional)" error={errors.returnsPolicy} hint="Leave empty and customers cannot request returns online; they are told to contact you.">
+          <Field id="pol-ret" count={{ value: form.returnsPolicy, max: POLICY_TEXT_MAX }} label="Returns policy (optional)" error={errors.returnsPolicy} hint="Leave empty and customers cannot request returns online; they are told to contact you.">
             <Textarea id="pol-ret" rows={4} value={form.returnsPolicy} maxLength={POLICY_TEXT_MAX} onChange={(e) => set("returnsPolicy", e.target.value)} aria-invalid={!!errors.returnsPolicy} aria-describedby={errors.returnsPolicy ? "pol-ret-error" : undefined} className={FOCUS_RING} />
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -189,7 +193,7 @@ export function StorePoliciesCard() {
           </Field>
           <div className="grid gap-4 sm:grid-cols-2">
           <Field id="pol-annlink" label="Announcement link (optional)" error={errors.announcementLink} hint="A path like /products or an https:// address.">
-            <Input id="pol-annlink" value={form.announcementLink} onChange={(e) => set("announcementLink", e.target.value)} aria-invalid={!!errors.announcementLink} aria-describedby={errors.announcementLink ? "pol-annlink-error" : undefined} className={cn("font-mono text-sm", FOCUS_RING)} />
+            <Input id="pol-annlink" maxLength={300} value={form.announcementLink} onChange={(e) => set("announcementLink", e.target.value)} aria-invalid={!!errors.announcementLink} aria-describedby={errors.announcementLink ? "pol-annlink-error" : undefined} className={cn("font-mono text-sm", FOCUS_RING)} />
           </Field>
           <Field id="pol-annend" label="Ends on (optional)" error={errors.announcementEndsAt} hint="The bar disappears by itself after this date.">
             <Input id="pol-annend" type="date" value={form.announcementEndsAt} onChange={(e) => set("announcementEndsAt", e.target.value)} aria-invalid={!!errors.announcementEndsAt} aria-describedby={errors.announcementEndsAt ? "pol-annend-error" : undefined} className={cn("font-mono text-sm", FOCUS_RING)} />
@@ -201,11 +205,11 @@ export function StorePoliciesCard() {
           <div className="mt-2 border-t border-border/70 pt-5">
             <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground/90">Your own privacy policy and terms (optional)</h3>
           </div>
-          <Field id="pol-priv" label="Privacy policy" error={errors.privacyPolicy} hint="Shown at /policies/privacy. Empty: the page shows the platform default, clearly labelled.">
-            <Textarea id="pol-priv" rows={5} value={form.privacyPolicy} onChange={(e) => set("privacyPolicy", e.target.value)} aria-invalid={!!errors.privacyPolicy} aria-describedby={errors.privacyPolicy ? "pol-priv-error" : undefined} className={FOCUS_RING} />
+          <Field id="pol-priv" count={{ value: form.privacyPolicy, max: POLICY_TEXT_MAX * 4 }} label="Privacy policy" error={errors.privacyPolicy} hint="Shown at /policies/privacy. Empty: the page shows the platform default, clearly labelled.">
+            <Textarea id="pol-priv" rows={5} maxLength={POLICY_TEXT_MAX * 4} value={form.privacyPolicy} onChange={(e) => set("privacyPolicy", e.target.value)} aria-invalid={!!errors.privacyPolicy} aria-describedby={errors.privacyPolicy ? "pol-priv-error" : undefined} className={FOCUS_RING} />
           </Field>
-          <Field id="pol-terms" label="Terms of sale" error={errors.termsPolicy} hint="Shown at /policies/terms. Empty: the page shows the platform default, clearly labelled.">
-            <Textarea id="pol-terms" rows={5} value={form.termsPolicy} onChange={(e) => set("termsPolicy", e.target.value)} aria-invalid={!!errors.termsPolicy} aria-describedby={errors.termsPolicy ? "pol-terms-error" : undefined} className={FOCUS_RING} />
+          <Field id="pol-terms" count={{ value: form.termsPolicy, max: POLICY_TEXT_MAX * 4 }} label="Terms of sale" error={errors.termsPolicy} hint="Shown at /policies/terms. Empty: the page shows the platform default, clearly labelled.">
+            <Textarea id="pol-terms" rows={5} maxLength={POLICY_TEXT_MAX * 4} value={form.termsPolicy} onChange={(e) => set("termsPolicy", e.target.value)} aria-invalid={!!errors.termsPolicy} aria-describedby={errors.termsPolicy ? "pol-terms-error" : undefined} className={FOCUS_RING} />
           </Field>
           <FormFooter dirty={dirty} saving={saving} saveLabel="Save settings" error={server.formError} className="-mx-1" />
         </form>
@@ -214,11 +218,12 @@ export function StorePoliciesCard() {
   );
 }
 
-function Field({ id, label, error, hint, children }: { id: string; label: string; error?: string; hint?: string; children: React.ReactNode }) {
+function Field({ id, label, error, hint, count, children }: { id: string; label: string; error?: string; hint?: string; count?: { value: string; max: number }; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5">
       <Label htmlFor={id}>{label}</Label>
       {children}
+      {count && <CharCount value={count.value} max={count.max} />}
       {hint && !error && <p className="text-xs text-muted-foreground">{hint}</p>}
       <FieldError id={`${id}-error`} message={error} />
     </div>

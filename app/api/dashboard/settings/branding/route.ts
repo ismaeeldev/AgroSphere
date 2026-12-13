@@ -16,7 +16,14 @@ async function GETImpl(req: NextRequest) {
 async function put(req: NextRequest) {
   const guard = await guardCmsRoute(req);
   if (!guard.ok) return guard.response;
-  const body = await req.json().catch(() => null);
+  const rawBody = await req.json().catch(() => null);
+  // A key that is ABSENT keeps the stored logo / favicon (only an explicit null or "" removes it), so a client that sends just colours and a font cannot delete the logo.
+  let body = rawBody;
+  if (rawBody && typeof rawBody === "object" && !Array.isArray(rawBody)) {
+    const current = await readTheme(guard.tenantId);
+    body = { ...(rawBody as Record<string, unknown>) };
+    for (const k of ["logoUrl", "faviconUrl"] as const) if (!(k in (body as Record<string, unknown>))) (body as Record<string, unknown>)[k] = current.theme[k];
+  }
   const parsed = parseThemeInput(body, guard.tenantId);
   // Invalid hex is REJECTED (400 + per-field message); a low-contrast but valid color is NOT blocked.
   if (!parsed.ok) return cmsApiError(400, "validation_error", "Some fields are invalid.", { fields: parsed.errors });

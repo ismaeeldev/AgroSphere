@@ -15,6 +15,7 @@ export function PagesEditor({ initial }: { initial: Record<ToggleablePageKey, bo
   const [pending, setPending] = useState<ToggleablePageKey | null>(null);
 
   async function toggle(key: ToggleablePageKey, next: boolean) {
+    if (pending) return; // a save is in flight (the switch stays focusable instead of being disabled)
     const prev = enabled[key];
     setEnabled((s) => ({ ...s, [key]: next }));
     setPending(key);
@@ -45,7 +46,7 @@ export function PagesEditor({ initial }: { initial: Record<ToggleablePageKey, bo
             <Switch
               id={id}
               checked={enabled[key]}
-              disabled={pending === key}
+              aria-busy={pending === key}
               onCheckedChange={(v) => void toggle(key, v)}
               aria-label={`${info.label} page visible`}
               className={cn("mt-0.5", FOCUS_RING)}

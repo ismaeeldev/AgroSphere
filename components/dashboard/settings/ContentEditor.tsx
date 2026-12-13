@@ -26,8 +26,9 @@ import { FOCUS_RING, cmsRequest } from "./cms-client";
 
 function StatusBadge({ section, spec }: { section: SectionEditorDTO; spec: SectionSpec }) {
   if (section.draft) return <Badge className="rounded-full border border-warning/30 bg-warning/15 px-2.5 py-0.5 text-xs font-semibold text-warning-ink shadow-2xs">Draft pending</Badge>;
-  if (section.live || section.fallback) return <Badge className="rounded-full border border-success/30 bg-success/15 px-2.5 py-0.5 text-xs font-semibold text-success-ink shadow-2xs">Published</Badge>;
-  return <Badge variant="outline" className="rounded-full border-border/70 bg-muted/40 px-2.5 py-0.5 text-xs font-medium text-muted-foreground">{spec.live ? "Published" : "Not published"}</Badge>;
+  if (section.live) return <Badge className="rounded-full border border-success/30 bg-success/15 px-2.5 py-0.5 text-xs font-semibold text-success-ink shadow-2xs">Published</Badge>;
+  // Default (template) copy: only really on the storefront when the page itself is live. It is NOT something the owner has published.
+  return <Badge variant="outline" className="rounded-full border-border/70 bg-muted/40 px-2.5 py-0.5 text-xs font-medium text-muted-foreground">{section.fallback && spec.live ? "Default copy" : "Not published"}</Badge>;
 }
 
 function SectionCard({
@@ -40,6 +41,7 @@ function SectionCard({
   iconNames,
   onMove,
   onDragEnd,
+  onDirtyChange,
   update,
 }: {
   pageKey: PageKey;
@@ -51,19 +53,23 @@ function SectionCard({
   iconNames: string[];
   onMove: (dir: -1 | 1) => void;
   onDragEnd: () => void;
+  onDirtyChange: (key: string, dirty: boolean) => void;
   update: (fn: (s: SectionEditorDTO) => SectionEditorDTO) => void;
 }) {
   const controls = useDragControls();
   const [open, setOpen] = useState(false);
+  // Once opened, the form STAYS mounted (hidden) when the card is collapsed, so typed-but-unsaved edits are not thrown away by tidying up.
+  const [everOpened, setEverOpened] = useState(false);
   const [formEpoch, setFormEpoch] = useState(0);
 
   return (
     <Reorder.Item value={spec.key} dragListener={false} dragControls={controls} onDragEnd={onDragEnd} className="list-none">
-      <Collapsible open={open} onOpenChange={setOpen} className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-xs transition-all duration-150 hover:border-border hover:shadow-sm motion-reduce:transition-none">
+      <Collapsible open={open} onOpenChange={(o) => { setOpen(o); if (o) setEverOpened(true); }} className="overflow-hidden rounded-2xl border border-border/80 bg-card shadow-xs transition-all duration-150 hover:border-border hover:shadow-sm motion-reduce:transition-none">
         <div className={cn("flex items-center gap-2 p-3.5 transition-colors duration-150 motion-reduce:transition-none", open && "border-b border-border/60 bg-muted/15")}>
           <button
             type="button"
             aria-label={`Drag to reorder ${spec.label}`}
+            tabIndex={-1}
             disabled={!canReorder}
             onPointerDown={(e) => canReorder && controls.start(e)}
             className={cn("touch-none rounded-md p-1 text-muted-foreground outline-none transition-colors duration-150 enabled:cursor-grab enabled:hover:bg-muted enabled:hover:text-foreground enabled:active:cursor-grabbing disabled:opacity-40 motion-reduce:transition-none", FOCUS_RING)}
@@ -74,8 +80,8 @@ function SectionCard({
             <button
               type="button"
               aria-label={`Move ${spec.label} up`}
-              disabled={!canReorder || index === 0}
-              onClick={() => onMove(-1)}
+              aria-disabled={!canReorder || index === 0}
+              onClick={() => { if (canReorder && index > 0) onMove(-1); }}
               className={cn("flex size-11 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors duration-150 enabled:hover:bg-muted enabled:hover:text-foreground disabled:opacity-30 md:size-8 motion-reduce:transition-none", FOCUS_RING)}
             >
               <ChevronUp className="size-4" aria-hidden="true" />
@@ -83,28 +89,29 @@ function SectionCard({
             <button
               type="button"
               aria-label={`Move ${spec.label} down`}
-              disabled={!canReorder || index === total - 1}
-              onClick={() => onMove(1)}
+              aria-disabled={!canReorder || index === total - 1}
+              onClick={() => { if (canReorder && index < total - 1) onMove(1); }}
               className={cn("flex size-11 items-center justify-center rounded-md text-muted-foreground outline-none transition-colors duration-150 enabled:hover:bg-muted enabled:hover:text-foreground disabled:opacity-30 md:size-8 motion-reduce:transition-none", FOCUS_RING)}
             >
               <ChevronDown className="size-4" aria-hidden="true" />
             </button>
           </div>
-          <CollapsibleTrigger className={cn("group flex min-w-0 flex-1 items-center gap-2.5 rounded-md text-left outline-none", FOCUS_RING)}>
-            <span className="truncate text-sm font-semibold text-foreground">{spec.label}</span>
+          <CollapsibleTrigger className={cn("group flex min-w-0 flex-1 flex-wrap items-center gap-x-2.5 gap-y-1 rounded-md text-left outline-none sm:flex-nowrap", FOCUS_RING)}>
+            <span className="min-w-0 text-sm font-semibold text-foreground max-sm:basis-[calc(100%-1.75rem)] sm:truncate">{spec.label}</span>
             <StatusBadge section={section} spec={spec} />
             <span className="hidden truncate text-xs text-muted-foreground xl:inline">{spec.description}</span>
             <ChevronDown className="ml-auto size-4 shrink-0 text-muted-foreground transition-transform duration-150 group-data-[panel-open]:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
           </CollapsibleTrigger>
         </div>
-        <CollapsibleContent>
-          {open || formEpoch > 0 ? (
+        <CollapsibleContent keepMounted>
+          {open || everOpened || formEpoch > 0 ? (
             <SectionForm
               key={`${section.live?.id ?? "none"}:${formEpoch}`}
               pageKey={pageKey}
               spec={spec}
               section={section}
               iconNames={iconNames}
+              onDirtyChange={(d) => onDirtyChange(spec.key, d)}
               onDraftSaved={(draft) => update((s) => ({ ...s, draft }))}
               onPublished={(live) =>
                 update((s) => ({
@@ -136,6 +143,10 @@ export function ContentEditor({ iconNames }: { iconNames: string[] }) {
   const loadSeqRef = useRef(0);
   const pageKeyRef = useRef<PageKey>("home");
   const persistChainRef = useRef<Promise<void>>(Promise.resolve());
+  // Sections with typed-but-unsaved edits (reported by each open SectionForm), so a page switch can warn before it throws them away.
+  const dirtyRef = useRef<Set<string>>(new Set());
+  const [announce, setAnnounce] = useState("");
+  const onDirtyChange = useCallback((key: string, d: boolean) => { if (d) dirtyRef.current.add(key); else dirtyRef.current.delete(key); }, []);
 
   const load = useCallback(async (page: PageKey, silent = false) => {
     const seq = ++loadSeqRef.current;
@@ -195,6 +206,8 @@ export function ContentEditor({ iconNames }: { iconNames: string[] }) {
     [next[i], next[j]] = [next[j], next[i]];
     orderRef.current = next;
     setOrder(next);
+    const label = inventory.find((s) => s.key === next[j])?.label ?? "Section";
+    setAnnounce(`${label} moved to position ${j + 1} of ${next.length}`);
     void persistOrder();
   }
 
@@ -202,10 +215,16 @@ export function ContentEditor({ iconNames }: { iconNames: string[] }) {
 
   return (
     <div className="space-y-5">
+      <p role="status" aria-live="polite" className="sr-only">{announce}</p>
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/80 bg-card/70 p-3.5 shadow-2xs backdrop-blur-xs">
         <div className="w-full max-w-xs space-y-1.5">
           <Label htmlFor="content-page" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Page</Label>
-          <Select value={pageKey} onValueChange={(v) => v && setPageKey(v as PageKey)} items={PAGE_KEYS.map((k) => ({ value: k, label: PAGE_LABELS[k] }))}>
+          <Select value={pageKey} onValueChange={(v) => {
+            if (!v || v === pageKey) return;
+            if (dirtyRef.current.size > 0 && !window.confirm("You have unsaved edits on this page. Switch page and discard them?")) return;
+            dirtyRef.current.clear();
+            setPageKey(v as PageKey);
+          }} items={PAGE_KEYS.map((k) => ({ value: k, label: PAGE_LABELS[k] }))}>
             <SelectTrigger id="content-page" className={cn("w-full rounded-xl border-border/80 shadow-2xs transition-colors duration-150 motion-reduce:transition-none", FOCUS_RING)}>
               <SelectValue />
             </SelectTrigger>
@@ -271,6 +290,7 @@ export function ContentEditor({ iconNames }: { iconNames: string[] }) {
                   iconNames={iconNames}
                   onMove={(dir) => move(i, dir)}
                   onDragEnd={() => void persistOrder()}
+                  onDirtyChange={onDirtyChange}
                   update={(fn) => setData((d) => (d ? { ...d, sections: d.sections.map((s) => (s.sectionKey === key ? fn(s) : s)) } : d))}
                 />
               );

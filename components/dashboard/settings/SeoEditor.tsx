@@ -8,6 +8,7 @@ import { FieldError, FormFooter, FormSectionCard } from "@/components/dashboard/
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { UnsavedChangesGuard } from "@/components/shared/UnsavedChangesGuard";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import {
@@ -48,6 +49,9 @@ export function SeoEditor({ initial, domain }: { initial: PageConfigDTO[]; domai
 
   const d = drafts[pageKey];
   const dirty = JSON.stringify(d) !== JSON.stringify(saved[pageKey]);
+  // Edits made on OTHER pages stay in `drafts` when you switch, so the leave-page guard must look at every page, not just the selected one.
+  const dirtyPages = Object.keys(saved).filter((k) => JSON.stringify(drafts[k]) !== JSON.stringify(saved[k]));
+  const anyDirty = dirtyPages.length > 0;
   const patch = (p: Partial<Draft>) => setDrafts((s) => ({ ...s, [pageKey]: { ...s[pageKey], ...p } }));
 
   async function save() {
@@ -75,14 +79,14 @@ export function SeoEditor({ initial, domain }: { initial: PageConfigDTO[]; domai
         <FormSectionCard id="seo-page-card" title="Search and sharing" description="How this page appears in search results and when its link is shared.">
         <div className="space-y-1.5 sm:max-w-xs">
           <Label htmlFor="seo-page">Page</Label>
-          <Select value={pageKey} onValueChange={(v) => v && (setErrors({}), setPageKey(v as PageKey))} items={PAGE_KEYS.map((k) => ({ value: k, label: PAGE_LABELS[k] }))}>
+          <Select value={pageKey} onValueChange={(v) => v && (setErrors({}), setFormError(null), setPageKey(v as PageKey))} items={PAGE_KEYS.map((k) => ({ value: k, label: PAGE_LABELS[k] }))}>
             <SelectTrigger id="seo-page" className={cn("w-full rounded-xl border-border/80 shadow-2xs transition-colors duration-150 motion-reduce:transition-none", FOCUS_RING)}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent className="rounded-xl border-border/80 shadow-xl backdrop-blur-md">
               {PAGE_KEYS.map((k) => (
                 <SelectItem key={k} value={k}>
-                  {PAGE_LABELS[k]}
+                  {PAGE_LABELS[k]}{dirtyPages.includes(k) ? " (unsaved)" : ""}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -111,6 +115,8 @@ export function SeoEditor({ initial, domain }: { initial: PageConfigDTO[]; domai
 
         </FormSectionCard>
 
+        {/* The footer guards the selected page; this covers edits left on another page. */}
+        {anyDirty && !dirty && <UnsavedChangesGuard dirty description="You have unsaved SEO edits on another page. Leave and discard them?" />}
         <FormFooter
           dirty={dirty}
           saving={saving}
