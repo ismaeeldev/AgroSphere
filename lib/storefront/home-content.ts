@@ -55,6 +55,7 @@ export type HomeSectionRow = {
   subheadline: string | null;
   body: string | null;
   imageUrl: string | null;
+  imageAlt: string | null;
   isVisible: boolean;
   /** Module 9.6: render position among the page's blocks (SectionContent.order). */
   order: number;
@@ -68,6 +69,7 @@ async function readHomeSectionRows(tenantId: string): Promise<HomeSectionRow[]> 
     subheadline: r.subheadline,
     body: r.body,
     imageUrl: r.imageUrl,
+    imageAlt: r.imageAlt,
     isVisible: r.isVisible,
     order: r.order,
   }));
@@ -92,6 +94,7 @@ async function readPreviewHomeRows(tenantId: string): Promise<HomeSectionRow[]> 
     subheadline: r.subheadline,
     body: r.body,
     imageUrl: r.imageUrl,
+    imageAlt: r.imageAlt,
     isVisible: r.isVisible,
     order: r.order,
   }));
@@ -124,6 +127,8 @@ export type ResolvedSection<K extends HomeSectionKey> = {
   headline: string;
   subheadline: string;
   imageUrl: string | null;
+  /** Alt text the owner wrote for the (own) image; null for default imagery and when none was written. */
+  imageAlt: string | null;
   body: HomeSectionBodies[K];
   /** "tenant" = rendered from the tenant's own row; "default" = row missing → global default. */
   source: "tenant" | "default";
@@ -285,13 +290,14 @@ function resolveSection<K extends HomeSectionKey>(
     // A genuinely missing row is a seed gap or a provisioning race — render the GLOBAL default
     // (never another tenant's content, never a blank band) and make the gap visible in logs.
     console.warn(`[storefront] SectionContent home/${key} missing for tenant ${tenantId}; rendering global default`);
-    section = { headline: d.headline, subheadline: d.subheadline, imageUrl: d.imageUrl, body: d.body, source: "default" };
+    section = { headline: d.headline, subheadline: d.subheadline, imageUrl: d.imageUrl, imageAlt: null, body: d.body, source: "default" };
   } else {
     if (!row.isVisible) return null;
     section = {
       headline: row.headline?.trim() ? row.headline : d.headline,
       subheadline: row.subheadline ?? d.subheadline,
       imageUrl: row.imageUrl === null ? d.imageUrl : safeImageUrl(row.imageUrl) ?? d.imageUrl,
+      imageAlt: row.imageUrl !== null && safeImageUrl(row.imageUrl) && row.imageAlt?.trim() ? row.imageAlt.trim().slice(0, 125) : null,
       body: parseBody(key, row.body, tenantId),
       source: "tenant",
     };

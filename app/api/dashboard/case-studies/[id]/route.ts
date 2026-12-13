@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { StaleEditError, STALE_EDIT_MESSAGE } from "@/lib/cms/concurrency";
 import { withCsrfCheck } from "@/lib/csrf";
 import { withTenantContext } from "@/lib/auth-db";
 import { tenantSubdomainFromRequest } from "@/lib/orders/route-guard";
@@ -32,10 +33,17 @@ async function patchHandler(req: NextRequest, ...args: unknown[]) {
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body || typeof body !== "object" || Array.isArray(body)) return caseStudyApiError(400, "validation_error", "Invalid request.");
 
-  const parsed = parseCaseStudyInput(body, tenantId, false);
+  const { expectedVersion, ...fields } = body; // the version token is not a case-study field
+  const parsed = parseCaseStudyInput(fields, tenantId, false);
   if (!parsed.ok) return caseStudyApiError(400, "validation_error", parsed.message, { field: parsed.field });
 
-  const result = await updateCaseStudy(tenantId, actor, id, parsed.data);
+  let result: Awaited<ReturnType<typeof updateCaseStudy>>;
+  try {
+    result = await updateCaseStudy(tenantId, actor, id, parsed.data, expectedVersion);
+  } catch (err) {
+    if (err instanceof StaleEditError) return caseStudyApiError(409, "stale_edit", STALE_EDIT_MESSAGE);
+    throw err;
+  }
   if (result.kind === "not_found") return caseStudyApiError(404, "not_found", "Case study not found.");
   if (result.kind === "invalid_product") return caseStudyApiError(400, "validation_error", result.message, { field: "productId" });
   if (result.kind === "published_requires_content") {

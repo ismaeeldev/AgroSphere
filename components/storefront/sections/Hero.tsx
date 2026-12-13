@@ -250,7 +250,7 @@ export function Hero({
             ) : (
               imageUrl && (
                 <div className="sf-fade-in relative mx-auto aspect-[4/3] max-w-xl overflow-hidden rounded-[2rem] border border-white/30 shadow-2xl backdrop-blur-xl">
-                  <Image src={imageUrl} alt="" fill sizes="(min-width:1024px) 50vw, 100vw" className="object-cover" unoptimized={!imageUrl.startsWith("/")} />
+                  <Image src={imageUrl} alt={content.imageAlt ?? ""} fill sizes="(min-width:1024px) 50vw, 100vw" className="object-cover" unoptimized={!imageUrl.startsWith("/")} />
                 </div>
               )
             )}

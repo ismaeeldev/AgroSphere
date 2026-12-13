@@ -344,10 +344,15 @@ export interface SectionFormValues {
   /** List body fields (bodyMode "json"). */
   lists: Record<string, Record<string, string>[]>;
   imageUrl: string | null;
+  /** Alt text for imageUrl (screen readers / SEO). Only kept while an image is set. */
+  imageAlt: string;
 }
 
+/** Longest alt text accepted (screen readers read it in one go; 125 is the usual guidance). */
+export const IMAGE_ALT_MAX = 125;
+
 export type ParsedSection =
-  | { ok: true; headline: string | null; subheadline: string | null; body: string | null; imageUrl: string | null }
+  | { ok: true; headline: string | null; subheadline: string | null; body: string | null; imageUrl: string | null; imageAlt: string | null }
   | { ok: false; errors: Record<string, string> };
 
 function asString(v: unknown): string | null {
@@ -374,6 +379,13 @@ export function parseSectionInput(spec: SectionSpec, input: unknown, iconNames: 
     else if (!isSafeImageUrl(raw.imageUrl) || (tenantId && !raw.imageUrl.startsWith("/") && !isTenantImageUrl(raw.imageUrl, tenantId))) errors.imageUrl = "Image must be an uploaded image URL."; // SF-A: with a tenant, only a bundled /path or THIS tenant's own upload
 
     else imageUrl = raw.imageUrl as string;
+  }
+  let imageAlt: string | null = null;
+  if (raw.imageAlt !== undefined && raw.imageAlt !== null && raw.imageAlt !== "") {
+    const a = asString(raw.imageAlt);
+    if (a === null) errors.imageAlt = "Invalid image description.";
+    else if (a.length > IMAGE_ALT_MAX) errors.imageAlt = `Keep the image description under ${IMAGE_ALT_MAX} characters.`;
+    else if (imageUrl && a.trim() !== "") imageAlt = a.trim(); // an alt text without an image is dropped
   }
 
   let body: string | null = null;
@@ -429,13 +441,14 @@ export function parseSectionInput(spec: SectionSpec, input: unknown, iconNames: 
     subheadline: subheadline && subheadline.trim() !== "" ? subheadline : null,
     body,
     imageUrl,
+    imageAlt,
   };
 }
 
 /** Stored row -> editor form values (the inverse of parseSectionInput). Never throws. */
 export function rowToFormValues(
   spec: SectionSpec,
-  row: { headline: string | null; subheadline: string | null; body: string | null; imageUrl: string | null }
+  row: { headline: string | null; subheadline: string | null; body: string | null; imageUrl: string | null; imageAlt?: string | null }
 ): SectionFormValues {
   const values: SectionFormValues = {
     headline: row.headline ?? "",
@@ -444,6 +457,7 @@ export function rowToFormValues(
     fields: {},
     lists: {},
     imageUrl: row.imageUrl,
+    imageAlt: row.imageAlt ?? "",
   };
   if (spec.bodyMode === "text") {
     values.bodyText = row.body ?? "";
@@ -478,6 +492,7 @@ export interface VersionDTO {
   subheadline: string | null;
   body: string | null;
   imageUrl: string | null;
+  imageAlt: string | null;
   publishedAt: string | null;
   updatedAt: string;
 }
@@ -489,7 +504,7 @@ export interface SectionEditorDTO {
   live: VersionDTO | null;
   draft: VersionDTO | null;
   /** What the form starts from when neither live nor draft exists (the platform default for Home). */
-  fallback: Pick<VersionDTO, "headline" | "subheadline" | "body" | "imageUrl"> | null;
+  fallback: Pick<VersionDTO, "headline" | "subheadline" | "body" | "imageUrl" | "imageAlt"> | null;
   /** Superseded published revisions, newest first. */
   history: { id: string; publishedAt: string }[];
 }
@@ -507,6 +522,8 @@ export const META_DESCRIPTION_MAX = 500;
 
 export interface PageConfigDTO {
   pageKey: PageKey;
+  /** Optimistic-concurrency token: send it back as `expectedVersion` when saving this page. */
+  version: string;
   isEnabled: boolean;
   metaTitle: string;
   metaDescription: string;

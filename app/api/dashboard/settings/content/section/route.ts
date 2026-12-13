@@ -7,6 +7,7 @@ import { getSectionSpec, isPageKey, parseSectionInput } from "@/lib/cms/shared";
 import { SECTION_ICON_NAMES } from "@/components/storefront/sections/section-icons";
 import { AUDIT_ACTIONS } from "@/lib/audit-actions";
 import { withErrorHandling } from "@/lib/with-error-handling";
+import { StaleEditError, STALE_EDIT_MESSAGE } from "@/lib/cms/concurrency";
 
 // PUT - Save Draft. Writes/updates the section's single PENDING row (publishedAt NULL, revisionOf ->
 // the live row). The live row is never touched, so the storefront keeps showing the old content.
@@ -19,12 +20,19 @@ async function put(req: NextRequest) {
   if (!spec) return cmsApiError(400, "invalid_input", "Unknown section.");
   const parsed = parseSectionInput(spec, body, SECTION_ICON_NAMES, guard.tenantId);
   if (!parsed.ok) return cmsApiError(400, "validation_error", "Some fields are invalid.", { fields: parsed.errors });
-  const draft = await saveDraft(guard.tenantId, body.pageKey, spec.key, {
-    headline: parsed.headline,
-    subheadline: parsed.subheadline,
-    body: parsed.body,
-    imageUrl: parsed.imageUrl,
-  });
+  let draft: Awaited<ReturnType<typeof saveDraft>>;
+  try {
+    draft = await saveDraft(
+      guard.tenantId,
+      body.pageKey,
+      spec.key,
+      { headline: parsed.headline, subheadline: parsed.subheadline, body: parsed.body, imageUrl: parsed.imageUrl, imageAlt: parsed.imageAlt },
+      body.expectedVersion
+    );
+  } catch (err) {
+    if (err instanceof StaleEditError) return cmsApiError(409, "stale_edit", STALE_EDIT_MESSAGE);
+    throw err;
+  }
   await recordSettingsAudit(guard.tenantId, guard.actor, AUDIT_ACTIONS.STOREFRONT_SECTION_DRAFT_SAVED, "SectionContent", `${body.pageKey}:${spec.key}`, { pageKey: body.pageKey, sectionKey: spec.key });
   return NextResponse.json({ draft });
 }

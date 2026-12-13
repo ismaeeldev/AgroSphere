@@ -17,6 +17,7 @@ import {
   HEADLINE_MAX,
   SUBHEADLINE_MAX,
   BODY_TEXT_MAX,
+  IMAGE_ALT_MAX,
   rowToFormValues,
   type FieldSpec,
   type PageKey,
@@ -26,7 +27,8 @@ import {
   type VersionDTO,
 } from "@/lib/cms/shared";
 import { CmsImageSlot } from "./CmsImageSlot";
-import { FOCUS_RING, cmsRequest, formatPublished } from "./cms-client";
+import { FOCUS_RING, cmsRequest, formatPublished, isStaleError } from "./cms-client";
+import { StaleEditBanner } from "@/components/dashboard/forms/StaleEditBanner";
 
 export interface SectionFormProps {
   pageKey: PageKey;
@@ -108,6 +110,7 @@ export function SectionForm({ pageKey, spec, section, iconNames, onDraftSaved, o
   const [uploads, setUploads] = useState(0);
   const [confirmRevert, setConfirmRevert] = useState<string | null>(null);
   const [confirmPublish, setConfirmPublish] = useState(false);
+  const [stale, setStale] = useState(false);
 
   const dirty = JSON.stringify(values) !== baseline;
   const hasDraft = section.draft !== null;
@@ -120,23 +123,40 @@ export function SectionForm({ pageKey, spec, section, iconNames, onDraftSaved, o
   const setItem = (list: string, i: number, k: string, v: string) =>
     setValues((s) => ({ ...s, lists: { ...s.lists, [list]: s.lists[list].map((it, idx) => (idx === i ? { ...it, [k]: v } : it)) } }));
 
-  async function saveDraft() {
+  async function saveDraft(overwrite = false) {
     setErrs({});
     setBusy("save");
     const res = await cmsRequest<{ draft: VersionDTO }>("/api/dashboard/settings/content/section", "PUT", {
       pageKey,
       sectionKey: spec.key,
       ...values,
+      // The draft version this form was loaded from; the server refuses (409) when someone else saved the draft since.
+      ...(overwrite ? {} : { expectedVersion: section.draft?.updatedAt ?? "none" }),
     });
     setBusy(null);
+    if (!res.ok && isStaleError(res.error)) {
+      setStale(true);
+      return;
+    }
     if (!res.ok) {
       if (res.error.fields) setErrs(res.error.fields);
       toast.error(res.error.fields ? "Fix the highlighted fields and save again." : res.error.message);
       return;
     }
+    setStale(false);
     setBaseline(JSON.stringify(values));
     onDraftSaved(res.data.draft);
     toast.success("Draft saved. It is not live until you publish.");
+  }
+
+  // Loads the template copy into the form (nothing is saved until Save Draft), so a store can start over from the defaults.
+  const defaultValues = section.fallback ? rowToFormValues(spec, section.fallback) : null;
+  const isDefault = !!defaultValues && JSON.stringify(defaultValues) === JSON.stringify(values);
+  function resetToDefault() {
+    if (!defaultValues) return;
+    setValues(defaultValues);
+    setErrs({});
+    toast.message("Default copy loaded. Save the draft to keep it.");
   }
 
   async function publish() {
@@ -242,6 +262,23 @@ export function SectionForm({ pageKey, spec, section, iconNames, onDraftSaved, o
           error={errs.imageUrl}
         />
       )}
+      {spec.hasImage && values.imageUrl && (
+        <div className="space-y-1.5">
+          <Label htmlFor={`${uid}-alt`}>Image description (for screen readers and search)</Label>
+          <Input
+            id={`${uid}-alt`}
+            value={values.imageAlt}
+            maxLength={IMAGE_ALT_MAX}
+            placeholder="e.g. Farmer spraying a maize field at sunrise"
+            onChange={(e) => patch({ imageAlt: e.target.value })}
+            aria-invalid={!!errs.imageAlt}
+            aria-describedby={errs.imageAlt ? `${uid}-alt-error` : `${uid}-alt-hint`}
+            className={FOCUS_RING}
+          />
+          <CharCount value={values.imageAlt} max={IMAGE_ALT_MAX} />
+          {errs.imageAlt ? <FieldError id={`${uid}-alt-error`} message={errs.imageAlt} /> : <p id={`${uid}-alt-hint`} className="text-xs text-muted-foreground">Describe what the picture shows. Leave empty if it is purely decorative.</p>}
+        </div>
+      )}
 
       {spec.bodyMode === "json" && spec.bodyFields.length > 0 && (
         <div className="grid gap-4 sm:grid-cols-2">
@@ -320,8 +357,9 @@ export function SectionForm({ pageKey, spec, section, iconNames, onDraftSaved, o
         );
       })}
 
+      {stale && <StaleEditBanner message="Someone else saved this section while you were editing. Reload to see their version, or save yours to replace it." onReload={() => window.location.reload()} onOverwrite={() => void saveDraft(true)} busy={busy !== null} />}
       <div className="flex flex-wrap items-center gap-2.5 border-t border-border/60 pt-4">
-        <Button type="button" variant="outline" onClick={saveDraft} loading={busy === "save"} disabled={disabled || !dirty} className={cn("rounded-xl border-border/80 shadow-2xs active:scale-95 transition-all duration-150 motion-reduce:transition-none motion-reduce:transform-none", FOCUS_RING)}>
+        <Button type="button" variant="outline" onClick={() => void saveDraft()} loading={busy === "save"} disabled={disabled || !dirty} className={cn("rounded-xl border-border/80 shadow-2xs active:scale-95 transition-all duration-150 motion-reduce:transition-none motion-reduce:transform-none", FOCUS_RING)}>
           Save Draft
         </Button>
         <Button type="button" variant="outline" onClick={preview} loading={busy === "preview"} disabled={disabled || !hasDraft || dirty} title={dirty ? "Save your edits as a draft first: Preview shows saved drafts, not what is typed." : !hasDraft ? "Save a draft first" : undefined} className={cn("rounded-xl border-border/80 shadow-2xs active:scale-95 transition-all duration-150 motion-reduce:transition-none motion-reduce:transform-none", FOCUS_RING)}>
@@ -337,6 +375,11 @@ export function SectionForm({ pageKey, spec, section, iconNames, onDraftSaved, o
         >
           Publish
         </Button>
+        {defaultValues && (
+          <Button type="button" variant="ghost" onClick={resetToDefault} disabled={disabled || isDefault} className={cn("rounded-xl", FOCUS_RING)}>
+            Reset to default copy
+          </Button>
+        )}
         {dirty ? (
           <span role="status" aria-live="polite" className="rounded-full border border-border/70 bg-muted/40 px-2.5 py-0.5 font-mono text-xs font-medium text-muted-foreground">Unsaved edits</span>
         ) : hasDraft ? (

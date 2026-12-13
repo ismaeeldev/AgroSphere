@@ -1,6 +1,7 @@
 // SF2 (requirements added by decision): pure, client-safe rules for the tenant's shipping and policy settings, the return window,
 // return reasons and the minimum order. No I/O, so the same code runs in the dashboard form, the API route and the tests.
 
+import { zonedMidnightUtc } from "@/lib/tz";
 import { resolveIsoCountry } from "@/lib/checkout/country";
 
 export const POLICY_TEXT_MAX = 2000;
@@ -52,7 +53,7 @@ export const EMPTY_POLICIES: StorePolicies = { deliveryLeadTime: null, minimumOr
 
 export type PolicyParse = { ok: true; data: StorePolicies } | { ok: false; field: string; message: string };
 
-export function parsePolicyInput(body: unknown): PolicyParse {
+export function parsePolicyInput(body: unknown, timeZone: string = "UTC"): PolicyParse {
   if (!body || typeof body !== "object" || Array.isArray(body)) return { ok: false, field: "", message: "Invalid request." };
   const b = body as Record<string, unknown>;
   const known = new Set(Object.keys(EMPTY_POLICIES));
@@ -111,9 +112,9 @@ export function parsePolicyInput(body: unknown): PolicyParse {
   if (rawEnd !== undefined && rawEnd !== null && rawEnd !== "") {
     const d = typeof rawEnd === "string" ? new Date(rawEnd) : null;
     if (!d || Number.isNaN(d.getTime())) return { ok: false, field: "announcementEndsAt", message: "Enter a valid end date." };
-    // A bare date ("2026-12-31", what the date picker sends) means "through the END of that day", not the start of it (it used to be 00:00Z, hiding the bar a whole day early).
-    if (typeof rawEnd === "string" && /^\d{4}-\d{2}-\d{2}$/.test(rawEnd.trim())) d.setUTCHours(23, 59, 59, 999);
-    endsAt = d.toISOString();
+    // A bare date ("2026-12-31", what the date picker sends) means "through the END of that day IN THE STORE'S TIMEZONE": the last millisecond before the next local midnight.
+    const ymd = typeof rawEnd === "string" ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(rawEnd.trim()) : null;
+    endsAt = ymd ? new Date(zonedMidnightUtc(Number(ymd[1]), Number(ymd[2]), Number(ymd[3]) + 1, timeZone).getTime() - 1).toISOString() : d.toISOString();
   }
   let min: number | null = null;
   const rawMin = b.minimumOrderAmount;

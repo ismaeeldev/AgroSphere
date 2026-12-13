@@ -233,3 +233,107 @@ describe("case studies", () => {
     assert.equal((await go(A, "cm", "csOne", "DELETE", { params: { id } })).status, 404);
   });
 });
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------
+// Second audit round: optimistic concurrency, image release safety, alt text, store-timezone dates.
+const { withTenantContext } = await import("../lib/auth-db");
+const { releasableUrls } = await import("../lib/cms/image-references");
+const CLOUD = process.env.CLOUDINARY_CLOUD_NAME ?? "demo";
+const img = (fx: typeof A, folder: string, n: string) => `https://res.cloudinary.com/${CLOUD}/image/upload/v1/agrosphere/${fx.T}/${folder}/${n}.png`;
+const heroSec = async (fx: typeof A) => ((await go(fx, "cm", "content", "GET", { query: "page=home" })).json as any).sections.find((s: any) => s.sectionKey === "hero");
+
+describe("concurrent editing: the second saver is told, not silently overwritten", () => {
+  it("section draft: a stale save is refused with 409 stale_edit and does NOT overwrite; a save without a token still works (compatible)", async () => {
+    const v0 = (await heroSec(A)).draft?.updatedAt ?? "none";
+    assert.equal((await go(A, "cm", "section", "PUT", { body: { ...hero("Editor A"), expectedVersion: v0 } })).status, 200);
+    const b = await go(A, "cm", "section", "PUT", { body: { ...hero("Editor B"), expectedVersion: v0 } });
+    assert.equal(b.status, 409); assert.equal(b.json.error, "stale_edit");
+    assert.equal((await heroSec(A)).draft.headline, "Editor A", "editor B must not have overwritten A");
+    const v1 = (await heroSec(A)).draft.updatedAt;
+    assert.equal((await go(A, "cm", "section", "PUT", { body: { ...hero("Editor B, reloaded"), expectedVersion: v1 } })).status, 200);
+    assert.equal((await go(A, "cm", "section", "PUT", { body: hero("No token (old client)") })).status, 200);
+  });
+  it("branding: stale save refused; fresh save returns a new version", async () => {
+    const g = (await go(A, "owner", "branding", "GET")).json as any;
+    const body = { ...g.theme, primaryColor: "#0b6e3a" };
+    const ok = await go(A, "owner", "branding", "PUT", { body: { ...body, expectedVersion: g.version } });
+    assert.equal(ok.status, 200, JSON.stringify(ok.json)); assert.ok((ok.json as any).version && (ok.json as any).version !== g.version);
+    const stale = await go(A, "owner", "branding", "PUT", { body: { ...body, primaryColor: "#222222", expectedVersion: g.version } });
+    assert.equal(stale.status, 409); assert.equal(stale.json.error, "stale_edit");
+    assert.equal(((await go(A, "owner", "branding", "GET")).json as any).theme.primaryColor, "#0B6E3A");
+  });
+  it("SEO: per-page version; stale save refused", async () => {
+    const page = async () => ((await go(A, "cm", "seo", "GET")).json as any).pages.find((p: any) => p.pageKey === "products");
+    const v0 = (await page()).version;
+    assert.equal((await go(A, "cm", "seo", "PUT", { body: { pageKey: "products", metaTitle: "A", metaDescription: "a", ogImage: null, expectedVersion: v0 } })).status, 200);
+    const stale = await go(A, "cm", "seo", "PUT", { body: { pageKey: "products", metaTitle: "B", metaDescription: "b", ogImage: null, expectedVersion: v0 } });
+    assert.equal(stale.status, 409); assert.equal((await page()).metaTitle, "A");
+  });
+  it("store policies: stale save refused; GET carries version + timezone", async () => {
+    const g = (await go(A, "owner", "policies", "GET")).json as any;
+    assert.ok(g.version && g.timezone);
+    const { version, timezone, ...policies } = g;
+    assert.equal((await go(A, "owner", "policies", "PUT", { body: { ...policies, deliveryLeadTime: "2 days", expectedVersion: version } })).status, 200);
+    const stale = await go(A, "owner", "policies", "PUT", { body: { ...policies, deliveryLeadTime: "9 days", expectedVersion: version } });
+    assert.equal(stale.status, 409); assert.equal(stale.json.error, "stale_edit");
+    assert.equal(((await go(A, "owner", "policies", "GET")).json as any).deliveryLeadTime, "2 days");
+  });
+  it("case study: stale PATCH refused", async () => {
+    const c = await go(A, "cm", "cs", "POST", { body: { crop: "Rice", location: "Mwea" } });
+    const cs = (c.json as any).caseStudy;
+    assert.equal((await go(A, "cm", "csOne", "PATCH", { params: { id: cs.id }, body: { crop: "Rice 2", expectedVersion: cs.updatedAt } })).status, 200);
+    const stale = await go(A, "cm", "csOne", "PATCH", { params: { id: cs.id }, body: { crop: "Rice 3", expectedVersion: cs.updatedAt } });
+    assert.equal(stale.status, 409); assert.equal(stale.json.error, "stale_edit");
+    await go(A, "cm", "csOne", "DELETE", { params: { id: cs.id } });
+  });
+});
+
+describe("images: a replaced image is released only when nothing else still uses it", () => {
+  it("a draft image that was replaced is releasable; the live version's image, other folders and foreign URLs are not", async () => {
+    const [i1, i2, i3] = [img(A, "cms", "one"), img(A, "cms", "two"), img(A, "cms", "three")];
+    await go(A, "cm", "section", "PUT", { body: { ...hero("img v1"), imageUrl: i1 } });
+    assert.equal((await go(A, "cm", "publish", "POST", { body: { pageKey: "home", sectionKey: "hero" } })).status, 200); // i1 is now LIVE
+    assert.equal((await go(A, "cm", "section", "PUT", { body: { ...hero("img v2"), imageUrl: i2 } })).status, 200);
+    assert.equal((await go(A, "cm", "section", "PUT", { body: { ...hero("img v3"), imageUrl: i3 } })).status, 200); // i2 replaced, i1 still live
+    const r = await withTenantContext(A.T, (tx) => releasableUrls(tx, A.T, [i1, i2, i3, img(A, "products", "p1"), img(B, "cms", "foreign")]));
+    assert.deepEqual(r, [i2], "only the replaced, unreferenced draft image");
+  });
+  it("an image still used by an OLDER version (revertable) or by another editor is never releasable", async () => {
+    const live = img(A, "cms", "live-now");
+    await go(A, "cm", "section", "PUT", { body: { ...hero("with live image"), imageUrl: live } });
+    await go(A, "cm", "publish", "POST", { body: { pageKey: "home", sectionKey: "hero" } });
+    await go(A, "cm", "section", "PUT", { body: { ...hero("newer"), imageUrl: null } });
+    await go(A, "cm", "publish", "POST", { body: { pageKey: "home", sectionKey: "hero" } }); // `live` is now only in history
+    const font = ((await go(A, "owner", "branding", "GET")).json as any).theme;
+    await go(A, "owner", "branding", "PUT", { body: { ...font, logoUrl: img(A, "cms", "logo-shared") } });
+    await go(A, "cm", "seo", "PUT", { body: { pageKey: "home", metaTitle: "t", metaDescription: "d", ogImage: img(A, "cms", "logo-shared") } });
+    const r = await withTenantContext(A.T, (tx) => releasableUrls(tx, A.T, [live, img(A, "cms", "logo-shared")]));
+    assert.deepEqual(r, [], "history keeps `live` revertable; the logo is also the social image");
+  });
+});
+
+describe("alt text for CMS images", () => {
+  it("is saved with the image, returned to the editor, capped at 125 characters, and dropped when there is no image", async () => {
+    const withAlt = await go(A, "cm", "section", "PUT", { body: { ...hero("alt test"), imageUrl: img(A, "cms", "alt1"), imageAlt: "Farmer spraying maize at sunrise" } });
+    assert.equal(withAlt.status, 200, JSON.stringify(withAlt.json));
+    assert.equal((await heroSec(A)).draft.imageAlt, "Farmer spraying maize at sunrise");
+    const long = await go(A, "cm", "section", "PUT", { body: { ...hero("alt long"), imageUrl: img(A, "cms", "alt1"), imageAlt: "x".repeat(126) } });
+    assert.equal(long.status, 400);
+    const f = (long.json as any).fields ?? (long.json as any).details?.fields; assert.ok(f?.imageAlt);
+    assert.equal((await go(A, "cm", "section", "PUT", { body: { ...hero("no image"), imageUrl: null, imageAlt: "orphan alt" } })).status, 200);
+    assert.equal((await heroSec(A)).draft.imageAlt, null, "alt without an image is dropped");
+  });
+});
+
+describe("announcement 'Ends on' uses the STORE's timezone", () => {
+  it("a Karachi store's 31 Dec ends at 23:59:59 Karachi time (18:59:59Z), shown back as the same date", async () => {
+    const { prisma } = await import("../lib/prisma");
+    await prisma.tenant.update({ where: { id: A.T }, data: { timezone: "Asia/Karachi" } });
+    const g = (await go(A, "owner", "policies", "GET")).json as any;
+    assert.equal(g.timezone, "Asia/Karachi");
+    const { version, timezone, ...policies } = g;
+    const r = await go(A, "owner", "policies", "PUT", { body: { ...policies, announcementText: "Sale", announcementLink: "", announcementEndsAt: "2030-12-31", expectedVersion: version } });
+    assert.equal(r.status, 200, JSON.stringify(r.json));
+    assert.equal(((await go(A, "owner", "policies", "GET")).json as any).announcementEndsAt, "2030-12-31T18:59:59.999Z");
+  });
+});

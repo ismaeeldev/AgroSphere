@@ -98,6 +98,7 @@ export function toRowDTO(cs: CaseStudyWithProduct): CaseStudyRowDTO {
 export function toDetailDTO(cs: CaseStudyWithProduct): CaseStudyDetailDTO {
   return {
     id: cs.id,
+    updatedAt: cs.updatedAt.toISOString(),
     problem: cs.problem,
     solution: cs.solution,
     result: cs.result,

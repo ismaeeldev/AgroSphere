@@ -1,5 +1,8 @@
 import { Prisma } from "@prisma/client";
 import { releaseAssetsTx, removedUrls } from "@/lib/storage-assets";
+import { PURGEABLE_FOLDERS } from "@/lib/cms/image-folders";
+import { releasableUrls } from "@/lib/cms/image-references";
+import { assertFresh, versionOfDate } from "@/lib/cms/concurrency";
 import { withTenantContext } from "@/lib/auth-db";
 import { AUDIT_ACTIONS } from "@/lib/audit-actions";
 import { CASE_STUDY_INCLUDE, type CaseStudyRouteActor } from "./route-guard";
@@ -77,11 +80,14 @@ export type UpdateResult =
   | { kind: "invalid_product"; message: string }
   | { kind: "published_requires_content"; field: PublishField; message: string };
 
-export async function updateCaseStudy(tenantId: string, actor: CaseStudyRouteActor, id: string, input: CaseStudyInput): Promise<UpdateResult> {
+export async function updateCaseStudy(tenantId: string, actor: CaseStudyRouteActor, id: string, input: CaseStudyInput, expectedVersion?: unknown): Promise<UpdateResult> {
   let replaced: string[] = [];
   const out = await withTenantContext(tenantId, async (tx) => {
+    // Lock the row so a concurrent edit / unpublish cannot interleave with the read-modify-write below (it used to surface as a 500 from a DB CHECK).
+    await tx.$queryRaw`SELECT "id" FROM "CaseStudy" WHERE "id" = ${id} AND "tenantId" = ${tenantId} FOR UPDATE`;
     const current = await tx.caseStudy.findFirst({ where: { id, tenantId } });
     if (!current) return { kind: "not_found" as const };
+    assertFresh(expectedVersion, versionOfDate(current.updatedAt)); // 409 stale_edit when another editor saved this case study since it was loaded
 
     // A LIVE case study must keep the minimum publish content; the DB CHECK would reject it anyway,
     // this gives the editor a clear field-level message instead of a 500.
@@ -129,7 +135,8 @@ export async function updateCaseStudy(tenantId: string, actor: CaseStudyRouteAct
     });
     await audit(tx, tenantId, actor, AUDIT_ACTIONS.CASE_STUDY_UPDATED, id, { fields: Object.keys(input) });
     // An image that was replaced or cleared is no longer referenced: give its bytes back (the file is destroyed after commit).
-    replaced = removedUrls([current.beforeImageUrl, current.afterImageUrl, current.farmerAvatarUrl], [row.beforeImageUrl, row.afterImageUrl, row.farmerAvatarUrl]);
+    // Only files nothing else still points at (another case study, a section, the logo, a product...) are released and destroyed.
+    replaced = await releasableUrls(tx, tenantId, removedUrls([current.beforeImageUrl, current.afterImageUrl, current.farmerAvatarUrl], [row.beforeImageUrl, row.afterImageUrl, row.farmerAvatarUrl]));
     await releaseAssetsTx(tx, tenantId, replaced);
     return { kind: "updated" as const, row };
   });
@@ -212,8 +219,7 @@ export type DeleteResult = { kind: "deleted" } | { kind: "not_found" } | { kind:
  * Best-effort removal of a deleted draft's Cloudinary images (before / after / farmer avatar). Only URLs inside this tenant's
  * own agrosphere/{tenantId}/ folder are touched; any failure is swallowed (an orphaned file must never fail the delete).
  */
-/** Cloudinary sub-folders written by the CMS and case-study upload routes (see app/api/dashboard/{settings,case-studies}/upload-image). */
-export const PURGEABLE_FOLDERS: ReadonlySet<string> = new Set(["cms", "case-studies"]);
+export { PURGEABLE_FOLDERS };
 
 /**
  * The Cloudinary public id to destroy for `url`, or null when it must NOT be touched: not this cloud, not this tenant, or a file owned by another module
@@ -259,6 +265,7 @@ async function deleteCaseStudyRow(tenantId: string, actor: CaseStudyRouteActor, 
     // publish racing this delete can never be followed by a delete of the now-live row.
     const res = await tx.caseStudy.deleteMany({ where: { id, tenantId, publishedAt: null } });
     if (res.count === 1) {
+      urls = await releasableUrls(tx, tenantId, urls); // only images nothing else still uses
       await releaseAssetsTx(tx, tenantId, urls); // draft images no longer count against the tenant quota
       await audit(tx, tenantId, actor, AUDIT_ACTIONS.CASE_STUDY_DELETED, id, {});
       return { kind: "deleted" as const };

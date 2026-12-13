@@ -1,5 +1,6 @@
 import { guardCmsPage } from "@/lib/cms/route-guard";
 import { readTheme } from "@/lib/cms/theme-service";
+import { DEFAULT_STOREFRONT_THEME } from "@/lib/storefront/tenant-theme";
 import { fontFamilyCss } from "@/lib/theme/fonts";
 import { SettingsShell } from "@/components/dashboard/settings/SettingsShell";
 import { currentUserCanManageDashboardTheme } from "@/lib/theme/dashboard-theme-route-guard";
@@ -9,7 +10,7 @@ import { BrandingEditor } from "@/components/dashboard/settings/BrandingEditor";
 // Module 9.6 (SRS 3.10.1) - Brand & Theme. tenant_owner / tenant_admin / content_manager only.
 export default async function BrandingPage() {
   const tenantId = await guardCmsPage();
-  const { theme } = await readTheme(tenantId);
+  const { theme, version } = await readTheme(tenantId);
   const fontFamilies = {
     "geist-sans": "var(--font-geist-sans), system-ui, sans-serif",
     inter: fontFamilyCss("inter") ?? "var(--font-inter)",
@@ -23,7 +24,7 @@ export default async function BrandingPage() {
       <Link href="/dashboard/support" className="font-medium text-primary-ink underline underline-offset-2 outline-none focus-visible:ring-2 focus-visible:ring-ring">contact AgroSphere support</Link>.
       Your store address (subdomain) cannot be changed.
     </p>
-    <BrandingEditor initial={theme} fontFamilies={fontFamilies} />
+    <BrandingEditor initial={theme} version={version} defaults={{ primaryColor: DEFAULT_STOREFRONT_THEME.primaryColor, secondaryColor: DEFAULT_STOREFRONT_THEME.secondaryColor, accentColor: DEFAULT_STOREFRONT_THEME.accentColor, fontFamily: DEFAULT_STOREFRONT_THEME.fontFamily }} fontFamilies={fontFamilies} />
     </SettingsShell>
   );
 }

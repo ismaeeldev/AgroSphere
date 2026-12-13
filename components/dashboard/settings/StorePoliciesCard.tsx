@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "@/lib/toast";
 import { Button } from "@/components/ui/button";
 import { CharCount } from "@/components/dashboard/forms/CharCount";
+import { StaleEditBanner, isStaleEdit } from "@/components/dashboard/forms/StaleEditBanner";
+import { localDateKey } from "@/lib/tz";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -32,6 +34,9 @@ export function StorePoliciesCard() {
   const errors: Record<string, string | undefined> = { ...server.fields, ...clientErrors };
   const dirty = (Object.keys(EMPTY) as (keyof Form)[]).some((k) => form[k] !== saved[k]);
   const savingRef = useRef(false);
+  const [version, setVersion] = useState<string | null>(null); // optimistic-concurrency token of the values this form was loaded from
+  const [timezone, setTimezone] = useState("UTC");
+  const [stale, setStale] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -58,13 +63,16 @@ export function StorePoliciesCard() {
           dealerLicenceExpiry: body.dealerLicenceExpiry ? String(body.dealerLicenceExpiry).slice(0, 10) : "",
           announcementText: body.announcementText ?? "",
           announcementLink: body.announcementLink ?? "",
-          announcementEndsAt: body.announcementEndsAt ? String(body.announcementEndsAt).slice(0, 10) : "",
+          // The stored instant is the end of the chosen day in the STORE'S timezone, so show the date in that zone (not the UTC date).
+          announcementEndsAt: body.announcementEndsAt ? localDateKey(new Date(body.announcementEndsAt), body.timezone ?? "UTC") : "",
           storeClosedMessage: body.storeClosedMessage ?? "",
           privacyPolicy: body.privacyPolicy ?? "",
           termsPolicy: body.termsPolicy ?? "",
         };
         setForm(next);
         setSaved(next);
+        setVersion(typeof body.version === "string" ? body.version : null);
+        setTimezone(typeof body.timezone === "string" ? body.timezone : "UTC");
         setLoadFailed(false);
       } catch (err) {
         // Never show a blank form after a failed load: saving it would wipe the stored policies.
@@ -85,10 +93,14 @@ export function StorePoliciesCard() {
     setErrors((e) => ({ ...e, [k]: "" }));
   };
 
-  async function onSubmit(e: React.FormEvent) {
+  function onSubmit(e: React.FormEvent) {
     e.preventDefault();
+    void save(false);
+  }
+
+  async function save(overwrite: boolean) {
     if (savingRef.current) return;
-    const check = parsePolicyInput(form);
+    const check = parsePolicyInput(form, timezone);
     if (!check.ok) {
       setErrors({ [check.field]: check.message });
       server.setFormError(check.message); // visible near the Save bar (the field itself can be far off-screen in this long form)
@@ -100,9 +112,15 @@ export function StorePoliciesCard() {
     savingRef.current = true;
     setSaving(true);
     try {
-      const res = await fetch("/api/dashboard/settings/policies", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
+      const res = await fetch("/api/dashboard/settings/policies", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(overwrite || !version ? form : { ...form, expectedVersion: version }) });
       const body = await res.json().catch(() => null);
+      if (isStaleEdit(res.status, body)) {
+        setStale(true);
+        return;
+      }
       if (!res.ok) throw parseApiError(body);
+      setStale(false);
+      if (typeof body?.version === "string") setVersion(body.version);
       setSaved(form);
       server.setFormError(null);
       toast.success("Shipping and policy settings saved. Your storefront will show them shortly.");
@@ -195,7 +213,7 @@ export function StorePoliciesCard() {
           <Field id="pol-annlink" label="Announcement link (optional)" error={errors.announcementLink} hint="A path like /products or an https:// address.">
             <Input id="pol-annlink" maxLength={300} value={form.announcementLink} onChange={(e) => set("announcementLink", e.target.value)} aria-invalid={!!errors.announcementLink} aria-describedby={errors.announcementLink ? "pol-annlink-error" : undefined} className={cn("font-mono text-sm", FOCUS_RING)} />
           </Field>
-          <Field id="pol-annend" label="Ends on (optional)" error={errors.announcementEndsAt} hint="The bar disappears by itself after this date.">
+          <Field id="pol-annend" label="Ends on (optional)" error={errors.announcementEndsAt} hint={`The bar stays up through the end of this date (${timezone}), then disappears by itself.`}>
             <Input id="pol-annend" type="date" value={form.announcementEndsAt} onChange={(e) => set("announcementEndsAt", e.target.value)} aria-invalid={!!errors.announcementEndsAt} aria-describedby={errors.announcementEndsAt ? "pol-annend-error" : undefined} className={cn("font-mono text-sm", FOCUS_RING)} />
           </Field>
           </div>
@@ -211,6 +229,7 @@ export function StorePoliciesCard() {
           <Field id="pol-terms" count={{ value: form.termsPolicy, max: POLICY_TEXT_MAX * 4 }} label="Terms of sale" error={errors.termsPolicy} hint="Shown at /policies/terms. Empty: the page shows the platform default, clearly labelled.">
             <Textarea id="pol-terms" rows={5} maxLength={POLICY_TEXT_MAX * 4} value={form.termsPolicy} onChange={(e) => set("termsPolicy", e.target.value)} aria-invalid={!!errors.termsPolicy} aria-describedby={errors.termsPolicy ? "pol-terms-error" : undefined} className={FOCUS_RING} />
           </Field>
+          {stale && <StaleEditBanner message="Someone else changed these settings since you opened this page. Reload to see their version, or save yours to replace it." onReload={() => window.location.reload()} onOverwrite={() => void save(true)} busy={saving} />}
           <FormFooter dirty={dirty} saving={saving} saveLabel="Save settings" error={server.formError} className="-mx-1" />
         </form>
       )}

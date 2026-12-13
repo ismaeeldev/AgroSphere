@@ -10,7 +10,7 @@ import { STORE_NAME_TOKEN } from "@/lib/storefront/home-content-defaults";
 // an About page simply has no /about, no nav link and no sitemap entry (opt-in: no invented claims on every store).
 
 export interface AboutContent {
-  story: { title: string; intro: string; body: string; imageUrl: string | null };
+  story: { title: string; intro: string; body: string; imageUrl: string | null; imageAlt: string | null };
   mission: { heading: string; line: string; body: string } | null;
   values: { heading: string; intro: string; items: { icon: string; title: string; description: string }[] } | null;
   team: { heading: string; intro: string; members: { photo: string | null; name: string; role: string; bio: string }[] } | null;
@@ -66,7 +66,7 @@ export function resolveAbout(copy: PageCopy, storeName: string): AboutContent | 
   if (!st || !(st.headline || st.body)) return null;
   const n = (t: string | null | undefined, max = 600) => s(t ?? "", max).split(STORE_NAME_TOKEN).join(storeName);
   const out: AboutContent = {
-    story: { title: n(st.headline, 200) || `About ${storeName}`, intro: n(st.subheadline), body: n(st.body, 4000), imageUrl: img(st.imageUrl) },
+    story: { title: n(st.headline, 200) || `About ${storeName}`, intro: n(st.subheadline), body: n(st.body, 4000), imageUrl: img(st.imageUrl), imageAlt: st.imageAlt ? s(st.imageAlt, 125) : null },
     mission: null,
     values: null,
     team: null,

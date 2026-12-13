@@ -59,7 +59,7 @@ export default async function AboutPage() {
           {story.imageUrl && (
             <Reveal delay={0.1}>
               <div className="relative aspect-[4/3] overflow-hidden rounded-[2rem] bg-muted shadow-[0_30px_70px_-34px_rgba(17,59,19,0.55)] ring-1 ring-black/5">
-                <SafeImg src={story.imageUrl} alt="" loading="lazy" decoding="async" className="absolute inset-0 size-full object-cover" fallback={<div className="absolute inset-0 bg-muted" />} />
+                <SafeImg src={story.imageUrl} alt={story.imageAlt ?? ""} loading="lazy" decoding="async" className="absolute inset-0 size-full object-cover" fallback={<div className="absolute inset-0 bg-muted" />} />
               </div>
             </Reveal>
           )}

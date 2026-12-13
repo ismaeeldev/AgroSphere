@@ -20,6 +20,7 @@ export type SectionCopy = {
   subheadline: string | null;
   body: string | null;
   imageUrl: string | null;
+  imageAlt: string | null;
 };
 export type PageCopy = Record<string, SectionCopy>;
 
@@ -30,13 +31,13 @@ const clean = (v: string | null): string | null => {
   return t ? t : null;
 };
 
-type Row = { sectionKey: string; headline: string | null; subheadline: string | null; body: string | null; imageUrl: string | null; isVisible: boolean };
+type Row = { sectionKey: string; headline: string | null; subheadline: string | null; body: string | null; imageUrl: string | null; imageAlt: string | null; isVisible: boolean };
 
 function toCopy(rows: Row[]): PageCopy {
   const out: PageCopy = {};
   for (const r of rows) {
     if (!r.isVisible) continue;
-    out[r.sectionKey] = { headline: clean(r.headline), subheadline: clean(r.subheadline), body: clean(r.body), imageUrl: clean(r.imageUrl) };
+    out[r.sectionKey] = { headline: clean(r.headline), subheadline: clean(r.subheadline), body: clean(r.body), imageUrl: clean(r.imageUrl), imageAlt: r.imageUrl ? clean(r.imageAlt) : null };
   }
   return out;
 }
@@ -45,7 +46,7 @@ async function readLive(tenantId: string, pageKey: PageKey): Promise<Row[]> {
   return withTenantContext(tenantId, (tx) =>
     tx.sectionContent.findMany({
       where: { tenantId, pageKey, locale: CMS_LOCALE, publishedAt: { not: null }, supersededAt: null },
-      select: { sectionKey: true, headline: true, subheadline: true, body: true, imageUrl: true, isVisible: true },
+      select: { sectionKey: true, headline: true, subheadline: true, body: true, imageUrl: true, imageAlt: true, isVisible: true },
     }),
   );
 }
@@ -55,7 +56,7 @@ async function readPreview(tenantId: string, pageKey: PageKey): Promise<Row[]> {
     tx.sectionContent.findMany({
       where: { tenantId, pageKey, locale: CMS_LOCALE, supersededAt: null },
       orderBy: { createdAt: "desc" },
-      select: { sectionKey: true, headline: true, subheadline: true, body: true, imageUrl: true, isVisible: true },
+      select: { sectionKey: true, headline: true, subheadline: true, body: true, imageUrl: true, imageAlt: true, isVisible: true },
     }),
   );
   const seen = new Set<string>();

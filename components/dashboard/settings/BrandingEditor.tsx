@@ -14,7 +14,8 @@ import { isHexColor } from "@/lib/cms/shared";
 import { readableForeground } from "@/lib/theme/contrast";
 import { ColorField } from "./ColorField";
 import { CmsImageSlot } from "./CmsImageSlot";
-import { FOCUS_RING, cmsRequest } from "./cms-client";
+import { FOCUS_RING, cmsRequest, isStaleError } from "./cms-client";
+import { StaleEditBanner } from "@/components/dashboard/forms/StaleEditBanner";
 
 export interface BrandingValues {
   primaryColor: string;
@@ -35,9 +36,15 @@ const COLOR_FIELDS: { key: ColorKey; label: string; hint: string }[] = [
 
 export function BrandingEditor({
   initial,
+  version: initialVersion,
+  defaults,
   fontFamilies,
 }: {
   initial: BrandingValues;
+  /** Optimistic-concurrency token of the stored theme (its updatedAt, or "none"). */
+  version: string;
+  /** The platform default colours and font (the "Reset to default" target). */
+  defaults: Pick<BrandingValues, "primaryColor" | "secondaryColor" | "accentColor" | "fontFamily">;
   /** font-family CSS per option (resolved server-side so Lora's next/font face is on the page). */
   fontFamilies: Record<string, string>;
 }) {
@@ -47,25 +54,33 @@ export function BrandingEditor({
   const [uploadBusy, setUploadBusy] = useState(0);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
+  const [version, setVersion] = useState(initialVersion);
+  const [stale, setStale] = useState(false);
 
   const dirty = useMemo(() => JSON.stringify(values) !== JSON.stringify(saved), [values, saved]);
   const allValid = isHexColor(values.primaryColor) && isHexColor(values.secondaryColor) && isHexColor(values.accentColor);
   const set = <K extends keyof BrandingValues>(k: K, v: BrandingValues[K]) => setValues((p) => ({ ...p, [k]: v }));
   const busyDelta = (b: boolean) => setUploadBusy((n) => Math.max(0, n + (b ? 1 : -1)));
 
-  async function save() {
+  async function save(overwrite = false) {
     if (saving || !dirty || !allValid || uploadBusy > 0) return;
     setErrors({});
     setFormError(null);
     setSaving(true);
-    const res = await cmsRequest<{ theme: BrandingValues }>("/api/dashboard/settings/branding", "PUT", values);
+    const res = await cmsRequest<{ theme: BrandingValues; version: string }>("/api/dashboard/settings/branding", "PUT", overwrite ? values : { ...values, expectedVersion: version });
     setSaving(false);
+    if (!res.ok && isStaleError(res.error)) {
+      setStale(true);
+      return;
+    }
     if (!res.ok) {
       if (res.error.fields) setErrors(res.error.fields);
       setFormError(res.error.fields ? "Fix the highlighted fields and save again." : res.error.message);
       toast.error(res.error.message);
       return;
     }
+    setStale(false);
+    setVersion(res.data.version);
     setSaved(res.data.theme);
     setValues(res.data.theme);
     toast.success("Brand saved. Your storefront shows it right away.");
@@ -166,6 +181,11 @@ export function BrandingEditor({
           </div>
         </FormSectionCard>
 
+        {stale && <StaleEditBanner message="Someone else saved your brand settings since you opened this page. Reload to see theirs, or save yours to replace them." onReload={() => window.location.reload()} onOverwrite={() => void save(true)} busy={saving} />}
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-border/70 bg-muted/20 p-3 text-xs text-muted-foreground">
+          <span>Go back to the AgroSphere default colours and typeface (your logo and favicon are kept).</span>
+          <Button type="button" size="sm" variant="outline" onClick={() => setValues((p) => ({ ...p, ...defaults }))} disabled={values.primaryColor.toUpperCase() === defaults.primaryColor.toUpperCase() && values.secondaryColor.toUpperCase() === defaults.secondaryColor.toUpperCase() && values.accentColor.toUpperCase() === defaults.accentColor.toUpperCase() && values.fontFamily === defaults.fontFamily}>Reset to default</Button>
+        </div>
         <FormFooter
           dirty={dirty}
           saving={saving}

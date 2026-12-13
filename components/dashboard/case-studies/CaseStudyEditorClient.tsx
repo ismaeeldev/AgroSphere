@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Loader2, X } from "lucide-react";
+import { StaleEditBanner, isStaleEdit } from "@/components/dashboard/forms/StaleEditBanner";
 import { toast } from "@/lib/toast";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -103,6 +104,10 @@ function toPayload(f: FormState) {
 export function CaseStudyEditorClient({ initial }: { initial?: CaseStudyDetailDTO }) {
   const router = useRouter();
   const [id, setId] = useState<string | null>(initial?.id ?? null);
+  // Optimistic-concurrency token: the case study's updatedAt as this editor last saw it. A save is refused (409) when someone else saved since.
+  const [version, setVersion] = useState<string | null>(initial?.updatedAt ?? null);
+  const [stale, setStale] = useState(false);
+  const overwriteRef = useRef(false);
   const [form, setForm] = useState<FormState>(() => fromDTO(initial));
   const [isPublished, setIsPublished] = useState(initial?.isPublished ?? false);
   const [everPublished, setEverPublished] = useState(initial?.everPublished ?? false);
@@ -167,18 +172,22 @@ export function CaseStudyEditorClient({ initial }: { initial?: CaseStudyDetailDT
   async function persist(): Promise<string | null> {
     const payload = validate();
     if (!payload) return null;
+    const sendVersion = id && version && !overwriteRef.current;
     const res = await fetch(id ? `/api/dashboard/case-studies/${id}` : "/api/dashboard/case-studies", {
       method: id ? "PATCH" : "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(sendVersion ? { ...payload, expectedVersion: version } : payload),
     });
     const body = await res.json().catch(() => null);
     if (!res.ok) {
+      if (isStaleEdit(res.status, body)) setStale(true);
       const apiErr = parseApiError(body);
       if (typeof apiErr.field === "string") setErrors((e) => ({ ...e, [apiErr.field as string]: apiErr.message }));
       throw apiErr;
     }
     const dto = body.caseStudy as CaseStudyDetailDTO;
+    setStale(false);
+    setVersion(dto.updatedAt);
     setSavedSnapshot(JSON.stringify(toPayload({ ...form, product: dto.product })));
     setForm((f) => ({ ...f, product: dto.product }));
     setId(dto.id);
@@ -241,6 +250,7 @@ export function CaseStudyEditorClient({ initial }: { initial?: CaseStudyDetailDT
         throw apiErr;
       }
       const dto = body.caseStudy as CaseStudyDetailDTO;
+      setVersion(dto.updatedAt);
       setIsPublished(dto.isPublished);
       setEverPublished(dto.everPublished);
       toast.success("Case study published. It is now visible on your storefront.");
@@ -263,6 +273,7 @@ export function CaseStudyEditorClient({ initial }: { initial?: CaseStudyDetailDT
       const res = await fetch(`/api/dashboard/case-studies/${id}/unpublish`, { method: "POST" });
       const body = await res.json().catch(() => null);
       if (!res.ok) throw parseApiError(body);
+      if (body?.caseStudy?.updatedAt) setVersion(body.caseStudy.updatedAt);
       setIsPublished(false);
       toast.success("Case study unpublished. It is hidden from your storefront.");
       router.refresh();
@@ -301,6 +312,14 @@ export function CaseStudyEditorClient({ initial }: { initial?: CaseStudyDetailDT
       }}
     >
       <UnsavedChangesGuard dirty={payloadJson !== savedSnapshot && !saving} />
+      {stale && (
+        <StaleEditBanner
+          message="Someone else saved this case study since you opened it. Reload to see their version, or save yours to replace it."
+          onReload={() => window.location.reload()}
+          onOverwrite={() => { overwriteRef.current = true; void onSave().finally(() => { overwriteRef.current = false; }); }}
+          busy={saving}
+        />
+      )}
       <div className="space-y-2.5">
         <Link
           href={CASE_STUDIES_PATH}

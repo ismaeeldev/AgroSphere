@@ -1,4 +1,6 @@
 import { syncBillingIdentityToStripe } from "@/lib/billing/billing-identity";
+import { StaleEditError, STALE_EDIT_MESSAGE, assertFresh, hashVersion } from "@/lib/cms/concurrency";
+import { normalizeTimeZone } from "@/lib/tz";
 import { NextRequest, NextResponse } from "next/server";
 import { revalidateTag } from "next/cache";
 import { withCsrfCheck } from "@/lib/csrf";
@@ -20,14 +22,31 @@ import { fieldChanges } from "@/lib/audit/field-changes";
 async function GETImpl(req: NextRequest) {
   const guard = await guardCustomersRoute(req, SUPPORT_SETTINGS_PATH);
   if (!guard.ok) return guard.response;
-  return NextResponse.json(await readStorePoliciesFresh(guard.tenantId), { headers: { "Cache-Control": "no-store" } });
+  const [policies, tenant] = await Promise.all([readStorePoliciesFresh(guard.tenantId), prisma.tenant.findUnique({ where: { id: guard.tenantId }, select: { timezone: true } })]);
+  // `timezone`: the store's zone (the "Ends on" date is read and written in it). `version`: hash of the saved values (optimistic concurrency).
+  return NextResponse.json({ ...policies, timezone: normalizeTimeZone(tenant?.timezone), version: hashVersion(policies) }, { headers: { "Cache-Control": "no-store" } });
 }
 
 async function putHandler(req: NextRequest) {
   const guard = await guardCustomersRoute(req, SUPPORT_SETTINGS_PATH);
   if (!guard.ok) return guard.response;
-  const parsed = parsePolicyInput(await req.json().catch(() => null));
+  const rawBody = await req.json().catch(() => null);
+  let body = rawBody;
+  let expectedVersion: unknown;
+  if (rawBody && typeof rawBody === "object" && !Array.isArray(rawBody)) {
+    const { expectedVersion: ev, ...rest } = rawBody as Record<string, unknown>; // not a policy field
+    expectedVersion = ev;
+    body = rest;
+  }
+  const tzRow = await prisma.tenant.findUnique({ where: { id: guard.tenantId }, select: { timezone: true } });
+  const parsed = parsePolicyInput(body, normalizeTimeZone(tzRow?.timezone));
   if (!parsed.ok) return customerApiError(400, "validation_error", parsed.message, { field: parsed.field });
+  try {
+    assertFresh(expectedVersion, hashVersion(await readStorePoliciesFresh(guard.tenantId)));
+  } catch (err) {
+    if (err instanceof StaleEditError) return customerApiError(409, "stale_edit", STALE_EDIT_MESSAGE);
+    throw err;
+  }
   // F-1668: Stripe fixes a connected account's country at creation, so the store country cannot change once a Connect account exists.
   const current = await prisma.tenant.findUnique({ where: { id: guard.tenantId }, select: { country: true, stripeConnectAccountId: true } });
   if (current?.stripeConnectAccountId && (current.country ?? null) !== (parsed.data.country ?? null)) {
@@ -76,7 +95,7 @@ async function putHandler(req: NextRequest) {
   void syncBillingIdentityToStripe(guard.tenantId).catch((err) => console.error("[billing-identity] stripe customer sync failed:", (err as Error)?.message));
   revalidateTag(storefrontChromeCacheTag(guard.tenantId), { expire: 0 });
   revalidateTag(storePoliciesCacheTag(guard.tenantId), { expire: 0 });
-  return NextResponse.json(parsed.data);
+  return NextResponse.json({ ...parsed.data, version: hashVersion(await readStorePoliciesFresh(guard.tenantId)) });
 }
 
 export const PUT = withErrorHandling(withCsrfCheck(tenantSubdomainFromRequest, putHandler));

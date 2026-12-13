@@ -42,3 +42,44 @@ test("purge refuses another tenant's, another cloud's and malformed URLs", () =>
   assert.equal(purgeTargetFor(null, T, CLOUD), null);
   assert.equal(purgeTargetFor(u("cms"), T, ""), null);
 });
+
+test("'Ends on' is the end of that day in the STORE's timezone (not UTC)", () => {
+  const at = (tz: string) => {
+    const r = parsePolicyInput({ ...EMPTY_POLICIES, announcementText: "Sale", announcementEndsAt: "2026-12-31" }, tz);
+    assert.ok(r.ok);
+    return (r as { ok: true; data: { announcementEndsAt: string } }).data.announcementEndsAt;
+  };
+  assert.equal(at("UTC"), "2026-12-31T23:59:59.999Z");
+  assert.equal(at("Asia/Karachi"), "2026-12-31T18:59:59.999Z");
+  assert.equal(at("Africa/Nairobi"), "2026-12-31T20:59:59.999Z");
+  assert.equal(at("America/Los_Angeles"), "2027-01-01T07:59:59.999Z");
+  assert.equal(at("Pacific/Auckland"), "2026-12-31T10:59:59.999Z");
+});
+
+test("section image alt text: validated, capped, only kept together with an image", async () => {
+  const { parseSectionInput, getSectionSpec, IMAGE_ALT_MAX } = await import("../lib/cms/shared");
+  const spec = getSectionSpec("home", "hero")!;
+  const base = { headline: "H", subheadline: "", fields: {}, lists: {} };
+  const own = `https://res.cloudinary.com/${process.env.CLOUDINARY_CLOUD_NAME ?? "demo"}/image/upload/v1/agrosphere/t1/cms/a.png`;
+  const ok = parseSectionInput(spec, { ...base, imageUrl: own, imageAlt: "  Maize field at dawn " }, [], "t1");
+  assert.ok(ok.ok && ok.imageAlt === "Maize field at dawn");
+  const long = parseSectionInput(spec, { ...base, imageUrl: own, imageAlt: "x".repeat(IMAGE_ALT_MAX + 1) }, [], "t1");
+  assert.ok(!long.ok && long.errors.imageAlt);
+  const orphan = parseSectionInput(spec, { ...base, imageUrl: null, imageAlt: "no image" }, [], "t1");
+  assert.ok(orphan.ok && orphan.imageAlt === null);
+  const bad = parseSectionInput(spec, { ...base, imageUrl: own, imageAlt: 42 }, [], "t1");
+  assert.ok(!bad.ok && bad.errors.imageAlt);
+});
+
+test("version helpers: refuse only a present, different version", async () => {
+  const { assertFresh, versionOfDate, hashVersion, StaleEditError } = await import("../lib/cms/concurrency");
+  assert.doesNotThrow(() => assertFresh(undefined, "v1"));
+  assert.doesNotThrow(() => assertFresh(null, "v1"));
+  assert.doesNotThrow(() => assertFresh("v1", "v1"));
+  assert.throws(() => assertFresh("v0", "v1"), StaleEditError);
+  assert.throws(() => assertFresh(123, "v1"), StaleEditError);
+  assert.equal(versionOfDate(null), "none");
+  assert.equal(versionOfDate(new Date("2026-01-01T00:00:00Z")), "2026-01-01T00:00:00.000Z");
+  assert.equal(hashVersion({ a: 1 }), hashVersion({ a: 1 }));
+  assert.notEqual(hashVersion({ a: 1 }), hashVersion({ a: 2 }));
+});

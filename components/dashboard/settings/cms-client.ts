@@ -19,6 +19,9 @@ export async function cmsRequest<T>(url: string, method: "GET" | "PUT" | "POST" 
   }
 }
 
+/** True when the API refused a save because someone else saved first (409 stale_edit). */
+export const isStaleError = (e: { error?: string }) => e.error === "stale_edit";
+
 export function formatPublished(iso: string): string {
   const d = new Date(iso);
   const date = d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });

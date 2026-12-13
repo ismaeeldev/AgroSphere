@@ -2,6 +2,8 @@ import { withTenantContext } from "@/lib/auth-db";
 import { isTenantImageUrl } from "@/lib/case-studies/shared";
 import { releaseAssetsTx, removedUrls } from "@/lib/storage-assets";
 import { purgeCaseStudyImages } from "@/lib/case-studies/service";
+import { releasableUrls } from "./image-references";
+import { assertFresh, versionOfDate } from "./concurrency";
 import { invalidateTenantThemeCache, DEFAULT_STOREFRONT_THEME } from "@/lib/storefront/tenant-theme";
 import { invalidateHomeContentCache } from "@/lib/storefront/home-content";
 import { isFontValue } from "@/lib/theme/font-options";
@@ -38,11 +40,12 @@ const DEFAULTS: ThemeDTO = {
   faviconUrl: null,
 };
 
-export async function readTheme(tenantId: string): Promise<{ theme: ThemeDTO; hasRow: boolean }> {
+export async function readTheme(tenantId: string): Promise<{ theme: ThemeDTO; hasRow: boolean; version: string }> {
   const row = await withTenantContext(tenantId, (tx) => tx.tenantTheme.findUnique({ where: { tenantId } }));
-  if (!row) return { theme: DEFAULTS, hasRow: false };
+  if (!row) return { theme: DEFAULTS, hasRow: false, version: versionOfDate(null) };
   return {
     hasRow: true,
+    version: versionOfDate(row.updatedAt),
     theme: {
       primaryColor: row.primaryColor,
       secondaryColor: row.secondaryColor,
@@ -77,7 +80,7 @@ export function parseThemeInput(input: unknown, tenantId?: string): ThemeParse {
   return { ok: true, theme: out as ThemeDTO };
 }
 
-export async function saveTheme(tenantId: string, theme: ThemeDTO): Promise<ThemeDTO> {
+export async function saveTheme(tenantId: string, theme: ThemeDTO, expectedVersion?: unknown): Promise<{ theme: ThemeDTO; version: string }> {
   const customized =
     theme.primaryColor.toUpperCase() !== DEFAULTS.primaryColor ||
     theme.secondaryColor.toUpperCase() !== DEFAULTS.secondaryColor ||
@@ -86,29 +89,33 @@ export async function saveTheme(tenantId: string, theme: ThemeDTO): Promise<Them
     theme.logoUrl !== null ||
     theme.faviconUrl !== null;
   let replaced: string[] = [];
+  let newVersion = "none";
   await withTenantContext(tenantId, async (tx) => {
-    const before = await tx.tenantTheme.findUnique({ where: { tenantId }, select: { logoUrl: true, faviconUrl: true } });
-    await tx.tenantTheme.upsert({
+    const before = await tx.tenantTheme.findUnique({ where: { tenantId }, select: { logoUrl: true, faviconUrl: true, updatedAt: true } });
+    assertFresh(expectedVersion, versionOfDate(before?.updatedAt)); // 409 stale_edit when someone else saved since this editor loaded
+    const saved = await tx.tenantTheme.upsert({
       where: { tenantId },
       create: { tenantId, ...theme, customizedAt: customized ? new Date() : null },
       update: { ...theme, customizedAt: customized ? new Date() : null },
     });
     // A replaced or removed logo / favicon is no longer referenced: give its bytes back (the file is destroyed after commit).
-    replaced = removedUrls([before?.logoUrl, before?.faviconUrl], [theme.logoUrl, theme.faviconUrl]);
+    replaced = await releasableUrls(tx, tenantId, removedUrls([before?.logoUrl, before?.faviconUrl], [theme.logoUrl, theme.faviconUrl]));
     await releaseAssetsTx(tx, tenantId, replaced);
+    newVersion = versionOfDate(saved.updatedAt);
   });
   if (replaced.length) void purgeCaseStudyImages(tenantId, replaced).catch(() => undefined);
   // BINDING (PROJECT-STATE, Module 7.2): every TenantTheme write invalidates the theme cache.
   invalidateTenantThemeCache(tenantId);
-  return theme;
+  return { theme, version: newVersion };
 }
 
 // ---------------------------------------------------------------------------------------------
 // PageConfig: ONE row per (tenant, pageKey) for BOTH isEnabled and the SEO fields.
 
-function toDTO(pageKey: PageKey, row: { isEnabled: boolean; metaTitle: string | null; metaDescription: string | null; ogImage: string | null } | undefined): PageConfigDTO {
+function toDTO(pageKey: PageKey, row: { isEnabled: boolean; metaTitle: string | null; metaDescription: string | null; ogImage: string | null; updatedAt?: Date } | undefined): PageConfigDTO {
   return {
     pageKey,
+    version: versionOfDate(row?.updatedAt),
     isEnabled: row?.isEnabled ?? true,
     metaTitle: row?.metaTitle ?? "",
     metaDescription: row?.metaDescription ?? "",
@@ -168,15 +175,24 @@ export function parseSeoInput(input: unknown, tenantId?: string): SeoParse {
 export async function saveSeo(
   tenantId: string,
   pageKey: PageKey,
-  seo: { metaTitle: string | null; metaDescription: string | null; ogImage: string | null }
+  seo: { metaTitle: string | null; metaDescription: string | null; ogImage: string | null },
+  expectedVersion?: unknown
 ): Promise<PageConfigDTO> {
-  const row = await withTenantContext(tenantId, (tx) =>
-    tx.pageConfig.upsert({
+  let replaced: string[] = [];
+  const row = await withTenantContext(tenantId, async (tx) => {
+    const before = await tx.pageConfig.findUnique({ where: { tenantId_pageKey: { tenantId, pageKey } }, select: { ogImage: true, updatedAt: true } });
+    assertFresh(expectedVersion, versionOfDate(before?.updatedAt)); // 409 stale_edit when someone else saved this page's SEO since it was loaded
+    const saved = await tx.pageConfig.upsert({
       where: { tenantId_pageKey: { tenantId, pageKey } },
       create: { tenantId, pageKey, ...seo },
       update: seo,
-    })
-  );
+    });
+    // A replaced / removed social image is given back to the quota and destroyed, unless something else still uses it.
+    replaced = await releasableUrls(tx, tenantId, removedUrls([before?.ogImage], [saved.ogImage]));
+    await releaseAssetsTx(tx, tenantId, replaced);
+    return saved;
+  });
+  if (replaced.length) void purgeCaseStudyImages(tenantId, replaced).catch(() => undefined);
   invalidateHomeContentCache(tenantId);
   return toDTO(pageKey, row);
 }

@@ -41,3 +41,29 @@ test("publish takes the same row lock as reorder", () => {
 test("settings pages link to the live store", () => {
   assert.ok(read("components/dashboard/settings/SettingsShell.tsx").includes("View live store"));
 });
+
+test("every editor sends its version and shows the 'someone else changed this' banner", () => {
+  for (const [file, needle] of [
+    ["components/dashboard/settings/SectionForm.tsx", "expectedVersion: section.draft?.updatedAt"],
+    ["components/dashboard/settings/BrandingEditor.tsx", "expectedVersion: version"],
+    ["components/dashboard/settings/SeoEditor.tsx", "expectedVersion: versions[pageKey]"],
+    ["components/dashboard/settings/StorePoliciesCard.tsx", "expectedVersion: version"],
+    ["components/dashboard/case-studies/CaseStudyEditorClient.tsx", "expectedVersion: version"],
+  ] as const) {
+    const src = read(file);
+    assert.ok(src.includes(needle), `${file} sends the version`);
+    assert.ok(src.includes("StaleEditBanner"), `${file} shows the banner`);
+  }
+});
+test("SEO editor: search-result preview and reset to default; branding: reset to default; sections: reset to default copy", () => {
+  assert.ok(seo.includes('data-testid="serp-card"') && seo.includes("Reset to default"));
+  assert.ok(read("components/dashboard/settings/BrandingEditor.tsx").includes("Reset to default"));
+  assert.ok(section.includes("Reset to default copy") && section.includes("Image description"));
+});
+test("policies: the end date is read back in the store's timezone", () => {
+  assert.ok(pol.includes("localDateKey(new Date(body.announcementEndsAt), body.timezone"));
+});
+test("storefront uses the alt text the owner wrote (home hero, About story)", () => {
+  assert.ok(read("components/storefront/sections/Hero.tsx").includes("alt={content.imageAlt"));
+  assert.ok(read("app/(storefront)/our-story/page.tsx").includes("alt={story.imageAlt"));
+});

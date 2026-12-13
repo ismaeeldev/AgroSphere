@@ -1597,6 +1597,7 @@ model SectionContent {
   subheadline  String?
   body         String?
   imageUrl     String?
+  imageAlt     String? // optional alt text for imageUrl (max 125 chars, validated in lib/cms/shared.ts)
   order        Int       @default(0)
   isVisible    Boolean   @default(true)
   publishedAt  DateTime?

@@ -1,4 +1,8 @@
 import { Prisma, type SectionContent } from "@prisma/client";
+import { releaseAssetsTx, removedUrls } from "@/lib/storage-assets";
+import { purgeCaseStudyImages } from "@/lib/case-studies/service";
+import { releasableUrls } from "./image-references";
+import { assertFresh, versionOfDate } from "./concurrency";
 import { withTenantContext } from "@/lib/auth-db";
 import { invalidateHomeContentCache } from "@/lib/storefront/home-content";
 import { HOME_SECTION_DEFAULTS, type HomeSectionKey } from "@/lib/storefront/home-content-defaults";
@@ -41,6 +45,7 @@ function toVersion(r: SectionContent): VersionDTO {
     subheadline: r.subheadline,
     body: r.body,
     imageUrl: r.imageUrl,
+    imageAlt: r.imageAlt,
     publishedAt: r.publishedAt ? r.publishedAt.toISOString() : null,
     updatedAt: r.updatedAt.toISOString(),
   };
@@ -65,12 +70,12 @@ export async function loadPageEditor(tenantId: string, pageKey: PageKey): Promis
     let fallback: SectionEditorDTO["fallback"] = null;
     if (!live && !draft && pageKey === "home" && spec.key in HOME_SECTION_DEFAULTS) {
       const d = HOME_SECTION_DEFAULTS[spec.key as HomeSectionKey];
-      fallback = { headline: d.headline, subheadline: d.subheadline || null, body: JSON.stringify(d.body), imageUrl: d.imageUrl };
+      fallback = { headline: d.headline, subheadline: d.subheadline || null, body: JSON.stringify(d.body), imageUrl: d.imageUrl, imageAlt: null };
     }
     if (!live && !draft && pageKey === "about" && spec.key in ABOUT_EDITOR_DEFAULTS) {
       // SF3: the About page is opt-in. The editor starts from neutral template copy; nothing is published until the owner publishes it.
       const d = ABOUT_EDITOR_DEFAULTS[spec.key];
-      fallback = { headline: d.headline, subheadline: d.subheadline || null, body: d.body, imageUrl: null };
+      fallback = { headline: d.headline, subheadline: d.subheadline || null, body: d.body, imageUrl: null, imageAlt: null };
     }
     return {
       sectionKey: spec.key,
@@ -91,6 +96,7 @@ export interface DraftContent {
   subheadline: string | null;
   body: string | null;
   imageUrl: string | null;
+  imageAlt: string | null;
 }
 
 async function upsertDraft(
@@ -124,11 +130,18 @@ async function upsertDraft(
   });
 }
 
-export async function saveDraft(tenantId: string, pageKey: PageKey, sectionKey: string, content: DraftContent): Promise<VersionDTO> {
+export async function saveDraft(tenantId: string, pageKey: PageKey, sectionKey: string, content: DraftContent, expectedVersion?: unknown): Promise<VersionDTO> {
+  let replaced: string[] = [];
   const run = () =>
     withTenantContext(tenantId, async (tx) => {
+      const existing = await tx.sectionContent.findFirst({ where: { ...scope(tenantId, pageKey, sectionKey), publishedAt: null }, select: { updatedAt: true, imageUrl: true } });
+      assertFresh(expectedVersion, versionOfDate(existing?.updatedAt)); // 409 stale_edit when another editor saved this draft since it was loaded
       const live = await tx.sectionContent.findFirst({ where: { ...scope(tenantId, pageKey, sectionKey), ...LIVE }, select: { id: true } });
-      return upsertDraft(tx, tenantId, pageKey, sectionKey, content, live?.id ?? null);
+      const saved = await upsertDraft(tx, tenantId, pageKey, sectionKey, content, live?.id ?? null);
+      // A draft image that was replaced / removed is released and destroyed, unless the live version, an older (revertable) version or anything else still uses it.
+      replaced = await releasableUrls(tx, tenantId, removedUrls([existing?.imageUrl], [saved.imageUrl]));
+      await releaseAssetsTx(tx, tenantId, replaced);
+      return saved;
     });
   let row: SectionContent;
   try {
@@ -138,6 +151,7 @@ export async function saveDraft(tenantId: string, pageKey: PageKey, sectionKey: 
     if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") row = await run();
     else throw err;
   }
+  if (replaced.length) void purgeCaseStudyImages(tenantId, replaced).catch(() => undefined);
   invalidateHomeContentCache(tenantId);
   return toVersion(row);
 }
@@ -194,7 +208,7 @@ export async function revertToRevision(tenantId: string, pageKey: PageKey, secti
       tenantId,
       pageKey,
       sectionKey,
-      { headline: old.headline, subheadline: old.subheadline, body: old.body, imageUrl: old.imageUrl },
+      { headline: old.headline, subheadline: old.subheadline, body: old.body, imageUrl: old.imageUrl, imageAlt: old.imageAlt },
       live?.id ?? old.id
     );
     return { kind: "ok", version: toVersion(row) };

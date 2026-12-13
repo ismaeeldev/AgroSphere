@@ -45,6 +45,8 @@ export interface LinkedProductDTO {
 /** Full shape for the editor. */
 export interface CaseStudyDetailDTO {
   id: string;
+  /** Optimistic-concurrency token: send back as `expectedVersion` when saving. */
+  updatedAt: string;
   problem: string;
   solution: string;
   result: string;
