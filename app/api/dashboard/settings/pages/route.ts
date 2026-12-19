@@ -4,6 +4,7 @@ import { tenantSubdomainFromRequest } from "@/lib/orders/route-guard";
 import { cmsApiError, guardCmsRoute, recordSettingsAudit } from "@/lib/cms/route-guard";
 import { listPageConfigs, setPageEnabled } from "@/lib/cms/theme-service";
 import { TOGGLEABLE_PAGE_KEYS } from "@/lib/cms/shared";
+import { StaleEditError, STALE_EDIT_MESSAGE } from "@/lib/cms/concurrency";
 import { AUDIT_ACTIONS } from "@/lib/audit-actions";
 import { withErrorHandling } from "@/lib/with-error-handling";
 
@@ -20,7 +21,14 @@ async function put(req: NextRequest) {
   if (!guard.ok) return guard.response;
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body || typeof body.pageKey !== "string" || typeof body.isEnabled !== "boolean") return cmsApiError(400, "invalid_input", "Invalid payload.");
-  const dto = await setPageEnabled(guard.tenantId, body.pageKey, body.isEnabled);
+  // Optional expectedVersion (additive): the stale check is an atomic compare-and-set inside setPageEnabled; absent = last-write-wins as before.
+  let dto: Awaited<ReturnType<typeof setPageEnabled>>;
+  try {
+    dto = await setPageEnabled(guard.tenantId, body.pageKey, body.isEnabled, body.expectedVersion);
+  } catch (err) {
+    if (err instanceof StaleEditError) return cmsApiError(409, "stale_edit", STALE_EDIT_MESSAGE);
+    throw err;
+  }
   if (!dto) return cmsApiError(400, "page_not_toggleable", "That page cannot be switched off.");
   await recordSettingsAudit(guard.tenantId, guard.actor, AUDIT_ACTIONS.STOREFRONT_PAGE_VISIBILITY_UPDATED, "PageConfig", body.pageKey, { pageKey: body.pageKey, isEnabled: body.isEnabled });
   return NextResponse.json({ page: dto });

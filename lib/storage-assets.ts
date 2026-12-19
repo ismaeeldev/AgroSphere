@@ -16,7 +16,20 @@ import { stateConflict } from "@/lib/errors";
 
 class QuotaRollback extends Error {}
 
-export async function recordUploadedAsset(tenantId: string, url: string, bytes: number): Promise<void> {
+/** Module 17.5 (M2): optional image facts remembered next to the size. Any field may be null (unknown); a retry never overwrites a known value with null. */
+export interface AssetMeta { width?: number | null; height?: number | null; folder?: string | null; avgColor?: string | null }
+
+function cleanMeta(meta: AssetMeta | undefined) {
+  const int = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v > 0 && v < 100000 ? Math.trunc(v) : null);
+  return {
+    width: int(meta?.width),
+    height: int(meta?.height),
+    folder: typeof meta?.folder === "string" && /^[a-z0-9-]{1,40}$/.test(meta.folder) ? meta.folder : null,
+    avgColor: typeof meta?.avgColor === "string" && /^#[0-9a-f]{6}$/i.test(meta.avgColor) ? meta.avgColor.toLowerCase() : null,
+  };
+}
+
+export async function recordUploadedAsset(tenantId: string, url: string, bytes: number, meta?: AssetMeta): Promise<void> {
   const n = Math.max(0, Math.trunc(bytes) || 0);
   const cap = await resolveStorageCapBytes(tenantId);
   try {
@@ -24,7 +37,12 @@ export async function recordUploadedAsset(tenantId: string, url: string, bytes: 
     const existing = await tx.uploadedAsset.findUnique({ where: { tenantId_url: { tenantId, url } }, select: { bytes: true } });
     // Re-recording the same URL (a retry) must not double count: only the delta is added.
     const delta = n - (existing?.bytes ?? 0);
-    await tx.uploadedAsset.upsert({ where: { tenantId_url: { tenantId, url } }, create: { tenantId, url, bytes: n }, update: { bytes: n } });
+    const m = cleanMeta(meta);
+    await tx.uploadedAsset.upsert({
+      where: { tenantId_url: { tenantId, url } },
+      create: { tenantId, url, bytes: n, ...m },
+      update: { bytes: n, ...Object.fromEntries(Object.entries(m).filter(([, v]) => v !== null)) },
+    });
     if (delta > 0) {
       const capBytes = cap ?? Number.MAX_SAFE_INTEGER;
       const changed = await tx.$executeRaw`UPDATE "Tenant" SET "storageUsedBytes" = "storageUsedBytes" + ${delta}::bigint WHERE "id" = ${tenantId} AND "storageUsedBytes" + ${delta}::bigint <= ${capBytes}::bigint`;

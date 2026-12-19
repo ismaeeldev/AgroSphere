@@ -3,6 +3,7 @@ import { revalidateTag, unstable_cache } from "next/cache";
 import type { NextRequest } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { withTenantContext } from "@/lib/auth-db";
+import { isEditModeFor } from "@/lib/cms/edit-mode";
 
 // Module 7.1 — the non-theme tenant data the Storefront chrome (navbar wordmark, footer brand +
 // "Products" column) renders. Read ONLY after the layout's suspended/deleted access check has
@@ -66,6 +67,7 @@ export function storefrontChromeCacheTag(tenantId: string): string {
 
 export async function getStorefrontChromeData(tenantId: string): Promise<StorefrontChromeData> {
   try {
+    if (await isEditModeFor(tenantId)) return await readChromeData(tenantId); // editor canvas: fresh, uncached (17.3 step 2)
     return await unstable_cache(() => readChromeData(tenantId), ["storefront-chrome", tenantId], {
       tags: [storefrontChromeCacheTag(tenantId)],
       revalidate: 60,

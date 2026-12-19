@@ -27,3 +27,19 @@ export function assertFresh(expected: unknown, current: string): void {
   if (expected === undefined || expected === null) return;
   if (typeof expected !== "string" || expected !== current) throw new StaleEditError();
 }
+
+// Module 17 (17.17 s9.5): ADDITIONAL optional token for SectionContent. `updatedAt` also moves on layout-only writes (reorder), which produced false stale_edit;
+// `contentVersion` moves on content writes only. A caller that sends `expectedContentVersion` is checked against it INSTEAD of the updatedAt `expectedVersion`;
+// callers that send only `expectedVersion` (or neither) behave exactly as before.
+
+/** Token of a row's contentVersion, or "none" when the row does not exist yet. */
+export function versionOfContent(n: number | null | undefined): string {
+  return typeof n === "number" ? String(n) : "none";
+}
+
+/** Accepts the token as a number or its string form ("3"); anything else is not a valid token (-> stale). */
+export function assertContentFresh(expected: unknown, current: string): void {
+  if (expected === undefined || expected === null) return;
+  const e = typeof expected === "number" && Number.isInteger(expected) ? String(expected) : expected;
+  if (typeof e !== "string" || e !== current) throw new StaleEditError();
+}

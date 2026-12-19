@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { STATIC_CUSTOM_PAGES_CAP } from "@/lib/cms/custom-pages-shared";
 import { getPlanSummary, getPlanFeatureRows, PLAN_FEATURE_KEYS, type PlanSummary, type PlanTier } from "@/lib/plans";
 
 // Module 13.1: the public Pricing page and teaser read the SAME Plan.listPrice the Super Admin edits (SRS 1.4 / 2.5.1).
@@ -22,7 +23,7 @@ export async function getLivePlanSummary(): Promise<readonly PlanSummary[]> {
 
 // The Pricing page's feature ticks and limits read the SAME FeatureFlag rows the Super Admin matrix edits and enforcement uses,
 // so a tier can never be advertised with a feature or limit it does not have. lib/plans.ts is the fallback if the table cannot be read.
-export interface TierFeatures { enabled: ReadonlySet<string>; staffSeats: string; storage: string }
+export interface TierFeatures { enabled: ReadonlySet<string>; staffSeats: string; storage: string; /** 17.13: custom storefront pages cap, e.g. "3" / "Unlimited" (additive). */ customPages: string }
 export type TierFeatureMap = Record<PlanTier, TierFeatures>;
 export interface FlagRow { tier: string; featureKey: string; enabled: boolean; numericLimit: number | null }
 
@@ -37,12 +38,15 @@ export function overlayTierFeatures(flags: readonly FlagRow[]): TierFeatureMap {
     const label = (prefix: string) => rows.find((r) => r.label.startsWith(prefix + ":"))?.label.slice(prefix.length + 2) ?? "-";
     let staffSeats = label("Staff seats");
     let storage = label("Storage");
+    const staticCap = STATIC_CUSTOM_PAGES_CAP[tier];
+    let customPages = staticCap === null ? "Unlimited" : String(staticCap);
     for (const f of flags.filter((x) => x.tier === tier)) {
+      if (f.featureKey === "custom-pages" && f.enabled) customPages = f.numericLimit === null ? "Unlimited" : String(f.numericLimit); // a disabled row falls back to the static cap (same rule as getCustomPagesCap)
       if (f.featureKey === "staff-seats") staffSeats = !f.enabled ? "-" : f.numericLimit === null ? "Unlimited" : `Owner + ${Math.max(0, f.numericLimit - 1)}`;
       else if (f.featureKey === "storage-gb") storage = !f.enabled ? "-" : f.numericLimit === null ? "Unlimited" : `${f.numericLimit} GB`;
       else if (PLAN_FEATURE_KEYS.has(f.featureKey)) { if (f.enabled) enabled.add(f.featureKey); else enabled.delete(f.featureKey); }
     }
-    out[tier] = { enabled, staffSeats, storage };
+    out[tier] = { enabled, staffSeats, storage, customPages };
   }
   return out;
 }

@@ -11,7 +11,7 @@ export async function isImageReferenced(tx: Tx, tenantId: string, url: string): 
   const like = `%${url.replace(/[\%_]/g, "\$&")}%`;
   const rows = await tx.$queryRaw<{ used: boolean }[]>`
     SELECT (
-      EXISTS (SELECT 1 FROM "SectionContent" WHERE "tenantId" = ${tenantId} AND ("imageUrl" = ${url} OR "body" LIKE ${like}))
+      EXISTS (SELECT 1 FROM "SectionContent" WHERE "tenantId" = ${tenantId} AND ("imageUrl" = ${url} OR "body" LIKE ${like} OR "style" #>> '{background,imageUrl}' = ${url}))
       OR EXISTS (SELECT 1 FROM "PageConfig" WHERE "tenantId" = ${tenantId} AND "ogImage" = ${url})
       OR EXISTS (SELECT 1 FROM "TenantTheme" WHERE "tenantId" = ${tenantId} AND ("logoUrl" = ${url} OR "faviconUrl" = ${url}))
       OR EXISTS (SELECT 1 FROM "CaseStudy" WHERE "tenantId" = ${tenantId} AND ("beforeImageUrl" = ${url} OR "afterImageUrl" = ${url} OR "farmerAvatarUrl" = ${url}))

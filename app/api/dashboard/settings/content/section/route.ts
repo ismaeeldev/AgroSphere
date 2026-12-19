@@ -3,9 +3,10 @@ import { withCsrfCheck } from "@/lib/csrf";
 import { tenantSubdomainFromRequest } from "@/lib/orders/route-guard";
 import { cmsApiError, guardCmsRoute, recordSettingsAudit } from "@/lib/cms/route-guard";
 import { saveDraft } from "@/lib/cms/content-service";
-import { getSectionSpec, isPageKey, parseSectionInput } from "@/lib/cms/shared";
+import { getSectionSpec, isPageKeyOrGlobal, parseSectionInput } from "@/lib/cms/shared";
 import { SECTION_ICON_NAMES } from "@/components/storefront/sections/section-icons";
 import { AUDIT_ACTIONS } from "@/lib/audit-actions";
+import { checkLegacyContentRateLimit } from "@/lib/cms/legacy-rate-limit";
 import { withErrorHandling } from "@/lib/with-error-handling";
 import { StaleEditError, STALE_EDIT_MESSAGE } from "@/lib/cms/concurrency";
 
@@ -14,8 +15,10 @@ import { StaleEditError, STALE_EDIT_MESSAGE } from "@/lib/cms/concurrency";
 async function put(req: NextRequest) {
   const guard = await guardCmsRoute(req);
   if (!guard.ok) return guard.response;
+  const limited = await checkLegacyContentRateLimit("section", guard.tenantId, guard.userId);
+  if (limited) return limited;
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
-  if (!body || !isPageKey(body.pageKey) || typeof body.sectionKey !== "string") return cmsApiError(400, "invalid_input", "Unknown page or section.");
+  if (!body || !isPageKeyOrGlobal(body.pageKey) || typeof body.sectionKey !== "string") return cmsApiError(400, "invalid_input", "Unknown page or section.");
   const spec = getSectionSpec(body.pageKey, body.sectionKey);
   if (!spec) return cmsApiError(400, "invalid_input", "Unknown section.");
   const parsed = parseSectionInput(spec, body, SECTION_ICON_NAMES, guard.tenantId);
@@ -26,8 +29,20 @@ async function put(req: NextRequest) {
       guard.tenantId,
       body.pageKey,
       spec.key,
-      { headline: parsed.headline, subheadline: parsed.subheadline, body: parsed.body, imageUrl: parsed.imageUrl, imageAlt: parsed.imageAlt },
-      body.expectedVersion
+      {
+        headline: parsed.headline,
+        subheadline: parsed.subheadline,
+        body: parsed.body,
+        imageUrl: parsed.imageUrl,
+        imageAlt: parsed.imageAlt,
+        blockType: parsed.blockType,
+        variant: parsed.variant,
+        label: parsed.label,
+        style: parsed.style,
+        deviceVisibility: parsed.deviceVisibility,
+      },
+      body.expectedVersion,
+      body.expectedContentVersion
     );
   } catch (err) {
     if (err instanceof StaleEditError) return cmsApiError(409, "stale_edit", STALE_EDIT_MESSAGE);

@@ -41,15 +41,22 @@ export type StorePolicies = {
   announcementLink: string | null;
   /** ISO string (JSON-safe for unstable_cache and the settings API). */
   announcementEndsAt: string | null;
+  /** M4: visual variant of the announcement bar. null = the original look (info). Cleared together with the text. */
+  announcementVariant: AnnouncementVariant | null;
   storeClosedMessage: string | null;
   privacyPolicy: string | null;
   termsPolicy: string | null;
 };
 
 export const ANNOUNCEMENT_MAX = 160;
+export const ANNOUNCEMENT_VARIANTS = ["info", "offer", "warning"] as const;
+export type AnnouncementVariant = (typeof ANNOUNCEMENT_VARIANTS)[number];
+export function isAnnouncementVariant(v: unknown): v is AnnouncementVariant {
+  return typeof v === "string" && (ANNOUNCEMENT_VARIANTS as readonly string[]).includes(v);
+}
 export const CLOSED_MESSAGE_MAX = 300;
 
-export const EMPTY_POLICIES: StorePolicies = { deliveryLeadTime: null, minimumOrderAmount: null, shippingPolicy: null, returnsPolicy: null, returnWindowDays: null, customerCancelAfterPayment: true, holdNewReviews: false, country: null, taxId: null, legalName: null, legalAddress: null, dealerLicenceNo: null, dealerLicenceIssuer: null, dealerLicenceExpiry: null, announcementText: null, announcementLink: null, announcementEndsAt: null, storeClosedMessage: null, privacyPolicy: null, termsPolicy: null };
+export const EMPTY_POLICIES: StorePolicies = { deliveryLeadTime: null, minimumOrderAmount: null, shippingPolicy: null, returnsPolicy: null, returnWindowDays: null, customerCancelAfterPayment: true, holdNewReviews: false, country: null, taxId: null, legalName: null, legalAddress: null, dealerLicenceNo: null, dealerLicenceIssuer: null, dealerLicenceExpiry: null, announcementText: null, announcementLink: null, announcementEndsAt: null, announcementVariant: null, storeClosedMessage: null, privacyPolicy: null, termsPolicy: null };
 
 export type PolicyParse = { ok: true; data: StorePolicies } | { ok: false; field: string; message: string };
 
@@ -107,6 +114,11 @@ export function parsePolicyInput(body: unknown, timeZone: string = "UTC"): Polic
   if (terms === undefined) return { ok: false, field: "termsPolicy", message: `Terms can be at most ${POLICY_TEXT_MAX * 4} characters.` };
   const link = text("announcementLink", 300, false);
   if (link === undefined || (link && !isSafeAnnouncementLink(link))) return { ok: false, field: "announcementLink", message: "Link must be a path starting with / or an https:// address." };
+  let variant: AnnouncementVariant | null = null;
+  if (b.announcementVariant !== undefined && b.announcementVariant !== null && b.announcementVariant !== "") {
+    if (!isAnnouncementVariant(b.announcementVariant)) return { ok: false, field: "announcementVariant", message: "Variant must be info, offer or warning." };
+    variant = b.announcementVariant;
+  }
   let endsAt: string | null = null;
   const rawEnd = b.announcementEndsAt;
   if (rawEnd !== undefined && rawEnd !== null && rawEnd !== "") {
@@ -130,7 +142,7 @@ export function parsePolicyInput(body: unknown, timeZone: string = "UTC"): Polic
     if (!Number.isInteger(n) || n < 0 || n > RETURN_WINDOW_MAX_DAYS) return { ok: false, field: "returnWindowDays", message: `Return window must be a whole number of days from 0 to ${RETURN_WINDOW_MAX_DAYS} (0 turns return requests off).` };
     days = n;
   }
-  return { ok: true, data: { deliveryLeadTime: lead, minimumOrderAmount: min, shippingPolicy: shipping, returnsPolicy: returns, returnWindowDays: days, country, holdNewReviews: b.holdNewReviews === true || b.holdNewReviews === "yes" || b.holdNewReviews === "true", customerCancelAfterPayment: !(b.customerCancelAfterPayment === false || b.customerCancelAfterPayment === "no" || b.customerCancelAfterPayment === "false"), taxId, legalName, legalAddress, dealerLicenceNo: licNo, dealerLicenceIssuer: licIssuer, dealerLicenceExpiry: licExpiry, announcementText: ann, announcementLink: ann ? link : null, announcementEndsAt: ann ? endsAt : null, storeClosedMessage: closed, privacyPolicy: privacy, termsPolicy: terms } };
+  return { ok: true, data: { deliveryLeadTime: lead, minimumOrderAmount: min, shippingPolicy: shipping, returnsPolicy: returns, returnWindowDays: days, country, holdNewReviews: b.holdNewReviews === true || b.holdNewReviews === "yes" || b.holdNewReviews === "true", customerCancelAfterPayment: !(b.customerCancelAfterPayment === false || b.customerCancelAfterPayment === "no" || b.customerCancelAfterPayment === "false"), taxId, legalName, legalAddress, dealerLicenceNo: licNo, dealerLicenceIssuer: licIssuer, dealerLicenceExpiry: licExpiry, announcementText: ann, announcementLink: ann ? link : null, announcementEndsAt: ann ? endsAt : null, announcementVariant: ann ? variant : null, storeClosedMessage: closed, privacyPolicy: privacy, termsPolicy: terms } };
 }
 
 /** Customer-facing minimum order check on the pre-tax net total. */
@@ -211,14 +223,14 @@ export function isSafeAnnouncementLink(v: string): boolean {
   }
 }
 
-export type StoreNotice = { kind: "closed" | "announcement"; text: string; link: string | null; endsAt: string | null };
+export type StoreNotice = { kind: "closed" | "announcement"; text: string; link: string | null; endsAt: string | null; variant?: AnnouncementVariant | null };
 
 /** The ONE notice the bar shows: a closed notice always wins; an announcement only while it has not ended. Pure, so it is unit-tested. */
-export function resolveStoreNotice(p: Pick<StorePolicies, "announcementText" | "announcementLink" | "announcementEndsAt" | "storeClosedMessage">, now: Date): StoreNotice | null {
+export function resolveStoreNotice(p: Pick<StorePolicies, "announcementText" | "announcementLink" | "announcementEndsAt" | "storeClosedMessage"> & { announcementVariant?: AnnouncementVariant | null }, now: Date): StoreNotice | null {
   if (p.storeClosedMessage) return { kind: "closed", text: p.storeClosedMessage, link: null, endsAt: null };
   if (!p.announcementText) return null;
   if (p.announcementEndsAt && new Date(p.announcementEndsAt).getTime() <= now.getTime()) return null;
-  return { kind: "announcement", text: p.announcementText, link: p.announcementLink, endsAt: p.announcementEndsAt };
+  return { kind: "announcement", text: p.announcementText, link: p.announcementLink && isSafeAnnouncementLink(p.announcementLink) ? p.announcementLink : null, endsAt: p.announcementEndsAt, variant: p.announcementVariant ?? null };
 }
 
 /** Minimum order amount for display: currency formatted when the store's currency is known, else the plain 2-decimal number (never a guessed currency). */

@@ -43,6 +43,8 @@ export type CachedTenant = {
   /** SD-443: the tenant's subdomain and its VERIFIED custom domain (null = none). Both always present on current entries. */
   subdomain?: string;
   customDomain?: string | null;
+  /** Module 17: per-tenant live-editor kill switch (Tenant.liveEditorDisabled); the proxy ignores the editor cookie when true. */
+  liveEditorDisabled?: boolean;
 };
 
 // Edge-compatible cache-MISS fallback query — deliberately NOT the standard `prisma` singleton
@@ -110,7 +112,7 @@ async function loadTenant(subdomain: string): Promise<CachedTenant | null> {
   // An entry written before Module 7.1 added `isDeleted` (still live for up to TTL_SECONDS after
   // deploy) is treated as a MISS rather than read as "not deleted" — a missing field must never
   // fail open on the soft-delete access-block.
-  if (cached !== null && typeof cached.isDeleted === "boolean" && "customDomain" in cached) {
+  if (cached !== null && typeof cached.isDeleted === "boolean" && "customDomain" in cached && typeof cached.liveEditorDisabled === "boolean") {
     l1Set(subdomain, cached);
     return cached;
   }
@@ -118,7 +120,7 @@ async function loadTenant(subdomain: string): Promise<CachedTenant | null> {
   const prisma = getEdgePrismaClient();
   const tenant = await prisma.tenant.findUnique({
     where: { subdomain },
-    select: { id: true, status: true, plan: true, chatbotEnabled: true, diagnosisEnabled: true, deletedAt: true, customDomain: true, customDomainVerifiedAt: true },
+    select: { id: true, status: true, plan: true, chatbotEnabled: true, diagnosisEnabled: true, deletedAt: true, customDomain: true, customDomainVerifiedAt: true, liveEditorDisabled: true },
   });
 
   if (!tenant) {
@@ -137,6 +139,7 @@ async function loadTenant(subdomain: string): Promise<CachedTenant | null> {
     diagnosisEnabled: tenant.diagnosisEnabled,
     isDeleted: tenant.deletedAt !== null,
     subdomain,
+    liveEditorDisabled: tenant.liveEditorDisabled,
     customDomain: tenant.customDomainVerifiedAt && tenant.customDomain ? tenant.customDomain.toLowerCase() : null,
   };
 

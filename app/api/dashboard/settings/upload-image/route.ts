@@ -7,6 +7,8 @@ import { withCsrfCheck } from "@/lib/csrf";
 import { checkStorageQuota } from "@/lib/storage-quota";
 import { tenantSubdomainFromRequest } from "@/lib/orders/route-guard";
 import { checkUploadRateLimit, cmsApiError, guardCmsRoute, readUploadFormData } from "@/lib/cms/route-guard";
+import { analyzeImage } from "@/lib/cms/image-analyze";
+import { EDITOR_EVENTS, logEditorEvent } from "@/lib/editor/telemetry";
 import { withErrorHandling } from "@/lib/with-error-handling";
 
 cloudinary.config({
@@ -44,10 +46,10 @@ async function handler(req: NextRequest) {
   if (!uploadBytesMatchDeclared(buffer, file.type)) {
     return NextResponse.json({ error: "invalid_input", message: "The file contents do not match an allowed image type.", retryable: false }, { status: 400 });
   }
-  const uploadResult = await new Promise<{ secure_url: string; bytes: number }>((resolve, reject) => {
+  const uploadResult = await new Promise<{ secure_url: string; bytes: number; width?: number; height?: number }>((resolve, reject) => {
     const stream = cloudinary.uploader.upload_stream({ folder: `agrosphere/${tenantId}/cms`, resource_type: "image" }, (error, result) => {
       if (error || !result) return reject(error ?? new Error("Upload failed"));
-      resolve({ secure_url: result.secure_url, bytes: result.bytes });
+      resolve({ secure_url: result.secure_url, bytes: result.bytes, width: result.width, height: result.height });
     });
     stream.end(buffer);
   }).catch((err) => {
@@ -58,9 +60,14 @@ async function handler(req: NextRequest) {
   if (!uploadResult) {
     return NextResponse.json({ error: "upload_failed", message: "Upload failed — try again.", retryable: true }, { status: 502 });
   }
-  await recordUploadedAsset(tenantId, uploadResult.secure_url, uploadResult.bytes);
+  // Module 17.5 (M2): dimensions from Cloudinary (sharp fills any gap), average colour from sharp; all may be null.
+  const facts = await analyzeImage(buffer);
+  const width = uploadResult.width ?? facts.width;
+  const height = uploadResult.height ?? facts.height;
+  await recordUploadedAsset(tenantId, uploadResult.secure_url, uploadResult.bytes, { width, height, folder: "cms", avgColor: facts.avgColor });
   await auditImageUpload(tenantId, userId, "settings", uploadResult.bytes);
-  return NextResponse.json({ url: uploadResult.secure_url });
+  logEditorEvent(req, EDITOR_EVENTS.MEDIA_UPLOAD, { status: 200, bytes: uploadResult.bytes });
+  return NextResponse.json({ url: uploadResult.secure_url, width: width ?? null, height: height ?? null });
 }
 
 export const POST = withErrorHandling(withCsrfCheck(tenantSubdomainFromRequest, handler));

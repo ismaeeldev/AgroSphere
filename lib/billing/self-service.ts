@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { withPlatformContext, withTenantContext } from "@/lib/auth-db";
 import { getStripe } from "@/lib/stripe/client";
 import { AUDIT_ACTIONS } from "@/lib/audit-actions";
+import { enforceCustomPagesCapAfterPlanChange } from "@/lib/cms/custom-pages";
 import { errSummary } from "@/lib/stripe/err-summary";
 import { effectivePrice, planChangeRule } from "./pricing";
 import { updateSubscriptionPrice } from "./stripe-subscription";
@@ -148,6 +149,7 @@ export async function applyPendingPlanChange(tenantId: string): Promise<boolean>
   if (n.count !== 1) return false;
   await audit(tenantId, { id: "system", name: "system:subscription-period-end" }, AUDIT_ACTIONS.PLAN_DOWNGRADE_APPLIED, { from: t.plan, to });
   await invalidate(tenantId);
+  await enforceCustomPagesCapAfterPlanChange(tenantId, { id: null, name: "system:subscription-period-end" }); // 17.13: unpublish excess custom pages
   return true;
 }
 

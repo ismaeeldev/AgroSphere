@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { unstable_cache } from "next/cache";
 import { withTenantContext } from "@/lib/auth-db";
+import { isEditModeFor } from "@/lib/cms/edit-mode";
 import { homeContentCacheTag } from "@/lib/storefront/home-content";
 import { getStorefrontTheme } from "@/lib/storefront/tenant-theme";
 import { resolveStorefrontTenant } from "@/lib/storefront/resolve-tenant";
@@ -36,6 +37,7 @@ async function readConfigs(tenantId: string): Promise<ConfigMap> {
 /** Never throws: a failed read degrades to "everything enabled, no SEO overrides". */
 export async function getPageConfigMap(tenantId: string): Promise<ConfigMap> {
   try {
+    if (await isEditModeFor(tenantId)) return await readConfigs(tenantId); // editor canvas: fresh, uncached (17.3 step 2)
     return await unstable_cache(() => readConfigs(tenantId), ["storefront-page-config", tenantId], {
       tags: [homeContentCacheTag(tenantId)],
       revalidate: 300,

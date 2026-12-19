@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { enforceCustomPagesCapAfterPlanChange } from "@/lib/cms/custom-pages";
 import { getTierLimits, overQuotaFor } from "@/lib/billing/tier-limits";
 import { z } from "zod";
 import { withCsrfCheck, PLATFORM_ONLY } from "@/lib/csrf";
@@ -274,6 +275,7 @@ async function handler(req: NextRequest, ...args: unknown[]) {
   // QA16a: Module 3.2's tenant cache carries `plan` (storefront bundles/diagnose gating reads it) for up to 45s; evict on a plan change
   // (SRS 5.10: plan changes trigger invalidation) so the gate flips on the very next request. Best-effort: a Redis failure = wait out the TTL.
   if (planChanging) await invalidateTenantCache(existing.subdomain).catch((err) => console.error(`Tenant cache invalidation failed after plan change for ${tenantId}:`, err));
+  if (planChanging) await enforceCustomPagesCapAfterPlanChange(tenantId, { id: null, name: "system:super-admin-plan-change" }); // 17.13: unpublish excess custom pages
 
   // SF-A: the storefront chrome (header/footer/tab-title store name) is cached 60s; a rename shows on the next request instead.
   if (input.name !== undefined && input.name !== existing.name) { try { revalidateTag(storefrontChromeCacheTag(tenantId), { expire: 0 }); } catch { /* best effort: the 60s window still applies */ } }

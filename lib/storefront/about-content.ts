@@ -9,13 +9,16 @@ import { STORE_NAME_TOKEN } from "@/lib/storefront/home-content-defaults";
 // (a) the tenant has not switched it off (PageConfig "about") and (b) the "story" section is PUBLISHED, so a store that never wrote
 // an About page simply has no /about, no nav link and no sitemap entry (opt-in: no invented claims on every store).
 
+// `src` = the item's index in the STORED list (blank items are filtered out of the display list); only the 17.3 edit-mode attributes read it.
 export interface AboutContent {
   story: { title: string; intro: string; body: string; imageUrl: string | null; imageAlt: string | null };
   mission: { heading: string; line: string; body: string } | null;
-  values: { heading: string; intro: string; items: { icon: string; title: string; description: string }[] } | null;
-  team: { heading: string; intro: string; members: { photo: string | null; name: string; role: string; bio: string }[] } | null;
-  trust: { heading: string; intro: string; badges: { icon: string; title: string; description: string }[] } | null;
+  values: { heading: string; intro: string; items: { src: number; icon: string; title: string; description: string }[] } | null;
+  team: { heading: string; intro: string; members: { src: number; photo: string | null; name: string; role: string; bio: string }[] } | null;
+  trust: { heading: string; intro: string; badges: { src: number; icon: string; title: string; description: string }[] } | null;
   cta: { heading: string; line: string; buttonLabel: string } | null;
+  /** 17.7 / 17.8: stored style + deviceVisibility per section key (only sections that have either set). */
+  layout: Record<string, { style: unknown; deviceVisibility: unknown }>;
 }
 
 /** The starting copy the editor shows before the tenant has saved anything (never published automatically). */
@@ -72,27 +75,28 @@ export function resolveAbout(copy: PageCopy, storeName: string): AboutContent | 
     team: null,
     trust: null,
     cta: null,
+    layout: Object.fromEntries(Object.entries(copy).filter(([, c]) => c.style != null || c.deviceVisibility != null).map(([k, c]) => [k, { style: c.style ?? null, deviceVisibility: c.deviceVisibility ?? null }])),
   };
   const m = copy.mission;
   if (m && (m.headline || m.body)) out.mission = { heading: n(m.headline, 200), line: n(m.subheadline), body: n(m.body, 4000) };
   const v = copy.values;
   if (v) {
     const items = list(json(v.body), "items", 6)
-      .map((i) => ({ icon: s(i.icon, 40), title: n(s(i.title, 80)), description: n(s(i.description, 300), 300) }))
+      .map((i, src) => ({ src, icon: s(i.icon, 40), title: n(s(i.title, 80)), description: n(s(i.description, 300), 300) }))
       .filter((i) => i.title);
     if (items.length > 0) out.values = { heading: n(v.headline, 200), intro: n(v.subheadline), items };
   }
   const t = copy.team;
   if (t) {
     const members = list(json(t.body), "members", 8)
-      .map((i) => ({ photo: img(i.photo), name: n(s(i.name, 80)), role: n(s(i.role, 80)), bio: n(s(i.bio, 300), 300) }))
+      .map((i, src) => ({ src, photo: img(i.photo), name: n(s(i.name, 80)), role: n(s(i.role, 80)), bio: n(s(i.bio, 300), 300) }))
       .filter((i) => i.name);
     if (members.length > 0) out.team = { heading: n(t.headline, 200), intro: n(t.subheadline), members };
   }
   const tr = copy.trust;
   if (tr) {
     const badges = list(json(tr.body), "badges", 6)
-      .map((i) => ({ icon: s(i.icon, 40), title: n(s(i.title, 80)), description: n(s(i.description, 200), 200) }))
+      .map((i, src) => ({ src, icon: s(i.icon, 40), title: n(s(i.title, 80)), description: n(s(i.description, 200), 200) }))
       .filter((i) => i.title);
     if (badges.length > 0) out.trust = { heading: n(tr.headline, 200), intro: n(tr.subheadline), badges };
   }

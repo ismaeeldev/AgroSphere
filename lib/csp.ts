@@ -32,6 +32,8 @@ const OSM_TILES = ["https://tile.openstreetmap.org", "https://*.tile.openstreetm
 const ARCGIS_TILES = "https://server.arcgisonline.com";
 const NOMINATIM = "https://nominatim.openstreetmap.org";
 const TURNSTILE = "https://challenges.cloudflare.com";
+// 17.12 video block: privacy-enhanced embed hosts ONLY, storefront interface only (CSP is per request, so this applies storefront-wide, not per page).
+export const VIDEO_FRAME_HOSTS = ["https://www.youtube-nocookie.com", "https://player.vimeo.com"] as const;
 const STRIPE_REDIRECT = ["https://checkout.stripe.com", "https://connect.stripe.com"];
 
 /** Origin of the browser Sentry ingest (from NEXT_PUBLIC_SENTRY_DSN), or null. Only then is connect-src widened (14.3 + 14.4). */
@@ -48,6 +50,10 @@ export function sentryConnectOrigin(dsn = process.env.NEXT_PUBLIC_SENTRY_DSN): s
 export interface CspOptions {
   dev?: boolean;
   sentryDsn?: string;
+  /** Module 17: same-origin framing for an editor canvas response (frame-ancestors 'self'). */
+  frameAncestorsSelf?: boolean;
+  /** Module 17: the editor shell may embed the storefront (frame-src 'self'). */
+  frameSrcSelf?: boolean;
 }
 
 export function buildCspHeader(nonce: string, iface: CspInterface, opts: CspOptions = {}): string {
@@ -65,6 +71,7 @@ export function buildCspHeader(nonce: string, iface: CspInterface, opts: CspOpti
   if (iface === "storefront") {
     img.push(...OSM_TILES, ARCGIS_TILES); // Leaflet tiles (Nearby Help 10.3)
     connect.push(NOMINATIM); // Nearby Help client-side geocode
+    frame.push(...VIDEO_FRAME_HOSTS);
     form.push(...STRIPE_REDIRECT); // Checkout hands off to hosted Stripe (a redirect from a same-origin form post counts)
   }
   if (iface === "dashboard") img.push(CLOUDINARY_SIGNED);
@@ -73,6 +80,7 @@ export function buildCspHeader(nonce: string, iface: CspInterface, opts: CspOpti
     connect.push(TURNSTILE);
     frame.push(TURNSTILE); // Turnstile widget iframe on the contact form
   }
+  if (opts.frameSrcSelf) frame.push("'self'");
   const sentryOrigin = sentryConnectOrigin(opts.sentryDsn ?? process.env.NEXT_PUBLIC_SENTRY_DSN);
   if (sentryOrigin) connect.push(sentryOrigin); // browser error reports (only when a DSN is configured)
   if (dev) connect.push("ws:", "wss:"); // HMR websocket
@@ -92,7 +100,7 @@ export function buildCspHeader(nonce: string, iface: CspInterface, opts: CspOpti
     "object-src": ["'none'"],
     "base-uri": ["'self'"],
     "form-action": form,
-    "frame-ancestors": ["'none'"],
+    "frame-ancestors": [opts.frameAncestorsSelf ? "'self'" : "'none'"],
     "report-uri": [CSP_REPORT_PATH],
   };
   const parts = Object.entries(d).map(([k, v]) => `${k} ${v.join(" ")}`);

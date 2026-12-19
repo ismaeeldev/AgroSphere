@@ -19,6 +19,10 @@ import { expiryAlerts } from "@/lib/inngest/functions/expiry-alerts";
 import { contactDataSweep } from "@/lib/inngest/functions/contact-data-sweep";
 import { cartPurge } from "@/lib/inngest/functions/cart-purge";
 import { purgeExpiredStripeWebhookEvents } from "@/lib/inngest/functions/purge-stripe-webhook-events";
+import { editorIdempotencySweep } from "@/lib/inngest/functions/editor-idempotency-sweep";
+import { customPageRedirectSweep } from "@/lib/inngest/functions/custom-page-redirect-sweep";
+import { assetSweep } from "@/lib/inngest/functions/asset-sweep";
+import { historyCompaction, discardedImageRelease } from "@/lib/inngest/functions/history-jobs";
 import { orphanStripeCleanup } from "@/lib/inngest/functions/orphan-stripe-cleanup";
 import { purgeExpiredApplicationDrafts } from "@/lib/inngest/functions/purge-application-drafts";
 import { auditChainJob } from "@/lib/inngest/functions/audit-chain";
@@ -52,6 +56,11 @@ export const { GET, POST, PUT } = serve({
     orderStaffAlertEmail,
     processStripeWebhook,
     purgeExpiredStripeWebhookEvents,
+    editorIdempotencySweep,
+    customPageRedirectSweep,
+    assetSweep,
+    historyCompaction,
+    discardedImageRelease,
     purgeExpiredApplicationDrafts,
     orphanStripeCleanup,
     expiredSessionSweep,

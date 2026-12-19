@@ -40,6 +40,8 @@ export interface TenantSitemapInput {
   bundles?: { id: string; updatedAt?: Date }[];
   plan?: string; // tenant plan tier; omitted = no plan-based filtering
   aboutLive?: boolean; // SF3: the About page is published and enabled
+  /** 17.13: PUBLISHED custom pages only (count bounded by the plan cap); each is listed at /p/<slug>. Unpublished pages never appear. */
+  customPages?: { slug: string; updatedAt?: Date }[];
 }
 export interface SitemapEntry { url: string; lastModified?: Date }
 
@@ -64,6 +66,7 @@ export function tenantSitemap(i: TenantSitemapInput): SitemapEntry[] {
     if (k === "nearby-help" && nearbyLocked) continue;
     if (on(k)) e.push({ url: `${i.origin}/${k}` });
   }
+  for (const c of i.customPages ?? []) e.push({ url: `${i.origin}/p/${c.slug}`, lastModified: c.updatedAt });
   return e;
 }
 
