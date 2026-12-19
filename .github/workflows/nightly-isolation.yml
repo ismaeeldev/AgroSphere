@@ -37,10 +37,10 @@ jobs:
         run: npx prisma generate
       - name: Apply migrations to the test branch
         if: steps.gate.outputs.run == 'true'
-        run: npx tsx scripts/apply-pending-migrations.mts
+        run: npx tsx scripts/db/apply-pending-migrations.mts
       - name: Tenant RLS coverage
         if: steps.gate.outputs.run == 'true'
-        run: npx tsx --test --test-force-exit tests/tenant-rls-coverage.test.mts
+        run: npx tsx --test --test-force-exit tests/tenant-rbac/tenant-rls-coverage.test.mts
       - name: Cross-module consistency
         if: steps.gate.outputs.run == 'true'
-        run: npx tsx --test --test-force-exit tests/cross-module-consistency.test.mts
+        run: npx tsx --test --test-force-exit tests/tenant-rbac/cross-module-consistency.test.mts

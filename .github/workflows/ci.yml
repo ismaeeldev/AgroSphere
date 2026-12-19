@@ -35,7 +35,7 @@ jobs:
       - name: Route wrapping
         run: npm run check:routes
       - name: Route guards (CSRF, auth, rate limits)
-        run: npx tsx scripts/check-route-guards.mts
+        run: npx tsx scripts/checks/check-route-guards.mts
       - name: Dashboard coverage manifest
         run: npm run check:dashboard
       - name: Accessibility rules (static)
