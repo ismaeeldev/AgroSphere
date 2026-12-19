@@ -16,7 +16,7 @@ import {
   META_DESCRIPTION_MAX,
   META_TITLE_GUIDE,
   META_TITLE_MAX,
-  PAGE_KEYS,
+  SETTINGS_PAGE_KEYS,
   PAGE_LABELS,
   type PageConfigDTO,
   type PageKey,
@@ -94,12 +94,12 @@ export function SeoEditor({ initial, domain }: { initial: PageConfigDTO[]; domai
         <FormSectionCard id="seo-page-card" title="Search and sharing" description="How this page appears in search results and when its link is shared.">
         <div className="space-y-1.5 sm:max-w-xs">
           <Label htmlFor="seo-page">Page</Label>
-          <Select value={pageKey} onValueChange={(v) => v && (setErrors({}), setFormError(null), setStale(false), setPageKey(v as PageKey))} items={PAGE_KEYS.map((k) => ({ value: k, label: PAGE_LABELS[k] }))}>
+          <Select value={pageKey} onValueChange={(v) => v && (setErrors({}), setFormError(null), setStale(false), setPageKey(v as PageKey))} items={SETTINGS_PAGE_KEYS.map((k) => ({ value: k, label: PAGE_LABELS[k] }))}>
             <SelectTrigger id="seo-page" className={cn("w-full rounded-xl border-border/80 shadow-2xs transition-colors duration-150 motion-reduce:transition-none", FOCUS_RING)}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent className="rounded-xl border-border/80 shadow-xl backdrop-blur-md">
-              {PAGE_KEYS.map((k) => (
+              {SETTINGS_PAGE_KEYS.map((k) => (
                 <SelectItem key={k} value={k}>
                   {PAGE_LABELS[k]}{dirtyPages.includes(k) ? " (unsaved)" : ""}
                 </SelectItem>
