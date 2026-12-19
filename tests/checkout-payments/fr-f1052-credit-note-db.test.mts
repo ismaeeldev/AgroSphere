@@ -1,15 +1,15 @@
 // F-1052 regression (real Neon, THROWAWAY tenant, purged; Stripe/email faked): every confirmed refund increase issues exactly ONE numbered
 // credit note; a replayed or stale webhook never issues another; numbers are gap-free per tenant; the amount is the increase, not the total.
-// Run: npx tsx --env-file=.env.local --test --test-force-exit tests/fr-f1052-credit-note-db.test.mts
+// Run: npx tsx --env-file=.env.local --test --test-force-exit tests/checkout-payments/fr-f1052-credit-note-db.test.mts
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
 
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const H = await import("./helpers/audit-a.mts");
-const { processChargeRefunded } = await import("../lib/stripe/handlers/refund");
-const { loadCreditNotePdf } = await import("../lib/orders/credit-note-document");
-const { inngest } = await import("../lib/inngest/client");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const H = await import("../helpers/audit-a.mts");
+const { processChargeRefunded } = await import("../../lib/stripe/handlers/refund");
+const { loadCreditNotePdf } = await import("../../lib/orders/credit-note-document");
+const { inngest } = await import("../../lib/inngest/client");
 await H.captureEmails();
 (inngest as unknown as { send: unknown }).send = async () => ({ ids: [] });
 

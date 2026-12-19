@@ -1,11 +1,11 @@
 // F-1317 (real Neon, THROWAWAY tenant, purged): the regulatory class and label are snapshotted on the order line; changing the product later does not rewrite history.
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const H = await import("./helpers/audit-a.mts");
-const { snapshotLots } = await import("../lib/orders/snapshot-lot");
-const { readRestrictedRegister } = await import("../lib/orders/restricted-register");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const H = await import("../helpers/audit-a.mts");
+const { snapshotLots } = await import("../../lib/orders/snapshot-lot");
+const { readRestrictedRegister } = await import("../../lib/orders/restricted-register");
 const fx = await H.seedTenant("business", [10, 20], [50, 50]);
 after(async () => { await H.purgeAll(fx.T); await prisma.$disconnect(); });
 describe("F-1317 regulatory snapshot", () => {

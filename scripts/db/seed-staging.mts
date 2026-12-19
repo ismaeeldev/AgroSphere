@@ -1,5 +1,5 @@
 // Module 15.1 - seeds the SYNTHETIC staging tenants (idempotent). Run against the STAGING database only:
-//   NEXT_PUBLIC_IS_STAGING=true STAGING_SEED_PASSWORD=<12+ chars> npx tsx --env-file=<staging env file> scripts/seed-staging.mts
+//   NEXT_PUBLIC_IS_STAGING=true STAGING_SEED_PASSWORD=<12+ chars> npx tsx --env-file=<staging env file> scripts/db/seed-staging.mts
 //   ... --verify    only lists tenants that are NOT synthetic (must print none in staging)
 import { assertStagingSeedAllowed, nonSyntheticTenants, seedStagingTenants } from "@/lib/deploy/staging-seed";
 

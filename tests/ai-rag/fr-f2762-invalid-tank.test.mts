@@ -1,7 +1,7 @@
 // F-2762: a supplied but invalid tank size is refused, not replaced by 16 L.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { computeDosePlan, type PlanConfig } from "../lib/dosage/plan";
+import { computeDosePlan, type PlanConfig } from "../../lib/dosage/plan";
 const cfg: PlanConfig = {
   baseDoseValue: 2.5, baseDoseUnit: "liters", maxDoseValue: 5, packSizeValue: null, waterLitersPerAcre: 100, sprayCount: 1, sprayIntervalDays: null,
   preHarvestDays: null, reentryHours: null, maxApplicationsPerSeason: null, methods: ["foliar"], guidanceSource: "Label 2026", guidanceVerifiedAt: "2026-01-01",

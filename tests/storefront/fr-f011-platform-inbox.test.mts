@@ -1,6 +1,6 @@
 // F-011 regression: no placeholder inbox in production.
-// Run: npx tsx tests/fr-f011-platform-inbox.test.mts
-import { platformInbox } from "../lib/notifications/platform-inbox";
+// Run: npx tsx tests/storefront/fr-f011-platform-inbox.test.mts
+import { platformInbox } from "../../lib/notifications/platform-inbox";
 
 let failures = 0;
 function check(name: string, ok: boolean) {

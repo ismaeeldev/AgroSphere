@@ -1,6 +1,6 @@
 // Audit B-07: billing is paused in the deletion window, resumed on restore; idempotent. Fake Stripe, no network/DB.
-// Run: npx tsx --env-file=.env.local tests/superadmin-b-deletion-billing.test.mts
-import { setSubscriptionPaused } from "../lib/billing/deletion-billing";
+// Run: npx tsx --env-file=.env.local tests/superadmin/superadmin-b-deletion-billing.test.mts
+import { setSubscriptionPaused } from "../../lib/billing/deletion-billing";
 
 let failed = 0;
 const check = (n: string, c: boolean, d = "") => { console.log(`${c ? "ok  " : "FAIL"} - ${n}${d ? `  [${d}]` : ""}`); if (!c) failed++; };

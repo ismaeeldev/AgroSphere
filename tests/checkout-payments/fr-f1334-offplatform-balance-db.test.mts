@@ -2,11 +2,11 @@
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const H = await import("./helpers/audit-a.mts");
-const { createManualOrder, manualOrderSchema } = await import("../lib/orders/manual-order");
-const { recordOffPlatformPayment, balanceDue } = await import("../lib/orders/off-platform-payment");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const H = await import("../helpers/audit-a.mts");
+const { createManualOrder, manualOrderSchema } = await import("../../lib/orders/manual-order");
+const { recordOffPlatformPayment, balanceDue } = await import("../../lib/orders/off-platform-payment");
 const fx = await H.seedTenant("business", [10, 20], [500, 500]);
 after(async () => { await H.purgeAll(fx.T); await prisma.$disconnect(); });
 const actor = () => ({ id: fx.om, nameSnapshot: "audit om" });
@@ -40,8 +40,8 @@ describe("F-1334 off-platform balance", () => {
     await assert.rejects(() => withTenantContext(fx.T, (tx) => tx.$executeRaw`UPDATE "Order" SET "offPlatformReceived" = total + 1 WHERE id = ${full.orderId}`));
   });
   it("route and form wiring", () => {
-    const r = readFileSync(new URL("../app/api/dashboard/orders/[id]/record-payment/route.ts", import.meta.url), "utf8");
+    const r = readFileSync(new URL("../../app/api/dashboard/orders/[id]/record-payment/route.ts", import.meta.url), "utf8");
     assert.ok(r.includes("guardOrdersRoute") && r.includes("withCsrfCheck") && r.includes("recordOffPlatformPayment"));
-    assert.ok(readFileSync(new URL("../components/dashboard/orders/ManualOrderForm.tsx", import.meta.url), "utf8").includes("Amount received now"));
+    assert.ok(readFileSync(new URL("../../components/dashboard/orders/ManualOrderForm.tsx", import.meta.url), "utf8").includes("Amount received now"));
   });
 });

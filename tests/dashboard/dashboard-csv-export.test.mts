@@ -1,8 +1,8 @@
-// Finance and Analytics CSV export equals the data the charts plot. Run: npx tsx tests/dashboard-csv-export.test.mts
+// Finance and Analytics CSV export equals the data the charts plot. Run: npx tsx tests/dashboard/dashboard-csv-export.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { revenueChartData, revenueCsv, topProductsCsv, trendChartData, trendCsv, funnelCsv, cohortCsv, minorToDecimal } from "../lib/dashboard/chart-export";
-import { currencyExponent } from "../lib/dashboard/chart-math";
+import { revenueChartData, revenueCsv, topProductsCsv, trendChartData, trendCsv, funnelCsv, cohortCsv, minorToDecimal } from "../../lib/dashboard/chart-export";
+import { currencyExponent } from "../../lib/dashboard/chart-math";
 
 const parse = (csv: string) => csv.replace(/^\uFEFF/, "").trim().split("\r\n").map((l) => l.split(","));
 

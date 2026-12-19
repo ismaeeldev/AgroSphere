@@ -1,6 +1,6 @@
-// Pure tests for the notification feed builder. Run: npx tsx tests/superadmin-d-notifications.test.mts
+// Pure tests for the notification feed builder. Run: npx tsx tests/superadmin/superadmin-d-notifications.test.mts
 import assert from "node:assert/strict";
-import { buildNotifications } from "../lib/platform-notifications-core";
+import { buildNotifications } from "../../lib/platform-notifications-core";
 
 const now = new Date("2026-11-18T12:00:00Z"); // Wednesday
 const h = (n: number) => new Date(now.getTime() + n * 3_600_000);

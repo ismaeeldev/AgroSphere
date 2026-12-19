@@ -1,7 +1,7 @@
 // F-2719: phone numbers, national ids and e-mail addresses are masked before the chat stores or sends them.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { redactPersonalDetails } from "../lib/ai/chat/redact";
+import { redactPersonalDetails } from "../../lib/ai/chat/redact";
 
 test("phone numbers and national ids are masked", () => {
   assert.equal(redactPersonalDetails("call me on 0300-1234567"), "call me on [number removed]");

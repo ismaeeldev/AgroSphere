@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { buildDashboardCrumbs } from "../components/dashboard/layout/DashboardBreadcrumb";
+import { buildDashboardCrumbs } from "../../components/dashboard/layout/DashboardBreadcrumb";
 
 const t = (n: string, f: () => void) => { f(); console.log("ok ", n); };
 const src = (p: string) => fs.readFileSync(p, "utf8");

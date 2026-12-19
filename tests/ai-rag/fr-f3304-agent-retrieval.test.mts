@@ -1,7 +1,7 @@
 // F-3304: the agent's search_documents passes the query and embed to retrieval so the improved (hybrid) path can be used.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { searchDocuments } from "../lib/ai/tools/definitions";
+import { searchDocuments } from "../../lib/ai/tools/definitions";
 test("search_documents hands query + embed to retrieve", async () => {
   let seen: { query?: string; embed?: unknown } | undefined;
   const ctx = {

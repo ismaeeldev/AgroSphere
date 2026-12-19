@@ -1,7 +1,7 @@
 // F-2725 regression: non-Latin text (Urdu, Arabic) must not be estimated at chars/4, which undercounts it and
 // lets the prompt budget and the reserved chat cost fall short of what is spent. Latin text keeps the old estimate.
-// Run: npx tsx tests/fr-f2725-urdu-tokens.test.mts
-import { estimateTokens } from "../lib/ai/resilience/tokens";
+// Run: npx tsx tests/ai-rag/fr-f2725-urdu-tokens.test.mts
+import { estimateTokens } from "../../lib/ai/resilience/tokens";
 
 let failures = 0;
 function check(name: string, ok: boolean) {

@@ -1,14 +1,14 @@
 // F-1097: the delivered email carries the invoice PDF; other statuses do not; a render failure never blocks the email.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import * as H from "./helpers/audit-a.mts";
+import * as H from "../helpers/audit-a.mts";
 test("delivered email attaches the invoice PDF", async () => {
   const a = await H.seedTenant("standard");
   try {
     const o = await H.mkOrder(a, a.c1, [[0, 2]], { status: "delivered" });
-    const { resend } = await import("../lib/resend");
-    const { renderInvoiceBuffer } = await import("../lib/orders/generate-invoice");
-    const { sendOrderStatusEmail } = await import("../lib/notifications/orders");
+    const { resend } = await import("../../lib/resend");
+    const { renderInvoiceBuffer } = await import("../../lib/orders/generate-invoice");
+    const { sendOrderStatusEmail } = await import("../../lib/notifications/orders");
     const inv = await renderInvoiceBuffer(o.id);
     assert.ok(inv && inv.pdf.subarray(0, 5).toString() === "%PDF-" && /^invoice-\d{6}\.pdf$/.test(inv.filename), "a real PDF");
     const sent: any[] = [];

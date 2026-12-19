@@ -2,11 +2,11 @@
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const H = await import("./helpers/audit-a.mts");
-const { snapshotLots } = await import("../lib/orders/snapshot-lot");
-const { readMarginReport, marginReportCsv } = await import("../lib/finance/margin-report");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const H = await import("../helpers/audit-a.mts");
+const { snapshotLots } = await import("../../lib/orders/snapshot-lot");
+const { readMarginReport, marginReportCsv } = await import("../../lib/finance/margin-report");
 const fx = await H.seedTenant("business", [10, 20], [50, 50]);
 after(async () => { await H.purgeAll(fx.T); await prisma.$disconnect(); });
 describe("F-1310 margin", () => {
@@ -24,9 +24,9 @@ describe("F-1310 margin", () => {
     await assert.rejects(() => withTenantContext(fx.T, (tx) => tx.product.update({ where: { id: fx.products[0].id }, data: { costPrice: -1 } })));
   });
   it("route gated and linked", () => {
-    const r = readFileSync(new URL("../app/api/dashboard/finance/margin-report/route.ts", import.meta.url), "utf8");
+    const r = readFileSync(new URL("../../app/api/dashboard/finance/margin-report/route.ts", import.meta.url), "utf8");
     assert.ok(r.includes("FINANCE_ROLES") && r.includes("readMarginReport") && r.includes("margin_report"));
-    assert.ok(readFileSync(new URL("../app/(dashboard)/dashboard/finance/page.tsx", import.meta.url), "utf8").includes("/api/dashboard/finance/margin-report"));
-    assert.ok(readFileSync(new URL("../components/dashboard/products/ProductFormClient.tsx", import.meta.url), "utf8").includes("Cost price per unit"));
+    assert.ok(readFileSync(new URL("../../app/(dashboard)/dashboard/finance/page.tsx", import.meta.url), "utf8").includes("/api/dashboard/finance/margin-report"));
+    assert.ok(readFileSync(new URL("../../components/dashboard/products/ProductFormClient.tsx", import.meta.url), "utf8").includes("Cost price per unit"));
   });
 });

@@ -1,8 +1,8 @@
-// SA-A-16: one platform password policy (length, 72 UTF-8 bytes for bcrypt, local denylist). Run: npx tsx tests/superadmin-a-password-policy.test.mts
+// SA-A-16: one platform password policy (length, 72 UTF-8 bytes for bcrypt, local denylist). Run: npx tsx tests/superadmin/superadmin-a-password-policy.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import bcrypt from "bcryptjs";
-import { validatePlatformPassword, utf8Bytes } from "../lib/auth/platform-password-policy";
+import { validatePlatformPassword, utf8Bytes } from "../../lib/auth/platform-password-policy";
 
 describe("platform password policy", () => {
   it("accepts a normal long passphrase and the exact boundaries", () => {

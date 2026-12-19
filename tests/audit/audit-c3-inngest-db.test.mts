@@ -4,13 +4,13 @@
 // Resend is captured (nothing leaves the machine); Stripe/Cloudinary are never called.
 // Covers: low-stock-digest, abandoned-cart recovery, stock-watch notify, data-retention-sweep (lib), purge-application-drafts, purge-stripe-webhook-events,
 // logical-backup, moderation jobs + cost anomaly, synthetic checks, stuck-doc / stuck-import sweepers, tenant-deletion-expiry / export.
-// Run: npx tsx --env-file=.env.local tests/audit-c3-inngest-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/audit/audit-c3-inngest-db.test.mts
 import assert from "node:assert/strict";
 
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext, withPlatformContext } = await import("../lib/auth-db");
-const H = await import("./helpers/audit-a.mts");
-const { resend } = await import("../lib/resend");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext, withPlatformContext } = await import("../../lib/auth-db");
+const H = await import("../helpers/audit-a.mts");
+const { resend } = await import("../../lib/resend");
 
 // ---- mail capture with switchable failure
 const mail = { sent: [] as { to: string[]; subject: string; html: string }[], failIf: (_: { to: string[]; subject: string; html: string }) => false };
@@ -71,7 +71,7 @@ try {
 
   // ======================================================================== low-stock-digest
   await check("low-stock-digest: partial failure on tenant 2 isolated; claim released; rerun sends only the failed tenant; no dupes; no cross-tenant content", async () => {
-    const { lowStockDigest } = await import("../lib/inngest/functions/low-stock-digest");
+    const { lowStockDigest } = await import("../../lib/inngest/functions/low-stock-digest");
     for (const fx of ALL) {
       await withTenantContext(fx.T, async (tx) => {
         await tx.product.update({ where: { id: fx.products[0].id }, data: { stock: 2 } });
@@ -104,7 +104,7 @@ try {
 
   // ======================================================================== abandoned cart recovery
   await check("abandoned-cart-recovery: failure for one customer does not block others; claim released; rerun sends only the failed one; once each", async () => {
-    const { abandonedCartRecovery } = await import("../lib/inngest/functions/stock-watch-and-cart-recovery");
+    const { abandonedCartRecovery } = await import("../../lib/inngest/functions/stock-watch-and-cart-recovery");
     for (const fx of ALL) {
       await withTenantContext(fx.T, (tx) => tx.user.updateMany({ where: { id: { in: [fx.c1, fx.c2] } }, data: { emailVerified: new Date(), marketingOptIn: true } })); // recovery mails verified addresses only (Audit B SD-316)
       await H.fillCart(fx, fx.c1, [[1, 1]]);
@@ -130,7 +130,7 @@ try {
 
   // ======================================================================== stock watch
   await check("stock-watch-notify: step throws inside (C-015) after others were sent; rerun notifies only the failed watcher; never twice", async () => {
-    const { stockWatchNotify } = await import("../lib/inngest/functions/stock-watch-and-cart-recovery");
+    const { stockWatchNotify } = await import("../../lib/inngest/functions/stock-watch-and-cart-recovery");
     const c3 = `${A.sub}_c3`;
     await withTenantContext(A.T, async (tx) => {
       await tx.user.create({ data: { id: c3, tenantId: A.T, roles: ["customer"], name: "c3", email: `${c3}@audita.invalid`, passwordHash: "x" } });
@@ -157,7 +157,7 @@ try {
 
   // ======================================================================== data-retention-sweep (library level, tenant list pinned to the throwaways)
   await check("retention: ChatMessage/ChatSession/Audit/Diagnosis - idempotent rerun, partial image-purge failure leaves row for the rerun, only own tenants touched", async () => {
-    const R = await import("../lib/retention/sweep");
+    const R = await import("../../lib/retention/sweep");
     const old = new Date(Date.now() - 30 * 31 * 86_400_000); // ~30 months
     const veryOld = new Date(Date.now() - 8 * 366 * 86_400_000);
     for (const fx of ALL) {
@@ -209,7 +209,7 @@ try {
   });
 
   await check("data-retention-sweep handler: dry-run event twice -> second claims its own run row, no data change, skipped when one is running", async () => {
-    const { dataRetentionSweep } = await import("../lib/inngest/functions/data-retention-sweep");
+    const { dataRetentionSweep } = await import("../../lib/inngest/functions/data-retention-sweep");
     const before = await withTenantContext(A.T, (tx) => tx.chatSession.count({ where: { tenantId: A.T } }));
     const s1 = mkStep();
     const out = await drive(dataRetentionSweep, { name: "retention/sweep.requested.v1", data: { dryRun: true } }, s1);
@@ -225,8 +225,8 @@ try {
 
   // ======================================================================== purge drafts / stripe events (timestamps pinned to year 2000 so only seeded rows qualify)
   await check("purge-application-drafts + purge-stripe-webhook-events: idempotent, bounded to the cutoff", async () => {
-    const d = await import("../lib/inngest/functions/purge-application-drafts");
-    const s = await import("../lib/inngest/functions/purge-stripe-webhook-events");
+    const d = await import("../../lib/inngest/functions/purge-application-drafts");
+    const s = await import("../../lib/inngest/functions/purge-stripe-webhook-events");
     const tag = Math.random().toString(36).slice(2, 8);
     await prisma.tenantApplicationDraft.createMany({ data: [
       { draftToken: `${H.TAG}-old1-${tag}`, lastActivityAt: new Date("2000-01-01") },
@@ -253,8 +253,8 @@ try {
 
   // ======================================================================== logical backup (in-memory storage, fake dump/recorder: nothing touches the DB or network)
   await check("logical-backup (dry): success twice -> two verified objects; dump failure -> recorded failed + one alert, no throw; storage failure mid-write -> failed", async () => {
-    const { logicalBackupHandler } = await import("../lib/inngest/functions/logical-backup");
-    const { MemoryBackupStorage } = await import("../lib/backup/storage");
+    const { logicalBackupHandler } = await import("../../lib/inngest/functions/logical-backup");
+    const { MemoryBackupStorage } = await import("../../lib/backup/storage");
     const storage = new MemoryBackupStorage();
     const key = Buffer.alloc(32, 7);
     const recs: any[] = [];
@@ -297,8 +297,8 @@ try {
 
   // ======================================================================== moderation jobs
   await check("moderation jobs: chat anomaly + case study idempotent; classifier throw -> no partial item; rerun creates exactly one; cost anomaly alerts once", async () => {
-    const M = await import("../lib/moderation/pipelines");
-    const jobs = await import("../lib/inngest/functions/moderation-jobs");
+    const M = await import("../../lib/moderation/pipelines");
+    const jobs = await import("../../lib/inngest/functions/moderation-jobs");
     const { msgId, csId } = await withTenantContext(A.T, async (tx) => {
       const s = await tx.chatSession.create({ data: { tenantId: A.T, anonymousId: "m-" + A.sub, sessionId: "m-" + A.sub } });
       await tx.chatMessage.create({ data: { chatSessionId: s.id, role: "user", content: "how much?", sourceChunkIds: [] } });
@@ -344,7 +344,7 @@ try {
 
   // ======================================================================== synthetic checks
   await check("synthetic-checks: alert once per streak, claim released when alert send fails, recovers on pass (platform status rows restored afterwards)", async () => {
-    const S = await import("../lib/observability/synthetic");
+    const S = await import("../../lib/observability/synthetic");
     snapshotSynthetic = await withPlatformContext((tx) => tx.syntheticCheckStatus.findMany());
     await withPlatformContext((tx) => tx.syntheticCheckStatus.deleteMany({ where: { checkType: { in: ["checkout", "chat", "diagnose"] } } }));
     let outcome: "pass" | "fail" = "fail";
@@ -382,8 +382,8 @@ try {
 
   // ======================================================================== stuck-job sweepers (simulated crash recovery)
   await check("stuck document sweeper: processing + old progress -> requeued once per bucket (same event id on rerun); hopeless -> failed once; ready/other tenants untouched", async () => {
-    const { sweepStuckDocuments, realSweepDeps } = await import("../lib/rag/sweeper");
-    const { STUCK_AFTER_MINUTES, STUCK_FAIL_AFTER_MINUTES } = await import("../lib/rag/constants");
+    const { sweepStuckDocuments, realSweepDeps } = await import("../../lib/rag/sweeper");
+    const { STUCK_AFTER_MINUTES, STUCK_FAIL_AFTER_MINUTES } = await import("../../lib/rag/constants");
     const mkDoc = (fx: typeof A, status: string, minsAgo: number) =>
       withTenantContext(fx.T, async (tx) => {
         const d = await tx.tenantDocument.create({ data: { tenantId: fx.T, fileName: "d.pdf", fileUrl: "https://example.invalid/d", uploadedBy: fx.owner, status: status as never }, select: { id: true } });
@@ -420,13 +420,13 @@ try {
     assert.equal(r3.requeued, 1);
     assert.notEqual(requeued[2].a, requeued[0].a);
     // a sweeper step that throws mid-batch: the function itself propagates (Inngest retries) and state is unchanged
-    const fnMod = await import("../lib/inngest/functions/embed-document");
+    const fnMod = await import("../../lib/inngest/functions/embed-document");
     await assert.rejects(() => drive(fnMod.sweepStuckDocumentsFn, {}, mkStep({ failOn: new Set(["sweep"]) })), /injected/);
   });
 
   await check("stuck import sweeper: processing + old heartbeat -> requeued; silent for 2h -> failed with partial counts; abandoned upload discarded; idempotent", async () => {
-    const { sweepStuckImports, realSweepDeps } = await import("../lib/product-import/sweeper");
-    const { IMPORT_LIMITS } = await import("../lib/product-import/constants");
+    const { sweepStuckImports, realSweepDeps } = await import("../../lib/product-import/sweeper");
+    const { IMPORT_LIMITS } = await import("../../lib/product-import/constants");
     const mk = (fx: typeof A, status: string, mins: number, extra: any = {}) =>
       withTenantContext(fx.T, async (tx) => {
         const j = await tx.productImportJob.create({ data: { tenantId: fx.T, fileName: "f.csv", fileSizeBytes: 1, fileHash: "h" + Math.random(), headers: ["name"], totalRows: 4, status: status as never, processedCount: 1, importedCount: 1, ...extra } });
@@ -453,7 +453,7 @@ try {
 
   // ======================================================================== tenant deletion export + expiry (last: it purges B and C)
   await check("tenant-deletion-export: one customer's mail failure does not block the rest; same-run replay re-sends nothing", async () => {
-    const { tenantDeletionExport } = await import("../lib/inngest/functions/tenant-deletion-export");
+    const { tenantDeletionExport } = await import("../../lib/inngest/functions/tenant-deletion-export");
     mail.sent.length = 0;
     mail.failIf = (m) => m.to.includes(email(A, A.c1));
     const s = mkStep();
@@ -468,7 +468,7 @@ try {
   });
 
   await check("tenant-deletion-expiry: failing tenant 1 does not block tenant 2; failed one stays un-purged and the rerun completes it; third run is a no-op", async () => {
-    const X = await import("../lib/inngest/functions/tenant-deletion-expiry");
+    const X = await import("../../lib/inngest/functions/tenant-deletion-expiry");
     const past = new Date(Date.now() - 86_400_000);
     for (const fx of [B, C]) {
       await prisma.tenant.update({ where: { id: fx.T }, data: { deletedAt: new Date(Date.now() - 40 * 86_400_000), deletionRecoveryExpiresAt: past, ...(fx === B ? { stripeSubscriptionId: `sub_fake_audit_${B.sub}` } : {}) } });

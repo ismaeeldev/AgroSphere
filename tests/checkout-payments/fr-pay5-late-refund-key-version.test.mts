@@ -2,8 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { lateRefundKeyVersion } from "../lib/payments/refund-retry-version";
-import { buildRefundIdempotencyKey } from "../lib/payments/issue-refund";
+import { lateRefundKeyVersion } from "../../lib/payments/refund-retry-version";
+import { buildRefundIdempotencyKey } from "../../lib/payments/issue-refund";
 
 const T0 = 1_800_000_000; // event.created (s)
 test("same hour -> same generation (quick retries replay, no hammering)", () => {
@@ -23,6 +23,6 @@ test("garbage / future / missing timestamps never produce a negative or NaN gene
   assert.equal(lateRefundKeyVersion(0, T0 * 1000), 720);
 });
 test("handleLatePayment passes the generation to issueRefund", () => {
-  const s = readFileSync(new URL("../lib/stripe/handlers/payment-confirmation.ts", import.meta.url), "utf8");
+  const s = readFileSync(new URL("../../lib/stripe/handlers/payment-confirmation.ts", import.meta.url), "utf8");
   assert.match(s, /keyVersion:\s*lateRefundKeyVersion\(event\.created\)/);
 });

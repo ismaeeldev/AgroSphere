@@ -1,8 +1,8 @@
-// Storefront CLS probe. Usage: node scripts/storefront-cls.cjs <baseUrl e.g. http://demo.localhost:3300> [--out f.json] [--only /a,/b] [--widths 1440,390]
+// Storefront CLS probe. Usage: node scripts/storefront/storefront-cls.cjs <baseUrl e.g. http://demo.localhost:3300> [--out f.json] [--only /a,/b] [--widths 1440,390]
 // Measures layout-shift entries per page x width: load, font settle, full scroll, then every interactive
 // disclosure (aria-expanded buttons, <summary>, tabs, switches, carousel controls). Needs the prod server on :3300.
 const { chromium } = require("playwright");
-const { withBrowserLock } = require("./browserlock.cjs");
+const { withBrowserLock } = require("../dev/browserlock.cjs");
 const fs = require("fs");
 const BASE = process.argv[2] && !process.argv[2].startsWith("--") ? process.argv[2] : "http://localhost:3300";
 const outIdx = process.argv.indexOf("--out");

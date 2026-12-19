@@ -1,12 +1,12 @@
 // Storefront shell probe: screenshots of `/` at 6 widths, mega menu / search / drawer interactions with CLS, plus LCP + long tasks (4x CPU),
-// INP-ish interaction latency, JS-disabled hero. Usage: node scripts/storefront-shell-probe.cjs http://sfdark.localhost:3300 sfdark [--shots-only]
+// INP-ish interaction latency, JS-disabled hero. Usage: node scripts/storefront/storefront-shell-probe.cjs http://sfdark.localhost:3300 sfdark [--shots-only]
 const { chromium } = require("playwright");
-const { withBrowserLock } = require("./browserlock.cjs");
+const { withBrowserLock } = require("../dev/browserlock.cjs");
 const fs = require("fs");
 const path = require("path");
 const BASE = process.argv[2];
 const TAG = process.argv[3] || "tenant";
-const OUT = path.join(__dirname, "..", "..", "docs", "storefront-shots");
+const OUT = path.join(__dirname, "..", "..", "..", "docs", "storefront-shots");
 fs.mkdirSync(OUT, { recursive: true });
 const INIT = `(() => { window.__cls = 0; window.__lt = []; window.__lcp = null;
   new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__cls += e.value; }).observe({ type: 'layout-shift', buffered: true });

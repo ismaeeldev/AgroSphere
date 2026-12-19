@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-const p = readFileSync(new URL("../app/(marketing)/pricing/page.tsx", import.meta.url), "utf8");
+const p = readFileSync(new URL("../../app/(marketing)/pricing/page.tsx", import.meta.url), "utf8");
 test("copy", () => {
   assert.ok(p.includes("Apply for {plan.name}") && !p.includes("Choose {plan.name}"));
   assert.ok(p.includes("Apply to start selling") && !p.includes("Start selling this week"));

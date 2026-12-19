@@ -1,5 +1,5 @@
-// Evidence script (A-004): REAL Stripe TEST mode; shows the amount_too_small error code and the 0.50 USD minimum. Creates and expires Checkout Sessions only. Run: npx tsx --env-file=.env.local tests/audit-a-evidence-stripe-minimum-charge.mts
-const { getStripe } = await import("../lib/stripe/client");
+// Evidence script (A-004): REAL Stripe TEST mode; shows the amount_too_small error code and the 0.50 USD minimum. Creates and expires Checkout Sessions only. Run: npx tsx --env-file=.env.local tests/audit/audit-a-evidence-stripe-minimum-charge.mts
+const { getStripe } = await import("../../lib/stripe/client");
 const stripe = getStripe();
 if (!(process.env.STRIPE_SECRET_KEY ?? "").startsWith("sk_test_")) throw new Error("not test");
 for (const amt of [20, 49, 50]) {

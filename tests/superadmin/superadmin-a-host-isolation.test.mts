@@ -1,12 +1,12 @@
 // SA-A-05: platform control-plane APIs (/api/super-admin, /api/platform, /api/platform-auth) answer ONLY on the platform host;
 // forged / look-alike Host headers never reach them; /super-admin pages on root are redirected to the platform login; the proxy
 // never trusts client-supplied x-tenant-* / x-pathname headers. No DB needed for the host-level cases (blocked before tenant lookup).
-// Run: npx tsx --env-file=.env.local tests/superadmin-a-host-isolation.test.mts
+// Run: npx tsx --env-file=.env.local tests/superadmin/superadmin-a-host-isolation.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { NextRequest } from "next/server";
-import { isPlatformOnlyApiPath } from "../lib/platform-only-api";
+import { isPlatformOnlyApiPath } from "../../lib/platform-only-api";
 
 const ROOT = process.env.ROOT_DOMAIN ?? "localhost:3000";
 const ADMIN = process.env.PLATFORM_HOST ?? `admin.${ROOT}`;
@@ -19,7 +19,7 @@ describe("isPlatformOnlyApiPath", () => {
 });
 
 describe("proxy host gate", async () => {
-  const { proxy } = await import("../proxy");
+  const { proxy } = await import("../../proxy");
   const hit = (host: string, path: string, method = "POST", extra: Record<string, string> = {}) =>
     proxy(new NextRequest(`http://${ROOT}${path}`, { method, headers: { host, origin: `http://${host}`, ...extra } }));
 

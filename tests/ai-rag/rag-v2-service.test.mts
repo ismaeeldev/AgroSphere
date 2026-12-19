@@ -1,9 +1,9 @@
-// Module 11 rg1: chat service behaviour with the RAG v2 flag on/off (fakes only). Run: npx tsx tests/rag-v2-service.test.mts
+// Module 11 rg1: chat service behaviour with the RAG v2 flag on/off (fakes only). Run: npx tsx tests/ai-rag/rag-v2-service.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { runChat, type ChatDeps, type ChatEvent } from "../lib/ai/chat/service";
-import type { RetrievedChunk } from "../lib/ai/chat/prompt";
-import { UNVERIFIED_NOTE } from "../lib/rag/grounding";
+import { runChat, type ChatDeps, type ChatEvent } from "../../lib/ai/chat/service";
+import type { RetrievedChunk } from "../../lib/ai/chat/prompt";
+import { UNVERIFIED_NOTE } from "../../lib/rag/grounding";
 
 const ident = { kind: "anonymous" as const, value: "a1" };
 const chunks: RetrievedChunk[] = [

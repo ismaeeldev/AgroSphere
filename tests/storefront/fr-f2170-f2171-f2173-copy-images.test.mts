@@ -4,10 +4,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { deliveryImageUrl } from "../lib/storefront/image-delivery";
-import { safeImageUrl } from "../lib/storefront/home-content";
+import { deliveryImageUrl } from "../../lib/storefront/image-delivery";
+import { safeImageUrl } from "../../lib/storefront/home-content";
 
-const root = join(import.meta.dirname, "..");
+const root = join(import.meta.dirname, "..", "..");
 
 test("F-2170: product descriptions keep their line breaks", () => {
   const src = readFileSync(join(root, "app/(storefront)/products/[id]/ProductDetailsClient.tsx"), "utf8");

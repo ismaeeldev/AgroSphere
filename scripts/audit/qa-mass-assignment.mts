@@ -3,7 +3,7 @@
 //    outside the explicit super-admin allowlist, and no schema uses .passthrough()/.catchall(); role arrays are z.enum of non-owner roles.
 // 2. Live handler invocation (session layer stubbed, as in qa-route-authz-matrix.mts): privilege fields smuggled into staff invite / role
 //    change / support settings / crop / listing bodies are rejected (4xx) before any write, and the hand parsers return ONLY whitelisted keys.
-// Run: npx tsx --env-file=.env.local scripts/qa-mass-assignment.mts [--tenant=<tenantId>]
+// Run: npx tsx --env-file=.env.local scripts/audit/qa-mass-assignment.mts [--tenant=<tenantId>]
 import fs from "node:fs";
 import path from "node:path";
 import Module from "node:module";

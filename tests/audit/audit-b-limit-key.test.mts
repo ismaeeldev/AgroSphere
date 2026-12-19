@@ -1,7 +1,7 @@
 // B-005: oversized limiter keys (raw user input) are digested; short keys keep their documented shape.
 import assert from "node:assert/strict";
-import { fullKey, limit, MAX_KEY_LENGTH } from "../lib/rate-limit/limit";
-import { processMemoryStore } from "../lib/rate-limit/store";
+import { fullKey, limit, MAX_KEY_LENGTH } from "../../lib/rate-limit/limit";
+import { processMemoryStore } from "../../lib/rate-limit/store";
 assert.equal(fullKey("ratelimit:x", "1.2.3.4"), "ratelimit:x:1.2.3.4");
 const huge = "a".repeat(300_000) + "@x.co";
 const k = fullKey("ratelimit:x", huge);

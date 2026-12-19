@@ -3,17 +3,17 @@
 // idempotently: no duplicate chunks / products / rows, correct final status and counters. Real dev DB, THROWAWAY tenant (tag auda), purged.
 // The crash is injected like a dead database connection: once armed, every prisma.$transaction rejects, so the interrupted unit leaves its row
 // "pending" exactly as a killed process would. Disarmed, the same job is run again (what Inngest / the sweeper do).
-// Run: npx tsx --env-file=.env.local tests/closing-f-mid-batch-crash-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/closing/closing-f-mid-batch-crash-db.test.mts
 import assert from "node:assert/strict";
 
-const H = await import("./helpers/audit-a.mts");
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const rag = await import("../lib/rag/db");
-const { runDocumentPipeline, clearFileCache } = await import("../lib/rag/pipeline");
-const imp = await import("../lib/product-import/db");
-const { processNextBatch } = await import("../lib/product-import/engine");
-const { emptyMapping } = await import("../lib/product-import/mapping");
+const H = await import("../helpers/audit-a.mts");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const rag = await import("../../lib/rag/db");
+const { runDocumentPipeline, clearFileCache } = await import("../../lib/rag/pipeline");
+const imp = await import("../../lib/product-import/db");
+const { processNextBatch } = await import("../../lib/product-import/engine");
+const { emptyMapping } = await import("../../lib/product-import/mapping");
 
 let failures = 0;
 const check = async (n: string, f: () => Promise<void>) => { try { await f(); console.log("  ok  ", n); } catch (e) { failures++; console.log("  FAIL", n, String((e as Error).stack).split(/\r?\n/).slice(0, 12).join(" | ")); } };

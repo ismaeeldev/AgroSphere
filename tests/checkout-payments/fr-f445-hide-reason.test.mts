@@ -1,7 +1,7 @@
 // F-445: hiding a review needs a reason.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { reviewPatchSchema } from "../lib/reviews/hide-reason";
+import { reviewPatchSchema } from "../../lib/reviews/hide-reason";
 test("reason required for hide only", () => {
   assert.equal(reviewPatchSchema.safeParse({ action: "hide" }).success, false);
   assert.equal(reviewPatchSchema.safeParse({ action: "hide", reason: "bogus" }).success, false);

@@ -4,11 +4,11 @@
 // received the real refund mail and refund/dispute mail never counted against TENANT_EMAIL_DAILY_CAP.
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-const { prisma } = await import("../lib/prisma");
-const H = await import("./helpers/audit-a.mts");
-const { resend } = await import("../lib/resend");
-const { currentEmailTenant } = await import("../lib/demo/email-policy");
-const { sendRefundEmail, sendRefundFailedEmail, sendDisputeEmail } = await import("../lib/notifications/refunds-disputes");
+const { prisma } = await import("../../lib/prisma");
+const H = await import("../helpers/audit-a.mts");
+const { resend } = await import("../../lib/resend");
+const { currentEmailTenant } = await import("../../lib/demo/email-policy");
+const { sendRefundEmail, sendRefundFailedEmail, sendDisputeEmail } = await import("../../lib/notifications/refunds-disputes");
 const fx = await H.seedTenant("business", [10], [50]);
 after(async () => { await H.purgeAll(fx.T); await prisma.$disconnect(); });
 

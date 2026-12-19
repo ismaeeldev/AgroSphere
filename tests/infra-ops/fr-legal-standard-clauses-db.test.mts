@@ -1,8 +1,8 @@
 // F-010/F-1665/F-1737/F-1738/F-1739/F-1741/F-2433/F-2720/F-012: the default legal text carries the standard clauses, is valid Markdown for the Super Admin editor and has no placeholders.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { LEGAL_DEFAULTS } from "../prisma/seed/legal-default-text";
-import { validateLegalMarkdown } from "../lib/platform-settings/marketing";
+import { LEGAL_DEFAULTS } from "../../prisma/seed/legal-default-text";
+import { validateLegalMarkdown } from "../../lib/platform-settings/marketing";
 test("documents are valid and have no placeholders", () => {
   for (const t of ["terms", "privacy", "dpa"] as const) {
     const r = validateLegalMarkdown(LEGAL_DEFAULTS[t]);

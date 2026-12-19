@@ -1,13 +1,13 @@
 // Audit B round 4 regression: B-002, B-003, SD-316, SD-318, SD-319, SD-305. No DB needed.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { priceChanged, cartPriceNotices, type CartLine } from "../lib/cart/cart";
-import { parseTracking } from "../lib/orders/tracking";
-import { trackingHtml } from "../lib/notifications/orders";
-import { buildOrderConfirmationHtml, customerOrderUrl } from "../lib/notifications/order-confirmation";
-import { READINESS_TTL_S, readinessTag, invalidatePaymentReadiness } from "../lib/checkout/readiness";
+import { priceChanged, cartPriceNotices, type CartLine } from "../../lib/cart/cart";
+import { parseTracking } from "../../lib/orders/tracking";
+import { trackingHtml } from "../../lib/notifications/orders";
+import { buildOrderConfirmationHtml, customerOrderUrl } from "../../lib/notifications/order-confirmation";
+import { READINESS_TTL_S, readinessTag, invalidatePaymentReadiness } from "../../lib/checkout/readiness";
 
-const src = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+const src = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
 
 // B-002: short TTL, tagged, invalidated on every Connect readiness change; invalidation never throws outside Next.
 assert.ok(READINESS_TTL_S <= 10);

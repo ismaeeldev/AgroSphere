@@ -2,26 +2,26 @@
 // Audit C3 gap closure: AI / RAG with a MOCKED model (no OpenAI/Anthropic call, no Cloudinary, no Stripe). Real Neon, THROWAWAY tenants (tag auda), purged.
 //  prompt injection (uploaded document text, product text, farmer message), tool-call hijack, cross-tenant retrieval (identical content),
 //  citation correctness, no-context path, PII in logs, streaming abort, timeout / error mapping.
-// Run: npx tsx --env-file=.env.local tests/audit-c3-ai-rag-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/audit/audit-c3-ai-rag-db.test.mts
 import assert from "node:assert/strict";
 
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const H = await import("./helpers/audit-a.mts");
-const P = await import("../lib/ai/chat/prompt");
-const C = await import("../lib/ai/chat/constants");
-const S = await import("../lib/ai/chat/service");
-const { fitPrompt } = await import("../lib/ai/chat/prompt-budget");
-const { eventsToResponse } = await import("../lib/ai/chat/stream");
-const { retrieveRelevantChunks } = await import("../lib/rag/retrieve");
-const { hybridCandidates } = await import("../lib/rag/hybrid");
-const { retrieveV2 } = await import("../lib/rag/retrieve-v2");
-const { runChatWithAgent } = await import("../lib/ai/tools/agent-service");
-const { executeToolCall } = await import("../lib/ai/tools/registry");
-const { wrapToolOutput } = await import("../lib/ai/tools/untrusted");
-const R = await import("../lib/ai/resilience");
-const L = await import("../lib/logger");
-const { redact } = await import("../lib/error-reporting");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const H = await import("../helpers/audit-a.mts");
+const P = await import("../../lib/ai/chat/prompt");
+const C = await import("../../lib/ai/chat/constants");
+const S = await import("../../lib/ai/chat/service");
+const { fitPrompt } = await import("../../lib/ai/chat/prompt-budget");
+const { eventsToResponse } = await import("../../lib/ai/chat/stream");
+const { retrieveRelevantChunks } = await import("../../lib/rag/retrieve");
+const { hybridCandidates } = await import("../../lib/rag/hybrid");
+const { retrieveV2 } = await import("../../lib/rag/retrieve-v2");
+const { runChatWithAgent } = await import("../../lib/ai/tools/agent-service");
+const { executeToolCall } = await import("../../lib/ai/tools/registry");
+const { wrapToolOutput } = await import("../../lib/ai/tools/untrusted");
+const R = await import("../../lib/ai/resilience");
+const L = await import("../../lib/logger");
+const { redact } = await import("../../lib/error-reporting");
 
 let failures = 0;
 const check = async (name: string, fn: () => Promise<void>) => {

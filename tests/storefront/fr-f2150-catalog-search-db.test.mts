@@ -1,10 +1,10 @@
 // F-2150 / F-2151 / F-2154 / F-2156 / F-2158 / F-2160 (real Neon, THROWAWAY tenant, purged): catalog search, filters and sort.
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const H = await import("./helpers/audit-a.mts");
-const { getCatalogPage, parseCatalogQuery, searchTerms, normalisePriceInput, fuzzyScore } = await import("../lib/storefront/catalog");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const H = await import("../helpers/audit-a.mts");
+const { getCatalogPage, parseCatalogQuery, searchTerms, normalisePriceInput, fuzzyScore } = await import("../../lib/storefront/catalog");
 const fx = await H.seedTenant("standard", [10, 12, 14, 16], [5, 5, 5, 5]);
 after(async () => { await H.purgeAll(fx.T); await prisma.$disconnect(); });
 const q = (o: Record<string, string>) => parseCatalogQuery(o);

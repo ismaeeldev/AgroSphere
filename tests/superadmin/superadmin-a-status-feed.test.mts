@@ -1,7 +1,7 @@
-// Public status feed: shape, no PII, incidents + warning/critical announcements. Run: npx tsx --env-file=.env.local tests/superadmin-a-status-feed.test.mts
+// Public status feed: shape, no PII, incidents + warning/critical announcements. Run: npx tsx --env-file=.env.local tests/superadmin/superadmin-a-status-feed.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { buildPlatformStatus } from "../lib/status-page";
+import { buildPlatformStatus } from "../../lib/status-page";
 
 describe("status feed", () => {
   it("builds overall + announcements + incidents with only public fields", () => {
@@ -12,7 +12,7 @@ describe("status feed", () => {
     assert.deepEqual(Object.keys(s.incidents[0]).sort(), ["severity", "startedAt", "status", "title"]);
   });
   it("route is GET-only, cacheable, sets no cookie", async () => {
-    const mod = await import("../app/api/status/route");
+    const mod = await import("../../app/api/status/route");
     assert.equal(Object.keys(mod).filter((k) => ["POST", "PUT", "PATCH", "DELETE"].includes(k)).length, 0);
     const r = await (mod.GET as (r: Request) => Promise<Response>)(new Request("http://x/api/status"));
     assert.equal(r.status, 200);
@@ -28,7 +28,7 @@ describe("status page rendering", () => {
   it("renders incidents and warning announcements", async () => {
     const { renderToStaticMarkup } = await import("react-dom/server");
     const React = await import("react");
-    const { PlatformStatusView } = await import("../components/marketing/PlatformStatusView");
+    const { PlatformStatusView } = await import("../../components/marketing/PlatformStatusView");
     const now = new Date();
     const st = buildPlatformStatus([], [{ id: "a", title: "Heads up", body: "Slow emails", severity: "warning" }], now, [{ severity: "sev2", status: "open", title: "Chat degraded", startedAt: now.toISOString() }]);
     const html = renderToStaticMarkup(React.createElement(PlatformStatusView, { status: st }));

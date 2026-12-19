@@ -1,6 +1,6 @@
 // F-2722 regression: the streaming chat log is not a live region (so tokens are not re-announced), and the finished
 // reply is announced once through a separate polite status line that is empty while the assistant is busy.
-// Run: npx tsx tests/fr-f2722-chat-live-region.test.mts
+// Run: npx tsx tests/ai-rag/fr-f2722-chat-live-region.test.mts
 import { readFileSync } from "node:fs";
 
 let failures = 0;

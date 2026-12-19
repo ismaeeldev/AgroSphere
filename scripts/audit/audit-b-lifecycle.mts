@@ -1,7 +1,7 @@
 // DEV-ONLY (audit B): bare Tenant rows in every lifecycle state for the illegal-transition probe.   create | purge | peek
-//   npx tsx --env-file=.env.local scripts/audit-b-lifecycle.mts create <out.json>
+//   npx tsx --env-file=.env.local scripts/audit/audit-b-lifecycle.mts create <out.json>
 import { writeFileSync } from "node:fs";
-const { prisma } = await import("../lib/prisma");
+const { prisma } = await import("../../lib/prisma");
 const mode = process.argv[2];
 const P = "abl";
 const STATES: Record<string, Record<string, unknown>> = {

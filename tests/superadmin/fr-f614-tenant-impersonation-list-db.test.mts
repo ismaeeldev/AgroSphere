@@ -1,11 +1,11 @@
 // F-614: the owner's tenant context can read its own impersonation sessions, and not another tenant's.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createTenant, purgeTenant } from "./helpers/r12i.mts";
+import { createTenant, purgeTenant } from "../helpers/r12i.mts";
 test("tenant sees only its own support sessions", async () => {
-  const { prisma } = await import("../lib/prisma");
-  const { withPlatformContext } = await import("../lib/auth-db");
-  const { listTenantImpersonations, impersonationDurationLabel } = await import("../lib/impersonation-history");
+  const { prisma } = await import("../../lib/prisma");
+  const { withPlatformContext } = await import("../../lib/auth-db");
+  const { listTenantImpersonations, impersonationDurationLabel } = await import("../../lib/impersonation-history");
   const run = Date.now().toString(36);
   const a = await createTenant(`f614a-${run}`, "standard", `F614 a ${run}`);
   const b = await createTenant(`f614b-${run}`, "standard", `F614 b ${run}`);

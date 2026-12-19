@@ -1,18 +1,18 @@
 // Module 11 rg1 unit tests (fakes only, no DB, no vendors).
-// Run: npx tsx tests/rag-v2-unit.test.mts
+// Run: npx tsx tests/ai-rag/rag-v2-unit.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { ragV2Enabled } from "../lib/rag/flag";
-import { buildTsQuery, numbersIn, queryTerms } from "../lib/rag/terms";
-import { fuseRaw, rrfFuse, RRF_K, type RawRow } from "../lib/rag/hybrid";
-import { rerankCandidates } from "../lib/rag/rerank";
-import { needsRewrite, rewriteQuery, cleanRewrite } from "../lib/rag/query-rewrite";
-import { createCachedEmbedder, createMemoryStore, embedKey, packVector, unpackVector, TENANT_WRITES_PER_DAY } from "../lib/rag/embedding-cache";
-import { checkGrounding, extractNumericClaims } from "../lib/rag/grounding";
-import { buildChunkMetadata, citationLabel, detectKeywords } from "../lib/rag/metadata";
-import { buildSystemPrompt, neutralizeExcerpt, type RetrievedChunk } from "../lib/ai/chat/prompt";
-import { fitPrompt } from "../lib/ai/chat/prompt-budget";
-import { judge, mrr, percentile, recallAt, type ModeMetrics } from "./rag-eval/metrics.mts";
+import { ragV2Enabled } from "../../lib/rag/flag";
+import { buildTsQuery, numbersIn, queryTerms } from "../../lib/rag/terms";
+import { fuseRaw, rrfFuse, RRF_K, type RawRow } from "../../lib/rag/hybrid";
+import { rerankCandidates } from "../../lib/rag/rerank";
+import { needsRewrite, rewriteQuery, cleanRewrite } from "../../lib/rag/query-rewrite";
+import { createCachedEmbedder, createMemoryStore, embedKey, packVector, unpackVector, TENANT_WRITES_PER_DAY } from "../../lib/rag/embedding-cache";
+import { checkGrounding, extractNumericClaims } from "../../lib/rag/grounding";
+import { buildChunkMetadata, citationLabel, detectKeywords } from "../../lib/rag/metadata";
+import { buildSystemPrompt, neutralizeExcerpt, type RetrievedChunk } from "../../lib/ai/chat/prompt";
+import { fitPrompt } from "../../lib/ai/chat/prompt-budget";
+import { judge, mrr, percentile, recallAt, type ModeMetrics } from "../rag-eval/metrics.mts";
 import fs from "node:fs";
 
 const row = (id: string, o: Partial<RawRow> = {}): RawRow => ({ id, documentId: o.documentId ?? "d1", fileName: "a.pdf", content: o.content ?? `content ${id}`, pageStart: 1, pageEnd: 1, sectionTitle: null, title: "A", keywords: [], cos: o.cos ?? 0.5, ...o });

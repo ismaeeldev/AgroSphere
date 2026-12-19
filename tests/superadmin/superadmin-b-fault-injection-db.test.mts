@@ -1,15 +1,15 @@
 // Audit B task 4: fault injection. Redis DOWN (unreachable host) for tenant resolution + invalidation, Resend failure in a job, Stripe timeout in
 // jobs, Neon failure while recording job health. Documents fail-open vs fail-closed by asserting it.
-// Run: npx tsx --env-file=.env.local tests/superadmin-b-fault-injection-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/superadmin/superadmin-b-fault-injection-db.test.mts
 process.env.UPSTASH_REDIS_REST_URL = "https://redis-down.invalid"; // must be set BEFORE lib/tenant-cache is imported
 process.env.UPSTASH_REDIS_REST_TOKEN = "x";
-import { createTenant, purgeTenant } from "./helpers/r12i.mts";
+import { createTenant, purgeTenant } from "../helpers/r12i.mts";
 
 let failed = 0;
 const check = (n: string, c: boolean, d = "") => { console.log(`${c ? "ok  " : "FAIL"} - ${n}${d ? `  [${d}]` : ""}`); if (!c) failed++; };
-const { prisma } = await import("../lib/prisma");
-const { getCachedTenant, invalidateTenantCache } = await import("../lib/tenant-cache");
-const { classifyStorefrontTenant } = await import("../lib/storefront/resolve-tenant");
+const { prisma } = await import("../../lib/prisma");
+const { getCachedTenant, invalidateTenantCache } = await import("../../lib/tenant-cache");
+const { classifyStorefrontTenant } = await import("../../lib/storefront/resolve-tenant");
 const run = Date.now().toString(36);
 const sub = `sab-fi-${run}`;
 const T = await createTenant(sub, "standard", `sab fi ${run}`);

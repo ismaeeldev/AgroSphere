@@ -1,7 +1,7 @@
-// Security review regressions (docs/SECURITY-REVIEW.md). Run: npx tsx tests/security-review.test.mts
+// Security review regressions (docs/SECURITY-REVIEW.md). Run: npx tsx tests/auth-security/security-review.test.mts
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { uploadBytesMatchDeclared } from "../lib/upload-sniff";
+import { uploadBytesMatchDeclared } from "../../lib/upload-sniff";
 
 const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
 const jpg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0]);
@@ -43,11 +43,11 @@ assert.equal((mig.match(/SET search_path = public, pg_temp/g) ?? []).length, 12)
 
 // ---- L-2: spoofed forwarding headers must not mint rate-limit identities ------------------------------------------------------------
 {
-  const { clientIp, UNTRUSTED_IP } = await import("../lib/rate-limit/ip");
-  const { decideEdgeLimit } = await import("../lib/rate-limit/edge");
-  const { createMemoryStore } = await import("../lib/rate-limit/store");
-  const { checkDiagnosisIpRateLimit } = await import("../lib/diagnosis/rate-limit");
-  const { runLoginAttempt } = await import("../lib/rate-limit/login-guard");
+  const { clientIp, UNTRUSTED_IP } = await import("../../lib/rate-limit/ip");
+  const { decideEdgeLimit } = await import("../../lib/rate-limit/edge");
+  const { createMemoryStore } = await import("../../lib/rate-limit/store");
+  const { checkDiagnosisIpRateLimit } = await import("../../lib/diagnosis/rate-limit");
+  const { runLoginAttempt } = await import("../../lib/rate-limit/login-guard");
   const hdr = (ip: string) => new Headers({ "x-forwarded-for": ip, "x-real-ip": ip, "x-vercel-forwarded-for": ip });
   const prod = { NODE_ENV: "production" } as Record<string, string>;
   assert.equal(clientIp(hdr("1.2.3.4"), prod), UNTRUSTED_IP, "untrusted production: headers ignored");
@@ -68,7 +68,7 @@ assert.equal((mig.match(/SET search_path = public, pg_temp/g) ?? []).length, 12)
   // Diagnose 10/hour per-IP limiter (production, untrusted): rotation cannot reset it.
   const dStore = createMemoryStore();
   let allowed = 0;
-  const { DIAGNOSIS_IP_RATE_LIMITS } = await import("../lib/diagnosis/config");
+  const { DIAGNOSIS_IP_RATE_LIMITS } = await import("../../lib/diagnosis/config");
   const cap = DIAGNOSIS_IP_RATE_LIMITS.hour.max; // read from the config so this test cannot go stale when the cap is tuned (F-2745)
   for (let i = 0; i < cap + 20; i++) if ((await checkDiagnosisIpRateLimit("tenantX", clientIp(hdr(`10.1.0.${i}`), prod), dStore)).allowed) allowed++;
   assert.ok(allowed <= cap, `diagnose per-IP hourly cap holds under spoofing (allowed=${allowed}, cap=${cap})`);
@@ -88,7 +88,7 @@ assert.equal((mig.match(/SET search_path = public, pg_temp/g) ?? []).length, 12)
   const nc = fs.readFileSync("next.config.ts", "utf8");
   assert.match(nc, /CLOUDINARY_CLOUD_NAME/);
   assert.match(nc, /pathname: CLOUDINARY_PATH/);
-  const { isTenantImageUrl } = await import("../lib/case-studies/shared");
+  const { isTenantImageUrl } = await import("../../lib/case-studies/shared");
   const prevCloud = process.env.CLOUDINARY_CLOUD_NAME;
   process.env.CLOUDINARY_CLOUD_NAME = "mycloud";
   assert.equal(isTenantImageUrl("https://res.cloudinary.com/mycloud/image/upload/agrosphere/T1/officers/a.png", "T1"), true);
@@ -105,7 +105,7 @@ assert.equal((mig.match(/SET search_path = public, pg_temp/g) ?? []).length, 12)
   assert.ok(!/apiError\(409/.test(signup), "signup must not return a distinguishable 409 for an existing account");
   assert.match(signup, /sendAccountExistsNotice/);
 
-  const { handlerRows } = await import("../scripts/check-route-guards.mts");
+  const { handlerRows } = await import("../../scripts/checks/check-route-guards.mts");
   const probe = `import { withErrorHandling } from "@/lib/with-error-handling";
 import { withCsrfCheck } from "@/lib/csrf";
 import { guardOrdersRoute } from "@/lib/orders/route-guard";
@@ -121,7 +121,7 @@ export async function DELETE(req: Request) { await guardOrdersRoute(req); return
   assert.equal(rows.DELETE.wrapped, false);
   assert.equal(rows.PUT.wrapped && rows.PUT.csrf, true);
 
-  const { assertBodyWithinCap, JSON_BODY_LIMIT, AUTH_BODY_LIMIT } = await import("../lib/body-limit");
+  const { assertBodyWithinCap, JSON_BODY_LIMIT, AUTH_BODY_LIMIT } = await import("../../lib/body-limit");
   const mk = (url: string, len: number, type = "application/json", method = "POST") => new Request(url, { method, headers: { "content-type": type, "content-length": String(len) } });
   assert.doesNotThrow(() => assertBodyWithinCap(mk("http://x/api/dashboard/products", JSON_BODY_LIMIT)));
   assert.throws(() => assertBodyWithinCap(mk("http://x/api/dashboard/products", JSON_BODY_LIMIT + 1)), (e: { status?: number }) => e.status === 413);
@@ -132,9 +132,9 @@ export async function DELETE(req: Request) { await guardOrdersRoute(req); return
   assert.doesNotThrow(() => assertBodyWithinCap(mk("http://x/api/dashboard/products", 5_000_000, "application/json", "GET")));
 }
 
-// ---- M-3 (static; the database behaviour is tests/session-token-hash-db.test.mts) -------------------------------------------------
+// ---- M-3 (static; the database behaviour is tests/auth-security/session-token-hash-db.test.mts) -------------------------------------------------
 {
-  const { hashSessionToken } = await import("../lib/auth/session-token");
+  const { hashSessionToken } = await import("../../lib/auth/session-token");
   const t = "a".repeat(64);
   assert.match(hashSessionToken(t), /^[0-9a-f]{64}$/);
   assert.notEqual(hashSessionToken(t), t);

@@ -1,12 +1,12 @@
 // Platform audit (group C) batch 4: login returnTo keeps the query, tenantOrigin scheme on localhost, staff tablet columns, 404 title.
-// Run: npx tsx --env-file=.env.local tests/dashboard-platform-audit2.test.mts
+// Run: npx tsx --env-file=.env.local tests/dashboard/dashboard-platform-audit2.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { returnToWithSearch, RETURN_TO_MAX_LENGTH, dashboardLoginUrl } from "../lib/dashboard-login-redirect";
-import { tenantOrigin } from "../lib/stripe/connect";
-const ROOT = new URL("..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1").replace(/%20/g, " ");
+import { returnToWithSearch, RETURN_TO_MAX_LENGTH, dashboardLoginUrl } from "../../lib/dashboard-login-redirect";
+import { tenantOrigin } from "../../lib/stripe/connect";
+const ROOT = new URL("../..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1").replace(/%20/g, " ");
 const src = (p: string) => readFileSync(join(ROOT, p), "utf8");
 const env = (o: Record<string, string>) => o as unknown as NodeJS.ProcessEnv;
 

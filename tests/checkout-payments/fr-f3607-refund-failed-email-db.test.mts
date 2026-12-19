@@ -2,8 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type Stripe from "stripe";
-const { processRefundUpdated } = await import("../lib/stripe/handlers/refund-updated");
-const { buildRefundFailedEmail } = await import("../lib/notifications/refunds-disputes");
+const { processRefundUpdated } = await import("../../lib/stripe/handlers/refund-updated");
+const { buildRefundFailedEmail } = await import("../../lib/notifications/refunds-disputes");
 
 const failedEvent = (status: string, type = "refund.failed") =>
   ({

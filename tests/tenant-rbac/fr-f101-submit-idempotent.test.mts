@@ -1,7 +1,7 @@
 // F-101 + F-103 guard: signup submit answers success for the applicant's own pending row (lost-response retry),
 // does not leak another applicant's row, and reports a rejected applicant email.
 // Static guard (reads the route source). A live double-submit check is listed as NOT TESTED in the register.
-// Run: npx tsx tests/fr-f101-submit-idempotent.test.mts
+// Run: npx tsx tests/tenant-rbac/fr-f101-submit-idempotent.test.mts
 import { readFileSync } from "node:fs";
 
 let failures = 0;

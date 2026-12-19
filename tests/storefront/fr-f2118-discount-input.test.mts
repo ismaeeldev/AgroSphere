@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseDiscountInput } from "../lib/discounts/shared";
+import { parseDiscountInput } from "../../lib/discounts/shared";
 
 const base = { code: "spring25", type: "percentage", value: 10 };
 

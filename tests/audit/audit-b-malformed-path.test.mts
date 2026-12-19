@@ -1,4 +1,4 @@
-import { hasMalformedPercentEncoding } from "../lib/storefront/malformed-path";
+import { hasMalformedPercentEncoding } from "../../lib/storefront/malformed-path";
 import assert from "node:assert/strict";
 // B-001: NUL byte in a decoded path segment must be a 400, never reach Postgres (500).
 assert.equal(hasMalformedPercentEncoding("/products/%00"), true);

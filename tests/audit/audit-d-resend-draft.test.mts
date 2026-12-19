@@ -2,7 +2,7 @@
 // The REAL POST handler runs with `after()` made synchronous (collected and awaited); Resend is captured (nothing leaves the machine).
 // Asserts: case-insensitive + trimmed match, token rotation (hash stored, raw token only in the mail), identical response for known/unknown email,
 // no mail for an unknown email, per-email limiter is case-insensitive. Throwaway draft rows are deleted at the end.
-// Run: npx tsx --env-file=.env.local tests/audit-d-resend-draft.test.mts
+// Run: npx tsx --env-file=.env.local tests/audit/audit-d-resend-draft.test.mts
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import Module from "node:module";
@@ -19,10 +19,10 @@ M._load = function (request: string, parent: unknown, isMain: boolean) {
 };
 void createRequire;
 
-const { prisma } = await import("../lib/prisma");
-const { resend } = await import("../lib/resend");
-const { hashDraftToken } = await import("../lib/draft-token");
-const route = await import("../app/api/get-started/resend-draft-link/route");
+const { prisma } = await import("../../lib/prisma");
+const { resend } = await import("../../lib/resend");
+const { hashDraftToken } = await import("../../lib/draft-token");
+const route = await import("../../app/api/get-started/resend-draft-link/route");
 
 const sent: { to: unknown; html: string; subject: string }[] = [];
 (resend.emails as unknown as { send: unknown }).send = async (p: { to: unknown; html: string; subject: string }) => { sent.push(p); return { data: { id: "cap" }, error: null }; };

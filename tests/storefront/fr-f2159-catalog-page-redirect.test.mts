@@ -1,7 +1,7 @@
 // F-2159: a page past the last page redirects to the last page (filters and sort kept); an in-range page does not redirect.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isCatalogFilterActive, outOfRangeRedirect, parseCatalogQuery } from "../lib/storefront/catalog";
+import { isCatalogFilterActive, outOfRangeRedirect, parseCatalogQuery } from "../../lib/storefront/catalog";
 
 test("page=999 on a 3-page catalog redirects to page 3, keeping filters and sort", () => {
   assert.equal(outOfRangeRedirect({ page: "999" }, 999, 3), "/products?page=3");

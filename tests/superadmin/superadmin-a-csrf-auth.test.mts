@@ -1,6 +1,6 @@
 // Area A, auth surface (no database): CSRF origin allowlist for platform routes (obs #4), open-redirect fuzz, client-IP header spoofing,
 // cookie flags, login throttling (per-IP ceiling, per-account+IP backoff, case folding, unknown == known), password bounds.
-// Run: npx tsx --env-file=.env.local tests/superadmin-a-csrf-auth.test.mts
+// Run: npx tsx --env-file=.env.local tests/superadmin/superadmin-a-csrf-auth.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -11,7 +11,7 @@ const ROOT = process.env.ROOT_DOMAIN;
 const ADMIN = process.env.PLATFORM_HOST ?? `admin.${ROOT}`;
 
 describe("CSRF: platform mutations accept only the platform host (obs #4)", async () => {
-  const { verifyOriginMatchesTenant, PLATFORM_ONLY, withCsrfCheck } = await import("../lib/csrf");
+  const { verifyOriginMatchesTenant, PLATFORM_ONLY, withCsrfCheck } = await import("../../lib/csrf");
   const withEnv = <T,>(env: string, fn: () => T): T => {
     const prev = process.env.NODE_ENV;
     (process.env as Record<string, string>).NODE_ENV = env;
@@ -62,8 +62,8 @@ describe("CSRF: platform mutations accept only the platform host (obs #4)", asyn
 });
 
 describe("open redirect (SRS 5.1.9a) on the platform return URL", async () => {
-  const { safePlatformReturnTo } = await import("../lib/post-login-redirect");
-  const { isValidRedirectTarget } = await import("../lib/redirect-validation");
+  const { safePlatformReturnTo } = await import("../../lib/post-login-redirect");
+  const { isValidRedirectTarget } = await import("../../lib/redirect-validation");
   it("accepts only same-origin console pages", () => {
     assert.equal(safePlatformReturnTo("/super-admin/tenants?x=1"), "/super-admin/tenants?x=1");
     for (const bad of ["//evil.com", "/\\evil.com", "https://evil.com", "javascript:alert(1)", "/.//evil.com", "/%2f%2fevil.com", "/super-admin/../dashboard", "/dashboard", "/api/super-admin/tenants", "/super-admin/login", "/super-admin/mfa-setup", "/super-admin/reset-password?token=x", "/\t/evil.com", "/super-admin\n/x", "", " ", null, undefined]) {
@@ -77,7 +77,7 @@ describe("open redirect (SRS 5.1.9a) on the platform return URL", async () => {
 });
 
 describe("client IP and header spoofing", async () => {
-  const { clientIp, UNTRUSTED_IP } = await import("../lib/rate-limit/ip");
+  const { clientIp, UNTRUSTED_IP } = await import("../../lib/rate-limit/ip");
   const h = (o: Record<string, string>) => new Headers(o);
   it("forwarded-for style headers are ignored unless the deployment declares a trusted proxy", () => {
     const spoof = h({ "x-forwarded-for": "1.2.3.4", "x-real-ip": "5.6.7.8", "x-vercel-forwarded-for": "9.9.9.9" });
@@ -90,9 +90,9 @@ describe("client IP and header spoofing", async () => {
 });
 
 describe("cookie flags", async () => {
-  const { platformSessionCookie } = await import("../lib/auth/platform-auth");
-  const { STEP_UP_COOKIE_OPTIONS } = await import("../lib/guards/require-recent-mfa");
-  const { MFA_PENDING_COOKIE_OPTIONS } = await import("../lib/mfa-pending-cookie");
+  const { platformSessionCookie } = await import("../../lib/auth/platform-auth");
+  const { STEP_UP_COOKIE_OPTIONS } = await import("../../lib/guards/require-recent-mfa");
+  const { MFA_PENDING_COOKIE_OPTIONS } = await import("../../lib/mfa-pending-cookie");
   it("session, step-up and pending-secret cookies are httpOnly, host-only and not SameSite=None", () => {
     for (const o of [platformSessionCookie.options, STEP_UP_COOKIE_OPTIONS, MFA_PENDING_COOKIE_OPTIONS] as Record<string, unknown>[]) {
       assert.equal(o.httpOnly, true);
@@ -111,8 +111,8 @@ describe("cookie flags", async () => {
 });
 
 describe("login throttling", async () => {
-  const { runLoginAttempt, LOGIN_IP_LIMIT } = await import("../lib/rate-limit/login-guard");
-  const { createMemoryStore } = await import("../lib/rate-limit/store");
+  const { runLoginAttempt, LOGIN_IP_LIMIT } = await import("../../lib/rate-limit/login-guard");
+  const { createMemoryStore } = await import("../../lib/rate-limit/store");
   it("per-account+IP backoff engages after repeated failures and a different IP is not locked out; case variants share one counter", async () => {
     const store = createMemoryStore();
     const fail = async () => false;

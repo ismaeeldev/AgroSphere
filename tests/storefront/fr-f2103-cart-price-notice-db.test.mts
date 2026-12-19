@@ -1,8 +1,8 @@
 // F-2103 / F-2105 / F-2106: the cart "price changed" notice compares the EFFECTIVE (volume-tier) unit price, and a guest-cart merge keeps the guest's addedPrice.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { nextAddedPrice, priceChanged } from "../lib/cart/cart";
-import { seedTenant, purgeAll as purgeTenant } from "./helpers/audit-a.mts";
+import { nextAddedPrice, priceChanged } from "../../lib/cart/cart";
+import { seedTenant, purgeAll as purgeTenant } from "../helpers/audit-a.mts";
 
 test("nextAddedPrice (pure)", () => {
   assert.equal(nextAddedPrice(null, null, 8.5), 8.5);
@@ -13,8 +13,8 @@ test("nextAddedPrice (pure)", () => {
 
 test("tier-aware notice and merge keep addedPrice", async () => {
 
-  const { withTenantContext } = await import("../lib/auth-db");
-  const cart = await import("../lib/cart/cart");
+  const { withTenantContext } = await import("../../lib/auth-db");
+  const cart = await import("../../lib/cart/cart");
   const fx = await seedTenant("standard", [10, 40], [500, 500]);
   try {
     const [p0, p1] = fx.products;

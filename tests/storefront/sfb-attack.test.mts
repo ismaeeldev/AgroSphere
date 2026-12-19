@@ -1,13 +1,13 @@
 // SF-B attack tests (static/pure, no DB): open-redirect corpus and the customer data export contract.
-// Run: npx tsx tests/sfb-attack.test.mts
+// Run: npx tsx tests/storefront/sfb-attack.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { isValidRedirectTarget } from "../lib/redirect-validation";
+import { isValidRedirectTarget } from "../../lib/redirect-validation";
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const read = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
 
 describe("open redirect corpus", () => {
@@ -60,7 +60,7 @@ describe("empty checkout redirects to /cart (SF-B-04, live CLS 0.25-0.32)", () =
 
 describe("returns page minimum order shows the store currency (SF-B-05) and order detail has no streaming 404 swap (SF-B-06)", () => {
   it("formatMinimumOrder formats with currency, falls back to a plain number", async () => {
-    const { formatMinimumOrder } = await import("../lib/store-policies/shared");
+    const { formatMinimumOrder } = await import("../../lib/store-policies/shared");
     assert.equal(formatMinimumOrder(150, "USD"), "$150.00");
     assert.equal(formatMinimumOrder(150, null), "150.00");
     assert.equal(formatMinimumOrder(150, "NOT_A_CODE"), "150.00");

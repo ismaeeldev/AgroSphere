@@ -1,10 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-// Shell behaviour checks on the live dev server (gallery route). Run: npx tsx scripts/dash-shell-verify.mts
+// Shell behaviour checks on the live dev server (gallery route). Run: npx tsx scripts/dashboard/dash-shell-verify.mts
 // Covers: collapsed-sidebar tooltips + key toggle, mobile drawer (open, axe, Esc, focus return), forced-colors and ~200% zoom spot checks,
 // tenant brand colours (non-default primary) contrast in both themes via the real buildDashboardThemeCss output.
 import fs from "node:fs";
 import { chromium, type Browser } from "playwright";
-import { buildDashboardThemeCss } from "../lib/theme/dashboard-theme";
+import { buildDashboardThemeCss } from "../../lib/theme/dashboard-theme";
 const axeSrc = fs.readFileSync("node_modules/axe-core/axe.min.js", "utf8");
 const dir = "../docs/screenshots/dashboard/shell/verify";
 fs.mkdirSync(dir, { recursive: true });

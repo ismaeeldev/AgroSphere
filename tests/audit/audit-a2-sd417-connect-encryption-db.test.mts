@@ -1,8 +1,8 @@
 // SD-417 regression: Connect account id is ciphertext at rest, decrypts on read, legacy plaintext still reads, blind-index lookup works.
 import assert from "node:assert/strict";
-import { prisma } from "../lib/prisma";
-const { createTenant, purgeTenant } = await import("./helpers/r12i.mts");
-const c = await import("../lib/stripe/connect-account-crypto");
+import { prisma } from "../../lib/prisma";
+const { createTenant, purgeTenant } = await import("../helpers/r12i.mts");
+const c = await import("../../lib/stripe/connect-account-crypto");
 const sub = "a2enc" + Date.now().toString(36);
 const id = await createTenant(sub, "standard", "A2 Enc Test");
 try {

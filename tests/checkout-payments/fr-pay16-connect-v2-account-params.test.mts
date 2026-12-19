@@ -3,7 +3,7 @@
 // merchant (card_payments, needed for on_behalf_of) + recipient (transfers) configurations.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildV2AccountParams, CONNECT_ACCOUNT_CREATE_API_VERSION } from "../lib/stripe/connect";
+import { buildV2AccountParams, CONNECT_ACCOUNT_CREATE_API_VERSION } from "../../lib/stripe/connect";
 
 test("v2 account params keep the platform-fees / platform-losses Express model", () => {
   const p = buildV2AccountParams({ email: "o@x.test", name: "Shop", tenantId: "t1", country: "KE", currency: "kes" }) as any;

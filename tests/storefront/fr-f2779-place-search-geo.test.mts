@@ -1,7 +1,7 @@
 // F-2779: place search is limited to the store's country; officer coordinates are rounded to about 1 km.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { placeSearchUrl, publicCoordinate } from "../lib/nearby-help/geo";
+import { placeSearchUrl, publicCoordinate } from "../../lib/nearby-help/geo";
 
 test("the search is biased to the store's country", () => {
   assert.match(placeSearchUrl("Rampur", "PK"), /countrycodes=pk/);

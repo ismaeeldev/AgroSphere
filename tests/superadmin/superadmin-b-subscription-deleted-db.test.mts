@@ -1,11 +1,11 @@
 // Audit B-08: customer.subscription.deleted suspends an active tenant (billing), ignores deleted/demo/unknown/Connect, idempotent.
-// Run: npx tsx --env-file=.env.local tests/superadmin-b-subscription-deleted-db.test.mts
-import { createTenant, purgeTenant } from "./helpers/r12i.mts";
+// Run: npx tsx --env-file=.env.local tests/superadmin/superadmin-b-subscription-deleted-db.test.mts
+import { createTenant, purgeTenant } from "../helpers/r12i.mts";
 
 const run = Date.now().toString(36);
-const { prisma } = await import("../lib/prisma");
-const { stripeEventHandlers } = await import("../lib/stripe/webhook-router");
-const { withPlatformContext } = await import("../lib/auth-db");
+const { prisma } = await import("../../lib/prisma");
+const { stripeEventHandlers } = await import("../../lib/stripe/webhook-router");
+const { withPlatformContext } = await import("../../lib/auth-db");
 let failed = 0;
 const check = (n: string, c: boolean, d = "") => { console.log(`${c ? "ok  " : "FAIL"} - ${n}${d ? `  [${d}]` : ""}`); if (!c) failed++; };
 const ev = (id: string, extra: Record<string, unknown> = {}) => ({ id: "evt_" + id, type: "customer.subscription.deleted", data: { object: { id } }, ...extra }) as never;

@@ -1,8 +1,8 @@
 // Audit C round 5 regression: C-004, C-005, SD-223, SD-219 remainder, SD-209/238, SD-232, SD-205, SD-214, pending login.
 import fs from "node:fs";
-import { returnEligibility } from "../lib/store-policies/shared";
-import { SPEND_STATUSES } from "../lib/customers/shared";
-import { REVENUE_STATUSES } from "../lib/finance/queries";
+import { returnEligibility } from "../../lib/store-policies/shared";
+import { SPEND_STATUSES } from "../../lib/customers/shared";
+import { REVENUE_STATUSES } from "../../lib/finance/queries";
 let fails = 0;
 const ok = (n: string, c: boolean) => { if (!c) fails++; console.log(`${c ? "ok  " : "FAIL"} ${n}`); };
 const read = (p: string) => fs.readFileSync(p, "utf8");
@@ -46,7 +46,7 @@ ok("SD-232 expired 31d after delivery", returnEligibility({ ...base, deliveredAt
 ok("SD-232 deliveredAt set by state machine", read("lib/orders/state-machine.ts").includes("deliveredAt: new Date()"));
 
 // SD-205
-const { getPayouts } = await import("../lib/finance/queries");
+const { getPayouts } = await import("../../lib/finance/queries");
 ok("SD-205 getPayouts implemented (no stub)", !read("lib/finance/queries.ts").includes("MODULE 8 SEAM") && typeof getPayouts === "function");
 ok("SD-205 returns [] on Stripe error path", read("lib/finance/queries.ts").includes('console.warn("[finance] getPayouts failed:"'));
 

@@ -5,7 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import type Stripe from "stripe";
-const { processRefundUpdated } = await import("../lib/stripe/handlers/refund-updated");
+const { processRefundUpdated } = await import("../../lib/stripe/handlers/refund-updated");
 
 const ev = (status: string, type: string) =>
   ({ id: "evt_pay2", type, data: { object: { id: "re_pay2", object: "refund", status, charge: "ch_pay2", payment_intent: "pi_pay2", amount: 1000, currency: "usd" } } }) as unknown as Stripe.Event;
@@ -41,6 +41,6 @@ test("if the undo step throws, staff are still alerted and the customer correcte
 });
 
 test("production wiring: the default deps use handleRefundFailed (not dead code any more)", () => {
-  const s = readFileSync(new URL("../lib/stripe/handlers/refund-updated.ts", import.meta.url), "utf8");
+  const s = readFileSync(new URL("../../lib/stripe/handlers/refund-updated.ts", import.meta.url), "utf8");
   assert.match(s, /undoFailedRefund:\s*handleRefundFailed/);
 });

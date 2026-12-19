@@ -1,26 +1,26 @@
 // SRS 2.2.2a lifecycle, real routes + real Neon: reason gate, step-up gate, atomic launch (ImpersonationSession + Session + audit), 30-minute
 // non-renewable expiry, hashed token, single-use handoff bound to the tenant host, end / stop, relaunch closes the previous one, hard-deleted
 // tenant refused, removal of the admin kills the impersonation, expired tokens are dead, a tenant-B host rejects a tenant-A impersonation.
-// Run: npx tsx --env-file=.env.local tests/superadmin-a-impersonation-lifecycle-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/superadmin/superadmin-a-impersonation-lifecycle-db.test.mts
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { NextRequest } from "next/server";
-import { installCookieJar, jar, createPlatformUser, mkSession, callPlatform, cleanupPlatformUsers } from "./helpers/superadmin-a.mts";
+import { installCookieJar, jar, createPlatformUser, mkSession, callPlatform, cleanupPlatformUsers } from "../helpers/superadmin-a.mts";
 
 installCookieJar();
 
 describe("impersonation lifecycle", async () => {
-  const { prisma } = await import("../lib/prisma");
-  const { withPlatformContext } = await import("../lib/auth-db");
-  const { hashSessionToken } = await import("../lib/auth/session-token");
-  const { issueStepUpToken } = await import("../lib/guards/require-recent-mfa");
-  const { createTenant } = await import("./helpers/r12i.mts");
-  const { requireSession } = await import("../lib/guards/require-session");
-  const { guardDashboardRoute } = await import("../lib/guards");
-  const { removeStaff } = await import("../lib/platform-settings/staff");
-  const launch = await import("../app/api/super-admin/tenants/[id]/impersonate/route");
-  const handoff = await import("../app/api/impersonation-handoff/route");
-  const end = await import("../app/api/impersonation-end/route");
+  const { prisma } = await import("../../lib/prisma");
+  const { withPlatformContext } = await import("../../lib/auth-db");
+  const { hashSessionToken } = await import("../../lib/auth/session-token");
+  const { issueStepUpToken } = await import("../../lib/guards/require-recent-mfa");
+  const { createTenant } = await import("../helpers/r12i.mts");
+  const { requireSession } = await import("../../lib/guards/require-session");
+  const { guardDashboardRoute } = await import("../../lib/guards");
+  const { removeStaff } = await import("../../lib/platform-settings/staff");
+  const launch = await import("../../app/api/super-admin/tenants/[id]/impersonate/route");
+  const handoff = await import("../../app/api/impersonation-handoff/route");
+  const end = await import("../../app/api/impersonation-end/route");
 
   const sub = `saaim${Date.now().toString(36)}`;
   const subB = `saaib${Date.now().toString(36)}`;

@@ -1,10 +1,10 @@
 // Audit B-001 (SD-314) regression: account erasure must be refused while the customer has an in-flight order, and must scrub once closed.
-// Needs a throwaway demo tenant (scripts/commerce3-throwaway.mts create -> subdomain cmrc3). Run: npx tsx --env-file=.env.local tests/audit-b-erasure-inflight-db.test.mts
+// Needs a throwaway demo tenant (scripts/storefront/commerce3-throwaway.mts create -> subdomain cmrc3). Run: npx tsx --env-file=.env.local tests/audit/audit-b-erasure-inflight-db.test.mts
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
-import { prisma } from "../lib/prisma";
-import { withTenantContext } from "../lib/auth-db";
-import { deleteCustomerAccount, countInFlightOrders } from "../lib/profile/delete-account";
+import { prisma } from "../../lib/prisma";
+import { withTenantContext } from "../../lib/auth-db";
+import { deleteCustomerAccount, countInFlightOrders } from "../../lib/profile/delete-account";
 
 const tag = "ab1" + Date.now().toString(36);
 let tenantId = "";

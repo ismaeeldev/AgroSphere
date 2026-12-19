@@ -1,8 +1,8 @@
 // F-2400 regression: Back from Stripe + Pay again must reuse the SAME attempt key (no second order);
 // the key is cleared only on the success page.
-// Run: npx tsx tests/fr-f2400-attempt-key.test.mts
+// Run: npx tsx tests/checkout-payments/fr-f2400-attempt-key.test.mts
 import { readFileSync } from "node:fs";
-import { attemptKeyFor, checkoutFingerprint, clearAttemptKey } from "../lib/checkout/attempt-key";
+import { attemptKeyFor, checkoutFingerprint, clearAttemptKey } from "../../lib/checkout/attempt-key";
 
 let failures = 0;
 function check(name: string, ok: boolean) {

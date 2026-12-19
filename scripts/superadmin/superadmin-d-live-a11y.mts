@@ -1,5 +1,5 @@
 // DEV-ONLY: keyboard / zoom / forced-colors / web-vitals checks for the 5 key Super Admin pages.
-// usage: SA_CREDS=<path> npx tsx scripts/superadmin-d-live-a11y.mts [keyboard|zoom|forced|vitals ...]
+// usage: SA_CREDS=<path> npx tsx scripts/superadmin/superadmin-d-live-a11y.mts [keyboard|zoom|forced|vitals ...]
 // One Chromium at a time (browserlock). Web vitals are 3 warm samples per page (median reported) and depend on dev DB/Neon latency.
 import { chromium, type Page } from "playwright";
 import { mkdirSync } from "node:fs";

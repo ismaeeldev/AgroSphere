@@ -1,6 +1,6 @@
-// Audit B phase 1: checkout gates over real HTTP. npx tsx --env-file=.env.local scripts/audit-b-1.mts
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
+// Audit B phase 1: checkout gates over real HTTP. npx tsx --env-file=.env.local scripts/audit/audit-b-1.mts
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
 const { Client, ADDR, idem, check } = await import("./audit-b-lib.mts");
 const SUB = "cmrc3";
 const t = await prisma.tenant.findFirstOrThrow({ where: { subdomain: SUB, isDemo: true }, select: { id: true } });

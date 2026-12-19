@@ -1,10 +1,10 @@
 // F-3323: diagnosis follow-up has its own switch. The settings parser accepts it, and it is independent of the smart assistant flag.
 // The persona module imports the moderation client, so this file is named *-db (suite convention); no database is used here.
-// Run: npx tsx --env-file=.env.local --test tests/fr-f3323-followup-toggle-db.test.mts
+// Run: npx tsx --env-file=.env.local --test tests/ai-rag/fr-f3323-followup-toggle-db.test.mts
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-const { parsePersonaInput } = await import("../lib/ai/chat/persona");
+const { parsePersonaInput } = await import("../../lib/ai/chat/persona");
 
 const base = { chatbotEnabled: true, chatAssistantName: "", chatTone: "friendly", chatSystemPromptPrefix: "" };
 

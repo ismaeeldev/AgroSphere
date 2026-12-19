@@ -1,7 +1,7 @@
-// Agent A: temporary edits on the THROWAWAY sflite tenant only. Usage: npx tsx --env-file=.env.local scripts/sfa-sflite-mutate.mts set|archive|restore
+// Agent A: temporary edits on the THROWAWAY sflite tenant only. Usage: npx tsx --env-file=.env.local scripts/storefront/sfa-sflite-mutate.mts set|archive|restore
 import { writeFileSync, readFileSync, existsSync } from "node:fs";
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
 const SUB = "sflite";
 const STATE = "scripts/.sfa-sflite-state.json";
 const t = await prisma.tenant.findFirstOrThrow({ where: { subdomain: SUB }, select: { id: true } });

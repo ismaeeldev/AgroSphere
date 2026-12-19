@@ -1,6 +1,6 @@
 // QA helper: two throwaway tenants (qcia, qcib) for customer-isolation testing. create | purge
-const { prisma } = await import("../lib/prisma");
-const { provisionDemoTenant, deleteThrowawayDemoTenant } = await import("../lib/demo/provision");
+const { prisma } = await import("../../lib/prisma");
+const { provisionDemoTenant, deleteThrowawayDemoTenant } = await import("../../lib/demo/provision");
 const SUBS = ["qcia", "qcib"];
 const mode = process.argv[2];
 try {

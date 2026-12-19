@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-const { recordOffPlatformPayment } = await import("../lib/orders/off-platform-payment");
+const { recordOffPlatformPayment } = await import("../../lib/orders/off-platform-payment");
 const actor = { id: "u_x", nameSnapshot: "x" };
 
 for (const bad of [10.005, 33.335, 0.001, 1.0000001]) {

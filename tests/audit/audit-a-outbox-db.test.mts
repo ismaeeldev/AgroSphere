@@ -1,14 +1,14 @@
 // audit-a: notification outbox / Inngest-failure fault injection against real Neon (THROWAWAY tenant, tag auda, purged). Inngest and every email sender are injected fakes.
-// Run: npx tsx --env-file=.env.local tests/audit-a-outbox-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/audit/audit-a-outbox-db.test.mts
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
 
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const H = await import("./helpers/audit-a.mts");
-const { inngest } = await import("../lib/inngest/client");
-const { enqueueOrderStatusNotification, enqueueStaffOrderAlert } = await import("../lib/orders/notifications");
-const outbox = await import("../lib/notifications/outbox");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const H = await import("../helpers/audit-a.mts");
+const { inngest } = await import("../../lib/inngest/client");
+const { enqueueOrderStatusNotification, enqueueStaffOrderAlert } = await import("../../lib/orders/notifications");
+const outbox = await import("../../lib/notifications/outbox");
 
 const fx = await H.seedTenant("business", [10], [10], { connect: false });
 let inngestDown = true;

@@ -1,11 +1,11 @@
 // Super Admin audit C - REAL route handlers (settings + moderation + announcements) called with real platform sessions (helpers/superadmin-a):
 // anonymous -> 401, platform_staff on owner-only routes -> 403, owner without step-up -> 403 mfa_step_up_required, owner with a real step-up
 // proof -> validation, success, audit row, restore. Throwaway tenant / users only; every mutation of shared settings is restored.
-// Run: npx tsx --env-file=.env.local tests/superadmin-c-handlers-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/superadmin/superadmin-c-handlers-db.test.mts
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { installCookieJar, jar, createPlatformUser, mkSession, callPlatform, cleanupPlatformUsers } from "./helpers/superadmin-a.mts";
+import { installCookieJar, jar, createPlatformUser, mkSession, callPlatform, cleanupPlatformUsers } from "../helpers/superadmin-a.mts";
 
 installCookieJar();
 const ONLY = process.env.SA_C_ONLY;
@@ -13,10 +13,10 @@ const t = (name: string, fn: () => Promise<void>) => (ONLY && !name.includes(ONL
 const SUB = `sach${Date.now().toString(36)}`;
 
 describe("settings + moderation handlers (real routes, real sessions)", async () => {
-  const { prisma } = await import("../lib/prisma");
-  const { withPlatformContext } = await import("../lib/auth-db");
+  const { prisma } = await import("../../lib/prisma");
+  const { withPlatformContext } = await import("../../lib/auth-db");
   const { generateSecret, generate } = await import("otplib");
-  const { createTenant, purgeTenant } = await import("./helpers/r12i.mts");
+  const { createTenant, purgeTenant } = await import("../helpers/r12i.mts");
   const secret = generateSecret();
   let owner: { id: string };
   let staff: { id: string };
@@ -35,7 +35,7 @@ describe("settings + moderation handlers (real routes, real sessions)", async ()
     ownerSess = await mkSession(owner.id, { mfaVerifiedAt: new Date() });
     staffSess = await mkSession(staff.id, { mfaVerifiedAt: new Date() });
     jar.platform = ownerSess.raw;
-    const stepUp = await import("../app/api/platform/mfa/step-up/route");
+    const stepUp = await import("../../app/api/platform/mfa/step-up/route");
     const issue = await callPlatform(stepUp, "POST", "/api/platform/mfa/step-up", { cookie: ownerSess.raw, body: { token: await generate({ secret }) } });
     assert.equal(issue.status, 200, JSON.stringify(issue.json));
     const proof = decodeURIComponent(/agrosphere\.platform-mfa-stepup=([^;]+)/.exec(issue.res.headers.get("set-cookie") ?? "")![1]);
@@ -206,7 +206,7 @@ describe("settings + moderation handlers (real routes, real sessions)", async ()
         await tx.platformAnnouncement.create({ data: { title: t, body: "b", severity: "info", startDate: new Date(Date.now() - 3600_000), endDate: new Date(Date.now() + 86_400_000) } });
       }
     });
-    const { getTenantAnnouncements, dismissAnnouncement } = await import("../lib/platform-settings/announcements");
+    const { getTenantAnnouncements, dismissAnnouncement } = await import("../../lib/platform-settings/announcements");
     const list = await getTenantAnnouncements(tenantId, randomUUID(), "business");
     assert.ok(list.length <= 20, "display cap");
     assert.equal(list[0].id, critId, "critical sorts first and is not pushed out by 25 newer info rows");
@@ -255,18 +255,18 @@ describe("settings + moderation handlers (real routes, real sessions)", async ()
     assert.equal((await prisma.moderationItem.findUnique({ where: { id: a }, select: { status: true } }).catch(() => null))?.status ?? "flagged", "flagged");
     assert.equal((await call("moderation/[id]/reopen", "POST", "staff", {}, { id: a })).status, 409, "reopening an open item is refused");
     // SLA: a pending_review document item older than 1 business day is overdue (pure SLA function used by the queue)
-    const { getModerationSla } = await import("../lib/moderation/queue");
+    const { getModerationSla } = await import("../../lib/moderation/queue");
     assert.equal(getModerationSla(new Date(Date.now() - 10 * 86_400_000)).state, "overdue");
     assert.equal(getModerationSla(new Date()).state === "overdue", false);
   });
 
   t("moderation: document rejection notifies the tenant (injected mail) and is audited", async () => {
-    const { resolveModerationItem } = await import("../lib/moderation/queue");
+    const { resolveModerationItem } = await import("../../lib/moderation/queue");
     const uploader = randomUUID();
     const docId = randomUUID();
     const itemId = randomUUID();
     modIds.push(itemId);
-    const { withTenantContext } = await import("../lib/auth-db");
+    const { withTenantContext } = await import("../../lib/auth-db");
     await withTenantContext(tenantId, async (tx) => {
       await tx.user.create({ data: { id: uploader, tenantId, roles: ["tenant_owner"], name: "Up", email: `up@${SUB}.example.test` } });
       await tx.tenantDocument.create({ data: { id: docId, tenantId, fileName: "a.pdf", fileUrl: "https://example.test/a.pdf", status: "pending_review", uploadedBy: uploader } as never });

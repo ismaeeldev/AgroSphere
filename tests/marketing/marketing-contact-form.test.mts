@@ -1,10 +1,10 @@
 // Contact / demo form validation (no server). Client schema must stay inside the API schema bounds, including the demo topic prefix.
-// Run: npx tsx tests/marketing-contact-form.test.mts
+// Run: npx tsx tests/marketing/marketing-contact-form.test.mts
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-const root = path.resolve(import.meta.dirname, "..");
+const root = path.resolve(import.meta.dirname, "..", "..");
 let pass = 0;
 const fails: string[] = [];
 const ok = (c: boolean, m: string) => (c ? pass++ : fails.push(m));

@@ -1,8 +1,8 @@
 // F-3019: plain text and CSV price lists are accepted and their text is extracted; binary content is refused.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { validateDocumentUpload, looksLikePlainText } from "../lib/rag/validate-upload";
-import { defaultExtractor } from "../lib/rag/extract";
+import { validateDocumentUpload, looksLikePlainText } from "../../lib/rag/validate-upload";
+import { defaultExtractor } from "../../lib/rag/extract";
 
 const enc = (s: string) => new TextEncoder().encode(s);
 

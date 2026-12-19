@@ -1,9 +1,9 @@
 // Audit B phase 6: AI chat gating/injection/cross-tenant, dose calc server checks, suspension behaviour. Throwaway tenants cmrc3 + qab2.
-// npx tsx --env-file=.env.local scripts/audit-b-6.mts [purge2]
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const { provisionDemoTenant, deleteThrowawayDemoTenant } = await import("../lib/demo/provision");
-const { invalidateTenantCache } = await import("../lib/tenant-cache");
+// npx tsx --env-file=.env.local scripts/audit/audit-b-6.mts [purge2]
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const { provisionDemoTenant, deleteThrowawayDemoTenant } = await import("../../lib/demo/provision");
+const { invalidateTenantCache } = await import("../../lib/tenant-cache");
 const { Client, check } = await import("./audit-b-lib.mts");
 if (process.argv[2] === "purge2") { await deleteThrowawayDemoTenant("qab2").catch((e) => console.error(String(e).slice(0, 200))); console.log("leftover qab2", await prisma.tenant.count({ where: { subdomain: "qab2" } })); await prisma.$disconnect(); process.exit(0); }
 const t = await prisma.tenant.findFirstOrThrow({ where: { subdomain: "cmrc3", isDemo: true }, select: { id: true } });
@@ -61,7 +61,7 @@ await step("plan gating (SD-336)", async () => {
   await setTenant({ plan: "business", chatbotEnabled: true });
 });
 await step("dose calc server", async () => {
-  const { computeServerDosePlan } = await import("../lib/dosage/storefront");
+  const { computeServerDosePlan } = await import("../../lib/dosage/storefront");
   const cfg = await W((tx) => tx.productDosageConfig.findFirst({ where: { tenantId: t.id }, select: { productId: true, id: true } }));
   console.log("dose cfg", JSON.stringify(cfg));
   for (const area of ["0", "-3", "NaN", "abc", "1e9", "99999999", "2"]) {

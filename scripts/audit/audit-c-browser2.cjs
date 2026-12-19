@@ -1,6 +1,6 @@
 // DEV-ONLY (audit C): second browser pass (category, stock, order fulfil) on throwaway tenant aucc1.
 const { chromium } = require("playwright");
-const { withBrowserLock } = require("./browserlock.cjs");
+const { withBrowserLock } = require("../dev/browserlock.cjs");
 const base = "http://aucc1.localhost:3300";
 const out = "../docs/audit-evidence/C";
 const log = (...a) => console.log(...a);

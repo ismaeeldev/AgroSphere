@@ -1,5 +1,5 @@
 // DEV-ONLY screenshot + a11y loop for every Super Admin page: 5 widths x 2 themes.
-// usage: SA_CREDS=<path> npx tsx scripts/superadmin-d-live-shots.mts [slug ...] [--quick]
+// usage: SA_CREDS=<path> npx tsx scripts/superadmin/superadmin-d-live-shots.mts [slug ...] [--quick]
 // Output: ../docs/screenshots/superadmin/<page>-<theme>-<width>.png. One Chromium at a time (browserlock). NOT run yet.
 import { chromium } from "playwright";
 import { mkdirSync, readFileSync } from "node:fs";

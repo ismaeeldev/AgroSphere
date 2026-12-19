@@ -1,13 +1,13 @@
-// Component tests (renderToString) for the chart kit + KpiCard states. Run: npx tsx tests/dashboard-charts.test.mts
+// Component tests (renderToString) for the chart kit + KpiCard states. Run: npx tsx tests/dashboard/dashboard-charts.test.mts
 import assert from "node:assert/strict";
 import { createElement as h } from "react";
 import { renderToString } from "react-dom/server";
-import { KpiCard, KpiDeltaChip } from "../components/dashboard/ui/KpiCard";
-import { FunnelChart } from "../components/dashboard/charts/FunnelChart";
-import { Heatmap, stepFor } from "../components/dashboard/charts/Heatmap";
-import { Sparkline } from "../components/dashboard/charts/Sparkline";
-import { CartesianChart } from "../components/dashboard/charts/CartesianChart";
-import { DonutChart } from "../components/dashboard/charts/DonutChart";
+import { KpiCard, KpiDeltaChip } from "../../components/dashboard/ui/KpiCard";
+import { FunnelChart } from "../../components/dashboard/charts/FunnelChart";
+import { Heatmap, stepFor } from "../../components/dashboard/charts/Heatmap";
+import { Sparkline } from "../../components/dashboard/charts/Sparkline";
+import { CartesianChart } from "../../components/dashboard/charts/CartesianChart";
+import { DonutChart } from "../../components/dashboard/charts/DonutChart";
 
 const r = (e: Parameters<typeof renderToString>[0]) => renderToString(e).replace(/<!-- -->/g, "");
 let n = 0;

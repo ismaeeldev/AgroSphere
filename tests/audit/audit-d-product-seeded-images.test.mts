@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { productBaseSchema, foreignAssetError } from "../lib/product-validation";
+import { productBaseSchema, foreignAssetError } from "../../lib/product-validation";
 
 // D-007: seeded (default catalog / demo) products carry "/images/products/x.png". Editing them must not fail with "URLs must be valid https links".
 const img = productBaseSchema.shape.images;

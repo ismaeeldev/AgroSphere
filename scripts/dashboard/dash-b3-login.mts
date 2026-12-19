@@ -1,6 +1,6 @@
 // DEV-ONLY: log in as the pb3 throwaway tenant owner and save storageState (never the demo tenant).
 import { chromium } from "playwright";
-import { DEMO_PASSWORD } from "../lib/demo/constants";
+import { DEMO_PASSWORD } from "../../lib/demo/constants";
 const base = "http://pb3.localhost:3000";
 const out = "../docs/screenshots/dashboard/.auth-pb3.json";
 const browser = await chromium.launch();

@@ -1,7 +1,7 @@
 // F-2114: a product/category-scoped coupon's minimum is measured on the in-scope lines only.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { eligibleSubtotal } from "../lib/discounts/apply";
+import { eligibleSubtotal } from "../../lib/discounts/apply";
 
 const lines = [
   { productId: "fung", categoryId: "c-fung", price: 1, quantity: 5 },

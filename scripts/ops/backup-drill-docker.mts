@@ -1,5 +1,5 @@
 // Module 14.6 - REAL backup + restore drill using Docker (no local PostgreSQL client tools needed).
-// Run (from the app folder):  npx tsx --env-file=.env.local scripts/backup-drill-docker.mts [--image=pgvector/pgvector:pg18] [--keep]
+// Run (from the app folder):  npx tsx --env-file=.env.local scripts/ops/backup-drill-docker.mts [--image=pgvector/pgvector:pg18] [--keep]
 // Needs: Docker running and the image present locally. The image MUST match the Neon server major version (Neon is PG 18: pg_dump refuses a version mismatch) and include pgvector (DocumentChunk.embedding); pgvector/pgvector:pg18 does both (`docker pull` once).
 // DIRECT_URL (or BACKUP_DATABASE_URL) in env. The source database is only READ (pg_dump + count queries).
 // Steps: 1 wrapper pg_dump.cmd (docker run) -> 2 local storage + throwaway key (memory only) -> 3 runLogicalBackup (dump, AES-256-GCM,
@@ -11,14 +11,14 @@ import { createRequire } from "node:module";
 import { randomBytes } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
-import { runLogicalBackup, pgDumpSource, type BackupRecorder } from "../lib/backup/run";
-import { LocalDirBackupStorage } from "../lib/backup/storage";
-import { decryptBackup, parseKey, sha256Hex } from "../lib/backup/crypto";
+import { runLogicalBackup, pgDumpSource, type BackupRecorder } from "../../lib/backup/run";
+import { LocalDirBackupStorage } from "../../lib/backup/storage";
+import { decryptBackup, parseKey, sha256Hex } from "../../lib/backup/crypto";
 
 const arg = (n: string) => process.argv.find((a) => a.startsWith(`--${n}=`))?.split("=")[1];
 const IMAGE = arg("image") ?? "pgvector/pgvector:pg18";
 const KEEP = process.argv.includes("--keep");
-const root = path.resolve(import.meta.dirname, "..");
+const root = path.resolve(import.meta.dirname, "..", "..");
 const url = process.env.BACKUP_DATABASE_URL || process.env.DIRECT_URL;
 if (!url) throw new Error("no BACKUP_DATABASE_URL / DIRECT_URL in env");
 const redact = (s: string) => s.split(url).join("[url]").replace(/[a-z][a-z0-9+.-]*:\/\/\S+/gi, "[url]");

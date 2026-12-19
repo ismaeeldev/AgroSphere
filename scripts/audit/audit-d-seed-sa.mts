@@ -1,10 +1,10 @@
 // DEV-ONLY (Audit D): creates/refreshes a throwaway platform_owner with TOTP MFA; writes creds ONLY to the given file (outside the repo).
-//   npx tsx --env-file=.env.local scripts/audit-d-seed-sa.mts <credsFile> [--delete]
+//   npx tsx --env-file=.env.local scripts/audit/audit-d-seed-sa.mts <credsFile> [--delete]
 import { writeFileSync } from "node:fs";
 import bcrypt from "bcryptjs";
-import { withPlatformContext } from "../lib/auth-db";
-import { generateTotpSecret } from "../lib/mfa";
-import { encrypt } from "../lib/encryption";
+import { withPlatformContext } from "../../lib/auth-db";
+import { generateTotpSecret } from "../../lib/mfa";
+import { encrypt } from "../../lib/encryption";
 if (process.env.NODE_ENV === "production" || (process.env.STRIPE_SECRET_KEY ?? "").startsWith("sk_live_")) { console.error("refuse"); process.exit(1); }
 const file = process.argv[2]; const email = "audit.d.sa@agrosphere.test";
 if (process.argv.includes("--delete")) {

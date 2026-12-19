@@ -1,21 +1,21 @@
 // Storage accounting symmetry (real Neon, throwaway tenant tag cz1, purged afterwards).
 // Every counted upload records its size per URL; deleting/replacing the owning entity subtracts it (clamped at 0).
-// Run: npx tsx --env-file=.env.local tests/storage-accounting-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/infra-ops/storage-accounting-db.test.mts
 import assert from "node:assert/strict";
-import { actAs, call, createTenant, installSessionStub, purgeTenant } from "./helpers/r12i.mts";
+import { actAs, call, createTenant, installSessionStub, purgeTenant } from "../helpers/r12i.mts";
 
 installSessionStub();
 // next/cache needs a request scope; the theme cache invalidation is irrelevant here.
 import { createRequire } from "node:module";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 (createRequire(import.meta.url)("next/cache") as any).revalidateTag = () => undefined;
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const { recordUploadedAsset, releaseAssets } = await import("../lib/storage-assets");
-const { createCaseStudy, updateCaseStudy, deleteCaseStudy } = await import("../lib/case-studies/service");
-const { saveTheme } = await import("../lib/cms/theme-service");
-const productRoute = await import("../app/api/dashboard/products/[id]/route");
-const categoryRoute = await import("../app/api/dashboard/categories/[id]/route");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const { recordUploadedAsset, releaseAssets } = await import("../../lib/storage-assets");
+const { createCaseStudy, updateCaseStudy, deleteCaseStudy } = await import("../../lib/case-studies/service");
+const { saveTheme } = await import("../../lib/cms/theme-service");
+const productRoute = await import("../../app/api/dashboard/products/[id]/route");
+const categoryRoute = await import("../../app/api/dashboard/categories/[id]/route");
 
 const run = Date.now().toString(36);
 const sub = `cz1-${run}`;

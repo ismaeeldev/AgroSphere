@@ -1,8 +1,8 @@
 // F-2112: CSV prices from common spreadsheet locales are normalised; ambiguous or junk values still fail.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { normalizeCsvPrice, prepareRow } from "../lib/product-import/row-validate";
-import { RowFailure } from "../lib/product-import/failures";
+import { normalizeCsvPrice, prepareRow } from "../../lib/product-import/row-validate";
+import { RowFailure } from "../../lib/product-import/failures";
 
 const ctx = { categoryByName: new Map([["seeds", "cat1"]]), categoryIds: new Set(["cat1"]), defaultCurrency: "PKR" };
 const row = (price: string) =>

@@ -1,5 +1,5 @@
 // Real Neon (tag fp1): forgot/reset password for dashboard staff, storefront customers and platform users.
-// Run: npx tsx --env-file=.env.local tests/password-reset-flows.test.mts
+// Run: npx tsx --env-file=.env.local tests/auth-security/password-reset-flows.test.mts
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
@@ -11,13 +11,13 @@ const OLD = "Old-Passw0rd-fp1!";
 const NEW = "Brand-New-Pass-77!";
 
 describe("password reset flows (fp1)", async () => {
-  const { prisma } = await import("../lib/prisma");
-  const { withTenantContext, withPlatformContext } = await import("../lib/auth-db");
-  const { hashToken, confirmPasswordReset } = await import("../lib/password-reset");
-  const { processTenantResetRequest, processPlatformResetRequest, afterPasswordReset, tenantOrigin, platformOrigin } = await import("../lib/password-reset-service");
-  const { buildResetEmail, buildPasswordChangedEmail } = await import("../lib/password-reset-email");
-  const { checkNewPasswordPolicy } = await import("../lib/password-policy");
-  const { createTenant, purgeTenant } = await import("./helpers/r12i.mts");
+  const { prisma } = await import("../../lib/prisma");
+  const { withTenantContext, withPlatformContext } = await import("../../lib/auth-db");
+  const { hashToken, confirmPasswordReset } = await import("../../lib/password-reset");
+  const { processTenantResetRequest, processPlatformResetRequest, afterPasswordReset, tenantOrigin, platformOrigin } = await import("../../lib/password-reset-service");
+  const { buildResetEmail, buildPasswordChangedEmail } = await import("../../lib/password-reset-email");
+  const { checkNewPasswordPolicy } = await import("../../lib/password-policy");
+  const { createTenant, purgeTenant } = await import("../helpers/r12i.mts");
 
   let tA = "", tB = "";
   const platformEmail = `platform@${sub}.example.test`;
@@ -218,7 +218,7 @@ describe("password reset flows (fp1)", async () => {
 
   it("request routes answer before any lookup (after()), and never build links from request headers", () => {
     for (const f of ["app/api/auth/reset-password/request/route.ts", "app/api/platform-auth/reset-password/request/route.ts"]) {
-      const src = readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+      const src = readFileSync(new URL(`../../${f}`, import.meta.url), "utf8");
       assert.ok(!/await\s+create(Tenant|Platform)ResetToken/.test(src), `${f} must not look the account up before responding`);
       assert.match(src, /after\(/);
       assert.ok(!/headers\.get\("(x-forwarded-host|host|origin|referer)"\)/i.test(src));

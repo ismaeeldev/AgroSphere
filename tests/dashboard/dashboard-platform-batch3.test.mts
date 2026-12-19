@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
 const t = (n: string, f: () => void) => { f(); console.log("ok ", n); };
 
 t("AI list pages do not repeat the topbar breadcrumb trail", () => {

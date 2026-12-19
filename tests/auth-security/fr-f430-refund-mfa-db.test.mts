@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { refundMfaRequired, requireMfa } from "../lib/guards/require-mfa";
+import { refundMfaRequired, requireMfa } from "../../lib/guards/require-mfa";
 const session = (roles: string[]) => ({ user: { id: "u1", tenantId: "t1", roles }, expires: "" }) as never;
 test("when it applies", () => {
   assert.equal(refundMfaRequired({}), false, "local / CI");

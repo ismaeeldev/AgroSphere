@@ -1,6 +1,6 @@
-// Unit: resolveInngestIsDev matrix. Run: npx tsx tests/inngest-mode.test.mts
+// Unit: resolveInngestIsDev matrix. Run: npx tsx tests/infra-ops/inngest-mode.test.mts
 import assert from "node:assert/strict";
-import { resolveInngestIsDev as f } from "../lib/inngest/mode";
+import { resolveInngestIsDev as f } from "../../lib/inngest/mode";
 const prod = { NODE_ENV: "production" };
 assert.equal(f({ NODE_ENV: "development" }), true);
 assert.equal(f({}), true);

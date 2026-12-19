@@ -1,13 +1,13 @@
 // PLATFORM batch 5: icon fallback, billing usage rows, transfer-ownership on the Field kit, case-study DOM order.
-// Run: npx tsx tests/dashboard-platform-b5.test.mts
+// Run: npx tsx tests/dashboard/dashboard-platform-b5.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { Coffee, Flower, Users, Shapes, Sprout } from "lucide-react";
-import { getCategoryIconComponent } from "../components/dashboard/categories/category-icon-map";
-import { usageRows } from "../components/dashboard/billing/PlanUsageCard";
-const ROOT = new URL("..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1").replace(/%20/g, " ");
+import { getCategoryIconComponent } from "../../components/dashboard/categories/category-icon-map";
+import { usageRows } from "../../components/dashboard/billing/PlanUsageCard";
+const ROOT = new URL("../..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1").replace(/%20/g, " ");
 const src = (p: string) => readFileSync(join(ROOT, p), "utf8");
 
 describe("category icon fallback", () => {

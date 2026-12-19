@@ -1,6 +1,6 @@
-// Which element shifts when the chat button is clicked? Usage: node scripts/storefront-chat-cls.cjs http://sfdark.localhost:3300 /products 320
+// Which element shifts when the chat button is clicked? Usage: node scripts/storefront/storefront-chat-cls.cjs http://sfdark.localhost:3300 /products 320
 const { chromium } = require("playwright");
-const { withBrowserLock } = require("./browserlock.cjs");
+const { withBrowserLock } = require("../dev/browserlock.cjs");
 const [BASE, ROUTE = "/products", W = "320"] = process.argv.slice(2);
 (async () => {
   await withBrowserLock(async () => {

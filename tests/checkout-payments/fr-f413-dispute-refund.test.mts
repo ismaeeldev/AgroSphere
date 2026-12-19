@@ -1,6 +1,6 @@
 // F-413 regression: staff must not refund an order while a chargeback is open.
-// Run: npx tsx tests/fr-f413-dispute-refund.test.mts
-import { STAFF_REFUNDABLE_STATUSES } from "../lib/payments/issue-refund";
+// Run: npx tsx tests/checkout-payments/fr-f413-dispute-refund.test.mts
+import { STAFF_REFUNDABLE_STATUSES } from "../../lib/payments/issue-refund";
 
 let failures = 0;
 function check(name: string, ok: boolean) {

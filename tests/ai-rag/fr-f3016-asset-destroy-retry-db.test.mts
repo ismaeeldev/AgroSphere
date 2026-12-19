@@ -1,10 +1,10 @@
 // F-3016 (real Neon, THROWAWAY tenant, purged): a document file that Cloudinary did not confirm as removed is queued for a retry; the retry is not confirmed for a bad URL (no network call is made).
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const { createTenant, purgeTenant } = await import("./helpers/r12i.mts");
-const { writeOutbox, defaultDirectEmailSend } = await import("../lib/notifications/outbox");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const { createTenant, purgeTenant } = await import("../helpers/r12i.mts");
+const { writeOutbox, defaultDirectEmailSend } = await import("../../lib/notifications/outbox");
 
 const run = Date.now().toString(36);
 const T = await createTenant(`f3016-${run}`, "business", `F3016 ${run}`);

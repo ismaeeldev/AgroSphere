@@ -1,15 +1,15 @@
 // Audit C - products / categories API robustness probes (real Neon, ONE throwaway tenant, purged at the end).
-// Run: npx tsx --env-file=.env.local tests/audit-c-products-probe-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/audit/audit-c-products-probe-db.test.mts
 import assert from "node:assert/strict";
-import { actAs, call, createTenant, installSessionStub, purgeTenant } from "./helpers/r12i.mts";
+import { actAs, call, createTenant, installSessionStub, purgeTenant } from "../helpers/r12i.mts";
 
 installSessionStub();
 const run = Date.now().toString(36);
 const sub = `auditc-${run}`;
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const products = await import("../app/api/dashboard/products/route");
-const categories = await import("../app/api/dashboard/categories/route");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const products = await import("../../app/api/dashboard/products/route");
+const categories = await import("../../app/api/dashboard/categories/route");
 
 const T = await createTenant(sub, "business", `auditc ${run}`);
 const OWNER = `auditc_owner_${run}`;
@@ -26,7 +26,7 @@ try {
   actAs({ id: OWNER, tenantId: T, roles: ["tenant_owner"] });
   const base = { tenantId: T, subdomain: sub };
   const cat = await call(categories, { ...base, method: "POST", body: { name: "Cat A", icon: "Leaf" } });
-  const icons = (await import("../lib/category-icons")).CATEGORY_ICON_NAME_LIST;
+  const icons = (await import("../../lib/category-icons")).CATEGORY_ICON_NAME_LIST;
   const catR = cat.status === 201 ? cat : await call(categories, { ...base, method: "POST", body: { name: "Cat A", icon: icons[0] } });
   const categoryId = (catR.json as { category: { id: string } }).category.id;
   const desc = Array.from({ length: 25 }, (_, i) => `word${i}`).join(" ");

@@ -1,12 +1,12 @@
 // #FF1493 brand contrast (axe with the real generated theme CSS injected) + 320px unit-button targets + before/after-style shots.
 const { chromium } = require("playwright");
-const { withBrowserLock } = require("./browserlock.cjs");
+const { withBrowserLock } = require("../dev/browserlock.cjs");
 const fs = require("fs");
 const path = require("path");
 const axeSrc = fs.readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
 const css = fs.readFileSync(path.join(__dirname, "_d_pink.css"), "utf8");
 const BASE = "http://sflite.localhost:3300";
-const SHOTS = path.join(__dirname, "..", "..", "docs", "storefront-shots");
+const SHOTS = path.join(__dirname, "..", "..", "..", "docs", "storefront-shots");
 const log = (k, v) => console.log(k, "=>", typeof v === "string" ? v : JSON.stringify(v));
 (async () => {
   await withBrowserLock(async () => {

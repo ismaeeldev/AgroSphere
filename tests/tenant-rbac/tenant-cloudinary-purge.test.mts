@@ -1,7 +1,7 @@
 // Unit: purgeTenantCloudinaryAssets with a fake Admin client (prefix safety, pagination, retries, error isolation, id validation).
-// Run: npx tsx tests/tenant-cloudinary-purge.test.mts
+// Run: npx tsx tests/tenant-rbac/tenant-cloudinary-purge.test.mts
 import assert from "node:assert/strict";
-import { purgeTenantCloudinaryAssets, tenantAssetPrefixes, isValidTenantIdForPurge, type CloudinaryAdminLike } from "../lib/cloudinary/purge-tenant-assets";
+import { purgeTenantCloudinaryAssets, tenantAssetPrefixes, isValidTenantIdForPurge, type CloudinaryAdminLike } from "../../lib/cloudinary/purge-tenant-assets";
 
 const ID = "cmabcdefghij0123456789xyz"; // 25 chars, cuid-like
 const OTHER = "cmzzzzzzzzzz0123456789abc";

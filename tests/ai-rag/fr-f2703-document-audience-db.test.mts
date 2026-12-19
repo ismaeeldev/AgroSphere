@@ -1,17 +1,17 @@
 // F-2703 regression (real Neon, THROWAWAY tenant, purged): a staff-only document is never returned to the customer chatbot, by either the
 // vector or the hybrid retrieval; flipping the audience takes effect on the very next query; new documents default to private.
-// Run: npx tsx --env-file=.env.local --test --test-force-exit tests/fr-f2703-document-audience-db.test.mts
+// Run: npx tsx --env-file=.env.local --test --test-force-exit tests/ai-rag/fr-f2703-document-audience-db.test.mts
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
-import { createTenant, installSessionStub, purgeTenant } from "./helpers/r12i.mts";
+import { createTenant, installSessionStub, purgeTenant } from "../helpers/r12i.mts";
 
 installSessionStub();
 const run = Date.now().toString(36);
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const { retrieveRelevantChunks } = await import("../lib/rag/retrieve");
-const { hybridCandidates } = await import("../lib/rag/hybrid");
-const { createDocumentRow } = await import("../lib/rag/db");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const { retrieveRelevantChunks } = await import("../../lib/rag/retrieve");
+const { hybridCandidates } = await import("../../lib/rag/hybrid");
+const { createDocumentRow } = await import("../../lib/rag/db");
 
 const T = await createTenant(`f2703-${run}`, "business", `f2703 ${run}`);
 const user = await withTenantContext(T, (tx) => tx.user.create({ data: { email: `f2703-${run}@example.test`, name: "f2703", passwordHash: "x", tenantId: T, roles: ["tenant_owner"] }, select: { id: true } }));

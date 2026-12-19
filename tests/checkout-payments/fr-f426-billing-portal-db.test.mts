@@ -2,9 +2,9 @@
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-const { prisma } = await import("../lib/prisma");
-const R = await import("./helpers/r12i.mts");
-const { createBillingPortalUrl } = await import("../lib/billing/portal");
+const { prisma } = await import("../../lib/prisma");
+const R = await import("../helpers/r12i.mts");
+const { createBillingPortalUrl } = await import("../../lib/billing/portal");
 const made: string[] = [];
 after(async () => { for (const id of made) await R.purgeTenant(id); await prisma.$disconnect(); });
 describe("F-426 billing portal", () => {
@@ -20,8 +20,8 @@ describe("F-426 billing portal", () => {
     assert.deepEqual(calls, [{ customer: "cus_f426", return_url: "https://x.test/dashboard/billing" }]);
   });
   it("route and link", () => {
-    const r = readFileSync(new URL("../app/api/dashboard/billing/portal/route.ts", import.meta.url), "utf8");
+    const r = readFileSync(new URL("../../app/api/dashboard/billing/portal/route.ts", import.meta.url), "utf8");
     assert.ok(r.includes('["tenant_owner"]') && r.includes("ratelimit:stripe-portal") && r.includes("isImpersonation"));
-    assert.ok(readFileSync(new URL("../app/(dashboard)/dashboard/billing/page.tsx", import.meta.url), "utf8").includes("/api/dashboard/billing/portal"));
+    assert.ok(readFileSync(new URL("../../app/(dashboard)/dashboard/billing/page.tsx", import.meta.url), "utf8").includes("/api/dashboard/billing/portal"));
   });
 });

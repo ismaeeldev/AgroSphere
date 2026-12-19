@@ -1,16 +1,16 @@
 // SF3/SF4 dose calculator UI contract: guidance parsing, saved inputs, renderToString states, static scans.
-// The exact maths has its own file (tests/sf4-dose-exact.test.mts). No network, no DB. Run: npx tsx tests/sf3-dose.test.mts
+// The exact maths has its own file (tests/storefront/sf4-dose-exact.test.mts). No network, no DB. Run: npx tsx tests/storefront/sf3-dose.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createElement as h, type ReactElement } from "react";
 import { renderToString } from "react-dom/server";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
-import { checkArea, formatCompact, parseSavedInputs, savedInputsFromQuery } from "../lib/dosage/calc";
-import { parseDosageConfigInput, parseGuidanceInput } from "../lib/dosage/shared";
-import { toConfigWriteData } from "../lib/dosage/queries";
+import { checkArea, formatCompact, parseSavedInputs, savedInputsFromQuery } from "../../lib/dosage/calc";
+import { parseDosageConfigInput, parseGuidanceInput } from "../../lib/dosage/shared";
+import { toConfigWriteData } from "../../lib/dosage/queries";
 
-const read = (p: string) => readFileSync(new URL("../" + p, import.meta.url), "utf8");
+const read = (p: string) => readFileSync(new URL("../../" + p, import.meta.url), "utf8");
 
 describe("area check (browser messages)", () => {
   it("bounds, separators, garbage", () => {
@@ -62,7 +62,7 @@ describe("guidance parsing (dashboard + API share it)", () => {
     assert.equal(parseDosageConfigInput({ ...body, stageMultipliers: [{ name: "A", multiplier: 9 }] }, { requireProductId: false }).ok, false, "multiplier above 5");
   });
   it("stage/target JSON from the DB is normalised: string multipliers become numbers, garbage entries are dropped (regression: seeded demo rows stored \"1.00\" and every stage was 'no longer offered')", async () => {
-    const { namedMultipliers } = await import("../lib/dosage/queries");
+    const { namedMultipliers } = await import("../../lib/dosage/queries");
     assert.deepEqual(namedMultipliers([{ name: "A", multiplier: "1.20" }, { name: "B", kind: "pest", multiplier: 1 }, { name: "C", multiplier: "x" }, { multiplier: 1 }, null, "s", { name: "D", multiplier: "" }]), [{ name: "A", multiplier: 1.2 }, { name: "B", multiplier: 1, kind: "pest" }]);
     assert.deepEqual(namedMultipliers(undefined), []);
     assert.deepEqual(namedMultipliers({ not: "an array" }), []);
@@ -103,7 +103,7 @@ const linked = { cropId: "c", productId: "p", severity: "moderate" as const, are
 
 describe("renderToString states", () => {
   it("not set up, load error, ready, deep-linked ready", async () => {
-    const { PrecisionDoseClient } = await import("../app/(storefront)/precision-dose/PrecisionDoseClient");
+    const { PrecisionDoseClient } = await import("../../app/(storefront)/precision-dose/PrecisionDoseClient");
     const empty = wrap(h(PrecisionDoseClient, { data: { crops: [], products: [], severity: sev } }));
     assert.match(empty, /isn&#x27;t set up yet/);
     const err = wrap(h(PrecisionDoseClient, { data: { crops: null, products: null, severity: null } }));
@@ -130,7 +130,7 @@ describe("renderToString states", () => {
     for (const x of [empty, err, ready, html, bogus]) assert.doesNotMatch(x, /NaN|Infinity|undefined|\[object/);
   });
   it("unverified guidance: no number, an explanation and a way to reach the store", async () => {
-    const { PrecisionDoseClient } = await import("../app/(storefront)/precision-dose/PrecisionDoseClient");
+    const { PrecisionDoseClient } = await import("../../app/(storefront)/precision-dose/PrecisionDoseClient");
     const html = wrap(h(PrecisionDoseClient, { data: { crops: [crop], products: [{ ...guided, guidanceVerifiedAt: null }], severity: sev }, initial: linked }));
     assert.match(html, /data-testid="dose-refused"/);
     assert.match(html, /no verified dose guidance/);
@@ -138,13 +138,13 @@ describe("renderToString states", () => {
     assert.doesNotMatch(html, /data-testid="dose-result"|data-testid="dose-quantity"|Add \d+ packs? to cart/);
   });
   it("restricted-use products show the licence notice and the add button is gated", async () => {
-    const { PrecisionDoseClient } = await import("../app/(storefront)/precision-dose/PrecisionDoseClient");
+    const { PrecisionDoseClient } = await import("../../app/(storefront)/precision-dose/PrecisionDoseClient");
     const html = wrap(h(PrecisionDoseClient, { data: { crops: [crop], products: [{ ...guided, restrictedUse: true }], severity: sev }, initial: linked }));
     assert.match(html, /data-testid="dose-licence"/);
     assert.match(html, /Restricted-use product/);
   });
   it("without a pack size or water volume it degrades honestly", async () => {
-    const { PrecisionDoseClient } = await import("../app/(storefront)/precision-dose/PrecisionDoseClient");
+    const { PrecisionDoseClient } = await import("../../app/(storefront)/precision-dose/PrecisionDoseClient");
     const bare = { ...guided, packSizeValue: null, waterLitersPerAcre: null, sprayCount: null, sprayIntervalDays: null, preHarvestDays: null, ppeNotes: null, mixingNotes: null, storageNotes: null, price: undefined, currency: undefined, stock: undefined };
     const html = wrap(h(PrecisionDoseClient, { data: { crops: [crop], products: [bare], severity: sev }, initial: { ...linked, severity: "low", area: "1", unit: "kanal" } }));
     assert.match(html, /data-testid="dose-result"/);

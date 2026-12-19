@@ -1,8 +1,8 @@
 // F-2705: greetings and the not-found sentence follow the script the farmer typed (Urdu, Hindi, Punjabi).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isSmallTalk, shouldShortCircuitNoContext } from "../lib/ai/chat/small-talk";
-import { noContextReplyFor, NO_CONTEXT_REPLY, isNoGroundedAnswer } from "../lib/ai/chat/service";
+import { isSmallTalk, shouldShortCircuitNoContext } from "../../lib/ai/chat/small-talk";
+import { noContextReplyFor, NO_CONTEXT_REPLY, isNoGroundedAnswer } from "../../lib/ai/chat/service";
 
 test("Urdu greeting is small talk, so it is answered by the model, not the not-found sentence", () => {
   assert.equal(isSmallTalk("السلام علیکم"), true);

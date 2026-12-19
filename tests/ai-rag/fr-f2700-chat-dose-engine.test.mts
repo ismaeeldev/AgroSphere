@@ -1,8 +1,8 @@
 // F-2700 regression: the chatbot dose tool uses the SAME engine as the Precision Dose page, so it can never print a number the
 // page would refuse or cap. Scenario from the fault: base 2 L/acre, label max 3 L/acre, crop 1.5, severe 2.0, 1 acre.
-// Run: npx tsx tests/fr-f2700-chat-dose-engine.test.mts
+// Run: npx tsx tests/ai-rag/fr-f2700-chat-dose-engine.test.mts
 import { readFileSync } from "node:fs";
-import { computeDosePlan, type PlanConfig } from "../lib/dosage/plan";
+import { computeDosePlan, type PlanConfig } from "../../lib/dosage/plan";
 
 let failures = 0;
 function check(name: string, ok: boolean) {

@@ -1,11 +1,11 @@
 // Module 15.5 go-live bootstrap: creates the FIRST platform_owner (nobody can reach /super-admin on a fresh production
 // database without one). The password is read from the environment, never from argv, and is never printed.
 //   PLATFORM_OWNER_EMAIL=you@company.com PLATFORM_OWNER_PASSWORD='<16+ chars>' \
-//     npx tsx --env-file=<production env file> scripts/create-platform-owner.mts
+//     npx tsx --env-file=<production env file> scripts/db/create-platform-owner.mts
 // Refuses if a platform_owner already exists (use the in-app staff tools after that). MFA enrolment is forced at first login
 // by the Super Admin MFA gate (Module 5.1); the account has no MFA secret yet.
 import bcrypt from "bcryptjs";
-import { withPlatformContext } from "../lib/auth-db";
+import { withPlatformContext } from "../../lib/auth-db";
 
 const email = (process.env.PLATFORM_OWNER_EMAIL ?? "").trim().toLowerCase();
 const password = process.env.PLATFORM_OWNER_PASSWORD ?? "";

@@ -1,10 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- fake Stripe */
 // Closing pass F item 1: orphan Stripe coupons/Customers cleanup, fake Stripe, throwaway tenants (tag auda), purged at the end.
-// Run: npx tsx --env-file=.env.local tests/closing-f-orphan-stripe-cleanup-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/closing/closing-f-orphan-stripe-cleanup-db.test.mts
 import assert from "node:assert/strict";
-const H = await import("./helpers/audit-a.mts");
-const { cleanupOrphanStripeObjects } = await import("../lib/payments/orphan-stripe-cleanup");
-const { withTenantContext } = await import("../lib/auth-db");
+const H = await import("../helpers/audit-a.mts");
+const { cleanupOrphanStripeObjects } = await import("../../lib/payments/orphan-stripe-cleanup");
+const { withTenantContext } = await import("../../lib/auth-db");
 
 const A = await H.seedTenant("business", [10], [50]);
 const B = await H.seedTenant("business", [10], [50]);
@@ -115,7 +115,7 @@ await check("pagination across pages", async () => {
 });
 
 for (const fx of [A, B]) await H.purgeAll(fx.T).catch((e) => console.log("purge", e));
-const { prisma } = await import("../lib/prisma");
+const { prisma } = await import("../../lib/prisma");
 const left = await prisma.tenant.count({ where: { id: { in: [A.T, B.T] } } });
 console.log("tenants left:", left, "failures:", failures);
 await prisma.$disconnect();

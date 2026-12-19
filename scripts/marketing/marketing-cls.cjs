@@ -1,8 +1,8 @@
-// Marketing CLS probe. Usage: node scripts/marketing-cls.cjs [baseUrl] [--out file.json]
+// Marketing CLS probe. Usage: node scripts/marketing/marketing-cls.cjs [baseUrl] [--out file.json]
 // Measures layout-shift entries per page x width: load, font settle, full scroll, then every interactive
 // disclosure (aria-expanded buttons, <summary>, tabs, switches, carousel controls). Needs the prod server on :3300.
 const { chromium } = require("playwright");
-const { withBrowserLock } = require("./browserlock.cjs");
+const { withBrowserLock } = require("../dev/browserlock.cjs");
 const fs = require("fs");
 const BASE = process.argv[2] && !process.argv[2].startsWith("--") ? process.argv[2] : "http://localhost:3300";
 const outIdx = process.argv.indexOf("--out");

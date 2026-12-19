@@ -1,7 +1,7 @@
 // F-2145: each active bundle detail page is in the tenant sitemap for Standard and Business, and never for Startup (no bundles there).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { tenantSitemap } from "../lib/seo/robots-sitemap";
+import { tenantSitemap } from "../../lib/seo/robots-sitemap";
 
 const origin = "https://shop.example.test";
 const base = { origin, disabledPages: [], products: [], caseStudies: [], bundles: [{ id: "b1" }, { id: "b2" }] };

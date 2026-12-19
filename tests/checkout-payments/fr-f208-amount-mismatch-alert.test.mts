@@ -1,6 +1,6 @@
 // F-208 regression: a settled payment whose amount differs from the order must leave a staff-visible note
 // and an audit row (AMOUNT_MISMATCH), and must NOT confirm the order.
-// Run: npx tsx tests/fr-f208-amount-mismatch-alert.test.mts
+// Run: npx tsx tests/checkout-payments/fr-f208-amount-mismatch-alert.test.mts
 import { readFileSync } from "node:fs";
 
 let failures = 0;

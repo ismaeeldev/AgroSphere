@@ -1,8 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- dev QA script */
-// D2 live round on a throwaway demo-clone tenant (d2x). Usage: npx tsx --env-file=.env.local scripts/_d2/live.mts create|run|purge
-const { prisma } = await import("../../lib/prisma");
-const { withTenantContext } = await import("../../lib/auth-db");
-const { provisionDemoTenant, deleteThrowawayDemoTenant } = await import("../../lib/demo/provision");
+// D2 live round on a throwaway demo-clone tenant (d2x). Usage: npx tsx --env-file=.env.local scripts/_scratch/_d2/live.mts create|run|purge
+const { prisma } = await import("../../../lib/prisma");
+const { withTenantContext } = await import("../../../lib/auth-db");
+const { provisionDemoTenant, deleteThrowawayDemoTenant } = await import("../../../lib/demo/provision");
 const SUB = "d2x";
 const BASE = `http://${SUB}.localhost:3300`;
 const mode = process.argv[2];

@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // Shell axe sweep: pages x widths x themes (+ optional forced-colors / rtl / reduced motion via env).
-// Run: MSYS_NO_PATHCONV=1 npx tsx scripts/dash-shell-axe.mts
+// Run: MSYS_NO_PATHCONV=1 npx tsx scripts/dashboard/dash-shell-axe.mts
 import fs from "node:fs";
 import { chromium } from "playwright";
 const axeSrc = fs.readFileSync("node_modules/axe-core/axe.min.js", "utf8");

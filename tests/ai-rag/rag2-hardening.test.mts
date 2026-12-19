@@ -1,23 +1,23 @@
 // RAG-2 hardening by fault injection (no DB, no network): flag-off equivalence, static identity scan, per-tool failure modes,
 // provider message formats (OpenAI vs Anthropic), loop abuse, circuit-open, replay, disconnect, UI states.
-// Run: npx tsx --env-file=.env.local tests/rag2-hardening.test.mts
+// Run: npx tsx --env-file=.env.local tests/ai-rag/rag2-hardening.test.mts
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { createElement as h } from "react";
 import { renderToString } from "react-dom/server";
-import { executeToolCall } from "../lib/ai/tools/registry";
-import { TOOL_NAMES } from "../lib/ai/tools/tool-names";
-import { runAgentLoop } from "../lib/ai/tools/loop";
-import { runChatWithAgent, type AgentChatDeps } from "../lib/ai/tools/agent-service";
-import { runChat } from "../lib/ai/chat/service";
-import { __setLlmTestHooks, anthropicAgentLlm, openAiAgentLlm, toAnthropicMessages, toOpenAiMessages, withAgentFallback, type AgentLlm, type AgentLlmRequest, type AgentLlmTurn, type AgentMessage } from "../lib/ai/chat/llm";
-const resMod = (await import("../lib/ai/resilience")) as unknown as { RetryableAiError: typeof import("../lib/ai/resilience").RetryableAiError; NonRetryableAiError: typeof import("../lib/ai/resilience").NonRetryableAiError; default?: never };
+import { executeToolCall } from "../../lib/ai/tools/registry";
+import { TOOL_NAMES } from "../../lib/ai/tools/tool-names";
+import { runAgentLoop } from "../../lib/ai/tools/loop";
+import { runChatWithAgent, type AgentChatDeps } from "../../lib/ai/tools/agent-service";
+import { runChat } from "../../lib/ai/chat/service";
+import { __setLlmTestHooks, anthropicAgentLlm, openAiAgentLlm, toAnthropicMessages, toOpenAiMessages, withAgentFallback, type AgentLlm, type AgentLlmRequest, type AgentLlmTurn, type AgentMessage } from "../../lib/ai/chat/llm";
+const resMod = (await import("../../lib/ai/resilience")) as unknown as { RetryableAiError: typeof import("../../lib/ai/resilience").RetryableAiError; NonRetryableAiError: typeof import("../../lib/ai/resilience").NonRetryableAiError; default?: never };
 const { RetryableAiError, NonRetryableAiError } = ((resMod as { default?: typeof resMod }).default ?? resMod) as typeof resMod;
-import { ESTIMATED_CHAT_COST_USD } from "../lib/ai/chat/constants";
-import type { ChatEvent } from "../lib/ai/chat/service";
-import type { ChatStore } from "../lib/ai/chat/store";
-import type { ToolContext } from "../lib/ai/tools/types";
+import { ESTIMATED_CHAT_COST_USD } from "../../lib/ai/chat/constants";
+import type { ChatEvent } from "../../lib/ai/chat/service";
+import type { ChatStore } from "../../lib/ai/chat/store";
+import type { ToolContext } from "../../lib/ai/tools/types";
 
 const mkCtx = (over: Partial<ToolContext> = {}): ToolContext => ({
   tenantId: "tenantA",
@@ -43,7 +43,7 @@ const seq = (turns: Array<AgentLlmTurn | Error>) => {
 const gate = { async beforeCall() { return true; }, spent() {} };
 
 describe("static scan: tool handlers take tenant/user ONLY from the server context", () => {
-  const src = readFileSync(new URL("../lib/ai/tools/definitions.ts", import.meta.url), "utf8");
+  const src = readFileSync(new URL("../../lib/ai/tools/definitions.ts", import.meta.url), "utf8");
   it("every withTenantContext uses ctx.tenantId, no args/body/header identity, only ctx.customerId for customers", () => {
     const uses = [...src.matchAll(/withTenantContext\(([^,)]*)/g)].map((m) => m[1].trim());
     assert.ok(uses.length >= 5);
@@ -61,7 +61,7 @@ describe("static scan: tool handlers take tenant/user ONLY from the server conte
     for (const k of keys) assert.doesNotMatch(k, /tenant|user|customer|account|session|identity/i, k);
   });
   it("the agent service builds ToolContext from the resolved identity, never from the model", () => {
-    const svc = readFileSync(new URL("../lib/ai/tools/agent-service.ts", import.meta.url), "utf8");
+    const svc = readFileSync(new URL("../../lib/ai/tools/agent-service.ts", import.meta.url), "utf8");
     assert.match(svc, /customerId: identity\.kind === "user" \? identity\.value : null/);
   });
 });
@@ -358,7 +358,7 @@ describe("flag ON: every failure falls back to the current chatbot", () => {
     const r = await runChatWithAgent(d, input);
     assert.equal(r.kind, "stream");
     if (r.kind !== "stream") return;
-    const { eventsToResponse } = await import("../lib/ai/chat/stream");
+    const { eventsToResponse } = await import("../../lib/ai/chat/stream");
     const reader = eventsToResponse(r.events).getReader();
     await reader.read();
     await reader.cancel();
@@ -370,7 +370,7 @@ describe("flag ON: every failure falls back to the current chatbot", () => {
 describe("UI: every new element renders accessibly (renderToString)", () => {
   const noBlank = (html: string) => [...html.matchAll(/<button\b([^>]*)>([\s\S]*?)<\/button>/g)].filter((m) => !m[2].replace(/<svg[\s\S]*?<\/svg>/g, "").replace(/<[^>]+>/g, "").trim() && !/aria-label=|aria-labelledby=|title=/.test(m[1]));
   it("feedback controls: labelled toggle buttons, live region, 44px targets, tokens only", async () => {
-    const { FeedbackControls } = await import("../components/storefront/chatbot/FeedbackControls");
+    const { FeedbackControls } = await import("../../components/storefront/chatbot/FeedbackControls");
     const html = renderToString(h(FeedbackControls, { messageId: "msg_12345678", initial: "down" }));
     assert.match(html, /aria-label="Good answer"/);
     assert.match(html, /aria-label="Bad answer"/);
@@ -380,11 +380,11 @@ describe("UI: every new element renders accessibly (renderToString)", () => {
     assert.match(html, /min-h-11/);
     assert.equal(noBlank(html).length, 0);
     assert.doesNotMatch(html, /undefined|\[object Object\]/);
-    const src = readFileSync(new URL("../components/storefront/chatbot/FeedbackControls.tsx", import.meta.url), "utf8");
+    const src = readFileSync(new URL("../../components/storefront/chatbot/FeedbackControls.tsx", import.meta.url), "utf8");
     assert.doesNotMatch(src, /#[0-9a-fA-F]{3,6}\b|\b(bg|text|border)-(red|green|blue|gray|slate|zinc|yellow)-\d/);
   });
   it("follow-up card: loading/hidden render nothing; result view has headings, 44px+ links, note role, no raw colours", async () => {
-    const m = await import("../components/storefront/diagnose/FollowUpCard");
+    const m = await import("../../components/storefront/diagnose/FollowUpCard");
     assert.equal(renderToString(h(m.FollowUpCard, { requestId: "req_12345678", cta: null })), "");
     const html = renderToString(
       h(m.FollowUpResultView, {
@@ -398,14 +398,14 @@ describe("UI: every new element renders accessibly (renderToString)", () => {
     assert.match(html, /aria-labelledby="followup-result-title"/);
     assert.equal(noBlank(html).length, 0);
     assert.match(html, /min-h-11/);
-    const src = readFileSync(new URL("../components/storefront/diagnose/FollowUpCard.tsx", import.meta.url), "utf8");
+    const src = readFileSync(new URL("../../components/storefront/diagnose/FollowUpCard.tsx", import.meta.url), "utf8");
     assert.doesNotMatch(src, /#[0-9a-fA-F]{3,6}\b|\b(bg|text|border)-(red|green|blue|gray|slate|zinc|yellow)-\d/);
     assert.match(src, /min-h-12/);
     assert.match(src, /focusAfterRender\.current = true/);
     assert.match(src, /useEffect\(\(\) => \{\s+if \(focusAfterRender\.current\)/, "focus is moved from an effect after the render, not a timer");
   });
   it("/chatbot full page exposes an h1 (widget keeps h2)", async () => {
-    const { ChatPanel } = await import("../components/storefront/chatbot/ChatPanel");
+    const { ChatPanel } = await import("../../components/storefront/chatbot/ChatPanel");
     const { AppRouterContext } = await import("next/dist/shared/lib/app-router-context.shared-runtime");
     const wrap = (el: ReturnType<typeof h>) => renderToString(h(AppRouterContext.Provider, { value: { back() {}, forward() {}, refresh() {}, push() {}, replace() {}, prefetch() {} } as never }, el));
     const page = wrap(h(ChatPanel, { fullPage: true, assistantName: "Bot" }));
@@ -413,7 +413,7 @@ describe("UI: every new element renders accessibly (renderToString)", () => {
     assert.doesNotMatch(wrap(h(ChatPanel, { fullPage: false, assistantName: "Bot" })), /<h1\b/);
   });
   it("follow-up copy is short and plain (questions <= 40 chars, options <= 28 chars)", async () => {
-    const { FOLLOWUP_QUESTIONS } = await import("../lib/diagnosis/followup/shared");
+    const { FOLLOWUP_QUESTIONS } = await import("../../lib/diagnosis/followup/shared");
     for (const q of Object.values(FOLLOWUP_QUESTIONS)) {
       assert.ok(q.text.length <= 40, q.text);
       assert.ok(q.options.length >= 2 && q.options.length <= 4);
@@ -421,26 +421,26 @@ describe("UI: every new element renders accessibly (renderToString)", () => {
     }
   });
   it("dashboard feedback bar + logs table cells render (counts, filter pressed state, labelled)", async () => {
-    const { FeedbackBar } = await import("../components/dashboard/ai/ChatLogsClient");
+    const { FeedbackBar } = await import("../../components/dashboard/ai/ChatLogsClient");
     const html = renderToString(h(FeedbackBar, { summary: { up: 3, down: 2, reasons: [], days: 90 }, onlyDown: true, onToggle: () => {} }));
     assert.match(html, /aria-pressed="true"/);
     assert.match(html, /Showing thumbs down only/);
     assert.match(html, /not helpful/);
   });
   it("skeleton parity: the settings page keeps its Skeleton loading state with the new card present in source", () => {
-    const src = readFileSync(new URL("../components/dashboard/ai/ChatSettingsClient.tsx", import.meta.url), "utf8");
+    const src = readFileSync(new URL("../../components/dashboard/ai/ChatSettingsClient.tsx", import.meta.url), "utf8");
     assert.match(src, /<Skeleton/);
     assert.match(src, /Smart assistant \(tools\)/);
     assert.match(src, /FormFooter/);
     assert.match(src, /FormSectionCard/);
-    assert.equal(readdirSync(new URL("../lib/ai/tools/", import.meta.url)).includes("definitions.ts"), true);
+    assert.equal(readdirSync(new URL("../../lib/ai/tools/", import.meta.url)).includes("definitions.ts"), true);
   });
 });
 
 // Exit by itself: close the pooled database handles that the imported modules opened, then end the process shortly after (gate: tests must not hang).
 after(async () => {
   try {
-    const { prisma } = await import("../lib/prisma");
+    const { prisma } = await import("../../lib/prisma");
     await Promise.race([prisma.$disconnect(), new Promise((r) => setTimeout(r, 8000))]);
   } catch {
     /* nothing to close */

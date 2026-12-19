@@ -1,14 +1,14 @@
 // Agent D live pass 2: restricted + add to cart, phone bottom sheet, print, offline, keyboard/ARIA, multi-width screenshots.
-// node scripts/_d_live2.cjs <tenant> <flow: restricted|sheet|print|shots|kbd|all> [tag]
+// node scripts/_scratch/_d_live2.cjs <tenant> <flow: restricted|sheet|print|shots|kbd|all> [tag]
 const { chromium } = require("playwright");
-const { withBrowserLock } = require("./browserlock.cjs");
+const { withBrowserLock } = require("../dev/browserlock.cjs");
 const fs = require("fs");
 const path = require("path");
 const tenant = process.argv[2] || "sflite";
 const flow = process.argv[3] || "all";
 const tag = process.argv[4] || "";
 const BASE = `http://${tenant}.localhost:3300`;
-const SHOTS = path.join(__dirname, "..", "..", "docs", "storefront-shots");
+const SHOTS = path.join(__dirname, "..", "..", "..", "docs", "storefront-shots");
 const log = (k, v) => console.log(k, "=>", typeof v === "string" ? v : JSON.stringify(v));
 const INIT = `(() => { window.__cls = { total: 0, entries: [] }; new PerformanceObserver((l) => { for (const e of l.getEntries()) { if (e.hadRecentInput) continue; window.__cls.total += e.value; window.__cls.entries.push({ v: +e.value.toFixed(5), t: Math.round(e.startTime) }); } }).observe({ type: 'layout-shift', buffered: true }); })();`;
 const cls = (page) => page.evaluate(() => window.__cls.total);

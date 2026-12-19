@@ -1,10 +1,10 @@
 // F-608: the suspend helper only suspends an ACTIVE store.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createTenant, purgeTenant } from "./helpers/r12i.mts";
+import { createTenant, purgeTenant } from "../helpers/r12i.mts";
 test("suspend: active yes; pending, rejected, already suspended no", async () => {
-  const { prisma } = await import("../lib/prisma");
-  const { suspendTenant } = await import("../lib/tenant-lifecycle");
+  const { prisma } = await import("../../lib/prisma");
+  const { suspendTenant } = await import("../../lib/tenant-lifecycle");
   const sub = `f608-${Date.now().toString(36)}`;
   const T = await createTenant(sub, "standard", `F608 ${sub}`);
   try {

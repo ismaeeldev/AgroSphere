@@ -1,18 +1,18 @@
 // SF3 About page: CMS inventory + validation (image kind, tenant-only photos), safe Markdown (XSS), content resolution, nav/proxy/gating
 // scans, and a small real-Neon check (tenant isolation, PageConfig "about" may be switched off). Tag sf3a, throwaway tenants purged.
-// Run: npx tsx --env-file=.env.local tests/sf3-about.test.mts
+// Run: npx tsx --env-file=.env.local tests/storefront/sf3-about.test.mts
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { PAGE_KEYS, PAGE_ROUTES, SECTION_INVENTORY, TOGGLEABLE_PAGE_KEYS, getSectionSpec, isPageKey, parseSectionInput, rowToFormValues } from "../lib/cms/shared";
-import { SECTION_ICON_NAMES } from "../components/storefront/sections/section-icons";
-import { SafeMarkdown, safeHref } from "../components/storefront/about/SafeMarkdown";
-import { ABOUT_EDITOR_DEFAULTS, resolveAbout } from "../lib/storefront/about-content";
-import { createTenant, purgeTenant } from "./helpers/r12i.mts";
+import { PAGE_KEYS, PAGE_ROUTES, SECTION_INVENTORY, TOGGLEABLE_PAGE_KEYS, getSectionSpec, isPageKey, parseSectionInput, rowToFormValues } from "../../lib/cms/shared";
+import { SECTION_ICON_NAMES } from "../../components/storefront/sections/section-icons";
+import { SafeMarkdown, safeHref } from "../../components/storefront/about/SafeMarkdown";
+import { ABOUT_EDITOR_DEFAULTS, resolveAbout } from "../../lib/storefront/about-content";
+import { createTenant, purgeTenant } from "../helpers/r12i.mts";
 
-const read = (p: string) => readFileSync(new URL("../" + p, import.meta.url), "utf8");
+const read = (p: string) => readFileSync(new URL("../../" + p, import.meta.url), "utf8");
 const TENANT = "tenantabc123";
 const CLOUD = process.env.CLOUDINARY_CLOUD_NAME ?? "democloud";
 const own = (name: string, tenant = TENANT) => `https://res.cloudinary.com/${CLOUD}/image/upload/v1/agrosphere/${tenant}/cms/${name}.jpg`;
@@ -165,12 +165,12 @@ describe("real Neon: isolation and the PageConfig constraint", () => {
   after(async () => {
     if (A) await purgeTenant(A);
     if (B) await purgeTenant(B);
-    const { prisma } = await import("../lib/prisma");
+    const { prisma } = await import("../../lib/prisma");
     assert.equal(await prisma.tenant.count({ where: { subdomain: { startsWith: "sf3a-" } } }), 0, "throwaway tenants removed");
     await prisma.$disconnect();
   });
   it("A's published About rows are invisible to B; B can switch About off (constraint allows it)", async () => {
-    const { withTenantContext } = await import("../lib/auth-db");
+    const { withTenantContext } = await import("../../lib/auth-db");
     await withTenantContext(A, (tx) => tx.sectionContent.create({ data: { tenantId: A, pageKey: "about", sectionKey: "story", locale: "en", headline: "Secret story of A", body: "x", publishedAt: new Date() } }));
     const seenByB = await withTenantContext(B, (tx) => tx.sectionContent.findMany({ where: { pageKey: "about", tenantId: A } }));
     assert.equal(seenByB.length, 0, "RLS: another store's rows are invisible (platform marketing rows with tenantId NULL share the pageKey by design and stay separate)");

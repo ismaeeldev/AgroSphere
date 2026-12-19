@@ -1,8 +1,8 @@
 // Regression tests for the CMS audit (backend): each failed before its fix.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isSafeAnnouncementLink, parsePolicyInput, resolveStoreNotice, EMPTY_POLICIES } from "../lib/store-policies/shared";
-import { purgeTargetFor } from "../lib/case-studies/service";
+import { isSafeAnnouncementLink, parsePolicyInput, resolveStoreNotice, EMPTY_POLICIES } from "../../lib/store-policies/shared";
+import { purgeTargetFor } from "../../lib/case-studies/service";
 
 const T = "tenant123", CLOUD = "democloud";
 const u = (folder: string) => `https://res.cloudinary.com/${CLOUD}/image/upload/v1700000000/agrosphere/${T}/${folder}/abc123.webp`;
@@ -57,7 +57,7 @@ test("'Ends on' is the end of that day in the STORE's timezone (not UTC)", () =>
 });
 
 test("section image alt text: validated, capped, only kept together with an image", async () => {
-  const { parseSectionInput, getSectionSpec, IMAGE_ALT_MAX } = await import("../lib/cms/shared");
+  const { parseSectionInput, getSectionSpec, IMAGE_ALT_MAX } = await import("../../lib/cms/shared");
   const spec = getSectionSpec("home", "hero")!;
   const base = { headline: "H", subheadline: "", fields: {}, lists: {} };
   const own = `https://res.cloudinary.com/${process.env.CLOUDINARY_CLOUD_NAME ?? "demo"}/image/upload/v1/agrosphere/t1/cms/a.png`;
@@ -72,7 +72,7 @@ test("section image alt text: validated, capped, only kept together with an imag
 });
 
 test("version helpers: refuse only a present, different version", async () => {
-  const { assertFresh, versionOfDate, hashVersion, StaleEditError } = await import("../lib/cms/concurrency");
+  const { assertFresh, versionOfDate, hashVersion, StaleEditError } = await import("../../lib/cms/concurrency");
   assert.doesNotThrow(() => assertFresh(undefined, "v1"));
   assert.doesNotThrow(() => assertFresh(null, "v1"));
   assert.doesNotThrow(() => assertFresh("v1", "v1"));

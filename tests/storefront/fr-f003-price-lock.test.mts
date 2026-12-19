@@ -1,7 +1,7 @@
 // F-003 + SD-121 regression: the lock copy states 12 months, and grandfathering never charges more than the list price.
-// Run: npx tsx tests/fr-f003-price-lock.test.mts
+// Run: npx tsx tests/storefront/fr-f003-price-lock.test.mts
 import { readFileSync } from "node:fs";
-import { effectivePrice } from "../lib/billing/pricing";
+import { effectivePrice } from "../../lib/billing/pricing";
 
 let failures = 0;
 function check(name: string, ok: boolean) {

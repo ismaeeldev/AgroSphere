@@ -2,13 +2,13 @@
 // DEV-ONLY (C-008 live check): temporarily sets the PLATFORM feature flag business/ai-chat-messages to 300, fills the throwaway tenant d3b's
 // billing period with 300 visitor messages, drives the real storefront chat widget in Chromium and records the status/body and the message the
 // visitor sees. ALWAYS restores the flag in finally. No LLM call is made (the cap check runs before any paid call).
-//   npx tsx --env-file=.env.local scripts/_live-chat.mts
+//   npx tsx --env-file=.env.local scripts/_scratch/_live-chat.mts
 import { createRequire } from "node:module";
 import { chromium } from "playwright";
 const require = createRequire(import.meta.url);
 const { withBrowserLock } = require("C:/Users/User/AppData/Local/Temp/claude/d--WEB-DEV-AgroSphere-FYP/affe8b82-f0df-4ae0-b4a5-4ac19b1d32a8/scratchpad/browserlock.cjs");
-const { prisma } = await import("../../lib/prisma");
-const { withTenantContext } = await import("../../lib/auth-db");
+const { prisma } = await import("../../../lib/prisma");
+const { withTenantContext } = await import("../../../lib/auth-db");
 const SHOT = process.env.VLV_SHOT ?? "chat-cap-d3.png";
 const BASE = "http://d3b.localhost:3300";
 const LIMIT = 3;

@@ -1,9 +1,9 @@
 // Demo (read-only: browse only, nothing is added) product walk + accessible names of case cards.
 const { chromium } = require("playwright");
-const { withBrowserLock } = require("./browserlock.cjs");
+const { withBrowserLock } = require("../dev/browserlock.cjs");
 const path = require("path");
 const log = (k, v) => console.log(k, "=>", typeof v === "string" ? v : JSON.stringify(v));
-const SHOTS = path.join(__dirname, "..", "..", "docs", "storefront-shots");
+const SHOTS = path.join(__dirname, "..", "..", "..", "docs", "storefront-shots");
 (async () => {
   await withBrowserLock(async () => {
     const browser = await chromium.launch();

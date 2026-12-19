@@ -1,7 +1,7 @@
 // F-3318: a photo whose metadata cannot be parsed (and so cannot be stripped) is refused, never kept with its GPS.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { stripImageMetadataOrNull } from "../lib/diagnosis/strip-metadata";
+import { stripImageMetadataOrNull } from "../../lib/diagnosis/strip-metadata";
 
 test("a malformed JPEG that still carries an EXIF GPS block is refused (null)", () => {
   // SOI, then an APP1 whose declared length runs past the end of the file, so the parser gives up and returns the input.

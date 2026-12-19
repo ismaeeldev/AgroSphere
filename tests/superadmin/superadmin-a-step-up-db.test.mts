@@ -2,12 +2,12 @@
 // AUTH_SECRET (no dev fallback). (2) inventory: EVERY mutating /api/super-admin route is classified as step-up-required or deliberately not
 // (with a reason), so a new route forces a decision. (3) runtime: each required route answers 403 mfa_step_up_required for a platform
 // owner with a fresh MFA session but no step-up proof; a proof issued for session A does not work with session B; a valid proof passes.
-// Real Neon (throwaway platform user only). Run: npx tsx --env-file=.env.local tests/superadmin-a-step-up-db.test.mts
+// Real Neon (throwaway platform user only). Run: npx tsx --env-file=.env.local tests/superadmin/superadmin-a-step-up-db.test.mts
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { installCookieJar, jar, createPlatformUser, mkSession, callPlatform, cleanupPlatformUsers } from "./helpers/superadmin-a.mts";
+import { installCookieJar, jar, createPlatformUser, mkSession, callPlatform, cleanupPlatformUsers } from "../helpers/superadmin-a.mts";
 
 installCookieJar();
 
@@ -83,10 +83,10 @@ describe("step-up inventory (every mutating super-admin route is classified)", (
 });
 
 describe("step-up token unit", async () => {
-  const mod = await import("../lib/guards/require-recent-mfa");
-  const { stepUpBinder, PLATFORM_SESSION_COOKIE_NAME } = await import("../lib/guards/step-up");
-  const { platformSessionCookie } = await import("../lib/auth/platform-auth");
-  const { prisma } = await import("../lib/prisma");
+  const mod = await import("../../lib/guards/require-recent-mfa");
+  const { stepUpBinder, PLATFORM_SESSION_COOKIE_NAME } = await import("../../lib/guards/step-up");
+  const { platformSessionCookie } = await import("../../lib/auth/platform-auth");
+  const { prisma } = await import("../../lib/prisma");
   after(() => prisma.$disconnect());
 
   it("issues a user+session bound proof that verifies, and nothing else does", () => {
@@ -125,7 +125,7 @@ describe("step-up token unit", async () => {
 });
 
 describe("step-up on real routes", async () => {
-  const { prisma } = await import("../lib/prisma");
+  const { prisma } = await import("../../lib/prisma");
   const { generateSecret, generate } = await import("otplib");
   const secret = generateSecret();
   let owner: { id: string; email: string };
@@ -164,7 +164,7 @@ describe("step-up on real routes", async () => {
   });
 
   it("tenants/[id]/update gates money changes (plan / custom price) but not plain profile edits", async () => {
-    const { createTenant, purgeTenant } = await import("./helpers/r12i.mts");
+    const { createTenant, purgeTenant } = await import("../helpers/r12i.mts");
     const sub = `saa${Date.now().toString(36)}`;
     const tid = await createTenant(sub, "startup", "SA-A update gate");
     try {
@@ -184,7 +184,7 @@ describe("step-up on real routes", async () => {
 
   it("a proof issued in session A works in A, not in session B, and not for another user", async () => {
     jar.platform = sessA.raw;
-    const stepUp = await import("../app/api/platform/mfa/step-up/route");
+    const stepUp = await import("../../app/api/platform/mfa/step-up/route");
     const issue = await callPlatform(stepUp, "POST", "/api/platform/mfa/step-up", { cookie: sessA.raw, body: { token: await generate({ secret }) } });
     assert.equal(issue.status, 200, JSON.stringify(issue.json));
     const setCookie = issue.res.headers.get("set-cookie") ?? "";
@@ -204,7 +204,7 @@ describe("step-up on real routes", async () => {
   });
 
   it("the step-up endpoint needs a session (no cookie, no proof) and the proof is not issued on a bad code", async () => {
-    const stepUp = await import("../app/api/platform/mfa/step-up/route");
+    const stepUp = await import("../../app/api/platform/mfa/step-up/route");
     jar.platform = undefined;
     const anon = await callPlatform(stepUp, "POST", "/api/platform/mfa/step-up", { body: { token: "123456" } });
     assert.equal(anon.status, 401);

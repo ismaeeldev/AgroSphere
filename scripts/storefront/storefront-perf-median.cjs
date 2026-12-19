@@ -1,8 +1,8 @@
 // LCP / long tasks / CLS under 4x CPU throttle, 3 repeats per route x width, medians. Usage:
-//   node scripts/storefront-perf-median.cjs http://sfdark.localhost:3300 sfdark [--font-delay 4000]
+//   node scripts/storefront/storefront-perf-median.cjs http://sfdark.localhost:3300 sfdark [--font-delay 4000]
 // --font-delay N delays every .woff2 response by N ms (cold-font simulation: proves/disproves a font-swap layout shift).
 const { chromium } = require("playwright");
-const { withBrowserLock } = require("./browserlock.cjs");
+const { withBrowserLock } = require("../dev/browserlock.cjs");
 const fs = require("fs");
 const path = require("path");
 const BASE = process.argv[2];
@@ -39,5 +39,5 @@ const median = (a) => { const s = [...a].sort((x, y) => x - y); return s.length 
     }
     await browser.close();
   });
-  fs.writeFileSync(path.join(__dirname, "..", "..", "docs", "storefront-shots", `perf-median-${TAG}${FONT_DELAY ? "-fontdelay" : ""}.json`), JSON.stringify(out, null, 1));
+  fs.writeFileSync(path.join(__dirname, "..", "..", "..", "docs", "storefront-shots", `perf-median-${TAG}${FONT_DELAY ? "-fontdelay" : ""}.json`), JSON.stringify(out, null, 1));
 })();

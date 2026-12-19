@@ -1,14 +1,14 @@
 // Audit B: SA-026 regulatory review workflow + SA-042 reserve tier, against the real DB with ONE throwaway tenant (purged).
-// Run: npx tsx --env-file=.env.local tests/superadmin-b-regulatory-db.test.mts
-import { createTenant, purgeTenant } from "./helpers/r12i.mts";
+// Run: npx tsx --env-file=.env.local tests/superadmin/superadmin-b-regulatory-db.test.mts
+import { createTenant, purgeTenant } from "../helpers/r12i.mts";
 
 const run = Date.now().toString(36);
 const sub = `sab-reg-${run}`;
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const reg = await import("../lib/regulatory-review");
-const { createProductInTx } = await import("../lib/product-create");
-const { setReserveTier, suggestReserveTier } = await import("../lib/stripe-reserve");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const reg = await import("../../lib/regulatory-review");
+const { createProductInTx } = await import("../../lib/product-create");
+const { setReserveTier, suggestReserveTier } = await import("../../lib/stripe-reserve");
 
 let failed = 0;
 const check = (n: string, c: boolean, d = "") => { console.log(`${c ? "ok  " : "FAIL"} - ${n}${d ? `  [${d}]` : ""}`); if (!c) failed++; };
@@ -24,7 +24,7 @@ check("suggest: too few orders keeps tier", suggestReserveTier(10, 5, "standard"
 check("suggest: 1% -> high_risk", suggestReserveTier(200, 2, "standard") === "high_risk");
 check("suggest: never lowers", suggestReserveTier(1000, 0, "high_risk") === "high_risk");
 
-const { withPlatformContext } = await import("../lib/auth-db");
+const { withPlatformContext } = await import("../../lib/auth-db");
 const T = await createTenant(sub, "business", `sab regulatory ${run}`);
 const auditCount = (action: string) => withPlatformContext((tx) => tx.auditLog.count({ where: { targetId: T, action } }));
 const actor = { id: null, name: "sab-test" };

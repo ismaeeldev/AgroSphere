@@ -1,6 +1,6 @@
 // Audit B phase 7: B-001 live re-verify after rebuild + corrected export/contact/foreign-order probes. cmrc3 only.
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
 const { Client, check } = await import("./audit-b-lib.mts");
 const t = await prisma.tenant.findFirstOrThrow({ where: { subdomain: "cmrc3", isDemo: true }, select: { id: true } });
 const W = async <T,>(f: (tx: any) => Promise<T>): Promise<T> => { for (let i = 0; ; i++) { try { return await withTenantContext(t.id, f); } catch (e) { if (i >= 4) throw e; await new Promise((r) => setTimeout(r, 3000)); } } };

@@ -1,9 +1,9 @@
 // F-3614 (real Neon, THROWAWAY tenant, purged): a payout whose transactions span two pages links the orders from BOTH pages (Stripe is a fake).
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-const { prisma } = await import("../lib/prisma");
-const H = await import("./helpers/audit-a.mts");
-const { getPayouts } = await import("../lib/finance/queries");
+const { prisma } = await import("../../lib/prisma");
+const H = await import("../helpers/audit-a.mts");
+const { getPayouts } = await import("../../lib/finance/queries");
 
 const fx = await H.seedTenant("business", [10, 20], [50, 50]);
 after(async () => { await H.purgeAll(fx.T); await prisma.$disconnect(); });

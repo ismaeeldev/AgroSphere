@@ -1,17 +1,17 @@
 // audit-a: pure input validators of the money area (no DB, no network): hostile / unicode / NaN-like / oversized input must produce a clean validation
-// result, never a throw and never a value the database cannot store. Run: npx tsx --env-file=.env.local tests/audit-a-inputs.test.mts
+// result, never a throw and never a value the database cannot store. Run: npx tsx --env-file=.env.local tests/audit/audit-a-inputs.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-const { parseShippingAddress } = await import("../lib/checkout/shared");
-const { parseDiscountInput } = await import("../lib/discounts/shared");
-const { parseBundleInput } = await import("../lib/bundles/shared");
-const { validatePriceBreaks } = await import("../lib/pricing/volume-pricing");
-const { parsePolicyInput, parseReturnInput } = await import("../lib/store-policies/shared");
-const { manualOrderSchema } = await import("../lib/orders/manual-order");
-const { orderNoteBodySchema } = await import("../lib/orders/notes");
-const { estimateStripeFeeMinor, planFeeReconciliation } = await import("../lib/payments/stripe-fee");
-const { toMinorUnits, fromMinorUnits } = await import("../lib/checkout/take-rate");
+const { parseShippingAddress } = await import("../../lib/checkout/shared");
+const { parseDiscountInput } = await import("../../lib/discounts/shared");
+const { parseBundleInput } = await import("../../lib/bundles/shared");
+const { validatePriceBreaks } = await import("../../lib/pricing/volume-pricing");
+const { parsePolicyInput, parseReturnInput } = await import("../../lib/store-policies/shared");
+const { manualOrderSchema } = await import("../../lib/orders/manual-order");
+const { orderNoteBodySchema } = await import("../../lib/orders/notes");
+const { estimateStripeFeeMinor, planFeeReconciliation } = await import("../../lib/payments/stripe-fee");
+const { toMinorUnits, fromMinorUnits } = await import("../../lib/checkout/take-rate");
 
 const addr = { fullName: "Audit A", phone: "+1 000 000", line1: "1 Test Rd", line2: "", city: "Testville", region: "", postalCode: "", country: "US" };
 
@@ -129,7 +129,7 @@ describe("money maths", () => {
 
 describe("discount status clock boundaries (fake clock)", () => {
   it("expiry is inclusive (expired AT the instant), start is exclusive-until-reached, exhausted only when used >= limit, kill switch wins", async () => {
-    const { computeDiscountStatus } = await import("../lib/discounts/shared");
+    const { computeDiscountStatus } = await import("../../lib/discounts/shared");
     const now = new Date("2026-06-01T12:00:00.000Z");
     const d = (o: Record<string, unknown>) => computeDiscountStatus({ isActive: true, startDate: null, expiryDate: null, usageLimitGlobal: null, redemptionsUsed: 0, ...o } as never, now);
     assert.equal(d({ expiryDate: new Date(now.getTime() + 1) }), "active");

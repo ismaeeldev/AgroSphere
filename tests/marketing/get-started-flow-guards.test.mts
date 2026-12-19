@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
 const start = read("app/(marketing)/get-started/page.tsx"), status = read("app/(marketing)/get-started/status/page.tsx"), wiz = read("components/marketing/SignupWizard.tsx");
 
 test("an invalid email-confirmation link is explained on /get-started (confirm=invalid)", () => {

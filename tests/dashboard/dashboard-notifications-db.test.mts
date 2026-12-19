@@ -1,15 +1,15 @@
 // Real Neon (tag r12h): Home panel helpers + topbar notification loaders against the demo tenant, plus the per-user
 // read state round trip. Reads only, except one NotificationRead upsert that is restored/deleted at the end.
-// AI cap uses a fake Redis reader. Run: npx tsx --env-file=.env.local tests/dashboard-notifications-db.test.mts
+// AI cap uses a fake Redis reader. Run: npx tsx --env-file=.env.local tests/dashboard/dashboard-notifications-db.test.mts
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
-import { prisma } from "../lib/prisma";
-import { withTenantContext } from "../lib/auth-db";
-import { getLowStockProducts, getRecentOrders, getRevenueTrend } from "../lib/dashboard-home/panels";
-import { getLowStockCount } from "../lib/dashboard-home/widgets";
-import { getReadMap, loadNotificationCounts, markNotificationsRead, notificationKeysFor } from "../lib/dashboard-notifications";
-import { buildItems, fingerprintFor, isUnread, NOTIFICATION_KEYS } from "../lib/dashboard-notifications-shared";
-import { aiCostKey } from "../lib/ai/cost-budget";
+import { prisma } from "../../lib/prisma";
+import { withTenantContext } from "../../lib/auth-db";
+import { getLowStockProducts, getRecentOrders, getRevenueTrend } from "../../lib/dashboard-home/panels";
+import { getLowStockCount } from "../../lib/dashboard-home/widgets";
+import { getReadMap, loadNotificationCounts, markNotificationsRead, notificationKeysFor } from "../../lib/dashboard-notifications";
+import { buildItems, fingerprintFor, isUnread, NOTIFICATION_KEYS } from "../../lib/dashboard-notifications-shared";
+import { aiCostKey } from "../../lib/ai/cost-budget";
 
 const SUB = "demo";
 let tenantId = "";

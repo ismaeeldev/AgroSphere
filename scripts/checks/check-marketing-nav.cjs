@@ -1,9 +1,9 @@
-// Marketing navbar keyboard/a11y probe. Usage: node scripts/check-marketing-nav.cjs [baseUrl]   (needs the prod server on :3300)
+// Marketing navbar keyboard/a11y probe. Usage: node scripts/checks/check-marketing-nav.cjs [baseUrl]   (needs the prod server on :3300)
 // Desktop 1280px: skip link works, Tab reaches every top-level control, each dropdown opens with Enter/Space/ArrowDown,
 // arrows move between items, Esc closes and returns focus to the trigger, aria-expanded/aria-controls are correct, header height is
 // constant across scroll (CLS 0). Mobile 390px: sheet opens, focus is trapped, Esc closes and restores focus, no scrollbar width shift.
 const { chromium } = require("playwright");
-const { withBrowserLock } = require("./browserlock.cjs");
+const { withBrowserLock } = require("../dev/browserlock.cjs");
 const BASE = process.argv[2] || "http://localhost:3300";
 const fails = [];
 let pass = 0;

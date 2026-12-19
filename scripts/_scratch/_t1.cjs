@@ -1,5 +1,5 @@
 const { chromium, devices } = require("playwright");
-const { withBrowserLock } = require("./browserlock.cjs");
+const { withBrowserLock } = require("../dev/browserlock.cjs");
 const fs=require("fs");
 const B="http://localhost:3300";
 const P=["/","/features","/pricing","/about","/contact","/get-started","/faq","/changelog","/security","/status","/privacy","/terms","/dpa","/demo","/integrations","/nope"];

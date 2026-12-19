@@ -1,13 +1,13 @@
 // F-201 regression (real Neon, THROWAWAY tenant, purged, fake Stripe): overdue paid oversold orders are refunded and cancelled ONCE by the
 // daily sweep; recent orders, orders without a Stripe payment and non-oversold orders are left alone; a Stripe failure leaves the order oversold.
-// Run: npx tsx --env-file=.env.local --test --test-force-exit tests/fr-f201-oversold-auto-refund-db.test.mts
+// Run: npx tsx --env-file=.env.local --test --test-force-exit tests/checkout-payments/fr-f201-oversold-auto-refund-db.test.mts
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
 
-const { prisma } = await import("../lib/prisma");
-const H = await import("./helpers/audit-a.mts");
-const { getStripe } = await import("../lib/stripe/client");
-const { runOversoldAutoRefund } = await import("../lib/orders/oversold-auto-refund");
+const { prisma } = await import("../../lib/prisma");
+const H = await import("../helpers/audit-a.mts");
+const { getStripe } = await import("../../lib/stripe/client");
+const { runOversoldAutoRefund } = await import("../../lib/orders/oversold-auto-refund");
 await H.captureEmails();
 
 const fx = await H.seedTenant("business", [10, 20], [100, 100]);

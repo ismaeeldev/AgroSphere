@@ -2,8 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { dealerLicenceLine, dealerLicenceExpired } from "../lib/store-policies/dealer-licence";
-import { parsePolicyInput, EMPTY_POLICIES } from "../lib/store-policies/shared";
+import { dealerLicenceLine, dealerLicenceExpired } from "../../lib/store-policies/dealer-licence";
+import { parsePolicyInput, EMPTY_POLICIES } from "../../lib/store-policies/shared";
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 test("line and expiry", () => {
   assert.equal(dealerLicenceLine({ no: "PD/2024/77", issuer: "State Agri Dept", expiry: "2027-03-31" }), "Dealer licence PD/2024/77, issued by State Agri Dept, valid until 2027-03-31");
@@ -24,9 +24,9 @@ test("settings validation", () => {
   assert.ok(!badNo.ok && badNo.field === "dealerLicenceNo");
 });
 test("footer, invoice and sale blocks are wired", () => {
-  assert.ok(read("../components/storefront/layout/StorefrontFooter.tsx").includes("footer-dealer-licence"));
-  assert.ok(read("../app/(storefront)/layout.tsx").includes("dealerLicence={chrome.dealerLicence}"));
-  assert.ok(read("../lib/orders/invoice-pdf.ts").includes("sellerDealerLicence"));
-  assert.ok(read("../lib/checkout/cart.ts").includes("licenceExpired && it.product.regulatoryClass"));
-  assert.ok(read("../lib/storefront/product-actions.ts").includes("dealerLicenceExpired(t?.dealerLicenceExpiry)"));
+  assert.ok(read("../../components/storefront/layout/StorefrontFooter.tsx").includes("footer-dealer-licence"));
+  assert.ok(read("../../app/(storefront)/layout.tsx").includes("dealerLicence={chrome.dealerLicence}"));
+  assert.ok(read("../../lib/orders/invoice-pdf.ts").includes("sellerDealerLicence"));
+  assert.ok(read("../../lib/checkout/cart.ts").includes("licenceExpired && it.product.regulatoryClass"));
+  assert.ok(read("../../lib/storefront/product-actions.ts").includes("dealerLicenceExpired(t?.dealerLicenceExpiry)"));
 });

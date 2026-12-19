@@ -2,11 +2,11 @@
 // purged at the end). Asserts: no handler answers 5xx for malformed / hostile input (null bytes, huge numbers, wrong types, array bodies,
 // nested junk, hostile query strings). Excluded on purpose (side effects / owned by other agents): billing, mfa, password, staff invite/transfer,
 // orders/*, multipart uploads.
-// Run: npx tsx --env-file=.env.local tests/audit-c-fuzz-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/audit/audit-c-fuzz-db.test.mts
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { actAs, call, createTenant, installSessionStub, purgeTenant } from "./helpers/r12i.mts";
+import { actAs, call, createTenant, installSessionStub, purgeTenant } from "../helpers/r12i.mts";
 
 installSessionStub();
 const root = path.resolve("app/api/dashboard");
@@ -22,8 +22,8 @@ const files: string[] = [];
 
 const run = Date.now().toString(36);
 const sub = `auditcf-${run}`;
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
 const T = await createTenant(sub, "business", `auditc fuzz ${run}`);
 const OWNER = `auditcf_owner_${run}`;
 const NUL = "a\u0000b";

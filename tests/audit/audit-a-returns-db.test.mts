@@ -1,12 +1,12 @@
 // audit-a: return requests (state machine + the refund tie-in) against real Neon, THROWAWAY tenant (tag auda, purged). Emails are injected, nothing is sent.
-// Run: npx tsx --env-file=.env.local tests/audit-a-returns-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/audit/audit-a-returns-db.test.mts
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
 
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const H = await import("./helpers/audit-a.mts");
-const { resolveReturnRequest, createReturnRequest } = await import("../lib/returns/server");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const H = await import("../helpers/audit-a.mts");
+const { resolveReturnRequest, createReturnRequest } = await import("../../lib/returns/server");
 
 const fx = await H.seedTenant("standard", [10, 20], [50, 50]);
 await prisma.tenant.update({ where: { id: fx.T }, data: { returnWindowDays: 14 } });

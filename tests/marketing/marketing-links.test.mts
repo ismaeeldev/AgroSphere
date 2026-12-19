@@ -1,10 +1,10 @@
 // Static marketing link crawler (no server). Collects internal hrefs from marketing pages, components and seeded content,
 // asserts each resolves to a real route under app/, and that #anchors exist in the target page source.
-// Run: npx tsx tests/marketing-links.test.mts
+// Run: npx tsx tests/marketing/marketing-links.test.mts
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import path from "node:path";
 
-const root = path.resolve(import.meta.dirname, "..");
+const root = path.resolve(import.meta.dirname, "..", "..");
 let pass = 0;
 const fails: string[] = [];
 const ok = (c: boolean, m: string) => (c ? pass++ : fails.push(m));

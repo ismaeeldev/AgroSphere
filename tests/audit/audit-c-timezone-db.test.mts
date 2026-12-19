@@ -1,9 +1,9 @@
 // Audit C-006: every timezone the settings route ACCEPTS (isValidTimeZone) must also be understood by Postgres `AT TIME ZONE`, with the SAME
 // UTC offset as the JS day math (lib/tz). Otherwise finance/analytics SQL either throws (500) or buckets by a different offset than the windows.
-// Run: npx tsx --env-file=.env.local tests/audit-c-timezone-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/audit/audit-c-timezone-db.test.mts
 import assert from "node:assert/strict";
-import { prisma } from "../lib/prisma";
-import { isValidTimeZone } from "../lib/tz";
+import { prisma } from "../../lib/prisma";
+import { isValidTimeZone } from "../../lib/tz";
 
 const candidates = [
   ...(Intl as unknown as { supportedValuesOf(k: string): string[] }).supportedValuesOf("timeZone"),

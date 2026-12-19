@@ -1,11 +1,11 @@
 // Audit B-11: tenant-deletion customer export links. Throwaway tenant + 2 customers (purged). No email is sent (injected sender).
-// Run: npx tsx --env-file=.env.local tests/superadmin-b-export-links-db.test.mts
-import { createTenant, purgeTenant } from "./helpers/r12i.mts";
+// Run: npx tsx --env-file=.env.local tests/superadmin/superadmin-b-export-links-db.test.mts
+import { createTenant, purgeTenant } from "../helpers/r12i.mts";
 
-const L = await import("../lib/customer-export-links");
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext, withPlatformContext } = await import("../lib/auth-db");
-const route = await import("../app/api/data-export/[token]/route");
+const L = await import("../../lib/customer-export-links");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext, withPlatformContext } = await import("../../lib/auth-db");
+const route = await import("../../app/api/data-export/[token]/route");
 const { NextRequest } = await import("next/server");
 let failed = 0;
 const check = (n: string, c: boolean, d = "") => { console.log(`${c ? "ok  " : "FAIL"} - ${n}${d ? `  [${d}]` : ""}`); if (!c) failed++; };

@@ -1,26 +1,26 @@
 // Module 11 retest (no network, no DB, no paid vendors): upload validation, zip bombs, chunking, prompt injection
 // structure, history truncation, chat pipeline ordering with fakes, cost cap atomicity, diagnosis service with fakes,
-// classifier output parsing, anomaly maths. Run: npx tsx --env-file=.env.local tests/module11-retest.test.mts
+// classifier output parsing, anomaly maths. Run: npx tsx --env-file=.env.local tests/ai-rag/module11-retest.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { deflateRawSync } from "node:zlib";
-import { sniffDocumentMime, validateDocumentUpload, sanitizeFileName } from "../lib/rag/validate-upload";
-import { inspectZip, verifyZipInflation } from "../lib/rag/extract";
-import { hasPdfEncryption, handleDocumentUpload, withExtensionFor, type UploadDeps } from "../lib/rag/upload";
-import { chunkPages, estimateTokens, normalizeText } from "../lib/rag/chunking";
-import { CHUNK_MAX_TOKENS } from "../lib/rag/constants";
-import { toVectorLiteral, validateVectors, makeEmbedder } from "../lib/rag/embeddings";
-import { buildSystemPrompt } from "../lib/ai/chat/prompt";
-import { fitPrompt } from "../lib/ai/chat/prompt-budget";
-import { runChat, type ChatDeps } from "../lib/ai/chat/service";
-import { openStreamWithFallback } from "../lib/ai/chat/llm";
-import { checkAndReserveAiCostBudget, createMemoryCostStore, dailyCapFor, releaseAiCostBudget, reserveAgainstCap } from "../lib/ai/cost-budget";
-import { parseClassifierOutput, heuristicScan, stripContentTags, classifyContent, ModerationUnavailableError } from "../lib/moderation/classify-content";
-import { isAnomalous } from "../lib/moderation/pipelines";
-import { normalizeKindwiseResponse } from "../lib/diagnosis/kindwise";
-import { validateFileMeta, validateImageBytes } from "../lib/diagnosis/image-validation";
-import { isBelowFloor, runDiagnosis, type DiagnosisDeps } from "../lib/diagnosis/service";
-import { parseThreshold } from "../lib/diagnosis/config";
+import { sniffDocumentMime, validateDocumentUpload, sanitizeFileName } from "../../lib/rag/validate-upload";
+import { inspectZip, verifyZipInflation } from "../../lib/rag/extract";
+import { hasPdfEncryption, handleDocumentUpload, withExtensionFor, type UploadDeps } from "../../lib/rag/upload";
+import { chunkPages, estimateTokens, normalizeText } from "../../lib/rag/chunking";
+import { CHUNK_MAX_TOKENS } from "../../lib/rag/constants";
+import { toVectorLiteral, validateVectors, makeEmbedder } from "../../lib/rag/embeddings";
+import { buildSystemPrompt } from "../../lib/ai/chat/prompt";
+import { fitPrompt } from "../../lib/ai/chat/prompt-budget";
+import { runChat, type ChatDeps } from "../../lib/ai/chat/service";
+import { openStreamWithFallback } from "../../lib/ai/chat/llm";
+import { checkAndReserveAiCostBudget, createMemoryCostStore, dailyCapFor, releaseAiCostBudget, reserveAgainstCap } from "../../lib/ai/cost-budget";
+import { parseClassifierOutput, heuristicScan, stripContentTags, classifyContent, ModerationUnavailableError } from "../../lib/moderation/classify-content";
+import { isAnomalous } from "../../lib/moderation/pipelines";
+import { normalizeKindwiseResponse } from "../../lib/diagnosis/kindwise";
+import { validateFileMeta, validateImageBytes } from "../../lib/diagnosis/image-validation";
+import { isBelowFloor, runDiagnosis, type DiagnosisDeps } from "../../lib/diagnosis/service";
+import { parseThreshold } from "../../lib/diagnosis/config";
 
 const PDF = Buffer.concat([Buffer.from("%PDF-1.7\n"), Buffer.alloc(100, 1)]);
 
@@ -447,8 +447,8 @@ describe("11.3 diagnosis", () => {
   });
 });
 
-import { parseAuthenticatedUrl } from "../lib/cloudinary/signed-delivery";
-import { MODERATION_MODEL } from "../lib/moderation/classify-content";
+import { parseAuthenticatedUrl } from "../../lib/cloudinary/signed-delivery";
+import { MODERATION_MODEL } from "../../lib/moderation/classify-content";
 describe("regressions from the real-vendor pass", () => {
   it("authenticated image URL: public_id has no extension, format split out; raw keeps its extension", () => {
     const img = parseAuthenticatedUrl("https://res.cloudinary.com/c/image/authenticated/s--AbC123xy--/v1794743080/agrosphere/t/diagnosis/abc123.webp");

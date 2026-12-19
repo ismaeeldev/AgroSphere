@@ -1,10 +1,10 @@
 // F-2745 regression: one carrier-NAT IP shared by many farmers must not be blocked after a handful of photos.
 // Runs the real per-IP limiter with an in-memory store: 15 different users on one IP in an hour are all allowed,
 // and the bound still applies at the configured hour limit.
-// Run: npx tsx tests/fr-f2745-diagnosis-ip-nat.test.mts
-import { checkDiagnosisIpRateLimit } from "../lib/diagnosis/rate-limit";
-import { DIAGNOSIS_IP_RATE_LIMITS } from "../lib/diagnosis/config";
-import { createMemoryStore } from "../lib/rate-limit/store";
+// Run: npx tsx tests/ai-rag/fr-f2745-diagnosis-ip-nat.test.mts
+import { checkDiagnosisIpRateLimit } from "../../lib/diagnosis/rate-limit";
+import { DIAGNOSIS_IP_RATE_LIMITS } from "../../lib/diagnosis/config";
+import { createMemoryStore } from "../../lib/rate-limit/store";
 
 let failures = 0;
 function check(name: string, ok: boolean) {

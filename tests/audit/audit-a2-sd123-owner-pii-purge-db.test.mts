@@ -2,14 +2,14 @@
 // closes the Connect account + deletes the Stripe customer (stubbed Stripe), clears the stored ids; a failing close is audited and keeps ids for retry.
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { createTenant, purgeTenant } from "./helpers/r12i.mts";
+import { createTenant, purgeTenant } from "../helpers/r12i.mts";
 
 const sub = `a2p${Date.now().toString(36)}`;
 describe("A2 SD-123 owner PII purge + Stripe close", async () => {
-  const { prisma } = await import("../lib/prisma");
-  const { withTenantContext } = await import("../lib/auth-db");
-  const { hardDeleteTenant, purgeDeps, closeTenantStripeObjects } = await import("../lib/inngest/functions/tenant-deletion-expiry");
-  const { encryptAccountId } = await import("../lib/stripe/connect-account-crypto");
+  const { prisma } = await import("../../lib/prisma");
+  const { withTenantContext } = await import("../../lib/auth-db");
+  const { hardDeleteTenant, purgeDeps, closeTenantStripeObjects } = await import("../../lib/inngest/functions/tenant-deletion-expiry");
+  const { encryptAccountId } = await import("../../lib/stripe/connect-account-crypto");
   let t = "";
   const closed: string[] = [];
   const ownerEmail = `owner@${sub}.example.test`;

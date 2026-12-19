@@ -1,23 +1,23 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- loose Stripe fakes */
 // Stripe fee pass-through (no platform take rate): fee model, reconciliation (fake Stripe), checkout params, dispute recovery,
 // Inngest job, export columns, copy and static scans. No network, no DB.
-// Run: npx tsx --env-file=.env.local tests/stripe-fee-passthrough.test.mts
+// Run: npx tsx --env-file=.env.local tests/checkout-payments/stripe-fee-passthrough.test.mts
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import path from "node:path";
 import { renderToString } from "react-dom/server";
 import { createElement } from "react";
 
-const root = path.resolve(import.meta.dirname, "..");
-const { estimateStripeFeeMinor, platformNetMinor, companyNetMinor, FEE_EXAMPLE } = await import("../lib/payments/stripe-fee");
-const { buildCheckoutSessionParams, computeApplicationFeeMinor } = await import("../lib/checkout/take-rate");
-const { reconcileOrderStripeFee, chargeToFacts, feeReconcileKey } = await import("../lib/payments/fee-reconcile");
-const { planDisputeRecovery } = await import("../lib/payments/dispute-recovery");
-const { runFeeReconcileJob } = await import("../lib/inngest/functions/fee-reconcile");
-const { orderCsvColumns } = await import("../lib/orders/export-orders");
-const { FEE_COPY } = await import("../lib/payments/fee-copy");
-type Facts = import("../lib/payments/fee-reconcile").ChargeFeeFacts;
-type Order = import("../lib/payments/fee-reconcile").FeeReconcileOrder;
+const root = path.resolve(import.meta.dirname, "..", "..");
+const { estimateStripeFeeMinor, platformNetMinor, companyNetMinor, FEE_EXAMPLE } = await import("../../lib/payments/stripe-fee");
+const { buildCheckoutSessionParams, computeApplicationFeeMinor } = await import("../../lib/checkout/take-rate");
+const { reconcileOrderStripeFee, chargeToFacts, feeReconcileKey } = await import("../../lib/payments/fee-reconcile");
+const { planDisputeRecovery } = await import("../../lib/payments/dispute-recovery");
+const { runFeeReconcileJob } = await import("../../lib/inngest/functions/fee-reconcile");
+const { orderCsvColumns } = await import("../../lib/orders/export-orders");
+const { FEE_COPY } = await import("../../lib/payments/fee-copy");
+type Facts = import("../../lib/payments/fee-reconcile").ChargeFeeFacts;
+type Order = import("../../lib/payments/fee-reconcile").FeeReconcileOrder;
 
 let pass = 0;
 const t = async (name: string, fn: () => void | Promise<void>) => {
@@ -332,14 +332,14 @@ await t("order CSV has stripe_fee and net_amount (net = total - fee)", () => {
 
 // ---- 7b. the Connect verification script logic against a fake Stripe ---------------------------------------------------
 await t("verify-stripe-fees-connect dry-run logic: every row PASSES (platform net 0, company net = amount - fee)", async () => {
-  const { runVerification, makeFakeStripe } = await import("../scripts/verify-stripe-fees-connect.mts");
+  const { runVerification, makeFakeStripe } = await import("../../scripts/checks/verify-stripe-fees-connect.mts");
   const rows = await runVerification(makeFakeStripe(), { log: () => undefined });
   assert.equal(rows.length, 4);
   assert.ok(rows.every((r) => r.ok && r.platformNet === 0));
   assert.ok(rows.some((r) => r.action === "reverse_shortfall"));
 });
 await t("verify script refuses a live key", () => {
-  const src = readFileSync(path.join(root, "scripts/verify-stripe-fees-connect.mts"), "utf8");
+  const src = readFileSync(path.join(root, "scripts/checks/verify-stripe-fees-connect.mts"), "utf8");
   assert.ok(src.includes(String.raw`startsWith("sk_test_")`));
   assert.match(src, /never runs in live mode/);
 });
@@ -350,8 +350,8 @@ await t("required copy is present and says the fee is Stripe's", () => {
   assert.match(FEE_COPY.exampleLine, /100 sale\. Stripe fee 3\.20\. You receive 96\.80/);
   assert.equal(FEE_COPY.faqQuestion, "Do you take a commission on my sales?");
 });
-const { HowPaymentsWork } = await import("../components/dashboard/payments/StripeFeeInfo");
-const { PaymentBreakdown } = await import("../components/dashboard/orders/PaymentBreakdown");
+const { HowPaymentsWork } = await import("../../components/dashboard/payments/StripeFeeInfo");
+const { PaymentBreakdown } = await import("../../components/dashboard/orders/PaymentBreakdown");
 await t("renderToString: How payments work + payment breakdown", () => {
   const h = renderToString(createElement(HowPaymentsWork));
   for (const s of ["How payments work", "3.20", "96.80", "stripe.com/pricing", "adds no fee"]) assert.ok(h.includes(s), s);

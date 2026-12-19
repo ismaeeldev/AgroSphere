@@ -1,7 +1,7 @@
 // F-2738: a photo that is not a plant, or whose identification failed at the vendor, is not kept.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { runDiagnosis, type DiagnosisDeps } from "../lib/diagnosis/service";
+import { runDiagnosis, type DiagnosisDeps } from "../../lib/diagnosis/service";
 
 const jpg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0]), Buffer.alloc(200, 7), Buffer.from([0xff, 0xd9])]);
 const file = () => new File([new Uint8Array(jpg)], "photo.jpg", { type: "image/jpeg" });

@@ -1,7 +1,7 @@
 // F-1343 regression: a shipped parcel that comes back can be sent back to processing; nothing else about the state machine loosened.
-// Run: npx tsx tests/fr-f1343-shipped-return.test.mts
+// Run: npx tsx tests/dashboard/fr-f1343-shipped-return.test.mts
 import { readFileSync } from "node:fs";
-import { getValidNextStatuses, isAllowedTransition } from "../lib/orders/transitions";
+import { getValidNextStatuses, isAllowedTransition } from "../../lib/orders/transitions";
 
 let failures = 0;
 function check(name: string, ok: boolean) {

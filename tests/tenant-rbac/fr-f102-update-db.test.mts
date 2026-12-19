@@ -2,9 +2,9 @@
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-const { prisma } = await import("../lib/prisma");
-const R = await import("./helpers/r12i.mts");
-const { updatePendingApplication } = await import("../lib/applications/update-pending");
+const { prisma } = await import("../../lib/prisma");
+const R = await import("../helpers/r12i.mts");
+const { updatePendingApplication } = await import("../../lib/applications/update-pending");
 const made: string[] = [];
 const mk = async (status: "pending" | "active") => {
   const id = await R.createTenant(`f102u-${status}-${Date.now().toString(36)}`, "startup", `F102U ${status}`);
@@ -21,7 +21,7 @@ describe("F-102 correct a pending application", () => {
     const row = await prisma.tenant.findUniqueOrThrow({ where: { id }, select: { ownerEmail: true, plan: true } });
     assert.equal(row.ownerEmail, "new-owner@example.com");
     assert.equal(row.plan, "business");
-    const { withPlatformContext } = await import("../lib/auth-db");
+    const { withPlatformContext } = await import("../../lib/auth-db");
     const audit = await withPlatformContext((tx) => tx.auditLog.findFirst({ where: { targetId: id, action: "tenant_edited" } }));
     assert.ok(audit, "audit row");
     const same = await updatePendingApplication(id, { plan: "business" });
@@ -31,8 +31,8 @@ describe("F-102 correct a pending application", () => {
     const id = await mk("active");
     assert.deepEqual(await updatePendingApplication(id, { plan: "business" }), { updated: false });
     assert.equal((await prisma.tenant.findUniqueOrThrow({ where: { id }, select: { plan: true } })).plan, "startup");
-    const route = readFileSync(new URL("../app/api/get-started/update/route.ts", import.meta.url), "utf8");
+    const route = readFileSync(new URL("../../app/api/get-started/update/route.ts", import.meta.url), "utf8");
     assert.ok(route.includes("verifyStatusToken") && route.includes("withCsrfCheck(null") && route.includes("ratelimit:application-update") && route.includes("previousEmail"));
-    assert.ok(readFileSync(new URL("../app/(marketing)/get-started/status/page.tsx", import.meta.url), "utf8").includes("<EditApplicationForm"));
+    assert.ok(readFileSync(new URL("../../app/(marketing)/get-started/status/page.tsx", import.meta.url), "utf8").includes("<EditApplicationForm"));
   });
 });

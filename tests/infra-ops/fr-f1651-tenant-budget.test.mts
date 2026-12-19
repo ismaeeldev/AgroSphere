@@ -2,9 +2,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-const { countsAgainstTenantBudget, TENANT_API_BUDGET_PER_MIN } = await import("../lib/rate-limit/edge-proxy");
-const { limit } = await import("../lib/rate-limit/limit");
-const { processMemoryStore } = await import("../lib/rate-limit/store");
+const { countsAgainstTenantBudget, TENANT_API_BUDGET_PER_MIN } = await import("../../lib/rate-limit/edge-proxy");
+const { limit } = await import("../../lib/rate-limit/limit");
+const { processMemoryStore } = await import("../../lib/rate-limit/store");
 test("which paths count", () => {
   for (const p of ["/api/storefront/cart", "/api/storefront/checkout/create-session", "/api/diagnose", "/api/chat"]) assert.equal(countsAgainstTenantBudget(p), true, p);
   for (const p of ["/api/dashboard/orders", "/api/inngest", "/api/webhooks/stripe", "/api/auth/session", "/products", "/_next/static/x.js"]) assert.equal(countsAgainstTenantBudget(p), false, p);
@@ -18,6 +18,6 @@ test("aggregate budget: many visitors share one tenant counter and the next tena
   assert.ok(TENANT_API_BUDGET_PER_MIN >= 100);
 });
 test("proxy adapter applies it after the per-IP decision and fails open", () => {
-  const s = readFileSync(new URL("../lib/rate-limit/edge-proxy.ts", import.meta.url), "utf8");
+  const s = readFileSync(new URL("../../lib/rate-limit/edge-proxy.ts", import.meta.url), "utf8");
   assert.ok(s.includes('prefix: "ratelimit:tenant-budget"') && s.includes('onError: "open"') && s.indexOf("decideEdgeLimit") < s.indexOf("tenant-budget"));
 });

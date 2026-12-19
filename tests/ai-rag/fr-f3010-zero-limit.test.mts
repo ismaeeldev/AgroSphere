@@ -1,7 +1,7 @@
 // F-3010: a limit of 0 is refused, empty still means no limit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseSettingsInput } from "../lib/ai/byok/settings-input";
+import { parseSettingsInput } from "../../lib/ai/byok/settings-input";
 test("zero limits refused", () => {
   assert.equal(parseSettingsInput({ dailyMessages: 0 }).ok, false);
   assert.equal(parseSettingsInput({ monthlyMessages: 0 }).ok, false);

@@ -1,6 +1,6 @@
 // Final sweep: axe, touch emulation, forced-colors, RTL, scrollbar-gutter, pricing CTAs, 404 cards, nav links, FAQ accordion shift.
 const { chromium } = require("playwright");
-const { withBrowserLock } = require("./browserlock.cjs");
+const { withBrowserLock } = require("../dev/browserlock.cjs");
 const fs = require("fs"), path = require("path");
 const BASE = "http://localhost:3300";
 const PAGES = ["/", "/features", "/pricing", "/about", "/contact", "/get-started", "/faq", "/changelog", "/security", "/status", "/privacy", "/terms", "/dpa", "/demo", "/integrations", "/nope"];
@@ -91,5 +91,5 @@ const log = (...a) => { const s = a.join(" "); out.push(s); console.log(s); };
     }
     await b.close();
   });
-  fs.writeFileSync(path.resolve(__dirname, "../../docs/marketing-shots/final-sweep.txt"), out.join("\n"));
+  fs.writeFileSync(path.resolve(__dirname, "../../../docs/marketing-shots/final-sweep.txt"), out.join("\n"));
 })();

@@ -1,14 +1,14 @@
 // F-3900 (suspension notice failure is queued in the outbox) and F-3901 (failed trial reminder releases its claim so the next run retries).
 // Uses one throwaway tenant (createTenant) and a fake clock; the demo tenant is never touched.
-// Run: npx tsx --env-file=.env.local --test --test-force-exit tests/fr-f3900-f3901-billing-db.test.mts
+// Run: npx tsx --env-file=.env.local --test --test-force-exit tests/checkout-payments/fr-f3900-f3901-billing-db.test.mts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createTenant, purgeTenant } from "./helpers/r12i.mts";
+import { createTenant, purgeTenant } from "../helpers/r12i.mts";
 
 const run = Date.now().toString(36);
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const { runTrialExpiry, TRIAL_DAYS } = await import("../lib/billing/trial");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const { runTrialExpiry, TRIAL_DAYS } = await import("../../lib/billing/trial");
 
 const DAY = 86_400_000;
 

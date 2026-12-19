@@ -3,9 +3,9 @@ const { loadEnvConfig } = nextEnv;
 loadEnvConfig(process.cwd());
 
 import { chromium } from "playwright";
-import * as H from "../tests/helpers/audit-a.mts";
-import { createTenantSession } from "../lib/auth/tenant-credentials";
-import { withTenantContext } from "../lib/auth-db";
+import * as H from "../../tests/helpers/audit-a.mts";
+import { createTenantSession } from "../../lib/auth/tenant-credentials";
+import { withTenantContext } from "../../lib/auth-db";
 
 async function runDeepLiveAudit() {
   console.log("== Starting Deep Live UI Audit ==");

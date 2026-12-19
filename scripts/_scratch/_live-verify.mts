@@ -1,18 +1,18 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- dev QA script */
 // DEV-ONLY live verification round against the :3300 production build, on THROWAWAY tenants (vlv1, plus bare vlv-lc-* lifecycle rows).
-//   npx tsx --env-file=.env.local scripts/_live-verify.mts create | run [section...] | purge
+//   npx tsx --env-file=.env.local scripts/_scratch/_live-verify.mts create | run [section...] | purge
 // Never touches the demo tenant. Sessions are minted directly in the DB (no login, no email); no mail is sent on purpose.
 import bcrypt from "bcryptjs";
 import { randomBytes, randomUUID } from "node:crypto";
 import { deflateSync } from "node:zlib";
 import { generate, generateSecret } from "otplib";
 
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext, withPlatformContext } = await import("../lib/auth-db");
-const { provisionDemoTenant, deleteThrowawayDemoTenant } = await import("../lib/demo/provision");
-const { hashSessionToken } = await import("../lib/auth/session-token");
-const { issueStepUpToken } = await import("../lib/guards/require-recent-mfa");
-const { encrypt } = await import("../lib/encryption");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext, withPlatformContext } = await import("../../lib/auth-db");
+const { provisionDemoTenant, deleteThrowawayDemoTenant } = await import("../../lib/demo/provision");
+const { hashSessionToken } = await import("../../lib/auth/session-token");
+const { issueStepUpToken } = await import("../../lib/guards/require-recent-mfa");
+const { encrypt } = await import("../../lib/encryption");
 
 const SUB = "vlv1";
 const PORT = process.env.LIVE_PORT ?? "3300";
@@ -161,7 +161,7 @@ try {
     if (want("c002")) {
       const cloud = process.env.CLOUDINARY_CLOUD_NAME;
       const own = `https://res.cloudinary.com/${cloud}/image/upload/v1/agrosphere/${tenantId}/products/x.png`;
-      const { CATEGORY_ICON_NAME_LIST } = await import("../lib/category-icons");
+      const { CATEGORY_ICON_NAME_LIST } = await import("../../lib/category-icons");
       const icon = CATEGORY_ICON_NAME_LIST[0];
       const base = (over: Record<string, unknown>) => ({ name: `VLV c002 ${me}${Math.random().toString(36).slice(2, 6)}`, description: words(25), categoryId: catId, price: 5, currency: "USD", images: [own], stock: "3", lowStockThreshold: "1", regulatoryClass: "general_use", requiresApplicatorCredential: false, isActive: true, ...over });
       const a = await call(BASE, "/api/dashboard/products", { method: "POST", cookie: ownerCookie, body: base({ images: ["https://evil.example.com/track.png"] }) });
@@ -268,7 +268,7 @@ try {
     }
 
     if (want("c012")) {
-      const { resolveStorageCapBytes } = await import("../lib/storage-quota");
+      const { resolveStorageCapBytes } = await import("../../lib/storage-quota");
       const cap = await resolveStorageCapBytes(tenantId);
       const W = 24, H = 24; const raw = Buffer.alloc((W * 4 + 1) * H);
       for (let y = 0; y < H; y++) { raw[y * (W * 4 + 1)] = 0; for (let x = 0; x < W * 4; x++) raw[y * (W * 4 + 1) + 1 + x] = Math.floor(Math.random() * 256); }

@@ -2,7 +2,7 @@
 // convention, though it needs no database.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { htmlToText } from "../lib/resend";
+import { htmlToText } from "../../lib/resend";
 
 test("htmlToText keeps the words, the link targets and the line breaks", () => {
   const html = '<p>Hi Amina,</p><p>Your code is <b>123456</b>.</p><p><a href="https://shop.example.test/login">Sign in</a> &amp; continue</p>';

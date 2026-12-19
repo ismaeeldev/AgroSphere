@@ -1,8 +1,8 @@
-// Unit tests for Super Admin UI helpers (date ranges, saved views, count-up safety). Run: npx tsx tests/superadmin-d-ui.test.mts
+// Unit tests for Super Admin UI helpers (date ranges, saved views, count-up safety). Run: npx tsx tests/superadmin/superadmin-d-ui.test.mts
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { resolveRange, comparisonFor, pctChange } from "../components/platform/ui/date-range";
-import { readViews, saveView, deleteView } from "../components/platform/ui/saved-views";
+import { resolveRange, comparisonFor, pctChange } from "../../components/platform/ui/date-range";
+import { readViews, saveView, deleteView } from "../../components/platform/ui/saved-views";
 
 const now = new Date("2026-11-17T10:00:00Z");
 const r30 = resolveRange("30d", "previous", now);

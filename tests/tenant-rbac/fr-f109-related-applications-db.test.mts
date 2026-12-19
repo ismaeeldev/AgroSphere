@@ -1,8 +1,8 @@
 // F-109 / F-712: an application shows earlier ones with the same registration number or owner email.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createTenant, purgeTenant } from "./helpers/r12i.mts";
-import { matchRelated, normRegistration } from "../lib/tenant-related-applications";
+import { createTenant, purgeTenant } from "../helpers/r12i.mts";
+import { matchRelated, normRegistration } from "../../lib/tenant-related-applications";
 test("pure matching", () => {
   assert.equal(normRegistration(" reg-12/34 "), "REG1234");
   assert.deepEqual(matchRelated({ registration: "REG1234", email: "a@x.com" }, { registration: "REG1234", email: "b@x.com" }), ["registration number"]);
@@ -10,8 +10,8 @@ test("pure matching", () => {
   assert.deepEqual(matchRelated({ registration: "AB", email: "" }, { registration: "AB", email: "" }), [], "too-short registration numbers and empty emails never match");
 });
 test("DB lookup", async () => {
-  const { prisma } = await import("../lib/prisma");
-  const { findRelatedApplications } = await import("../lib/tenant-related-applications");
+  const { prisma } = await import("../../lib/prisma");
+  const { findRelatedApplications } = await import("../../lib/tenant-related-applications");
   const run = Date.now().toString(36);
   const ids: string[] = [];
   try {

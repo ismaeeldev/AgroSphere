@@ -1,25 +1,25 @@
 // Auth redesign, code-level (no browser): OTP editing rules, password strength, platform env pill, renderToString of the shared
 // primitives in every state, and static scans (colours, inline script/style, reduced motion, 44px targets, aria) of the auth files.
-// Run: npx tsx tests/auth-redesign.test.mts
-import "./helpers/css-stub.cjs";
+// Run: npx tsx tests/auth-security/auth-redesign.test.mts
+import "../helpers/css-stub.cjs";
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { createElement as h } from "react";
 import { renderToString } from "react-dom/server";
 import { readFileSync, existsSync, readdirSync } from "node:fs";
-import { otpInput, otpBackspace, otpDelete, otpMoveFocus, sanitizeDigits, isOtpComplete, toCells } from "../lib/auth-ui/otp";
-import { passwordStrength } from "../lib/auth-ui/password-strength";
-import { resolvePlatformEnv } from "../lib/auth-ui/platform-env";
-import { OtpInput } from "../components/auth/OtpInput";
-import { AuthField } from "../components/auth/AuthField";
-import { PasswordInput } from "../components/auth/PasswordInput";
-import { StrengthMeter } from "../components/auth/StrengthMeter";
-import { CountdownButton } from "../components/auth/CountdownButton";
-import { AuthNotice } from "../components/auth/AuthNotice";
-import { StatusPill } from "../components/auth/StatusPill";
-import { AuthHeader, StateBadge } from "../components/auth/AuthCard";
+import { otpInput, otpBackspace, otpDelete, otpMoveFocus, sanitizeDigits, isOtpComplete, toCells } from "../../lib/auth-ui/otp";
+import { passwordStrength } from "../../lib/auth-ui/password-strength";
+import { resolvePlatformEnv } from "../../lib/auth-ui/platform-env";
+import { OtpInput } from "../../components/auth/OtpInput";
+import { AuthField } from "../../components/auth/AuthField";
+import { PasswordInput } from "../../components/auth/PasswordInput";
+import { StrengthMeter } from "../../components/auth/StrengthMeter";
+import { CountdownButton } from "../../components/auth/CountdownButton";
+import { AuthNotice } from "../../components/auth/AuthNotice";
+import { StatusPill } from "../../components/auth/StatusPill";
+import { AuthHeader, StateBadge } from "../../components/auth/AuthCard";
 
-const src = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+const src = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
 
 describe("OTP editing rules", () => {
   it("sanitizes, caps and splits", () => {
@@ -112,7 +112,7 @@ describe("primitives render in every state", () => {
 });
 
 const FILES = [
-  ...readdirSync(new URL("../components/auth/", import.meta.url)).filter((f) => /\.(tsx?|css)$/.test(f)).map((f) => `components/auth/${f}`),
+  ...readdirSync(new URL("../../components/auth/", import.meta.url)).filter((f) => /\.(tsx?|css)$/.test(f)).map((f) => `components/auth/${f}`),
   "lib/auth-ui/otp.ts",
   "app/(dashboard)/dashboard/login/page.tsx",
   "app/(dashboard)/dashboard/accept-invite/page.tsx",
@@ -161,12 +161,12 @@ describe("static scans", () => {
   });
   it("loading.tsx exists for the tenant auth routes and uses skeletons", () => {
     for (const r of ["app/(dashboard)/dashboard/login", "app/(dashboard)/dashboard/accept-invite", "app/(dashboard)/dashboard/403", "app/(storefront)/forgot-password", "app/(storefront)/reset-password"]) {
-      assert.ok(existsSync(new URL(`../${r}/loading.tsx`, import.meta.url)), r);
+      assert.ok(existsSync(new URL(`../../${r}/loading.tsx`, import.meta.url)), r);
       assert.match(src(`${r}/loading.tsx`), /AuthSkeleton/);
     }
   });
   it("hero image is local and under 150 KB; no hero switch left", () => {
-    assert.ok(readFileSync(new URL("../public/images/auth/field.webp", import.meta.url)).length < 150 * 1024);
+    assert.ok(readFileSync(new URL("../../public/images/auth/field.webp", import.meta.url)).length < 150 * 1024);
     assert.equal(/x-search|"hero"/.test(src("components/auth/DashboardAuthShell.tsx")), false);
   });
 });

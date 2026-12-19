@@ -1,7 +1,7 @@
 // F-118 regression: one tenant must never end up with two paid platform subscriptions.
-// Run: npx tsx tests/fr-f118-double-subscription.test.mts
+// Run: npx tsx tests/checkout-payments/fr-f118-double-subscription.test.mts
 import { readFileSync } from "node:fs";
-import { pickLiveSubscription } from "../lib/billing/subscription-checkout";
+import { pickLiveSubscription } from "../../lib/billing/subscription-checkout";
 
 let failures = 0;
 function check(name: string, ok: boolean) {

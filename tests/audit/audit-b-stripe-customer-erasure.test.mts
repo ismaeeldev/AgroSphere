@@ -1,8 +1,8 @@
-// Audit B SD-315 regression: erasure deletes the Stripe Customer (TEST mode, real API). Run: npx tsx --env-file=.env.local tests/audit-b-stripe-customer-erasure.test.mts
+// Audit B SD-315 regression: erasure deletes the Stripe Customer (TEST mode, real API). Run: npx tsx --env-file=.env.local tests/audit/audit-b-stripe-customer-erasure.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { getStripe } from "../lib/stripe/client";
-import { deleteStripeCustomersFor } from "../lib/profile/delete-account";
+import { getStripe } from "../../lib/stripe/client";
+import { deleteStripeCustomersFor } from "../../lib/profile/delete-account";
 
 describe("SD-315 Stripe customer erasure", () => {
   it("deletes the matching customer only", async () => {

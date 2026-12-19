@@ -1,8 +1,8 @@
 // Module 15.2 - verifies wildcard DNS + SSL for a domain. Read-only (DNS lookups, a TLS handshake, HTTPS GETs). Run it AFTER
 // the domain is attached to the Vercel project:
-//   npx tsx scripts/verify-wildcard-domain.mts agrosphere.com [--tenant demo]
+//   npx tsx scripts/checks/verify-wildcard-domain.mts agrosphere.com [--tenant demo]
 // Exit 1 if any check fails (warnings do not fail).
-import { realDomainDeps, verifyWildcardDomain } from "../lib/deploy/domain-check";
+import { realDomainDeps, verifyWildcardDomain } from "../../lib/deploy/domain-check";
 
 const args = process.argv.slice(2);
 const domain = args.find((a) => !a.startsWith("--"));

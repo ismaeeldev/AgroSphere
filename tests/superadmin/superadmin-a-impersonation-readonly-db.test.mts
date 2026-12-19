@@ -3,14 +3,14 @@
 // requires that none of them reaches its business logic. Expected answer: 403 read_only_impersonation (guard pipeline) or any 401/403/404
 // refusal. Anything else (2xx, or a 4xx validation error that proves the handler ran) is listed in REACHED and fails the test unless it
 // is in ALLOWED_REACHED with a reason. Real Neon, throwaway tenant + platform user, purged at the end.
-// Run: npx tsx --env-file=.env.local tests/superadmin-a-impersonation-readonly-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/superadmin/superadmin-a-impersonation-readonly-db.test.mts
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { NextRequest } from "next/server";
-import { installCookieJar, jar, createPlatformUser, mkSession, cleanupPlatformUsers } from "./helpers/superadmin-a.mts";
+import { installCookieJar, jar, createPlatformUser, mkSession, cleanupPlatformUsers } from "../helpers/superadmin-a.mts";
 
 installCookieJar();
 
@@ -60,9 +60,9 @@ function walk(d: string, out: string[] = []): string[] {
 }
 
 describe("impersonation is read-only on every mutating tenant route", async () => {
-  const { prisma } = await import("../lib/prisma");
-  const { withPlatformContext, withTenantContext } = await import("../lib/auth-db");
-  const { createTenant, purgeTenant } = await import("./helpers/r12i.mts");
+  const { prisma } = await import("../../lib/prisma");
+  const { withPlatformContext, withTenantContext } = await import("../../lib/auth-db");
+  const { createTenant, purgeTenant } = await import("../helpers/r12i.mts");
   const sub = `saaimp${Date.now().toString(36)}`;
   let tenantId = "";
   let adminId = "";
@@ -143,7 +143,7 @@ describe("impersonation is read-only on every mutating tenant route", async () =
   });
 
   it("the impersonation row can never act as a platform session and a stale one is dead", async () => {
-    const { requireSession } = await import("../lib/guards/require-session");
+    const { requireSession } = await import("../../lib/guards/require-session");
     jar.platform = raw; // replaying the tenant-side token as the platform cookie
     await assert.rejects(() => requireSession("platform"), (e: { type?: string }) => e?.type === "unauthenticated");
     jar.platform = undefined;

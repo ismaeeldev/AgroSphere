@@ -2,7 +2,7 @@
 // Closing pass F item 9: renders EVERY transactional email builder with hostile user content, asserts nothing unescaped reaches the HTML,
 // that every href is a well-formed http(s) URL (tenant links on the tenant's own host), and writes each rendered HTML file to a scratch folder
 // for eyeballing. No DB, no network: the send-style functions are captured through a Resend stub.
-// Run: npx tsx --env-file=.env.local tests/closing-f-email-templates.test.mts   (OUT_DIR=<dir> to choose where the .html files go)
+// Run: npx tsx --env-file=.env.local tests/closing/closing-f-email-templates.test.mts   (OUT_DIR=<dir> to choose where the .html files go)
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -10,7 +10,7 @@ import path from "node:path";
 const OUT = process.env.OUT_DIR ?? path.join(process.cwd(), "..", "email-render-out");
 fs.mkdirSync(OUT, { recursive: true });
 
-const { resend } = await import("../lib/resend");
+const { resend } = await import("../../lib/resend");
 const captured: { to: unknown; subject: string; html: string }[] = [];
 (resend.emails as any).send = async (p: any) => { captured.push({ to: p.to, subject: String(p.subject), html: String(p.html) }); return { data: { id: "cap" }, error: null }; };
 
@@ -19,17 +19,17 @@ const ROOT = process.env.ROOT_DOMAIN ?? "localhost:3000";
 const SUB = "acme-farm";
 const tenantUrl = (p: string) => `http://${SUB}.${ROOT}${p}`;
 
-const { buildOrderConfirmationHtml } = await import("../lib/notifications/order-confirmation");
-const billing = await import("../lib/notifications/platform-billing");
-const refunds = await import("../lib/notifications/refunds-disputes");
-const { buildResetEmail, buildPasswordChangedEmail } = await import("../lib/password-reset-email");
-const { onboardingEmail } = await import("../lib/onboarding-sequence");
-const { buildDigestEmail } = await import("../lib/orders/low-stock-digest");
-const { buildAbandonedCartEmail } = await import("../lib/cart-recovery/recover");
-const { buildBackInStockEmail } = await import("../lib/stock-watch/notify");
-const support = await import("../lib/support/notify");
-const applicant = await import("../lib/notifications/tenant-applicant");
-const deletion = await import("../lib/notifications/tenant-deletion");
+const { buildOrderConfirmationHtml } = await import("../../lib/notifications/order-confirmation");
+const billing = await import("../../lib/notifications/platform-billing");
+const refunds = await import("../../lib/notifications/refunds-disputes");
+const { buildResetEmail, buildPasswordChangedEmail } = await import("../../lib/password-reset-email");
+const { onboardingEmail } = await import("../../lib/onboarding-sequence");
+const { buildDigestEmail } = await import("../../lib/orders/low-stock-digest");
+const { buildAbandonedCartEmail } = await import("../../lib/cart-recovery/recover");
+const { buildBackInStockEmail } = await import("../../lib/stock-watch/notify");
+const support = await import("../../lib/support/notify");
+const applicant = await import("../../lib/notifications/tenant-applicant");
+const deletion = await import("../../lib/notifications/tenant-deletion");
 
 type Mail = { name: string; subject?: string; html: string; tenantHost?: boolean };
 const mails: Mail[] = [];

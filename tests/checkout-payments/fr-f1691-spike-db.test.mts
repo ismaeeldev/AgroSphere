@@ -1,10 +1,10 @@
 // F-1691 (real Neon, THROWAWAY tenant, purged): 10+ failed checkouts from distinct customers in an hour alert the store staff; fewer, or repeats by one customer, do not.
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const H = await import("./helpers/audit-a.mts");
-const { runFailedPaymentSpikeForTenant, isFailedPaymentSpike } = await import("../lib/checkout/failed-payment-spike");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const H = await import("../helpers/audit-a.mts");
+const { runFailedPaymentSpikeForTenant, isFailedPaymentSpike } = await import("../../lib/checkout/failed-payment-spike");
 const fx = await H.seedTenant("business", [10], [50]);
 after(async () => { await H.purgeAll(fx.T); await prisma.$disconnect(); });
 describe("F-1691 spike alert", () => {

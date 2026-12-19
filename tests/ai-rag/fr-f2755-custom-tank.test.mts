@@ -1,8 +1,8 @@
 // F-2755: the farmer's own tank size (any 5-1000 L, one decimal) is accepted and planned exactly, not replaced by a preset.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isValidTankLiters, parseSavedInputs } from "../lib/dosage/calc";
-import { computeDosePlan, type PlanConfig } from "../lib/dosage/plan";
+import { isValidTankLiters, parseSavedInputs } from "../../lib/dosage/calc";
+import { computeDosePlan, type PlanConfig } from "../../lib/dosage/plan";
 
 const cfg: PlanConfig = {
   baseDoseValue: 2.5, baseDoseUnit: "liters", maxDoseValue: 5, packSizeValue: null, waterLitersPerAcre: 100, sprayCount: 1, sprayIntervalDays: null,

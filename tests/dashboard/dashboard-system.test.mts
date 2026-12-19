@@ -1,6 +1,6 @@
 // Dashboard design system, code level: shared components in every state (renderToString), interaction-state scans,
 // route coverage (loading.tsx / shared table / mutation feedback) and notification helpers.
-// Run: npx tsx --env-file=.env.local tests/dashboard-system.test.mts
+// Run: npx tsx --env-file=.env.local tests/dashboard/dashboard-system.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { createElement as h, type ReactElement } from "react";
@@ -15,7 +15,7 @@ import type { ColumnDef } from "@tanstack/react-table";
 const router = { back() {}, forward() {}, refresh() {}, push() {}, replace() {}, prefetch() {} };
 const wrap = (el: ReactElement, path = "/dashboard/products"): string =>
   renderToString(h(AppRouterContext.Provider, { value: router as never }, h(PathnameContext.Provider, { value: path }, h(SearchParamsContext.Provider, { value: new URLSearchParams() as never }, el)))).replace(/<!-- -->/g, "");
-const ROOT = new URL("..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1").replace(/%20/g, " ");
+const ROOT = new URL("../..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1").replace(/%20/g, " ");
 const src = (p: string) => readFileSync(join(ROOT, p), "utf8");
 function walk(dir: string, out: string[] = []): string[] {
   for (const n of readdirSync(dir)) {
@@ -36,7 +36,7 @@ const rows: Row[] = Array.from({ length: 12 }, (_, i) => ({ id: `r${i}`, name: `
 const empty = { icon: (await import("lucide-react")).Package, title: "No items yet", description: "Add your first item.", action: { label: "Add item", href: "/x" } };
 
 describe("DataTable states (dashboard flavour)", async () => {
-  const { DataTable } = await import("../components/dashboard/DataTable");
+  const { DataTable } = await import("../../components/dashboard/DataTable");
   it("populated with 12 rows: toolbar (density + columns), sticky header, aria-sort, rich pagination", () => {
     const html = wrap(h(DataTable<Row>, { columns, data: rows, emptyState: empty, "aria-label": "Items", pageSize: 10 }));
     assert.match(html, /role="group" aria-label="Row density"/);
@@ -74,7 +74,7 @@ describe("DataTable states (dashboard flavour)", async () => {
 });
 
 describe("List components", async () => {
-  const P = await import("../components/dashboard/lists/UrlPagination");
+  const P = await import("../../components/dashboard/lists/UrlPagination");
   it("range text, clamping and URL param parsing (caps respected)", () => {
     assert.equal(P.rangeText(1, 25, 312), "1-25 of 312");
     assert.equal(P.rangeText(13, 25, 312), "301-312 of 312");
@@ -97,14 +97,14 @@ describe("List components", async () => {
     assert.match(wrap(h(P.PaginationView, { page: 13, pageSize: 25, total: 312, onPage: () => {}, onPageSize: () => {} })), /Page 13 of 13/);
   });
   it("filter chips: removable with named buttons; none renders nothing", async () => {
-    const { FilterChips } = await import("../components/dashboard/lists/FilterChips");
+    const { FilterChips } = await import("../../components/dashboard/lists/FilterChips");
     assert.equal(wrap(h(FilterChips, { chips: [], onRemove: () => {} })), "");
     const html = wrap(h(FilterChips, { chips: [{ key: "s", label: "Status", value: "Open" }, { key: "q", label: "Search", value: "urea" }], onRemove: () => {}, onClearAll: () => {} }));
     assert.match(html, /aria-label="Remove filter Status: Open"/);
     assert.match(html, /Clear all/);
   });
   it("search field: labelled, searchable role, clear button only with a value", async () => {
-    const { SearchField } = await import("../components/dashboard/lists/SearchField");
+    const { SearchField } = await import("../../components/dashboard/lists/SearchField");
     const a = wrap(h(SearchField, { label: "Search orders", value: "", onChange: () => {} }));
     assert.match(a, /role="search"/);
     assert.match(a, /<label[^>]*>Search orders<\/label>/);
@@ -115,7 +115,7 @@ describe("List components", async () => {
     assert.match(b, /motion-reduce:animate-none/);
   });
   it("copy button: labelled, 44px, motion-safe", async () => {
-    const { CopyButton } = await import("../components/dashboard/lists/CopyButton");
+    const { CopyButton } = await import("../../components/dashboard/lists/CopyButton");
     const html = wrap(h(CopyButton, { value: "abc", label: "Copy link" }));
     assert.match(html, /Copy link/);
     assert.match(html, /min-h-11/);
@@ -124,7 +124,7 @@ describe("List components", async () => {
 });
 
 describe("Button loading state", async () => {
-  const { Button } = await import("../components/ui/button");
+  const { Button } = await import("../../components/ui/button");
   it("loading keeps width (invisible label + overlaid spinner), disabled, aria-busy", () => {
     const html = wrap(h(Button as never, { loading: true }, "Save"));
     assert.match(html, /aria-busy="true"/);
@@ -137,7 +137,7 @@ describe("Button loading state", async () => {
 
 describe("Forms, header, notifications", async () => {
   it("sticky save bar states: clean, dirty, saving, error", async () => {
-    const { StickySaveBar, FormSectionCard, FieldError } = await import("../components/dashboard/forms/FormCards");
+    const { StickySaveBar, FormSectionCard, FieldError } = await import("../../components/dashboard/forms/FormCards");
     const clean = wrap(h(StickySaveBar, { dirty: false, saving: false }));
     assert.match(clean, /All changes saved\./);
     assert.match(clean, /<button[^>]*type="submit"[^>]*disabled/);
@@ -153,7 +153,7 @@ describe("Forms, header, notifications", async () => {
     assert.equal(wrap(h(FieldError, { id: "e", message: null })), "");
   });
   it("dashboard PageHeader: title, description, actions, breadcrumbs, hairline", async () => {
-    const { PageHeader } = await import("../components/dashboard/PageHeader");
+    const { PageHeader } = await import("../../components/dashboard/PageHeader");
     const html = wrap(h(PageHeader, { title: "Products", description: "Your catalog", actions: h("a", { href: "/x" }, "Add"), breadcrumbs: [{ label: "Dashboard", href: "/dashboard" }, { label: "Catalog", href: "/dashboard/c" }, { label: "Products" }] }));
     assert.match(html, /<h1[^>]*>Products<\/h1>/);
     assert.match(html, /h-px/);
@@ -161,7 +161,7 @@ describe("Forms, header, notifications", async () => {
     assert.match(html, /aria-current="page"/);
   });
   it("notifications menu: unread badge, accessible name states the number, read items not bold", async () => {
-    const { NotificationsMenu, notificationsLabel } = await import("../components/dashboard/layout/NotificationsMenu");
+    const { NotificationsMenu, notificationsLabel } = await import("../../components/dashboard/layout/NotificationsMenu");
     const items = [
       { key: "pending" as const, label: "Open orders", count: 4, href: "/dashboard/orders", fingerprint: "4", unread: true },
       { key: "lowStock" as const, label: "Low-stock products", count: 2, href: "/dashboard/products?stock=low_stock", fingerprint: "2", unread: false },
@@ -174,7 +174,7 @@ describe("Forms, header, notifications", async () => {
     assert.match(notificationsLabel(3), /3 items need attention/);
   });
   it("notification gating by role/plan mirrors nav and widget roles", async () => {
-    const { notificationKeysFor } = await import("../lib/dashboard-notifications");
+    const { notificationKeysFor } = await import("../../lib/dashboard-notifications");
     assert.deepEqual(notificationKeysFor(["order_manager"], "standard").sort(), ["messages", "pending", "tickets"].sort());
     const owner = notificationKeysFor(["tenant_owner"], "business");
     for (const k of ["pending", "lowStock", "disputes", "tickets", "reviews", "messages", "payments", "aiCap"]) assert.ok(owner.includes(k as never), k);
@@ -183,7 +183,7 @@ describe("Forms, header, notifications", async () => {
     assert.ok(!notificationKeysFor(["finance_manager"], "business").includes("payments"));
   });
   it("notification read helpers are pure and total", async () => {
-    const S = await import("../lib/dashboard-notifications-shared");
+    const S = await import("../../lib/dashboard-notifications-shared");
     assert.equal(S.fingerprintFor("aiCap", 87), "80");
     assert.equal(S.fingerprintFor("pending", 7), "7");
     const items = S.buildItems({ pending: 3, aiCap: 85 }, new Map([["pending", "3"]]));
@@ -317,7 +317,7 @@ describe("Optimistic action hook (static contract)", () => {
 });
 
 describe("Contrast of the new surfaces across tenant primaries", async () => {
-  const { readableInkOnTint } = await import("../lib/theme/contrast");
+  const { readableInkOnTint } = await import("../../lib/theme/contrast");
   const blend = (fg: string, bg: string, a: number) => {
     const n = (x: string, i: number) => parseInt(x.slice(i, i + 2), 16);
     return `#${[1, 3, 5].map((i) => Math.round(n(fg, i) * a + n(bg, i) * (1 - a)).toString(16).padStart(2, "0")).join("")}`;
@@ -332,14 +332,14 @@ describe("Contrast of the new surfaces across tenant primaries", async () => {
     }
   });
   it("badge pair (primary background with the generated foreground) clears 4.5 for every primary", async () => {
-    const { readableForeground } = await import("../lib/theme/contrast");
+    const { readableForeground } = await import("../../lib/theme/contrast");
     for (const p of PRIMARIES) assert.ok(ratio(readableForeground(p), p) >= 4.5, p);
   });
 });
 
 describe("Server-first first page + list query contract", async () => {
-  const lib = await import("../lib/dashboard-list-params");
-  const pf = await import("../lib/dashboard/prefetch-list");
+  const lib = await import("../../lib/dashboard-list-params");
+  const pf = await import("../../lib/dashboard/prefetch-list");
   it("server and client build the same query string (so seeded data is only used when it applies)", () => {
     const sp = new URLSearchParams("category=c1&stock=low_stock&q=%20urea%20&page=2&sort=price&dir=asc&status=active&junk=1");
     const opts = { sorts: ["name", "price", "stock"], statuses: ["active", "inactive", "archived"], defaultSort: null } as const;
@@ -384,7 +384,7 @@ describe("Server-first first page + list query contract", async () => {
 });
 
 describe("likeLiteral (search wildcard escaping)", async () => {
-  const { likeLiteral } = await import("../lib/dashboard-list-params");
+  const { likeLiteral } = await import("../../lib/dashboard-list-params");
   it("escapes % _ and backslash with a backslash, never a template literal", () => {
     assert.equal(likeLiteral("50%_off"), "50\\%\\_off");
     assert.equal(likeLiteral("a\\b"), "a\\\\b");

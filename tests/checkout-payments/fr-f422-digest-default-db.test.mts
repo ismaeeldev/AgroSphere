@@ -1,8 +1,8 @@
 // F-422 (real Neon, THROWAWAY tenant, purged): a newly created tenant has the low-stock digest ON; the schema and database defaults agree.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-const { prisma } = await import("../lib/prisma");
-const R = await import("./helpers/r12i.mts");
+const { prisma } = await import("../../lib/prisma");
+const R = await import("../helpers/r12i.mts");
 test("new tenant default is on", async () => {
   const id = await R.createTenant(`f422-${Date.now().toString(36)}`, "startup", "F422");
   try {

@@ -2,10 +2,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { isDemoTenantSubdomain } from "../lib/diagnosis/demo-limit.ts";
-import { parseNdjson } from "../components/storefront/chatbot/stream-client.ts";
+import { isDemoTenantSubdomain } from "../../lib/diagnosis/demo-limit.ts";
+import { parseNdjson } from "../../components/storefront/chatbot/stream-client.ts";
 
-const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
 
 test("demo detection and constants", () => {
   assert.equal(isDemoTenantSubdomain("demo"), true);

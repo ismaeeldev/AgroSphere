@@ -1,4 +1,4 @@
-// DEV-ONLY closing verification (one Chromium). usage: SA_CREDS=<path> SA_TENANT_ID=<throwaway> npx tsx scripts/superadmin-d-live-closing.mts [verify|audit|banner|sweep|vitals ...]
+// DEV-ONLY closing verification (one Chromium). usage: SA_CREDS=<path> SA_TENANT_ID=<throwaway> npx tsx scripts/superadmin/superadmin-d-live-closing.mts [verify|audit|banner|sweep|vitals ...]
 import { chromium, type Page } from "playwright";
 import { readFileSync } from "node:fs";
 import { BASE, login, log, stepUpIfPrompted, withBrowserLock } from "./superadmin-d-live-lib.mts";

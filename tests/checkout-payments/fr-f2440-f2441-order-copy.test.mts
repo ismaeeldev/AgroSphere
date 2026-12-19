@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const root = join(import.meta.dirname, "..");
+const root = join(import.meta.dirname, "..", "..");
 
 test("F-2440: cancelled and refunded map to a closed phase, not 'We've received your order'", () => {
   const src = readFileSync(join(root, "components/storefront/checkout/CheckoutSuccessStatus.tsx"), "utf8");

@@ -1,7 +1,7 @@
 // F-2721: instruction-like text planted in a product description is not passed to the agent as an instruction.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { wrapToolOutput } from "../lib/ai/tools/untrusted";
+import { wrapToolOutput } from "../../lib/ai/tools/untrusted";
 
 test("an injected instruction in a product description is removed from the tool result", () => {
   const out = wrapToolOutput("search_products", {

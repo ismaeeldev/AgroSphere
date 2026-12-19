@@ -1,14 +1,14 @@
 // audit-a: the order state machine against real Neon on a THROWAWAY tenant (tag auda, purged). The expected table is typed here from SRS 3.5.1a, NOT imported
 // from lib/orders/transitions.ts. Covers: every from/to pair for the staff column and the system column, idempotency, stock bookkeeping, concurrency.
-// Run: npx tsx --env-file=.env.local tests/audit-a-orders-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/audit/audit-a-orders-db.test.mts
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
 
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const H = await import("./helpers/audit-a.mts");
-const { transitionOrderStatus } = await import("../lib/orders/state-machine");
-const { inngest } = await import("../lib/inngest/client");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const H = await import("../helpers/audit-a.mts");
+const { transitionOrderStatus } = await import("../../lib/orders/state-machine");
+const { inngest } = await import("../../lib/inngest/client");
 (inngest as unknown as { send: unknown }).send = async () => ({ ids: [] });
 await H.captureEmails();
 
@@ -141,7 +141,7 @@ describe("manual (staff-entered) orders", () => {
     ...over,
   });
   it("5 parallel submissions with the same Idempotency-Key create exactly one order and take the stock once", async () => {
-    const { createManualOrder } = await import("../lib/orders/manual-order");
+    const { createManualOrder } = await import("../../lib/orders/manual-order");
     const s0 = await H.stockOf(fx, 1);
     const key = `man-${fx.sub}-1`;
     const rs = await Promise.all(Array.from({ length: 5 }, () => H.retrying(() => createManualOrder({ tenantId: fx.T, input: base([{ productId: fx.products[1].id, quantity: 3 }]) as never, actor: actor(), idempotencyKey: key }))));
@@ -153,7 +153,7 @@ describe("manual (staff-entered) orders", () => {
     assert.equal(Number(o.applicationFeeAmount), 0, "off-platform: no Stripe fee");
   });
   it("refuses: unknown / foreign-tenant product, duplicate lines are merged, mixed currency, blocked customer, existing email, quantity and total ceilings, payment links", async () => {
-    const { createManualOrder, ManualOrderError } = await import("../lib/orders/manual-order");
+    const { createManualOrder, ManualOrderError } = await import("../../lib/orders/manual-order");
     const other = await H.seedTenant("business", [5], [5], { connect: false });
     try {
       const rejects = async (input: unknown, code: string) => assert.rejects(() => createManualOrder({ tenantId: fx.T, input: input as never, actor: actor() }), (e: unknown) => e instanceof ManualOrderError && e.code === code, code);
@@ -177,7 +177,7 @@ describe("manual (staff-entered) orders", () => {
     }
   });
   it("short stock does not fail the order: it is recorded as oversold with nothing decremented", async () => {
-    const { createManualOrder } = await import("../lib/orders/manual-order");
+    const { createManualOrder } = await import("../../lib/orders/manual-order");
     const s0 = await H.stockOf(fx, 0);
     const r = await createManualOrder({ tenantId: fx.T, input: base([{ productId: fx.products[0].id, quantity: s0 + 1 }]) as never, actor: actor() });
     assert.equal(r.status, "payment_confirmed_oversold");

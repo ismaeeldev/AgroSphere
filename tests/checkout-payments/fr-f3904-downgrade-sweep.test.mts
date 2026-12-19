@@ -1,6 +1,6 @@
 // F-3904 / F-424 guard: the safety-net job that applies scheduled downgrades at period end exists, runs daily and is registered with Inngest.
-// (The sweep's behaviour against the real database is covered by tests/audit-a2-sd102-plan-change-db.test.mts.)
-// Run: npx tsx tests/fr-f3904-downgrade-sweep.test.mts
+// (The sweep's behaviour against the real database is covered by tests/audit/audit-a2-sd102-plan-change-db.test.mts.)
+// Run: npx tsx tests/checkout-payments/fr-f3904-downgrade-sweep.test.mts
 import { readFileSync } from "node:fs";
 
 let failures = 0;

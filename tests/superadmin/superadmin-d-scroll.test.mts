@@ -1,6 +1,6 @@
 // D-16 regression: a horizontally scrolling table wrapper must be a positioned box. An `sr-only` (position:absolute) child of a
 // table header otherwise escapes the wrapper's clipping and widens the whole document (seen on /settings/features at 390).
-// Static scan. Run: npx tsx tests/superadmin-d-scroll.test.mts
+// Static scan. Run: npx tsx tests/superadmin/superadmin-d-scroll.test.mts
 import fs from "node:fs";
 import path from "node:path";
 

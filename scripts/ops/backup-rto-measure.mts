@@ -1,16 +1,16 @@
 // Module 14.6 RTO measurement. Times the restore path of a logical backup: download -> verify checksum -> decrypt -> verify
 // plaintext -> (optional) pg_restore. Prints seconds per phase and a total to record in docs/backup-disaster-recovery.md s4/s6.
-//   Offline rehearsal (no DB/network/secrets):  npx tsx scripts/backup-rto-measure.mts --dry-run [--size-mb=64]
-//   Real latest backup (BACKUP_S3_* + BACKUP_ENCRYPTION_KEY set):  npx tsx --env-file=.env.local scripts/backup-rto-measure.mts --latest [--pg-restore=<target url>]
+//   Offline rehearsal (no DB/network/secrets):  npx tsx scripts/ops/backup-rto-measure.mts --dry-run [--size-mb=64]
+//   Real latest backup (BACKUP_S3_* + BACKUP_ENCRYPTION_KEY set):  npx tsx --env-file=.env.local scripts/ops/backup-rto-measure.mts --latest [--pg-restore=<target url>]
 // --pg-restore needs the pg_restore binary; its time is added so the total approximates declared-to-verified RTO.
 import { randomBytes } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { decryptBackup, parseKey, sha256Hex } from "../lib/backup/crypto";
-import { runLogicalBackup, BACKUP_PREFIX, type BackupRecorder } from "../lib/backup/run";
-import { MemoryBackupStorage, storageFromEnv, type BackupStorage } from "../lib/backup/storage";
+import { decryptBackup, parseKey, sha256Hex } from "../../lib/backup/crypto";
+import { runLogicalBackup, BACKUP_PREFIX, type BackupRecorder } from "../../lib/backup/run";
+import { MemoryBackupStorage, storageFromEnv, type BackupStorage } from "../../lib/backup/storage";
 
 const args = process.argv.slice(2);
 const flag = (n: string) => args.find((a) => a === `--${n}` || a.startsWith(`--${n}=`));

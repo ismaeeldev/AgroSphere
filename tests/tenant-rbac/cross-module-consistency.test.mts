@@ -1,10 +1,10 @@
 // Module 16.1 - static cross-module consistency checks (no DB, no network).
-// Run: npx tsx tests/cross-module-consistency.test.mts
+// Run: npx tsx tests/tenant-rbac/cross-module-consistency.test.mts
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-const root = path.resolve(import.meta.dirname, "..");
+const root = path.resolve(import.meta.dirname, "..", "..");
 const imp = (rel: string) => import(pathToFileURL(path.join(root, rel)).href);
 let pass = 0;
 const fails: string[] = [];

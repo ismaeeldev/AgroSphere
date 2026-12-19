@@ -1,14 +1,14 @@
 // F-2775: "Clear conversation" removes only this visitor's messages in this tenant (real database, one throwaway tenant).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createTenant, purgeTenant } from "./helpers/r12i.mts";
+import { createTenant, purgeTenant } from "../helpers/r12i.mts";
 
 test("clear conversation removes this visitor's messages only", async () => {
   const tenantId = await createTenant("f2775clr", "business", "F2775 Clear Chat");
   try {
-    const { withTenantContext } = await import("../lib/auth-db");
-    const { clearConversation } = await import("../lib/ai/chat/store");
-    const { prisma } = await import("../lib/prisma");
+    const { withTenantContext } = await import("../../lib/auth-db");
+    const { clearConversation } = await import("../../lib/ai/chat/store");
+    const { prisma } = await import("../../lib/prisma");
     const ids = await withTenantContext(tenantId, async (tx) => {
       const mine = await tx.chatSession.create({ data: { tenantId, anonymousId: "visitor-a", sessionId: "sa", disclaimerAcknowledgedAt: new Date() } });
       const theirs = await tx.chatSession.create({ data: { tenantId, anonymousId: "visitor-b", sessionId: "sb", disclaimerAcknowledgedAt: new Date() } });

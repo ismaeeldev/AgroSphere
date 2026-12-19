@@ -1,4 +1,4 @@
-const { chromium } = require("playwright"); const { withBrowserLock } = require("./browserlock.cjs"); const fs = require("fs");
+const { chromium } = require("playwright"); const { withBrowserLock } = require("../dev/browserlock.cjs"); const fs = require("fs");
 const B = process.argv[2]; const phase = process.argv[3]; const s = JSON.parse(fs.readFileSync("scripts/.sfa-sflite-state.json", "utf8"));
 (async () => { await withBrowserLock(async () => {
   const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1280, height: 900 } }); const p = await ctx.newPage();

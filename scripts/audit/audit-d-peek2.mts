@@ -1,4 +1,4 @@
-import { withPlatformContext } from "../lib/auth-db";
+import { withPlatformContext } from "../../lib/auth-db";
 const id = process.argv[2];
 await withPlatformContext(async (tx) => {
   const a = await tx.auditLog.findMany({ where: { OR: [{ targetId: id }, { tenantId: id }] }, orderBy: { createdAt: "asc" }, select: { action: true, actorNameSnapshot: true, tenantId: true, targetType: true, createdAt: true, metadata: true } });

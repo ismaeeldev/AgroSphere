@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildProductJsonLd } from "../lib/seo/product-jsonld";
+import { buildProductJsonLd } from "../../lib/seo/product-jsonld";
 
 test("F-1022 store name is the seller, never the product brand", () => {
   const [p] = buildProductJsonLd({

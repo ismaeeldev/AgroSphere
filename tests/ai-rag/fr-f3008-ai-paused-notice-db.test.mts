@@ -1,13 +1,13 @@
 // F-3008: a pause caused by the AI limit, a rejected key or no credit shows in the dashboard notifications (not only by e-mail).
-// Throwaway tenant (createTenant), purged after. Run: npx tsx --env-file=.env.local --test --test-force-exit tests/fr-f3008-ai-paused-notice-db.test.mts
+// Throwaway tenant (createTenant), purged after. Run: npx tsx --env-file=.env.local --test --test-force-exit tests/ai-rag/fr-f3008-ai-paused-notice-db.test.mts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createTenant, purgeTenant } from "./helpers/r12i.mts";
+import { createTenant, purgeTenant } from "../helpers/r12i.mts";
 
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const { notificationKeysFor, loadNotificationCounts } = await import("../lib/dashboard-notifications");
-const { buildItems, NOTIFICATION_COPY } = await import("../lib/dashboard-notifications-shared");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const { notificationKeysFor, loadNotificationCounts } = await import("../../lib/dashboard-notifications");
+const { buildItems, NOTIFICATION_COPY } = await import("../../lib/dashboard-notifications-shared");
 
 test("F-3008: the owner sees the paused notice on a Business store, not on a Startup store", () => {
   assert.ok(notificationKeysFor(["tenant_owner"], "business").includes("aiPaused"));

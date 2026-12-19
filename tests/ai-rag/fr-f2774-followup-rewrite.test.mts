@@ -1,7 +1,7 @@
 // F-2774: a follow-up question is rewritten with the chat history, so the retrieval query is no longer just "and for 2 acres?".
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { rewriteQuery } from "../lib/rag/query-rewrite";
+import { rewriteQuery } from "../../lib/rag/query-rewrite";
 
 test("a follow-up is rewritten with the prior user turn when the rewrite LLM is available", async () => {
   let asked = "";

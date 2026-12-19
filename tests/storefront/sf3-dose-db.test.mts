@@ -1,13 +1,13 @@
 // SF3 dose guidance end to end on real Neon (throwaway tenant tag sf3q): the REAL dashboard routes save/edit/clear the optional guidance,
 // the DB CHECKs back the API validation, the storefront loader returns it, and the server re-check computes packs from the tenant's own config.
-// Run: npx tsx --env-file=.env.local tests/sf3-dose-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/storefront/sf3-dose-db.test.mts
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { actAs, call, createTenant, installSessionStub, purgeTenant } from "./helpers/r12i.mts";
+import { actAs, call, createTenant, installSessionStub, purgeTenant } from "../helpers/r12i.mts";
 
 installSessionStub();
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
 const run = Date.now().toString(36);
 const sub = `sf3q-${run}`;
 let T = "";
@@ -38,7 +38,7 @@ describe("guidance through the real routes", () => {
   let configId = "";
   it("create with guidance; the DTO carries it; invalid values are refused before the DB", async () => {
     asOwner();
-    const mod = await import("../app/api/dashboard/dosage-calculator/products/route");
+    const mod = await import("../../app/api/dashboard/dosage-calculator/products/route");
     const bad = await call(mod, { ...base(), method: "POST", body: { productId, baseDoseValue: 2, baseDoseUnit: "milliliters", description: "", sprayCount: 13 } });
     assert.equal(bad.status, 400);
     const ok = await call(mod, { ...base(), method: "POST", body: { productId, baseDoseValue: 2, baseDoseUnit: "milliliters", description: "per acre", packSizeValue: 250, waterLitersPerAcre: 200, sprayCount: 2, sprayIntervalDays: 14, preHarvestDays: 7, ppeNotes: "Wear gloves." } });
@@ -49,7 +49,7 @@ describe("guidance through the real routes", () => {
   });
   it("patch edits and clears guidance (blank = null); the DB CHECKs reject out-of-range writes even around the API", async () => {
     asOwner();
-    const mod = await import("../app/api/dashboard/dosage-calculator/products/[id]/route");
+    const mod = await import("../../app/api/dashboard/dosage-calculator/products/[id]/route");
     const cleared = await call(mod, { ...base(), method: "PATCH", params: { id: configId }, body: { baseDoseValue: 2, baseDoseUnit: "milliliters", description: "per acre", packSizeValue: "", waterLitersPerAcre: 200, sprayCount: "", sprayIntervalDays: "", preHarvestDays: "", ppeNotes: "" } });
     assert.equal(cleared.status, 200, JSON.stringify(cleared.json));
     const cfg = cleared.json.config as Record<string, unknown>;
@@ -59,7 +59,7 @@ describe("guidance through the real routes", () => {
   });
   it("another store's owner cannot edit this config (404) and the audit row lists the changed keys", async () => {
     actAs({ id: "sf3q_other", tenantId: "someothertenant", roles: ["tenant_owner"] });
-    const mod = await import("../app/api/dashboard/dosage-calculator/products/[id]/route");
+    const mod = await import("../../app/api/dashboard/dosage-calculator/products/[id]/route");
     const r = await call(mod, { ...base(), method: "PATCH", params: { id: configId }, body: { baseDoseValue: 9, baseDoseUnit: "liters", description: "" } });
     assert.ok([403, 404].includes(r.status), String(r.status));
     asOwner();
@@ -70,7 +70,7 @@ describe("guidance through the real routes", () => {
 
 describe("storefront loader and server re-check", () => {
   it("unverified guidance is refused by the server; verified guidance computes from the tenant's own crop, severity, pack size and label cap", async () => {
-    const { loadCalculatorData, computeServerDosePlan } = await import("../lib/dosage/storefront");
+    const { loadCalculatorData, computeServerDosePlan } = await import("../../lib/dosage/storefront");
     const q = { productId, cropId, severity: "moderate" as const, areaText: "4", areaUnit: "acre" as const, method: "foliar" as const };
     await withTenantContext(T, (tx) => tx.productDosageConfig.updateMany({ where: { productId }, data: { baseDoseValue: 100, baseDoseUnit: "milliliters", packSizeValue: 250, sprayCount: 2 } }));
     // saved through the dashboard route without verify: the DB row has no verification, so no dose
@@ -78,7 +78,7 @@ describe("storefront loader and server re-check", () => {
     assert.ok(refused && !refused.ok && refused.code === "unverified");
     // verify through the real route (PATCH with verify=true): source + label maximum required
     asOwner();
-    const mod = await import("../app/api/dashboard/dosage-calculator/products/[id]/route");
+    const mod = await import("../../app/api/dashboard/dosage-calculator/products/[id]/route");
     const cfgId = (await withTenantContext(T, (tx) => tx.productDosageConfig.findFirstOrThrow({ where: { productId } }))).id;
     const noMax = await call(mod, { ...base(), method: "PATCH", params: { id: cfgId }, body: { baseDoseValue: 100, baseDoseUnit: "milliliters", description: "", verify: true } });
     assert.equal(noMax.status, 400);
@@ -119,7 +119,7 @@ describe("storefront loader and server re-check", () => {
   });
   it("an archived or inactive product drops out of the calculator", async () => {
     await withTenantContext(T, (tx) => tx.product.update({ where: { id: productId }, data: { isActive: false } }));
-    const { computeServerDosePlan } = await import("../lib/dosage/storefront");
+    const { computeServerDosePlan } = await import("../../lib/dosage/storefront");
     assert.equal(await computeServerDosePlan(T, { productId, cropId, severity: "low", areaText: "1", areaUnit: "acre", method: "foliar" }), null);
   });
   it("the DB refuses a verified row without a source or a label maximum, and a maximum below the base dose", async () => {
@@ -133,7 +133,7 @@ describe("round 2: stage / target / seed / mix through the real routes and the D
   it("stages, targets, seed rate and store-entered exclusions save, load and drive the server plan", async () => {
     await withTenantContext(T, (tx) => tx.product.update({ where: { id: productId }, data: { isActive: true } }));
     asOwner();
-    const mod = await import("../app/api/dashboard/dosage-calculator/products/[id]/route");
+    const mod = await import("../../app/api/dashboard/dosage-calculator/products/[id]/route");
     const cfgId = (await withTenantContext(T, (tx) => tx.productDosageConfig.findFirstOrThrow({ where: { productId } }))).id;
     const body = {
       baseDoseValue: 100, baseDoseUnit: "milliliters", description: "", packSizeValue: 250, maxDoseValue: 1000, guidanceSource: "Label 2026", verify: true, methods: ["foliar", "seed"], seedDosePer100kg: 200,
@@ -149,7 +149,7 @@ describe("round 2: stage / target / seed / mix through the real routes and the D
     assert.equal(ok.status, 200, JSON.stringify(ok.json));
     const dto = ok.json.config as Record<string, unknown>;
     assert.deepEqual([dto.seedDosePer100kg, dto.methods, dto.incompatibleProductIds], [200, ["foliar", "seed"], ["some-other-product"]]);
-    const { computeServerDosePlan } = await import("../lib/dosage/storefront");
+    const { computeServerDosePlan } = await import("../../lib/dosage/storefront");
     const q = { productId, cropId, severity: "moderate" as const, areaText: "4", areaUnit: "acre" as const, method: "foliar" as const };
     const noPick = await computeServerDosePlan(T, q);
     assert.ok(noPick && !noPick.ok && noPick.code === "selection_required");

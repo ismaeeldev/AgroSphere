@@ -1,8 +1,8 @@
 // audit-a A-015: fee reconcile replay after Stripe's 24 h idempotency window must not reverse the transfer twice. Pure (fake deps), no DB.
-// Run: npx tsx --env-file=.env.local tests/audit-a-fee-reconcile.test.mts
+// Run: npx tsx --env-file=.env.local tests/audit/audit-a-fee-reconcile.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { reconcileOrderStripeFee, chargeToFacts, type FeeReconcileDeps, type ChargeFeeFacts } from "../lib/payments/fee-reconcile";
+import { reconcileOrderStripeFee, chargeToFacts, type FeeReconcileDeps, type ChargeFeeFacts } from "../../lib/payments/fee-reconcile";
 
 const order = { id: "o1", tenantId: "t1", currency: "USD", stripePaymentIntentId: "pi_1", applicationFeeAmount: 3.2, stripeFeeEstimateMinor: 320, feeReconciledAt: null };
 

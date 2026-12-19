@@ -1,5 +1,5 @@
 // SF4 round 2 UI contract: stage / target, seed treatment, tank mix, the phone bottom sheet, and regression checks for the D routes
-// (bundles, case studies, our-story, newsletter token page, diagnose). No network, no DB. Run: npx tsx tests/sf4-dose-ui.test.mts
+// (bundles, case studies, our-story, newsletter token page, diagnose). No network, no DB. Run: npx tsx tests/storefront/sf4-dose-ui.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -7,7 +7,7 @@ import { createElement as h, type ReactElement } from "react";
 import { renderToString } from "react-dom/server";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
 
-const read = (p: string) => readFileSync(new URL("../" + p, import.meta.url), "utf8");
+const read = (p: string) => readFileSync(new URL("../../" + p, import.meta.url), "utf8");
 const router = { back() {}, forward() {}, refresh() {}, push() {}, replace() {}, prefetch() {} };
 const wrap = (el: ReactElement) => renderToString(h(AppRouterContext.Provider, { value: router as never }, el)).replace(/<!-- -->/g, "");
 const sev = { low: 1, moderate: 2, severe: 3 };
@@ -24,7 +24,7 @@ const second = { ...guided, id: "d2", productId: "p2", productName: "MildewMaste
 
 describe("stage / target, seed treatment, tank mix, bottom sheet", () => {
   it("stage and target lists make the farmer choose before any dose appears", async () => {
-    const { PrecisionDoseClient } = await import("../app/(storefront)/precision-dose/PrecisionDoseClient");
+    const { PrecisionDoseClient } = await import("../../app/(storefront)/precision-dose/PrecisionDoseClient");
     const cfg = { ...guided, stageMultipliers: [{ name: "Flowering", multiplier: 1.2 }], targetMultipliers: [{ name: "Whitefly", kind: "pest" as Kind, multiplier: 1.2 }] };
     const data = { crops: [crop], products: [cfg], severity: sev };
     const open = wrap(h(PrecisionDoseClient, { data, initial: linked }));
@@ -38,7 +38,7 @@ describe("stage / target, seed treatment, tank mix, bottom sheet", () => {
     assert.match(forged, /data-testid="dose-needs-choice"/, "a stage the store does not offer is ignored");
   });
   it("seed treatment asks for kilograms of seed, not an area", async () => {
-    const { PrecisionDoseClient } = await import("../app/(storefront)/precision-dose/PrecisionDoseClient");
+    const { PrecisionDoseClient } = await import("../../app/(storefront)/precision-dose/PrecisionDoseClient");
     const cfg = { ...guided, methods: ["foliar", "seed"], seedDosePer100kg: 200 };
     const html = wrap(h(PrecisionDoseClient, { data: { crops: [crop], products: [cfg], severity: sev }, initial: { cropId: "c", productId: "p", severity: "low" as const, method: "seed" as const, seedKg: "25" } }));
     assert.match(html, /Weight of seed to treat/);
@@ -47,14 +47,14 @@ describe("stage / target, seed treatment, tank mix, bottom sheet", () => {
     assert.doesNotMatch(html, /Mix in each/);
   });
   it("tank mix is offered, nothing is mixed until chosen, and the wording never claims compatibility", async () => {
-    const { PrecisionDoseClient } = await import("../app/(storefront)/precision-dose/PrecisionDoseClient");
+    const { PrecisionDoseClient } = await import("../../app/(storefront)/precision-dose/PrecisionDoseClient");
     const html = wrap(h(PrecisionDoseClient, { data: { crops: [crop], products: [{ ...guided, incompatibleProductIds: ["p2"] }, second], severity: sev }, initial: linked }));
     assert.match(html, /Spray another product in the same tank/);
     assert.doesNotMatch(html, /data-testid="dose-mix"/);
     assert.doesNotMatch(html, /safe to mix|are compatible|is compatible/i);
   });
   it("the result is a phone bottom sheet: peek button, aria-expanded, transform-only, Esc and focus trap", async () => {
-    const { PrecisionDoseClient } = await import("../app/(storefront)/precision-dose/PrecisionDoseClient");
+    const { PrecisionDoseClient } = await import("../../app/(storefront)/precision-dose/PrecisionDoseClient");
     const html = wrap(h(PrecisionDoseClient, { data: { crops: [crop], products: [guided], severity: sev }, initial: linked }));
     assert.match(html, /aria-expanded="false" aria-controls="[^"]*-sheet"/);
     assert.match(html, /max-lg:fixed/);
@@ -64,7 +64,7 @@ describe("stage / target, seed treatment, tank mix, bottom sheet", () => {
     assert.doesNotMatch(src, /max-lg:transition-\[(top|height|bottom)/);
   });
   it("a product restricted by its own regulatory class also shows the licence notice", async () => {
-    const { PrecisionDoseClient } = await import("../app/(storefront)/precision-dose/PrecisionDoseClient");
+    const { PrecisionDoseClient } = await import("../../app/(storefront)/precision-dose/PrecisionDoseClient");
     const html = wrap(h(PrecisionDoseClient, { data: { crops: [crop], products: [{ ...guided, regulatoryRestricted: true }], severity: sev }, initial: linked }));
     assert.match(html, /data-testid="dose-licence"/);
   });
@@ -108,7 +108,7 @@ describe("regression: bundles, case studies, our-story, newsletter, diagnose", (
     assert.match(dose, /"Full tank"/);
     assert.match(dose, /order-last flex items-start gap-2 rounded-xl border border-warning/);
     assert.match(dose, /hasResult && "lg:h-\[calc\(100svh-8rem\)\]"/);
-    const { PrecisionDoseClient } = await import("../app/(storefront)/precision-dose/PrecisionDoseClient");
+    const { PrecisionDoseClient } = await import("../../app/(storefront)/precision-dose/PrecisionDoseClient");
     const html = wrap(h(PrecisionDoseClient, { data: { crops: [crop], products: [guided], severity: sev }, initial: { ...linked, area: "0.08" } }));
     assert.match(html, /Last tank/);
     assert.match(html, /Full tank/);

@@ -1,12 +1,12 @@
 // Audit B TTFB profile (no browser): times the data layer of /super-admin/tenants[/id] as it was (sequential awaits) vs now (parallel), against the
 // real Neon DB with ONE throwaway tenant. Reads only (each batched helper writes its own platform-read audit row, exactly as the pages do).
-// Run: npx tsx --env-file=.env.local scripts/profile-tenant-pages.mts
-import { createTenant, purgeTenant } from "../tests/helpers/r12i.mts";
+// Run: npx tsx --env-file=.env.local scripts/ops/profile-tenant-pages.mts
+import { createTenant, purgeTenant } from "../../tests/helpers/r12i.mts";
 
-const { prisma } = await import("../lib/prisma");
-const { withPlatformContext } = await import("../lib/auth-db");
-const { getOrderVolumesForTenants, getLastActiveForTenants, getDisputeRatesForTenants } = await import("../lib/order-volume");
-const { getTenantUsage } = await import("../lib/billing/metering");
+const { prisma } = await import("../../lib/prisma");
+const { withPlatformContext } = await import("../../lib/auth-db");
+const { getOrderVolumesForTenants, getLastActiveForTenants, getDisputeRatesForTenants } = await import("../../lib/order-volume");
+const { getTenantUsage } = await import("../../lib/billing/metering");
 const actor = { id: null, name: "profile-script" };
 const T = await createTenant(`prof-${Date.now().toString(36)}`, "standard", "profile tenant");
 const ms = async (fn: () => Promise<unknown>) => { const t = performance.now(); await fn(); return Math.round(performance.now() - t); };

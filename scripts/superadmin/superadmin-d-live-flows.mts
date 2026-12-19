@@ -1,5 +1,5 @@
 // DEV-ONLY critical-flow checks.
-// usage: SA_CREDS=<path> SA_TENANT_ID=<THROWAWAY tenant id> npx tsx scripts/superadmin-d-live-flows.mts [flow ...]
+// usage: SA_CREDS=<path> SA_TENANT_ID=<THROWAWAY tenant id> npx tsx scripts/superadmin/superadmin-d-live-flows.mts [flow ...]
 // flows: login suspend plan impersonate announcement audit. NEVER point SA_TENANT_ID at the demo tenant. Stripe TEST only.
 // NOT run yet: selectors are written from reading the components and must be confirmed against the live DOM in the first live round.
 import { chromium, type Page } from "playwright";

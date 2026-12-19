@@ -1,7 +1,7 @@
 // Web Vitals per page: LCP, CLS, TBT(approx), INP (real click/key interactions via Event Timing), cold vs warm, desktop + mobile.
-// Usage: node scripts/marketing-vitals.cjs [--out file.json]
+// Usage: node scripts/marketing/marketing-vitals.cjs [--out file.json]
 const { chromium } = require("playwright");
-const { withBrowserLock } = require("./browserlock.cjs");
+const { withBrowserLock } = require("../dev/browserlock.cjs");
 const fs = require("fs");
 const BASE = "http://localhost:3300";
 const PAGES = ["/", "/features", "/pricing", "/about", "/contact", "/get-started", "/faq", "/changelog", "/security", "/status", "/privacy", "/terms", "/dpa", "/demo", "/integrations"];

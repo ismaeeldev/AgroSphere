@@ -118,6 +118,14 @@ export async function purgeAll(tenantId: string): Promise<void> {
     ["ProductDosageConfig", '"tenantId" = T'],
     ["Product", '"tenantId" = T'],
     ["Category", '"tenantId" = T'],
+    // Module 17: SectionContent.tenantId is ON DELETE SET NULL; rows left behind are NULLed by tenant.delete and collide on the COALESCE("tenantId", '') partial unique indexes
+    // (live / draft per section) with every OTHER purged tenant's leftovers: that was the "tenant.delete unique-constraint" failure. Delete them (and the page tables) first.
+    ["PageRedirect", '"tenantId" = T'],
+    ["CustomPage", '"tenantId" = T'],
+    ["PageRevision", '"tenantId" = T'],
+    ["PageLayoutDraft", '"tenantId" = T'],
+    ["EditorIdempotency", '"tenantId" = T'],
+    ["SectionContent", '"tenantId" = T'],
     ["NotificationOutbox", '"tenantId" = T'],
     ["TenantInvoiceCounter", '"tenantId" = T'],
     ["AuditLog", '"tenantId" = T'],

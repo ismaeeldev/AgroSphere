@@ -3,9 +3,9 @@
 import { chromium } from "playwright";
 import { randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
-import { login, freshCode, withBrowserLock, log } from "./superadmin-d-live-lib.mts";
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
+import { login, freshCode, withBrowserLock, log } from "../superadmin/superadmin-d-live-lib.mts";
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
 const OUT = "D:/WEB DEV/AgroSphere FYP/docs/audit-evidence/A";
 const mk = (s: string) => ({ name: `Audit A ${s}`, subdomain: `aaud-${s}`, businessCategory: "Synthetic test data", businessRegistrationNumber: "REG-1", plan: "business", ownerName: "Audit Owner", ownerEmail: "delivered@resend.dev", status: "pending", pendingSince: new Date() });
 for (const s of ["v1", "v2"]) await prisma.tenant.deleteMany({ where: { subdomain: `aaud-${s}` } });

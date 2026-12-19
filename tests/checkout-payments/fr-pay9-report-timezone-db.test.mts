@@ -3,11 +3,11 @@
 // 28 Feb) landed in February here but in March everywhere else, and a bookkeeper's monthly tax total did not reconcile with Finance.
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
-const { prisma } = await import("../lib/prisma");
-const H = await import("./helpers/audit-a.mts");
-const { readTaxReport } = await import("../lib/finance/tax-report");
-const { readMarginReport } = await import("../lib/finance/margin-report");
-const { zonedMidnightUtc } = await import("../lib/tz");
+const { prisma } = await import("../../lib/prisma");
+const H = await import("../helpers/audit-a.mts");
+const { readTaxReport } = await import("../../lib/finance/tax-report");
+const { readMarginReport } = await import("../../lib/finance/margin-report");
+const { zonedMidnightUtc } = await import("../../lib/tz");
 const fx = await H.seedTenant("business", [10, 20], [50, 50]);
 after(async () => { await H.purgeAll(fx.T); await prisma.$disconnect(); });
 const TZ = "Asia/Karachi";

@@ -3,7 +3,7 @@
 // store genuinely errors.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { authFallbackDecision, AUTH_FALLBACK_MAX, edgeThrottle } from "../lib/rate-limit/edge-proxy";
+import { authFallbackDecision, AUTH_FALLBACK_MAX, edgeThrottle } from "../../lib/rate-limit/edge-proxy";
 
 test("fallback counter allows up to the max per IP then limits, per IP independently", () => {
   const t0 = 1_000_000;
@@ -44,7 +44,7 @@ test("store error on an auth route uses the fallback; general pages still fail o
 });
 
 test("login IP limit keeps counting during a store outage (per-process fallback)", async () => {
-  const { runLoginAttempt } = await import("../lib/rate-limit/login-guard");
+  const { runLoginAttempt } = await import("../../lib/rate-limit/login-guard");
   const broken = {
     incr: async () => { throw new Error("store down"); },
     expire: async () => { throw new Error("store down"); },

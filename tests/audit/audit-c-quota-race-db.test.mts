@@ -1,12 +1,12 @@
-// Audit C-012: N parallel uploads at the storage cap must not overshoot it. Run: npx tsx --env-file=.env.local tests/audit-c-quota-race-db.test.mts
+// Audit C-012: N parallel uploads at the storage cap must not overshoot it. Run: npx tsx --env-file=.env.local tests/audit/audit-c-quota-race-db.test.mts
 import assert from "node:assert/strict";
-import { createTenant, installSessionStub, purgeTenant } from "./helpers/r12i.mts";
+import { createTenant, installSessionStub, purgeTenant } from "../helpers/r12i.mts";
 
 installSessionStub();
 const run = Date.now().toString(36);
-const { prisma } = await import("../lib/prisma");
-const { recordUploadedAsset } = await import("../lib/storage-assets");
-const { resolveStorageCapBytes } = await import("../lib/storage-quota");
+const { prisma } = await import("../../lib/prisma");
+const { recordUploadedAsset } = await import("../../lib/storage-assets");
+const { resolveStorageCapBytes } = await import("../../lib/storage-quota");
 const T = await createTenant(`auditc3-${run}`, "business", `auditc3 ${run}`);
 try {
   const cap = (await resolveStorageCapBytes(T))!;
@@ -16,7 +16,7 @@ try {
   const ok = rs.filter((r) => r.status === "fulfilled").length;
   const rej = rs.filter((r) => r.status === "rejected") as PromiseRejectedResult[];
   const t = await prisma.tenant.findUniqueOrThrow({ where: { id: T }, select: { storageUsedBytes: true } });
-  const { withTenantContext } = await import("../lib/auth-db");
+  const { withTenantContext } = await import("../../lib/auth-db");
   const rows = await withTenantContext(T, (tx) => tx.uploadedAsset.count({ where: { tenantId: T } }));
   assert.equal(ok, 1, `exactly one 600-byte upload fits in 1000 free bytes (ok=${ok})`);
   assert.ok(rej.every((r) => (r.reason as { code?: string }).code === "storage_quota_exceeded"));

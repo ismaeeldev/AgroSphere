@@ -1,7 +1,7 @@
 // F-2117: pure key rules for the same-mailbox coupon limit.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { customerEmailKey } from "../lib/discounts/email-key";
+import { customerEmailKey } from "../../lib/discounts/email-key";
 
 test("customerEmailKey folds plus-tags, Gmail dots and googlemail.com", () => {
   assert.equal(customerEmailKey("Me+2@Gmail.com"), "me@gmail.com");

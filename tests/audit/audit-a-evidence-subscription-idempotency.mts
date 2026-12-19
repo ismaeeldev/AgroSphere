@@ -1,7 +1,7 @@
-// Evidence script (A-001): REAL Stripe TEST mode, throwaway customer + subscription on the platform account, removed at the end. Run: npx tsx --env-file=.env.local tests/audit-a-evidence-subscription-idempotency.mts
+// Evidence script (A-001): REAL Stripe TEST mode, throwaway customer + subscription on the platform account, removed at the end. Run: npx tsx --env-file=.env.local tests/audit/audit-a-evidence-subscription-idempotency.mts
 // REAL Stripe TEST-mode probe of the subscription price-update idempotency (A-001). Creates a throwaway customer + subscription and removes them.
-const { getStripe } = await import("../lib/stripe/client");
-const { ensureStripeCustomer, ensureSubscription, updateSubscriptionPrice } = await import("../lib/billing/stripe-subscription");
+const { getStripe } = await import("../../lib/stripe/client");
+const { ensureStripeCustomer, ensureSubscription, updateSubscriptionPrice } = await import("../../lib/billing/stripe-subscription");
 const stripe = getStripe();
 if (!(process.env.STRIPE_SECRET_KEY ?? "").startsWith("sk_test_")) throw new Error("not a test key");
 const tId = `auda_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;

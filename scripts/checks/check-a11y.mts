@@ -1,4 +1,4 @@
-// Module 14.7 static accessibility scan (WCAG 2.1 AA, code level). Run: npx tsx scripts/check-a11y.mts
+// Module 14.7 static accessibility scan (WCAG 2.1 AA, code level). Run: npx tsx scripts/checks/check-a11y.mts
 // AST scan of every .tsx under app/ and components/. Exits 1 on any finding not in ALLOWLIST (key = "rule|relpath").
 // Complements (does not replace) real browser / assistive-technology verification.
 import fs from "node:fs";

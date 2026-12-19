@@ -1,10 +1,10 @@
 // Live proof that a closed store refuses checkout. Throwaway sf* tenants ONLY (a customer account is created on it; purge removes it with the tenant).
-//   1. npx tsx --env-file=.env.local scripts/storefront-c-fixture.mts close sflite   (wait ~70 s for the 60 s caches, request twice)
-//   2. node scripts/storefront-closed-checkout.cjs http://sflite.localhost:3300
-//   3. npx tsx --env-file=.env.local scripts/storefront-c-fixture.mts clear sflite
+//   1. npx tsx --env-file=.env.local scripts/storefront/storefront-c-fixture.mts close sflite   (wait ~70 s for the 60 s caches, request twice)
+//   2. node scripts/storefront/storefront-closed-checkout.cjs http://sflite.localhost:3300
+//   3. npx tsx --env-file=.env.local scripts/storefront/storefront-c-fixture.mts clear sflite
 // Signs up, adds a product, POSTs create-session with a valid address + Idempotency-Key and prints the status/error code.
 const { chromium } = require("playwright");
-const { withBrowserLock } = require("./browserlock.cjs");
+const { withBrowserLock } = require("../dev/browserlock.cjs");
 const BASE = process.argv[2];
 if (!/\/\/sf[a-z0-9]+\./.test(BASE)) throw new Error("refusing: only sf* throwaway tenants");
 (async () => {
@@ -34,7 +34,7 @@ if (!/\/\/sf[a-z0-9]+\./.test(BASE)) throw new Error("refusing: only sf* throwaw
     console.log(JSON.stringify({ afterSignup, ...res }));
     await page.goto(BASE + "/checkout", { waitUntil: "load" }).catch(() => {});
     await page.waitForTimeout(1500);
-    await page.screenshot({ path: require("path").join(__dirname, "..", "..", "docs", "storefront-shots", "live-closed-checkout-sflite.png") });
+    await page.screenshot({ path: require("path").join(__dirname, "..", "..", "..", "docs", "storefront-shots", "live-closed-checkout-sflite.png") });
     await browser.close();
   });
 })();

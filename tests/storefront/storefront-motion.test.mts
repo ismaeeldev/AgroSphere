@@ -1,9 +1,9 @@
-// Storefront motion budget scan. Run: npx tsx tests/storefront-motion.test.mts
+// Storefront motion budget scan. Run: npx tsx tests/storefront/storefront-motion.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+const css = readFileSync(new URL("../../app/globals.css", import.meta.url), "utf8");
 const start = css.indexOf("Storefront interaction layer");
 const sf = css.slice(start, css.indexOf("Dashboard overlay system"));
 

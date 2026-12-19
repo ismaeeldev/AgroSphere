@@ -1,14 +1,14 @@
 // audit-a: platform dunning / grace / reactivation against real Neon (THROWAWAY tenant, tag auda, purged). No Stripe call, no email: every side effect is injected.
-// Run: npx tsx --env-file=.env.local tests/audit-a-billing-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/audit/audit-a-billing-db.test.mts
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
 
-const { prisma } = await import("../lib/prisma");
-const { withPlatformContext } = await import("../lib/auth-db");
-const H = await import("./helpers/audit-a.mts");
-const B = await import("../lib/stripe/handlers/platform-billing");
-const { reactivateTenant } = await import("../lib/tenant-lifecycle");
-const { runGraceSuspension } = await import("../lib/billing/jobs");
+const { prisma } = await import("../../lib/prisma");
+const { withPlatformContext } = await import("../../lib/auth-db");
+const H = await import("../helpers/audit-a.mts");
+const B = await import("../../lib/stripe/handlers/platform-billing");
+const { reactivateTenant } = await import("../../lib/tenant-lifecycle");
+const { runGraceSuspension } = await import("../../lib/billing/jobs");
 
 const fx = await H.seedTenant("standard", [10], [10], { connect: false });
 await prisma.tenant.update({ where: { id: fx.T }, data: { stripeCustomerId: `cus_audb_${fx.sub}`, ownerEmail: `own@${fx.sub}.example.test` } });

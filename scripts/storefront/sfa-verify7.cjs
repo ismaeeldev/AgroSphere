@@ -1,6 +1,6 @@
 // Agent A re-verification of SF-A-10..13 + 320 residuals + keyboard feedback. One browser. No timing claims.
 const { chromium } = require("playwright");
-const { withBrowserLock } = require("./browserlock.cjs");
+const { withBrowserLock } = require("../dev/browserlock.cjs");
 const B = process.argv[2];
 const OUT = "../docs/storefront-shots/";
 (async () => {

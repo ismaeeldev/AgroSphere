@@ -1,11 +1,11 @@
 // audit-a: Stripe webhook RECEIVE side (signature, dedup, replay, ordering of side effects). No DB, no network: every dependency is injected.
-// Run: npx tsx --env-file=.env.local tests/audit-a-webhook.test.mts
+// Run: npx tsx --env-file=.env.local tests/audit/audit-a-webhook.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import Stripe from "stripe";
 
-const { receiveStripeWebhook, ACCEPTED_EVENT_TYPES, REENQUEUE_AFTER_MS } = await import("../lib/stripe/webhook");
-const { stripeEventHandlers } = await import("../lib/stripe/webhook-router");
+const { receiveStripeWebhook, ACCEPTED_EVENT_TYPES, REENQUEUE_AFTER_MS } = await import("../../lib/stripe/webhook");
+const { stripeEventHandlers } = await import("../../lib/stripe/webhook-router");
 
 const SECRET = "whsec_audita_platform";
 const CONNECT_SECRET = "whsec_audita_connect";
@@ -120,7 +120,7 @@ describe("allowlist, livemode and dedup", () => {
 
 describe("route", () => {
   it("rejects a declared body over 1 MB with 413 before reading it", async () => {
-    const { POST } = await import("../app/api/webhooks/stripe/route");
+    const { POST } = await import("../../app/api/webhooks/stripe/route");
     const { NextRequest } = await import("next/server");
     const res = await POST(new NextRequest("http://localhost/api/webhooks/stripe", { method: "POST", headers: { "content-length": String(2_000_000), "stripe-signature": "t=1,v1=x" }, body: "{}" }));
     assert.equal(res.status, 413);

@@ -1,12 +1,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- dev QA script */
-// Final live verification (items 2,3,4,5,6) on throwaway tenant d3a (scripts/_d3/tenants.mts create). Never touches demo.
-//   npx tsx --env-file=.env.local scripts/_d3/final.mts
+// Final live verification (items 2,3,4,5,6) on throwaway tenant d3a (scripts/_scratch/_d3/tenants.mts create). Never touches demo.
+//   npx tsx --env-file=.env.local scripts/_scratch/_d3/final.mts
 import { writeFileSync } from "node:fs";
-const { prisma } = await import("../../lib/prisma");
-const { withTenantContext } = await import("../../lib/auth-db");
-const { rotateSignupVerificationToken } = await import("../../lib/email-verification");
-const { createTenantResetToken } = await import("../../lib/password-reset");
-const { cleanEmailSubject } = await import("../../lib/resend");
+const { prisma } = await import("../../../lib/prisma");
+const { withTenantContext } = await import("../../../lib/auth-db");
+const { rotateSignupVerificationToken } = await import("../../../lib/email-verification");
+const { createTenantResetToken } = await import("../../../lib/password-reset");
+const { cleanEmailSubject } = await import("../../../lib/resend");
 const PORT = process.env.D3_PORT ?? "3300";
 const SUB = "d3a";
 const BASE = `http://${SUB}.localhost:${PORT}`;
@@ -99,7 +99,7 @@ rec("C3-001/002 delete w/ pending outbox + double submit", ob === 0 && au === 1 
 const ol = await call("/api/auth/credentials-login", { method: "POST", body: { email: "demo@agrosphere.com", password: "AgroDemo2026!" } });
 const ockm = (ol.headers.getSetCookie?.() ?? []).map((c) => c.split(";")[0]).filter((c) => /session/i.test(c)).join("; ");
 console.log("owner login", ol.status, "plan", t.plan);
-const { resolveStorageCapBytes } = await import("../../lib/storage-quota");
+const { resolveStorageCapBytes } = await import("../../../lib/storage-quota");
 const cap = await resolveStorageCapBytes(tid);
 const orig = t.storageUsedBytes;
 try {

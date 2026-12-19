@@ -1,12 +1,12 @@
 // F-3622 (real Neon, THROWAWAY tenant, purged): a CSV "update existing" row that sets stock locks the row, bumps stockVersion and writes a ledger row with the old value.
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const H = await import("./helpers/audit-a.mts");
-const E = await import("../lib/product-import/engine");
-const C = await import("../lib/product-import/constants");
-const { emptyMapping } = await import("../lib/product-import/mapping");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const H = await import("../helpers/audit-a.mts");
+const E = await import("../../lib/product-import/engine");
+const C = await import("../../lib/product-import/constants");
+const { emptyMapping } = await import("../../lib/product-import/mapping");
 const fx = await H.seedTenant("business", [10], [50]);
 after(async () => { await H.purgeAll(fx.T); await prisma.$disconnect(); });
 describe("F-3622 CSV update sets stock through the ledger", () => {

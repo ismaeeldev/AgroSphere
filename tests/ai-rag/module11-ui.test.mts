@@ -1,5 +1,5 @@
 // Module 11 UI states via renderToString (no browser): loading (initial SSR), empty, error and locked, plus an a11y
-// markup scan and a design-token scan of the Module 11 components. Run: npx tsx --env-file=.env.local tests/module11-ui.test.mts
+// markup scan and a design-token scan of the Module 11 components. Run: npx tsx --env-file=.env.local tests/ai-rag/module11-ui.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { createElement as h, type ReactElement } from "react";
@@ -37,7 +37,7 @@ const noImgWithoutAlt = (html: string) => [...html.matchAll(/<img\b([^>]*)>/g)].
 
 describe("Module 11 UI states (renderToString)", () => {
   it("chat panel: first paint is accessible (log region, labelled input, labelled buttons, no raw colours)", async () => {
-    const C = await load<never>("../components/storefront/chatbot/ChatPanel", "ChatPanel");
+    const C = await load<never>("../../components/storefront/chatbot/ChatPanel", "ChatPanel");
     const html = wrap(h(C as never, { fullPage: true, assistantName: "Agro Bot" }));
     assert.match(html, /role="log"/);
     assert.match(html, /aria-label="Your message"/);
@@ -48,12 +48,12 @@ describe("Module 11 UI states (renderToString)", () => {
     assert.doesNotMatch(html, /undefined|\[object Object\]|NaN/);
   });
   it("chat widget (floating) renders closed without crashing", async () => {
-    const C = await load<never>("../components/storefront/chatbot/ChatWidget", "ChatWidget");
+    const C = await load<never>("../../components/storefront/chatbot/ChatWidget", "ChatWidget");
     const html = wrap(h(C as never, { assistantName: null }));
     assert.deepEqual(noBlankButtons(html), []);
   });
   it("document manager: loading state on first paint, labelled controls", async () => {
-    const C = await load<never>("../components/dashboard/ai/DocumentsClient", "DocumentsClient");
+    const C = await load<never>("../../components/dashboard/ai/DocumentsClient", "DocumentsClient");
     const html = wrap(h(C as never, {}));
     assert.ok(html.length > 500);
     assert.deepEqual(noBlankButtons(html), []);
@@ -61,8 +61,8 @@ describe("Module 11 UI states (renderToString)", () => {
     assert.doesNotMatch(html, /undefined|\[object Object\]/);
   });
   it("AI settings and chat logs: first paint safe", async () => {
-    const S = await load<never>("../components/dashboard/ai/ChatSettingsClient", "ChatSettingsClient");
-    const L = await load<never>("../components/dashboard/ai/ChatLogsClient", "ChatLogsClient");
+    const S = await load<never>("../../components/dashboard/ai/ChatSettingsClient", "ChatSettingsClient");
+    const L = await load<never>("../../components/dashboard/ai/ChatLogsClient", "ChatLogsClient");
     for (const el of [h(S as never, {}), h(L as never, {})]) {
       const html = wrap(el);
       assert.deepEqual(noBlankButtons(html), []);
@@ -70,22 +70,22 @@ describe("Module 11 UI states (renderToString)", () => {
     }
   });
   it("chat logs table: empty rows render an empty state, not a blank table", async () => {
-    const T = await load<never>("../components/dashboard/ai/ChatLogsClient", "ChatLogsTable");
+    const T = await load<never>("../../components/dashboard/ai/ChatLogsClient", "ChatLogsTable");
     const html = wrap(h(T as never, { rows: [] }));
     assert.ok(html.length > 50);
   });
   it("diagnosis page: upload zone, disclaimer, field-officer CTA, daily-cap message", async () => {
-    const D = await load<never>("../components/storefront/diagnose/DiagnoseClient", "DiagnoseClient");
+    const D = await load<never>("../../components/storefront/diagnose/DiagnoseClient", "DiagnoseClient");
     const html = wrap(h(D as never, { cta: { kind: "none" } }));
     assert.deepEqual(noBlankButtons(html), []);
     assert.deepEqual(unlabeledInputs(html), []);
     // The disclaimer gate resolves in an effect, so first paint hides the body; the cap banner text goes through DiagnoseMessage.
     wrap(h(D as never, { cta: { kind: "none" }, capMessage: "Photo scans are paused for this month." })); // must not throw
-    const Msg = await load<never>("../components/storefront/diagnose/DiagnoseResult", "DiagnoseMessage");
+    const Msg = await load<never>("../../components/storefront/diagnose/DiagnoseResult", "DiagnoseMessage");
     assert.match(wrap(h(Msg as never, { message: "Photo scans are paused for this month." })), /Photo scans are paused for this month./);
   });
   it("moderation queue: empty, error and populated states", async () => {
-    const M = await load<never>("../components/platform/moderation/ModerationQueueClient", "ModerationQueueClient");
+    const M = await load<never>("../../components/platform/moderation/ModerationQueueClient", "ModerationQueueClient");
     const err = wrap(h(M as never, { initialRows: [], loadError: true }));
     assert.match(err, /Check your connection and try again/);
     const empty = wrap(h(M as never, { initialRows: [], loadError: false }));
@@ -97,7 +97,7 @@ describe("Module 11 UI states (renderToString)", () => {
     assert.deepEqual(noBlankButtons(full), []);
   });
   it("farmer locked page: no CTA, no focusable elements, no upgrade language", async () => {
-    const F = await load<never>("../components/storefront/FarmerLockedPage", "FarmerLockedPage");
+    const F = await load<never>("../../components/storefront/FarmerLockedPage", "FarmerLockedPage");
     const html = renderToString(h(F as never, {}));
     assert.match(html, /isn&#x27;t available on this store|isn&#39;t available on this store/);
     assert.doesNotMatch(html, /<a\b|<button\b|upgrade/i);

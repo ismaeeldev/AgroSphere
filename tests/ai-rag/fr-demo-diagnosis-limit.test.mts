@@ -2,9 +2,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { isDemoTenantSubdomain } from "../lib/diagnosis/demo-limit.ts";
+import { isDemoTenantSubdomain } from "../../lib/diagnosis/demo-limit.ts";
 
-const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
 
 test("only the demo subdomain is the demo store", () => {
   assert.equal(isDemoTenantSubdomain("demo"), true);

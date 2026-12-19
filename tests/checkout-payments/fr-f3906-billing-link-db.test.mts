@@ -1,7 +1,7 @@
 // F-3906: the dunning e-mail links to the store's own Billing page. Pure builders only (no e-mail is sent).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-const { dunningReminderEmail, billingPageUrl, subscriptionEndedEmail } = await import("../lib/notifications/platform-billing");
+const { dunningReminderEmail, billingPageUrl, subscriptionEndedEmail } = await import("../../lib/notifications/platform-billing");
 
 test("the billing URL is on the store's own host", () => {
   assert.match(billingPageUrl("greenfarm"), /^https?:\/\/greenfarm\.[^/]+\/dashboard\/billing$/);

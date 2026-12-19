@@ -1,21 +1,21 @@
 // audit-a: plan changes and plan limits against real Neon (THROWAWAY tenants, tag auda, purged): Super Admin plan/price edit route (validation, compare-and-set
 // under concurrency, audit, seat-cap trigger, re-lock), bundle limit at N and N+1 (also under a race), fake-clock billing-period / grandfather maths.
-// Stripe is a fake; no email. Run: npx tsx --env-file=.env.local tests/audit-a-plans-db.test.mts
+// Stripe is a fake; no email. Run: npx tsx --env-file=.env.local tests/audit/audit-a-plans-db.test.mts
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
-import { actAs, isolated, call, installSessionStub } from "./helpers/r12i.mts";
+import { actAs, isolated, call, installSessionStub } from "../helpers/r12i.mts";
 
 process.env.PLATFORM_MFA_STEP_UP = "off"; // the step-up cookie is covered by tests/superadmin-a-step-up.test.mts; here the money rules are under test
 installSessionStub();
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext, withPlatformContext } = await import("../lib/auth-db");
-const H = await import("./helpers/audit-a.mts");
-const { inngest } = await import("../lib/inngest/client");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext, withPlatformContext } = await import("../../lib/auth-db");
+const H = await import("../helpers/audit-a.mts");
+const { inngest } = await import("../../lib/inngest/client");
 (inngest as unknown as { send: unknown }).send = async () => ({ ids: [] });
 await H.captureEmails();
 
-const update = await import("../app/api/super-admin/tenants/[id]/update/route");
-const bundlesRoute = await import("../app/api/dashboard/bundles/route");
+const update = await import("../../app/api/super-admin/tenants/[id]/update/route");
+const bundlesRoute = await import("../../app/api/dashboard/bundles/route");
 
 const PO = `auda_po_${Date.now().toString(36)}`;
 const STAFF = `auda_ps_${Date.now().toString(36)}`;
@@ -135,7 +135,7 @@ describe("plan limits: bundles at N and N+1 (server side)", () => {
 
 describe("billing period and grandfather maths (fake clock)", () => {
   it("usage period anchors on the original day-of-month, month-end clamped, never chained from a clamped date", async () => {
-    const { usagePeriod, addMonthsUtc, lockExpiresAt, isLockActive } = await import("../lib/billing/period");
+    const { usagePeriod, addMonthsUtc, lockExpiresAt, isLockActive } = await import("../../lib/billing/period");
     const anchor = new Date("2026-01-31T00:00:00Z");
     const p = (iso: string) => { const r = usagePeriod(anchor, new Date(iso)); return [r.start.toISOString().slice(0, 10), r.end.toISOString().slice(0, 10)]; };
     assert.deepEqual(p("2026-02-15T00:00:00Z"), ["2026-01-31", "2026-02-28"]);
@@ -149,7 +149,7 @@ describe("billing period and grandfather maths (fake clock)", () => {
     assert.equal(isLockActive(null, new Date()), false);
   });
   it("proration: charge + credit of a mid-period change always sum exactly; zero/negative/inverted spans are safe", async () => {
-    const { prorationMinor } = await import("../lib/billing/plan-change");
+    const { prorationMinor } = await import("../../lib/billing/plan-change");
     const s = new Date("2026-03-01T00:00:00Z"), e = new Date("2026-04-01T00:00:00Z");
     assert.equal(prorationMinor(2500, 5000, s, e, s), 2500, "start of period: the whole difference");
     assert.equal(prorationMinor(2500, 5000, s, e, e), 0, "end of period: nothing");
@@ -165,8 +165,8 @@ describe("billing period and grandfather maths (fake clock)", () => {
 
 describe("A-013 Super Admin billing read routes: hostile tenant ids are a 400/404, never a 500", () => {
   it("usage and invoices with NUL / path-like / oversized ids; staff role refused", async () => {
-    const usageRoute = await import("../app/api/super-admin/billing/usage/[tenantId]/route");
-    const invRoute = await import("../app/api/super-admin/billing/invoices/[tenantId]/route");
+    const usageRoute = await import("../../app/api/super-admin/billing/usage/[tenantId]/route");
+    const invRoute = await import("../../app/api/super-admin/billing/invoices/[tenantId]/route");
     const get = (mod: unknown, tenantId: string, who = PO, roles = ["platform_owner"]) =>
       isolated(async () => { actAs({ id: who, tenantId: null, roles } as never); return call(mod, { method: "GET", tenantId: "", subdomain: "admin", params: { tenantId } }); });
     for (const id of ["a\u0000b", "../../etc/passwd", "x".repeat(5000), "'; DROP TABLE \"Tenant\";--", "%00", ""]) {

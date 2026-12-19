@@ -1,8 +1,8 @@
 // DEV-ONLY (audit A) live flow: seed pending tenants, approve/reject through the real super-admin UI (TOTP step-up), then probe tenant host status,
-// invite link, status token. SA_CREDS=<scratchpad test-superadmin.json>.  npx tsx --env-file=.env.local scripts/audit-a-live.mts
+// invite link, status token. SA_CREDS=<scratchpad test-superadmin.json>.  npx tsx --env-file=.env.local scripts/audit/audit-a-live.mts
 import { chromium } from "playwright";
-import { login, freshCode, withBrowserLock, log } from "./superadmin-d-live-lib.mts";
-const { prisma } = await import("../lib/prisma");
+import { login, freshCode, withBrowserLock, log } from "../superadmin/superadmin-d-live-lib.mts";
+const { prisma } = await import("../../lib/prisma");
 async function stepUpIfPrompted(p: import("playwright").Page) {
   const input = p.locator("#step-up-code");
   if (await input.waitFor({ timeout: 30000 }).then(() => true, () => false)) { await input.fill(await freshCode()); await p.keyboard.press("Enter"); await input.waitFor({ state: "hidden", timeout: 60000 }).catch(() => {}); }

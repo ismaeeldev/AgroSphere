@@ -1,10 +1,10 @@
 // F-2732 (real Neon, THROWAWAY tenant, purged): diagnosis recommendations skip out-of-stock and expired products and still fill the cards from in-stock ones.
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const H = await import("./helpers/audit-a.mts");
-const { findRecommendedProducts } = await import("../lib/diagnosis/match");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const H = await import("../helpers/audit-a.mts");
+const { findRecommendedProducts } = await import("../../lib/diagnosis/match");
 const fx = await H.seedTenant("business", [10, 20, 30, 40], [50, 50, 50, 50]);
 after(async () => { await H.purgeAll(fx.T); await prisma.$disconnect(); });
 describe("F-2732 recommendations respect stock", () => {

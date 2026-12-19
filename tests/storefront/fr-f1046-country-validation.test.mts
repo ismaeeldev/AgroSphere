@@ -1,8 +1,8 @@
 // F-1046: a typo such as "Keny" cannot be submitted as the shipping country; real names and ISO codes pass; the list for the checkout suggestions exists.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { shippingAddressSchema } from "../lib/checkout/shared";
-import { countryNames } from "../lib/checkout/country";
+import { shippingAddressSchema } from "../../lib/checkout/shared";
+import { countryNames } from "../../lib/checkout/country";
 const base = { fullName: "Jo", phone: "+254700000000", line1: "Farm Rd", city: "Nakuru" };
 test("country must be real", () => {
   assert.equal(shippingAddressSchema.safeParse({ ...base, country: "Keny" }).success, false);

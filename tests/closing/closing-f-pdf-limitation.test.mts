@@ -1,8 +1,8 @@
 // Closing pass F item 6: accepted limitation (D-008). Unshapeable scripts degrade to a single "?" per run, never garbage bytes, never a throw;
 // Latin-based names keep their letters. The full Unicode text stays in the order screens and the CSV export.
-// Run: npx tsx tests/closing-f-pdf-limitation.test.mts
+// Run: npx tsx tests/closing/closing-f-pdf-limitation.test.mts
 import assert from "node:assert/strict";
-import { PdfDocument, pdfSafeText } from "../lib/orders/pdf-writer";
+import { PdfDocument, pdfSafeText } from "../../lib/orders/pdf-writer";
 
 const cases: [string, string][] = [
   ["محمد علی", "?"],

@@ -1,17 +1,17 @@
 // SF3 newsletter UI states via renderToString + static scans (no network, no DB).
-// Run: npx tsx tests/sf3-newsletter-ui.test.mts
+// Run: npx tsx tests/storefront/sf3-newsletter-ui.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createElement as h } from "react";
 import { renderToString } from "react-dom/server";
-import { BrandProvider } from "../components/storefront/layout/BrandContext";
+import { BrandProvider } from "../../components/storefront/layout/BrandContext";
 
-const read = (p: string) => readFileSync(new URL("../" + p, import.meta.url), "utf8");
+const read = (p: string) => readFileSync(new URL("../../" + p, import.meta.url), "utf8");
 
 describe("home newsletter form", () => {
   it("renders the real form: email field, consent sentence naming the store, honeypot hidden from people, no fake success", async () => {
-    const { Newsletter } = await import("../components/storefront/sections/Newsletter");
+    const { Newsletter } = await import("../../components/storefront/sections/Newsletter");
     const content = { headline: "Stay Updated", subheadline: "Offers and tips.", imageUrl: null, source: "tenant", body: { eyebrow: "", highlight: "", trustLine: "", placeholder: "Your email", buttonLabel: "Subscribe", finePrint: "" } };
     const html = renderToString(h(BrandProvider, { brand: { name: "Green Acres", logoUrl: null } }, h(Newsletter, { content: content as never })));
     assert.match(html, /id="newsletter"/);
@@ -68,7 +68,7 @@ describe("scans", () => {
 
 describe("footer WhatsApp quick contact", () => {
   it("only an international-format support phone becomes a wa.me link", async () => {
-    const { whatsappHref } = await import("../components/storefront/layout/StorefrontFooter");
+    const { whatsappHref } = await import("../../components/storefront/layout/StorefrontFooter");
     assert.equal(whatsappHref("+254 700 000 123"), "https://wa.me/254700000123");
     assert.equal(whatsappHref("+92 (300) 1234567"), "https://wa.me/923001234567");
     for (const bad of [null, undefined, "", "0300 1234567", "12345", "+12", "+" + "9".repeat(16), "call me"]) assert.equal(whatsappHref(bad as string | null), null, String(bad));
@@ -85,7 +85,7 @@ describe("signing secret", () => {
       process.env.NEXTAUTH_SECRET = "only-nextauth-secret";
       (process.env as Record<string, string>).NODE_ENV = "production";
       process.env.RESEND_API_KEY ||= "re_test_dummy"; // the module builds a client at import; nothing is sent here
-      const { signUnsubscribeToken, parseUnsubscribeToken, hashIp } = await import("../lib/newsletter/service");
+      const { signUnsubscribeToken, parseUnsubscribeToken, hashIp } = await import("../../lib/newsletter/service");
       const t = signUnsubscribeToken("tenantA", "sub1");
       assert.equal(parseUnsubscribeToken("tenantA", t), "sub1");
       assert.equal(hashIp("1.2.3.4").length, 32);

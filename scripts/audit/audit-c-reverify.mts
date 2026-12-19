@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { req, login } from "./audit-c-lib.mts";
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
 const S = "aucc1";
 const t = (await prisma.tenant.findUnique({ where: { subdomain: S }, select: { id: true } }))!;
 const owner = (await login(S, "demo@agrosphere.com"))!, admin = (await login(S, "admin@agrosphere.com"))!;

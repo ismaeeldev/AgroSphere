@@ -1,6 +1,6 @@
 // D-010: chunked / declared non-JSON bodies (text/plain, urlencoded, no content-type) are capped too; multipart + csp-report keep their own caps.
 import assert from "node:assert/strict";
-import { assertBodyWithinCap, capUndeclaredJsonBody } from "../lib/body-limit";
+import { assertBodyWithinCap, capUndeclaredJsonBody } from "../../lib/body-limit";
 
 function chunked(size: number, type: string | null, url = "http://x/api/contact") {
   const chunk = new TextEncoder().encode("a".repeat(65536));

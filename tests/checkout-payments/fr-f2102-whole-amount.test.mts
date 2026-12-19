@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { wholeAmountCurrencyError } from "../lib/product-validation";
+import { wholeAmountCurrencyError } from "../../lib/product-validation";
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 
 test("zero-decimal currency refuses fractional amounts", () => {
@@ -18,9 +18,9 @@ test("two-decimal currency allows fractional amounts", () => {
 });
 
 test("tier, bundle and fixed-discount routes apply the rule", () => {
-  assert.ok(read("../app/api/dashboard/products/[id]/price-breaks/route.ts").includes("wholeAmountCurrencyError("));
-  assert.ok(read("../app/api/dashboard/bundles/route.ts").includes("wholeAmountCurrencyError("));
-  assert.ok(read("../app/api/dashboard/bundles/[id]/route.ts").includes("wholeAmountCurrencyError("));
-  assert.ok(read("../app/api/dashboard/discounts/route.ts").includes("wholeAmountCurrencyError("));
-  assert.ok(read("../app/api/dashboard/discounts/[id]/route.ts").includes("wholeAmountCurrencyError("));
+  assert.ok(read("../../app/api/dashboard/products/[id]/price-breaks/route.ts").includes("wholeAmountCurrencyError("));
+  assert.ok(read("../../app/api/dashboard/bundles/route.ts").includes("wholeAmountCurrencyError("));
+  assert.ok(read("../../app/api/dashboard/bundles/[id]/route.ts").includes("wholeAmountCurrencyError("));
+  assert.ok(read("../../app/api/dashboard/discounts/route.ts").includes("wholeAmountCurrencyError("));
+  assert.ok(read("../../app/api/dashboard/discounts/[id]/route.ts").includes("wholeAmountCurrencyError("));
 });

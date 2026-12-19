@@ -1,12 +1,12 @@
 // F-3914 (real Neon, THROWAWAY tenant, purged): a store's failed payout is accepted by the receiver and leaves a staff-visible alert on the store.
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const { createTenant, purgeTenant } = await import("./helpers/r12i.mts");
-const { handlePayoutFailed } = await import("../lib/stripe/handlers/payout-failed");
-const { ACCEPTED_EVENT_TYPES } = await import("../lib/stripe/webhook");
-const { WEBHOOK_ALERT_ACTIONS } = await import("../lib/stripe/webhook-guards");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const { createTenant, purgeTenant } = await import("../helpers/r12i.mts");
+const { handlePayoutFailed } = await import("../../lib/stripe/handlers/payout-failed");
+const { ACCEPTED_EVENT_TYPES } = await import("../../lib/stripe/webhook");
+const { WEBHOOK_ALERT_ACTIONS } = await import("../../lib/stripe/webhook-guards");
 
 const run = Date.now().toString(36);
 const T = await createTenant(`f3914-${run}`, "business", `F3914 ${run}`);

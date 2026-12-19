@@ -1,20 +1,20 @@
 // SF-B DB attack tests, real Neon on a THROWAWAY tenant (tag auda via helpers/audit-a, purged), fake Stripe + captured email.
 // Races: 20 concurrent last-unit payment confirmations, global-coupon limit race, double guest-cart merge, cross-tenant cart merge, tenant status classes, email link domains.
-// Run: npx tsx --env-file=.env.local tests/sfb-attack-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/storefront/sfb-attack-db.test.mts
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const H = await import("./helpers/audit-a.mts");
-const { handlePaymentConfirmation } = await import("../lib/stripe/handlers/payment-confirmation");
-const { createStripeCheckoutSession } = await import("../lib/checkout/stripe-session");
-const { mergeCartOnLogin } = await import("../lib/cart/cart");
-const { classifyStorefrontTenant } = await import("../lib/storefront/resolve-tenant");
-const { verificationUrl } = await import("../lib/email-verification");
-const { inngest } = await import("../lib/inngest/client");
-const { getStripe } = await import("../lib/stripe/client");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const H = await import("../helpers/audit-a.mts");
+const { handlePaymentConfirmation } = await import("../../lib/stripe/handlers/payment-confirmation");
+const { createStripeCheckoutSession } = await import("../../lib/checkout/stripe-session");
+const { mergeCartOnLogin } = await import("../../lib/cart/cart");
+const { classifyStorefrontTenant } = await import("../../lib/storefront/resolve-tenant");
+const { verificationUrl } = await import("../../lib/email-verification");
+const { inngest } = await import("../../lib/inngest/client");
+const { getStripe } = await import("../../lib/stripe/client");
 
 await H.captureEmails();
 (inngest as unknown as { send: unknown }).send = async () => ({ ids: [] });

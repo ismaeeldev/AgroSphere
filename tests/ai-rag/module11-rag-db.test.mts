@@ -1,10 +1,10 @@
 // Module 11.1 retrieval against the real dev DB. READ-ONLY (the only write is rolled back). Needs >= 2 tenants with embedded chunks.
-// Run: npx tsx --env-file=.env.local tests/module11-rag-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/ai-rag/module11-rag-db.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { withTenantContext } from "../lib/auth-db";
-import { prisma } from "../lib/prisma";
-import { retrieveRelevantChunks } from "../lib/rag/retrieve";
+import { withTenantContext } from "../../lib/auth-db";
+import { prisma } from "../../lib/prisma";
+import { retrieveRelevantChunks } from "../../lib/rag/retrieve";
 
 async function tenantsWithChunks(): Promise<string[]> {
   const rows = await prisma.$queryRaw<{ id: string }[]>`SELECT t.id FROM "Tenant" t WHERE t.id LIKE 'cm%' ORDER BY t.id`;

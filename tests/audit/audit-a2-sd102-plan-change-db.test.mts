@@ -2,15 +2,15 @@
 // customer.subscription.updated/deleted webhook handlers, Stripe failure leaves the DB untouched, audit rows written.
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { createTenant, purgeTenant } from "./helpers/r12i.mts";
+import { createTenant, purgeTenant } from "../helpers/r12i.mts";
 
 const sub = `a2s${Date.now().toString(36)}`;
 describe("A2 SD-102 self-service plan change", async () => {
-  const { prisma } = await import("../lib/prisma");
-  const { withTenantContext } = await import("../lib/auth-db");
-  const S = await import("../lib/billing/self-service");
-  const { handleSubscriptionUpdated } = await import("../lib/stripe/handlers/subscription-updated");
-  const { handleSubscriptionDeleted } = await import("../lib/stripe/handlers/subscription-deleted");
+  const { prisma } = await import("../../lib/prisma");
+  const { withTenantContext } = await import("../../lib/auth-db");
+  const S = await import("../../lib/billing/self-service");
+  const { handleSubscriptionUpdated } = await import("../../lib/stripe/handlers/subscription-updated");
+  const { handleSubscriptionDeleted } = await import("../../lib/stripe/handlers/subscription-deleted");
   let t = "";
   const subId = `sub_${sub}`;
   const calls: { id: string; args: Record<string, unknown> }[] = [];

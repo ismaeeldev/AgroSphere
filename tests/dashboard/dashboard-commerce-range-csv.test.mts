@@ -1,9 +1,9 @@
 // Date-range presets/comparison (tenant tz) and table CSV export: pure, no DB.
-// Run: npx tsx tests/dashboard-commerce-range-csv.test.mts
+// Run: npx tsx tests/dashboard/dashboard-commerce-range-csv.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { presetRange, comparisonRange, rangeToInstants, parseRangeParams, dayCount, isValidDayKey } from "../lib/dashboard/date-range";
-import { tableToCsv } from "../lib/dashboard/table-export";
+import { presetRange, comparisonRange, rangeToInstants, parseRangeParams, dayCount, isValidDayKey } from "../../lib/dashboard/date-range";
+import { tableToCsv } from "../../lib/dashboard/table-export";
 
 describe("date range", () => {
   const now = new Date("2026-03-01T23:30:00Z"); // already 2026-03-02 in Lagos? no: UTC+1 -> 00:30 Mar 2

@@ -2,9 +2,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
-import { DEMO_RESET_CRON } from "../lib/demo/constants";
+import { DEMO_RESET_CRON } from "../../lib/demo/constants";
 test("demo reset has its own minute and is not in the 04:xx sweep window", () => {
-  const dir = new URL("../lib/inngest/functions/", import.meta.url);
+  const dir = new URL("../../lib/inngest/functions/", import.meta.url);
   const crons = new Map<string, string[]>();
   for (const f of readdirSync(dir)) {
     if (!f.endsWith(".ts")) continue;

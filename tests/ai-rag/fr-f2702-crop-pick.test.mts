@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { pickByName } from "../lib/ai/tools/pick-match";
+import { pickByName } from "../../lib/ai/tools/pick-match";
 const crops = ["Popcorn", "Rice (Basmati)", "Rice (Coarse)", "Wheat"].map((name) => ({ name }));
 const cand = (w: string) => crops.filter((c) => c.name.toLowerCase().includes(w.toLowerCase()));
 test("crop word matching two crops is ambiguous and lists only those two", () => {
@@ -14,6 +14,6 @@ test("exact crop name resolves; unknown crop is none", () => {
   assert.equal(pickByName(cand("barley"), "barley", (c) => c.name).kind, "none");
 });
 test("dose tool filters crop candidates before picking", () => {
-  const d = readFileSync(new URL("../lib/ai/tools/definitions.ts", import.meta.url), "utf8");
+  const d = readFileSync(new URL("../../lib/ai/tools/definitions.ts", import.meta.url), "utf8");
   assert.ok(d.includes("cropCandidates") && d.includes("pickByName(cropCandidates"));
 });

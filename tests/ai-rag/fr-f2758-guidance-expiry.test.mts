@@ -1,7 +1,7 @@
 // F-2758: a dose guidance sign-off expires after 12 months and must be verified again.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isGuidanceVerified } from "../lib/dosage/plan";
+import { isGuidanceVerified } from "../../lib/dosage/plan";
 
 const base = { guidanceSource: "Label 2026 p.4", maxDoseValue: 5 };
 const now = new Date("2026-11-27T00:00:00Z");

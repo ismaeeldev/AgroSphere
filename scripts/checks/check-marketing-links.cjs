@@ -1,8 +1,8 @@
-// Live marketing link + form crawler. Run ONLY against a rebuilt server: BASE=http://localhost:3300 node scripts/check-marketing-links.cjs
+// Live marketing link + form crawler. Run ONLY against a rebuilt server: BASE=http://localhost:3300 node scripts/checks/check-marketing-links.cjs
 // - visits every marketing page, collects every <a href>, checks internal links resolve (200, anchors exist) and external links answer (HEAD, then GET)
 // - exercises contact/demo form validation (never submits), the pricing page (no billing toggle exists: asserts plan prices render), and the signup wizard step 1 validation.
 const { chromium } = require("playwright");
-const { withBrowserLock } = require("./browserlock.cjs");
+const { withBrowserLock } = require("../dev/browserlock.cjs");
 
 const BASE = process.env.BASE || "http://localhost:3300";
 const PAGES = ["/", "/features", "/pricing", "/about", "/contact", "/demo", "/integrations", "/get-started", "/faq", "/changelog", "/security", "/status", "/privacy", "/terms", "/dpa"];

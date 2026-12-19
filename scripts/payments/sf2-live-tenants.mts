@@ -1,9 +1,9 @@
 // SF2 live-round helper (throwaway tenants with a very light and a very dark primary, tag sf2l / sf2d).
-//   npx tsx --env-file=.env.local scripts/sf2-live-tenants.mts create   -> provisions sf2l (#FFF1A6) and sf2d (#0A0F1F)
-//   npx tsx --env-file=.env.local scripts/sf2-live-tenants.mts purge    -> deletes them and prints the leftover count
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const { provisionDemoTenant, deleteThrowawayDemoTenant } = await import("../lib/demo/provision");
+//   npx tsx --env-file=.env.local scripts/payments/sf2-live-tenants.mts create   -> provisions sf2l (#FFF1A6) and sf2d (#0A0F1F)
+//   npx tsx --env-file=.env.local scripts/payments/sf2-live-tenants.mts purge    -> deletes them and prints the leftover count
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const { provisionDemoTenant, deleteThrowawayDemoTenant } = await import("../../lib/demo/provision");
 const TENANTS = [
   { sub: "sf2l", color: "#FFF1A6" },
   { sub: "sf2d", color: "#0A0F1F" },

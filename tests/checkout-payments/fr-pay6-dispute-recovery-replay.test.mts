@@ -3,7 +3,7 @@
 // retry after a partial success sent a different amount under the same key (idempotency_error forever) and a replay after 24h reversed AGAIN.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-const { recoverLostDisputeFromCompany } = await import("../lib/payments/dispute-recovery");
+const { recoverLostDisputeFromCompany } = await import("../../lib/payments/dispute-recovery");
 
 type Rev = { id: string; amount: number; metadata: Record<string, string> };
 function fakeStripe(transferAmount: number, opts: { keyTtl?: boolean } = {}) {

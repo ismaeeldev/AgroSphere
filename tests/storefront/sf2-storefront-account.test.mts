@@ -1,4 +1,4 @@
-// SF2 (cart, checkout, payments, accounts) pure/static checks. Run: npx tsx tests/sf2-storefront-account.test.mts
+// SF2 (cart, checkout, payments, accounts) pure/static checks. Run: npx tsx tests/storefront/sf2-storefront-account.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import React from "react";
 import { renderToString } from "react-dom/server";
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const read = (rel: string) => readFileSync(join(ROOT, rel), "utf8");
 const FEE = /platform fee|application fee|application_fee|processing fee|take rate|stripe fee|AgroSphere takes/i;
 
@@ -20,8 +20,8 @@ function walk(dir: string, exts: string[]): string[] {
 }
 
 describe("payments paused state (store not accepting online payments yet)", async () => {
-  const { PaymentsPausedNotice } = await import("../components/storefront/checkout/PaymentsPausedNotice");
-  const { PaymentTrustCues } = await import("../components/storefront/checkout/PaymentTrustCues");
+  const { PaymentsPausedNotice } = await import("../../components/storefront/checkout/PaymentsPausedNotice");
+  const { PaymentTrustCues } = await import("../../components/storefront/checkout/PaymentTrustCues");
   it("renders a calm, branded state with contact options and no fee or error wording", () => {
     const html = renderToString(
       React.createElement(PaymentsPausedNotice, { storeName: "Green Acres", support: { email: "help@ga.test", phone: "+1 555 010 0000", hours: "Mon-Fri 9-5" }, nearbyHelp: true })
@@ -67,7 +67,7 @@ describe("farmer-facing copy never mentions a platform / processing fee", () => 
 });
 
 describe("order tracking timeline (pure)", async () => {
-  const { buildOrderTimeline } = await import("../lib/profile/order-timeline");
+  const { buildOrderTimeline } = await import("../../lib/profile/order-timeline");
   const t0 = "2026-01-01T10:00:00.000Z";
   it("pending: placed is current, the rest upcoming", () => {
     const s = buildOrderTimeline("pending", t0, []);

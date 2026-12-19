@@ -1,11 +1,11 @@
 // SF-C: static guard against hydration-mismatch sources in the storefront shell's CLIENT components: no Math.random / Date.now / new Date() /
 // toLocale* / reading window or localStorage during render (effects, handlers and useSyncExternalStore server snapshots are fine).
-// Run: npx tsx tests/storefront-hydration-guard.test.mts
+// Run: npx tsx tests/storefront/storefront-hydration-guard.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 
-const dir = new URL("../components/storefront/layout/", import.meta.url);
+const dir = new URL("../../components/storefront/layout/", import.meta.url);
 const clientFiles = readdirSync(dir).filter((f) => f.endsWith(".tsx") && readFileSync(new URL(f, dir), "utf8").startsWith('"use client"'));
 
 describe("shell client components render deterministically", () => {

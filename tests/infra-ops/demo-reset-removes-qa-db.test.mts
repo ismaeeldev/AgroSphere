@@ -1,11 +1,11 @@
 // The demo reset must return a demo tenant to exactly its seeded state: rows created by QA runs / visitors (products, tickets,
 // messages, uploads, storage counter) are removed. Real Neon, THROWAWAY demo-like tenant (tag cz3), never the real demo tenant.
-// Run: npx tsx --env-file=.env.local tests/demo-reset-removes-qa-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/infra-ops/demo-reset-removes-qa-db.test.mts
 import assert from "node:assert/strict";
 
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const { provisionDemoTenant, deleteThrowawayDemoTenant } = await import("../lib/demo/provision");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const { provisionDemoTenant, deleteThrowawayDemoTenant } = await import("../../lib/demo/provision");
 
 const sub = `cz3-${Date.now().toString(36)}`;
 let pass = 0;

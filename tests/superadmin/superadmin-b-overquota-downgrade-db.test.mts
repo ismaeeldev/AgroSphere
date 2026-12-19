@@ -1,19 +1,19 @@
 // Audit B: over-quota downgrade (business -> startup) through the real admin update route with data ABOVE the new caps.
 // Asserts: plan changes, the seat cap follows the plan (DB trigger), NOTHING is deleted (staff, products, categories retained),
 // usage stays above the cap, and new invites are blocked by the cap. Throwaway tenant, purged.
-// Run: npx tsx --env-file=.env.local tests/superadmin-b-overquota-downgrade-db.test.mts
-import { installCookieJar, jar, createPlatformUser, mkSession, callPlatform, cleanupPlatformUsers } from "./helpers/superadmin-a.mts";
-import { createTenant, purgeTenant } from "./helpers/r12i.mts";
+// Run: npx tsx --env-file=.env.local tests/superadmin/superadmin-b-overquota-downgrade-db.test.mts
+import { installCookieJar, jar, createPlatformUser, mkSession, callPlatform, cleanupPlatformUsers } from "../helpers/superadmin-a.mts";
+import { createTenant, purgeTenant } from "../helpers/r12i.mts";
 
 installCookieJar();
 const run = Date.now().toString(36);
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const { issueStepUpToken } = await import("../lib/guards/require-recent-mfa");
-const { hashSessionToken } = await import("../lib/auth/session-token");
-const { isUnderSeatCap } = await import("../lib/staff-seats");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const { issueStepUpToken } = await import("../../lib/guards/require-recent-mfa");
+const { hashSessionToken } = await import("../../lib/auth/session-token");
+const { isUnderSeatCap } = await import("../../lib/staff-seats");
 const { generateSecret } = await import("otplib");
-const update = await import("../app/api/super-admin/tenants/[id]/update/route");
+const update = await import("../../app/api/super-admin/tenants/[id]/update/route");
 let failed = 0;
 const check = (n: string, c: boolean, d = "") => { console.log(`${c ? "ok  " : "FAIL"} - ${n}${d ? `  [${d}]` : ""}`); if (!c) failed++; };
 

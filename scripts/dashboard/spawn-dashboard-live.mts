@@ -1,6 +1,6 @@
-const H = await import("../tests/helpers/audit-a.mts");
-const { createTenantSession } = await import("../lib/auth/tenant-credentials");
-const { withTenantContext } = await import("../lib/auth-db");
+const H = await import("../../tests/helpers/audit-a.mts");
+const { createTenantSession } = await import("../../lib/auth/tenant-credentials");
+const { withTenantContext } = await import("../../lib/auth-db");
 
 async function main() {
   const A = await H.seedTenant("business", [10, 19.99, 4], [10, 50, 50]);

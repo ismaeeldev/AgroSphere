@@ -2,10 +2,10 @@
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const H = await import("./helpers/audit-a.mts");
-const { decrementStock, restoreStock, logStockMovement, MANUAL_STOCK_REASONS } = await import("../lib/stock");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const H = await import("../helpers/audit-a.mts");
+const { decrementStock, restoreStock, logStockMovement, MANUAL_STOCK_REASONS } = await import("../../lib/stock");
 const fx = await H.seedTenant("business", [10, 20], [50, 50]);
 after(async () => { await H.purgeAll(fx.T); await prisma.$disconnect(); });
 const moves = () => withTenantContext(fx.T, (tx) => tx.stockMovement.findMany({ where: { productId: fx.products[0].id }, orderBy: { createdAt: "asc" } }));
@@ -30,8 +30,8 @@ describe("F-1306 stock ledger", () => {
   });
   it("manual reasons, route and UI wiring", () => {
     assert.ok(["restock", "count", "correction", "damage", "theft", "expired", "returned", "other"].every((r) => (MANUAL_STOCK_REASONS as readonly string[]).includes(r)));
-    const r = readFileSync(new URL("../app/api/dashboard/products/[id]/restock/route.ts", import.meta.url), "utf8");
+    const r = readFileSync(new URL("../../app/api/dashboard/products/[id]/restock/route.ts", import.meta.url), "utf8");
     assert.ok(r.includes("MANUAL_STOCK_REASONS") && r.includes("logStockMovement(tx"));
-    assert.ok(readFileSync(new URL("../app/api/dashboard/products/[id]/stock-history/route.ts", import.meta.url), "utf8").includes("stockMovement.findMany"));
+    assert.ok(readFileSync(new URL("../../app/api/dashboard/products/[id]/stock-history/route.ts", import.meta.url), "utf8").includes("stockMovement.findMany"));
   });
 });

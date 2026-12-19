@@ -1,7 +1,7 @@
 // F-3608: a known Stripe refund failure code gets actionable staff text; an unknown one gets the generic text. Raw Stripe codes never appear in the text.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-const { refundFailureMessage, REFUND_FAILURE_DEFAULT } = await import("../lib/payments/issue-refund");
+const { refundFailureMessage, REFUND_FAILURE_DEFAULT } = await import("../../lib/payments/issue-refund");
 
 test("balance_insufficient explains the top-up or the wait", () => {
   const m = refundFailureMessage("balance_insufficient");

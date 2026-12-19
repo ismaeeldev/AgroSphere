@@ -1,13 +1,13 @@
-// Tests for scripts/check-dashboard-coverage.mts (the dashboard coverage guard) and the repo state it protects.
+// Tests for scripts/checks/check-dashboard-coverage.mts (the dashboard coverage guard) and the repo state it protects.
 // Mutation tests: build a tiny temp copy of a dashboard tree, prove the guard passes it, then introduce ONE
 // violation at a time and prove the guard flags exactly that rule.
-// Run: npx tsx tests/dashboard-coverage.test.mts
+// Run: npx tsx tests/dashboard/dashboard-coverage.test.mts
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { ROOT, run, enumerate, isAliasPage, normaliseLoading, loadingSignature, pageSignature, MULTI_PANEL_PAGES, loadManifest, loadPins, type Manifest, type ParityPins } from "../scripts/check-dashboard-coverage.mts";
+import { ROOT, run, enumerate, isAliasPage, normaliseLoading, loadingSignature, pageSignature, MULTI_PANEL_PAGES, loadManifest, loadPins, type Manifest, type ParityPins } from "../../scripts/checks/check-dashboard-coverage.mts";
 
 const D = "app/(dashboard)/dashboard";
 const BASE: Record<string, string> = {

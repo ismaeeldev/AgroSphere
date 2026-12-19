@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // Form kit verification on the gallery: axe, hscroll, 44px targets, keyboard paths, file drop, submit focus.
-// Run: npx tsx scripts/dash-forms-verify.mts   (Git Bash: MSYS_NO_PATHCONV=1)
+// Run: npx tsx scripts/dashboard/dash-forms-verify.mts   (Git Bash: MSYS_NO_PATHCONV=1)
 import fs from "node:fs";
 import path from "node:path";
 import { chromium, type Page } from "playwright";

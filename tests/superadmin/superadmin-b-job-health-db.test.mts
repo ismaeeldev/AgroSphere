@@ -1,12 +1,12 @@
 // Audit B: job health recording (fail-open, throttled) + status classification. Real Neon (platform table JobHealth, test row removed).
-// Run: npx tsx --env-file=.env.local tests/superadmin-b-job-health-db.test.mts
-import { recordJobOutcome, getJobHealth, jobStatus } from "../lib/job-health";
-import { maxGapMs } from "../lib/platform-system";
+// Run: npx tsx --env-file=.env.local tests/superadmin/superadmin-b-job-health-db.test.mts
+import { recordJobOutcome, getJobHealth, jobStatus } from "../../lib/job-health";
+import { maxGapMs } from "../../lib/platform-system";
 
 let failed = 0;
 const check = (n: string, c: boolean, d = "") => { console.log(`${c ? "ok  " : "FAIL"} - ${n}${d ? `  [${d}]` : ""}`); if (!c) failed++; };
-const { prisma } = await import("../lib/prisma");
-const { withPlatformContext } = await import("../lib/auth-db");
+const { prisma } = await import("../../lib/prisma");
+const { withPlatformContext } = await import("../../lib/auth-db");
 const id = `sab-test-fn-${Date.now().toString(36)}`;
 try {
   await recordJobOutcome(id);

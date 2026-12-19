@@ -3,6 +3,6 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 test("returnTo keeps the order id", () => {
-  const p = readFileSync(new URL("../app/(storefront)/checkout/success/page.tsx", import.meta.url), "utf8");
+  const p = readFileSync(new URL("../../app/(storefront)/checkout/success/page.tsx", import.meta.url), "utf8");
   assert.ok(p.includes("`/checkout/success?orderId=${orderId}`") && p.includes("encodeURIComponent(returnTo)") && p.includes("ORDER_ID_PATTERN.test(raw)"));
 });

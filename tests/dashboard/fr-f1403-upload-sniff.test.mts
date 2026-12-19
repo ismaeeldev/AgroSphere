@@ -1,7 +1,7 @@
 // F-1403: label/document and image uploads must prove the declared type by magic bytes, not trust file.type.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { uploadBytesMatchDeclared } from "../lib/upload-sniff";
+import { uploadBytesMatchDeclared } from "../../lib/upload-sniff";
 
 const enc = (s: string) => new TextEncoder().encode(s);
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d]);

@@ -1,13 +1,13 @@
 // audit-a: Finance overview numbers vs an INDEPENDENT recomputation (integer cents, Intl-based local days) on a seeded THROWAWAY dataset (tag auda, purged).
 // Covers: every status, partial refund, lost dispute with disputeAmount < total, free order, estimate fees on unpaid orders, tenant time zone window edges.
-// Run: npx tsx --env-file=.env.local tests/audit-a-finance-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/audit/audit-a-finance-db.test.mts
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
 
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const H = await import("./helpers/audit-a.mts");
-const { getFinanceOverview } = await import("../lib/finance/queries");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const H = await import("../helpers/audit-a.mts");
+const { getFinanceOverview } = await import("../../lib/finance/queries");
 
 const TZ = "Pacific/Auckland";
 const fx = await H.seedTenant("business", [10, 25.5, 0.99], [1000, 1000, 1000]);
@@ -114,7 +114,7 @@ describe("Finance overview == independent recomputation (30d, Pacific/Auckland)"
   });
 
   it("A-012 the Super Admin usage panel reports the SAME lifetime Stripe fees as the tenant's Finance (every captured payment, incl. refunded / disputed / oversold / cancelled-after-payment)", async () => {
-    const { getTenantUsage } = await import("../lib/billing/metering");
+    const { getTenantUsage } = await import("../../lib/billing/metering");
     const usage = await getTenantUsage(fx.T);
     const cents = (n: number) => Math.round(n * 100);
     const REV = new Set(["payment_confirmed", "payment_confirmed_oversold", "processing", "shipped", "delivered"]);

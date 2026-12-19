@@ -3,10 +3,10 @@
 //  - the public chat gate is a truth table over (status, plan, deleted, toggle);
 //  - /api/diagnose re-checks the plan itself.
 // A NEW AI route without a guard, or a guard that drops the plan argument, fails this test.
-// Run: npx tsx tests/fr-f709-ai-plan-gating.test.mts
+// Run: npx tsx tests/ai-rag/fr-f709-ai-plan-gating.test.mts
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { isChatbotLive } from "../lib/ai/chat/gate";
+import { isChatbotLive } from "../../lib/ai/chat/gate";
 
 let failures = 0;
 function check(name: string, ok: boolean) {

@@ -1,12 +1,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- fake Sentry */
 // Closing pass F item 8: Sentry/error-reporting path uses redact() and drops Prisma call arguments. Pure unit test (no DB/network).
-// Run: npx tsx tests/closing-f-sentry-redaction.test.mts
+// Run: npx tsx tests/closing/closing-f-sentry-redaction.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
 process.env.AUTH_SECRET ??= "x".repeat(32);
-const { initObservability, scrubEvent } = await import("../lib/observability/sentry");
-const { redact, logServerError } = await import("../lib/error-reporting");
+const { initObservability, scrubEvent } = await import("../../lib/observability/sentry");
+const { redact, logServerError } = await import("../../lib/error-reporting");
 
 const PRISMA_MSG =
   "\nInvalid `prisma.order.create()` invocation in\n/app/lib/x.ts:10:5\n\n  7 data: {\n  8   shippingAddress: { fullName: \"Jane Farmer\", phone: \"+15551234567\", line1: \"12 Secret Lane\" },\n  9   notes: \"my chat text about dosage\"\n→ 10 })\n\nUnique constraint failed on the fields: (`checkoutIdempotencyKey`)";

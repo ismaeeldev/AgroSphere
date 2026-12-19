@@ -1,9 +1,9 @@
 // F-1045: optional GPS pin validation, formatting and map link; the address schema accepts it and rejects junk.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isValidGpsPin, formatGpsPin, gpsPinUrl } from "../lib/checkout/gps-pin";
-import { parseShippingAddress } from "../lib/checkout/shared";
-import { shippingAddressLines } from "../lib/orders/invoice-pdf";
+import { isValidGpsPin, formatGpsPin, gpsPinUrl } from "../../lib/checkout/gps-pin";
+import { parseShippingAddress } from "../../lib/checkout/shared";
+import { shippingAddressLines } from "../../lib/orders/invoice-pdf";
 const base = { fullName: "Jo", phone: "+254 700 000000", line1: "Farm", city: "Nakuru", country: "Kenya" };
 test("pin format", () => {
   assert.equal(formatGpsPin(-1.2864, 36.8172), "-1.28640,36.81720");

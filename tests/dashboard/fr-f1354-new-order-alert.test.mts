@@ -1,5 +1,5 @@
 // F-1354 guard: staff get an alert when an order is paid (once per order, never for oversold orders which have their own alert).
-// Run: npx tsx tests/fr-f1354-new-order-alert.test.mts
+// Run: npx tsx tests/dashboard/fr-f1354-new-order-alert.test.mts
 import { readFileSync } from "node:fs";
 
 let failures = 0;

@@ -1,11 +1,11 @@
 // F-2134: a guest can add a bundle, and the bundle line moves into the account cart on login. Real DB, throwaway tenant.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { seedTenant, purgeAll as purgeTenant } from "./helpers/audit-a.mts";
+import { seedTenant, purgeAll as purgeTenant } from "../helpers/audit-a.mts";
 
 test("guest bundle add merges into the customer's cart on login", async () => {
-  const bundles = await import("../lib/bundles/server");
-  const cart = await import("../lib/cart/cart");
+  const bundles = await import("../../lib/bundles/server");
+  const cart = await import("../../lib/cart/cart");
   const fx = await seedTenant("standard", [10, 20], [100, 100]);
   try {
     const [p0, p1] = fx.products;

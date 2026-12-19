@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { cropOnLabel, CROP_NOT_ON_LABEL_MESSAGE } from "../lib/dosage/crop-fit";
+import { cropOnLabel, CROP_NOT_ON_LABEL_MESSAGE } from "../../lib/dosage/crop-fit";
 test("matching", () => {
   assert.equal(cropOnLabel([], "Rice"), true, "no label data: unchanged");
   assert.equal(cropOnLabel(undefined, "Rice"), true);
@@ -15,6 +15,6 @@ test("matching", () => {
   assert.match(CROP_NOT_ON_LABEL_MESSAGE("Rice", ["Wheat"]), /does not list Rice/);
 });
 test("the server plan refuses before computing", () => {
-  const s = readFileSync(new URL("../lib/dosage/storefront.ts", import.meta.url), "utf8");
+  const s = readFileSync(new URL("../../lib/dosage/storefront.ts", import.meta.url), "utf8");
   assert.ok(s.indexOf("crop_not_on_label") > 0 && s.indexOf("crop_not_on_label") < s.indexOf("return computeDosePlan({"));
 });

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isLargePriceChange } from "../lib/product-price-guard";
+import { isLargePriceChange } from "../../lib/product-price-guard";
 
 test("F-1326 150 -> 1500 needs confirming, small edits do not", () => {
   assert.equal(isLargePriceChange(150, 1500), true);

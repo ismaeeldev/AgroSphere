@@ -1,7 +1,7 @@
 // F-1416: an edit never silently re-labels a stored price with the store currency.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { storedCurrencyMismatchError } from "../lib/product-validation";
+import { storedCurrencyMismatchError } from "../../lib/product-validation";
 
 test("matching or unknown currencies are not an error", () => {
   assert.equal(storedCurrencyMismatchError("USD", "USD"), null);

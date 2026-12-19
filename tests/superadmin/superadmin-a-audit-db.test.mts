@@ -1,14 +1,14 @@
 // Area A, audit log: tamper-evidence chain (pure + DB), CSV formula-injection in the export, attribution of cross-tenant reads (obs #8),
 // SRS 2.7.1 filters (actor / tenant / action), registry completeness (obs #10), expired-session sweep, anchor-table append-only + RLS.
-// Run: npx tsx --env-file=.env.local tests/superadmin-a-audit-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/superadmin/superadmin-a-audit-db.test.mts
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { createPlatformUser, mkSession, cleanupPlatformUsers } from "./helpers/superadmin-a.mts";
-import { computeDayDigest, canonicalJson, sealPendingDays, verifyChain, type AuditRowForSeal, type Anchor, type IntegrityStore } from "../lib/audit/integrity";
-import { AUDIT_ACTIONS } from "../lib/audit-actions";
-import { AUDIT_ACTION_LABELS } from "../lib/audit/action-labels";
+import { createPlatformUser, mkSession, cleanupPlatformUsers } from "../helpers/superadmin-a.mts";
+import { computeDayDigest, canonicalJson, sealPendingDays, verifyChain, type AuditRowForSeal, type Anchor, type IntegrityStore } from "../../lib/audit/integrity";
+import { AUDIT_ACTIONS } from "../../lib/audit-actions";
+import { AUDIT_ACTION_LABELS } from "../../lib/audit/action-labels";
 
 const SECRET = "unit-test-secret-0123456789abcdef";
 const row = (n: number, day: string, over: Partial<AuditRowForSeal> = {}): AuditRowForSeal => ({
@@ -79,7 +79,7 @@ describe("audit chain (pure)", () => {
 });
 
 describe("CSV export formula injection", async () => {
-  const { buildAuditExport } = await import("../lib/audit/platform-audit-export");
+  const { buildAuditExport } = await import("../../lib/audit/platform-audit-export");
   it("neutralises = + - @ tab CR leading cells in every text column", async () => {
     const evil = ["=HYPERLINK(\"http://evil\",\"x\")", "+1+1", "-2+3", "@SUM(1)", "\t=1", "\r=1", "=cmd|' /C calc'!A0"];
     const mk = (v: string) => ({
@@ -133,12 +133,12 @@ describe("registry completeness", () => {
 });
 
 describe("audit DB behaviour", async () => {
-  const { prisma } = await import("../lib/prisma");
-  const { withPlatformContext } = await import("../lib/auth-db");
-  const { getPlatformAuditLog } = await import("../lib/audit/platform-audit-log");
-  const { auditPlatformRead } = await import("../lib/order-volume");
-  const { sweepExpiredSessionsNow } = await import("../lib/inngest/functions/expired-session-sweep");
-  const { createTenant } = await import("./helpers/r12i.mts");
+  const { prisma } = await import("../../lib/prisma");
+  const { withPlatformContext } = await import("../../lib/auth-db");
+  const { getPlatformAuditLog } = await import("../../lib/audit/platform-audit-log");
+  const { auditPlatformRead } = await import("../../lib/order-volume");
+  const { sweepExpiredSessionsNow } = await import("../../lib/inngest/functions/expired-session-sweep");
+  const { createTenant } = await import("../helpers/r12i.mts");
   const sub = `saaaud${Date.now().toString(36)}`;
   let tenantId = "";
   let admin: { id: string; email: string };

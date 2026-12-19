@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { safeSlice } from "../lib/safe-slice";
-import { singleLine } from "../lib/support/shared";
+import { safeSlice } from "../../lib/safe-slice";
+import { singleLine } from "../../lib/support/shared";
 
 // D-004: truncation must never leave a lone surrogate.
 const lone = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/;

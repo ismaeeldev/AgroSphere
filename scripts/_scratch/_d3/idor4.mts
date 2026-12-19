@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { readFileSync } from "node:fs";
-const { prisma } = await import("../../lib/prisma");
-const { withTenantContext } = await import("../../lib/auth-db");
+const { prisma } = await import("../../../lib/prisma");
+const { withTenantContext } = await import("../../../lib/auth-db");
 const st = JSON.parse(readFileSync(process.env.D3_STATE!, "utf8"));
 const H = "http://d3a.localhost:3300"; let n = Math.floor(Math.random() * 20000);
 const call = async (path: string, o: any = {}) => { n++; const r = await fetch(H + path, { method: o.method ?? "GET", redirect: "manual", headers: { "content-type": "application/json", origin: H, "x-forwarded-for": `10.${90 + (n % 100)}.${n % 250}.11`, ...(o.cookie ? { cookie: o.cookie } : {}) }, body: o.body === undefined ? undefined : JSON.stringify(o.body) }); const text = await r.text(); const sc = r.headers.getSetCookie?.() ?? []; const m = sc.map((c) => c.match(/agrosphere\.tenant-session-token=([^;]*)/)).find(Boolean); return { status: r.status, text, cookie: m ? `agrosphere.tenant-session-token=${m[1]}` : null }; };

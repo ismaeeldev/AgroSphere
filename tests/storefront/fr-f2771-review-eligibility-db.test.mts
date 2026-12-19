@@ -1,11 +1,11 @@
 // F-2771: a review needs a verified purchase: delivered AND paid through Stripe, not refunded, no approved/refunded return.
-// Throwaway tenant (seedTenant) purged after. Run: npx tsx --env-file=.env.local --test --test-force-exit tests/fr-f2771-review-eligibility-db.test.mts
+// Throwaway tenant (seedTenant) purged after. Run: npx tsx --env-file=.env.local --test --test-force-exit tests/storefront/fr-f2771-review-eligibility-db.test.mts
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const H = await import("./helpers/audit-a.mts");
-const { submitReview, canReview } = await import("../lib/reviews/storefront");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const H = await import("../helpers/audit-a.mts");
+const { submitReview, canReview } = await import("../../lib/reviews/storefront");
 
 const BODY = "Works well, good value for money.";
 

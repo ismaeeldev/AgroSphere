@@ -1,12 +1,12 @@
 // Module 15.3/15.5 - static production-readiness audit (no network, no DB, no server). Each check prints PASS/FAIL with the
-// evidence location. Run:  npx tsx scripts/audit-production-readiness.mts     (exit 1 on any FAIL)
-// This proves what the CODE does; it cannot prove what is configured on Vercel (that is scripts/verify-env-parity.mts + the
+// evidence location. Run:  npx tsx scripts/checks/audit-production-readiness.mts     (exit 1 on any FAIL)
+// This proves what the CODE does; it cannot prove what is configured on Vercel (that is scripts/checks/verify-env-parity.mts + the
 // post-deploy smoke test).
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 
-const root = path.resolve(import.meta.dirname, "..");
+const root = path.resolve(import.meta.dirname, "..", "..");
 const rd = (p: string) => readFileSync(path.join(root, p), "utf8");
 const has = (p: string) => existsSync(path.join(root, p));
 const results: { id: string; ok: boolean; detail: string }[] = [];
@@ -31,7 +31,7 @@ check("stripe-live-guard", /NODE_ENV === "production" && .*STRIPE_ALLOW_LIVE ===
 check("stripe-preview-page-gated", /NODE_ENV !== "production" && \(sp\.preview/.test(rd("app/(dashboard)/dashboard/billing/stripe/return/page.tsx")), "Stripe-return dev preview params only work outside production");
 check("guest-identity-secret", /NODE_ENV === "production"\) \{/.test(rd("lib/guest-identity.ts")) && /throw/.test(rd("lib/guest-identity.ts").slice(rd("lib/guest-identity.ts").indexOf('NODE_ENV === "production") {'))), "lib/guest-identity.ts: no dev fallback secret in production (throws)");
 check("preview-token-secret", /NODE_ENV === "production"\) throw/.test(rd("lib/cms/preview-token.ts")), "lib/cms/preview-token.ts: throws in production when no signing secret");
-check("inngest-not-dev-in-prod", rd("lib/inngest/client.ts").includes("isDev: resolveInngestIsDev(process.env)") && rd("lib/inngest/mode.ts").includes('NODE_ENV !== "production") return true') && rd("lib/inngest/mode.ts").includes('INNGEST_DEV_OVERRIDE !== "1") return false') && rd("lib/inngest/mode.ts").includes("INNGEST_SIGNING_KEY"), "lib/inngest/mode.ts: isDev is false in production unless INNGEST_DEV_OVERRIDE=1 on localhost with no signing key (tests/inngest-mode.test.mts)");
+check("inngest-not-dev-in-prod", rd("lib/inngest/client.ts").includes("isDev: resolveInngestIsDev(process.env)") && rd("lib/inngest/mode.ts").includes('NODE_ENV !== "production") return true') && rd("lib/inngest/mode.ts").includes('INNGEST_DEV_OVERRIDE !== "1") return false') && rd("lib/inngest/mode.ts").includes("INNGEST_SIGNING_KEY"), "lib/inngest/mode.ts: isDev is false in production unless INNGEST_DEV_OVERRIDE=1 on localhost with no signing key (tests/infra-ops/inngest-mode.test.mts)");
 check("devtools-dev-only", /NODE_ENV === "development" && process.env.NEXT_PUBLIC_QUERY_DEVTOOLS === "1" && <ReactQueryDevtools/.test(rd("components/shared/QueryProvider.tsx")), "React Query devtools render only in development");
 check("prisma-query-log-dev-only", rd("lib/prisma.ts").includes('NODE_ENV === "development"') && rd("lib/prisma.ts").includes('level: "query"') && !rd("lib/prisma.ts").includes('emit: "stdout"'), "lib/prisma.ts: query logging only in development, via the redacting event logger (never stdout)");
 const bypassWords = srcFiles.filter((f) => /\b(SKIP_AUTH|DISABLE_CSRF|AUTH_BYPASS|x-test-user|ALLOW_INSECURE)\b/.test(readFileSync(f, "utf8"))).map(rel);
@@ -41,7 +41,7 @@ check("no-named-bypass-flags", bypassWords.length === 0, bypassWords.length ? `f
 {
   const prev = process.env.NODE_ENV;
   (process.env as Record<string, string>).NODE_ENV = "production";
-  const { buildCspHeader } = await import("../lib/csp");
+  const { buildCspHeader } = await import("../../lib/csp");
   const csp = buildCspHeader("NONCE", "storefront" as never);
   (process.env as Record<string, string>).NODE_ENV = prev ?? "";
   check("csp-production-strict", !csp.includes("'unsafe-eval'") && /'nonce-NONCE'/.test(csp) && /frame-ancestors 'none'/.test(csp) && !/ws:/.test(csp), "buildCspHeader in production: nonce, strict-dynamic, no unsafe-eval, frame-ancestors none, no dev websockets");

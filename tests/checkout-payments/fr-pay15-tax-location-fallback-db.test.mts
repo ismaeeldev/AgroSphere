@@ -5,9 +5,9 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-const { prisma } = await import("../lib/prisma");
-const H = await import("./helpers/audit-a.mts");
-const { createStripeCheckoutSession } = await import("../lib/checkout/stripe-session");
+const { prisma } = await import("../../lib/prisma");
+const H = await import("../helpers/audit-a.mts");
+const { createStripeCheckoutSession } = await import("../../lib/checkout/stripe-session");
 const fx = await H.seedTenant("business", [25], [50]);
 after(async () => { await H.purgeAll(fx.T); await prisma.$disconnect(); });
 

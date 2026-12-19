@@ -1,11 +1,11 @@
 // F-1008: a product's per-order cap is enforced at checkout with a clear message (pure + throwaway-tenant DB check).
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const H = await import("./helpers/audit-a.mts");
-const { readCheckoutCart, findStockConflicts } = await import("../lib/checkout/cart");
-const { stockConflictMessage } = await import("../lib/checkout/shared");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const H = await import("../helpers/audit-a.mts");
+const { readCheckoutCart, findStockConflicts } = await import("../../lib/checkout/cart");
+const { stockConflictMessage } = await import("../../lib/checkout/shared");
 const fx = await H.seedTenant("business", [10, 20], [50, 50]);
 after(async () => { await H.purgeAll(fx.T); await prisma.$disconnect(); });
 describe("F-1008 max quantity per order", () => {

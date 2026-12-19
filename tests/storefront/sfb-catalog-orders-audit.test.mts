@@ -1,9 +1,9 @@
-// SF-B audit regressions (catalog, selling, orders). Run: npx tsx tests/sfb-catalog-orders-audit.test.mts
+// SF-B audit regressions (catalog, selling, orders). Run: npx tsx tests/storefront/sfb-catalog-orders-audit.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { deliveryImageUrl } from "../lib/storefront/image-delivery";
-import { derivePaymentStatus } from "../lib/orders/transitions";
+import { deliveryImageUrl } from "../../lib/storefront/image-delivery";
+import { derivePaymentStatus } from "../../lib/orders/transitions";
 
 const read = (p: string) => readFileSync(p, "utf8");
 const ORIG = "https://res.cloudinary.com/demo/image/upload/v1794774771/agrosphere/t1/products/a.png";
@@ -127,7 +127,7 @@ describe("SFB-08 footer categories follow dashboard edits immediately and only l
     assert.match(read("lib/storefront/chrome-data.ts"), /products: \{ some: \{ tenantId, isActive: true, archivedAt: null \} \}/);
   });
   it("the wrapper never throws outside the Next runtime and only refreshes on 2xx", async () => {
-    const { withStorefrontChromeRefresh } = await import("../lib/storefront/chrome-data");
+    const { withStorefrontChromeRefresh } = await import("../../lib/storefront/chrome-data");
     const mk = (status: number) => withStorefrontChromeRefresh(async () => new Response("{}", { status }));
     const req = new Request("http://x.test/api", { headers: { "x-tenant-id": "t1" } }) as never;
     assert.equal((await mk(200)(req)).status, 200);
@@ -185,7 +185,7 @@ describe("SFB-10 used/expired invite links, local https links, Stripe time bound
     assert.match(page, /href="\/dashboard\/login"/);
   });
   it("schemeFor: http for localhost roots even in production, https for real domains", async () => {
-    const { schemeFor } = await import("../lib/tenant-host");
+    const { schemeFor } = await import("../../lib/tenant-host");
     assert.equal(schemeFor("localhost:3300", { NODE_ENV: "production" } as never), "http");
     assert.equal(schemeFor("shop.localhost:3300", { NODE_ENV: "production" } as never), "http");
     assert.equal(schemeFor("agrosphere.com", { NODE_ENV: "production" } as never), "https");

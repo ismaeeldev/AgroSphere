@@ -1,7 +1,7 @@
 // F-455 regression: a dosage multiplier typo (10 instead of 1) is refused SERVER-SIDE; every multiplier path uses the same parser.
-// Run: npx tsx tests/fr-f455-multiplier-cap.test.mts
+// Run: npx tsx tests/checkout-payments/fr-f455-multiplier-cap.test.mts
 import { readFileSync } from "node:fs";
-import { MULTIPLIER_MAX, MULTIPLIER_MIN, parseMultiplier } from "../lib/dosage/shared";
+import { MULTIPLIER_MAX, MULTIPLIER_MIN, parseMultiplier } from "../../lib/dosage/shared";
 
 let failures = 0;
 function check(name: string, ok: boolean) {

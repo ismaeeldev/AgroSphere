@@ -1,7 +1,7 @@
 // F-2736: two close, different suggestions take the below-confidence (field officer) path.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isAmbiguousTop } from "../lib/diagnosis/service";
+import { isAmbiguousTop } from "../../lib/diagnosis/service";
 const snap = (...s: [string, number][]) => ({ suggestions: s.map(([name, probability]) => ({ name, probability })) });
 test("0.72 vs 0.70 is ambiguous", () => assert.equal(isAmbiguousTop(snap(["Early blight", 0.72], ["Septoria leaf spot", 0.7])), true));
 test("clear leader is not", () => assert.equal(isAmbiguousTop(snap(["Early blight", 0.92], ["Septoria leaf spot", 0.5])), false));

@@ -1,7 +1,7 @@
 // F-451 guard: staff see how long an oversold order has before it is refunded automatically (F-201).
-// Run: npx tsx tests/fr-f451-oversold-deadline.test.mts
+// Run: npx tsx tests/checkout-payments/fr-f451-oversold-deadline.test.mts
 import { readFileSync } from "node:fs";
-import { oversoldHoursLeft } from "../lib/orders/oversold-window";
+import { oversoldHoursLeft } from "../../lib/orders/oversold-window";
 
 let failures = 0;
 function check(name: string, ok: boolean) {

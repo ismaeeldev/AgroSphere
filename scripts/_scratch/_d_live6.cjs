@@ -1,12 +1,12 @@
 // Agent D final live pass: a11y tree, keyboard-only, zoom/targets/scroll, contrast, web vitals, offline stale, dashboard walk.
-// node scripts/_d_live6.cjs <tenant> <flow...>
+// node scripts/_scratch/_d_live6.cjs <tenant> <flow...>
 const { chromium } = require("playwright");
-const { withBrowserLock } = require("./browserlock.cjs");
+const { withBrowserLock } = require("../dev/browserlock.cjs");
 const path = require("path");
 const tenant = process.argv[2] || "sflite";
 const flows = process.argv.slice(3);
 const BASE = `http://${tenant}.localhost:3300`;
-const SHOTS = path.join(__dirname, "..", "..", "docs", "storefront-shots");
+const SHOTS = path.join(__dirname, "..", "..", "..", "docs", "storefront-shots");
 const log = (k, v) => console.log(k, "=>", typeof v === "string" ? v : JSON.stringify(v));
 const want = (f) => flows.includes(f) || flows.includes("all");
 async function ready(page) { await page.locator('button[aria-controls$="-s1-body"]').waitFor({ timeout: 90000 }); }

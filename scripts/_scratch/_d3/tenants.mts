@@ -1,6 +1,6 @@
 // D3: throwaway tenants d3a/d3b. create|purge
-const { prisma } = await import("../../lib/prisma");
-const { provisionDemoTenant, deleteThrowawayDemoTenant } = await import("../../lib/demo/provision");
+const { prisma } = await import("../../../lib/prisma");
+const { provisionDemoTenant, deleteThrowawayDemoTenant } = await import("../../../lib/demo/provision");
 const SUBS = (process.env.D3_SUBS ?? "d3a,d3b").split(",");
 const mode = process.argv[2];
 try {

@@ -1,8 +1,8 @@
 // F-116: reminders at T-7, T-3, T-1, trial ended, last grace day - the highest due stage only, none after subscribing, none once suspended.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { dueTrialReminderStage, trialEndFrom } from "../lib/billing/trial";
-import { trialReminderEmail } from "../lib/notifications/platform-billing";
+import { dueTrialReminderStage, trialEndFrom } from "../../lib/billing/trial";
+import { trialReminderEmail } from "../../lib/notifications/platform-billing";
 const approved = new Date("2026-01-01T00:00:00Z");
 const at = (d: number) => new Date(approved.getTime() + d * 86_400_000);
 const t = { status: "active", deletedAt: null, isDemo: false, trialEndsAt: trialEndFrom(approved), stripeSubscriptionId: null, trialReminderSentAt: null };

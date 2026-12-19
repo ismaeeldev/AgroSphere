@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { taxIdError, normaliseTaxId } from "../lib/tax-id.ts";
+import { taxIdError, normaliseTaxId } from "../../lib/tax-id.ts";
 
 test("F-1053 tax id validation", () => {
   assert.equal(taxIdError(""), null);

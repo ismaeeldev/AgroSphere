@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 test("invalidation call sites", () => {
   const r = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
-  assert.ok(r("../lib/stripe/handlers/account-status.ts").includes("invalidatePaymentReadinessByAccount(accountId)"));
-  assert.ok(r("../lib/stripe/connect.ts").includes("invalidatePaymentReadiness(tenantId)"));
-  assert.ok(r("../app/(dashboard)/dashboard/billing/stripe/return/page.tsx").includes("invalidatePaymentReadiness(tenantId)"));
+  assert.ok(r("../../lib/stripe/handlers/account-status.ts").includes("invalidatePaymentReadinessByAccount(accountId)"));
+  assert.ok(r("../../lib/stripe/connect.ts").includes("invalidatePaymentReadiness(tenantId)"));
+  assert.ok(r("../../app/(dashboard)/dashboard/billing/stripe/return/page.tsx").includes("invalidatePaymentReadiness(tenantId)"));
 });

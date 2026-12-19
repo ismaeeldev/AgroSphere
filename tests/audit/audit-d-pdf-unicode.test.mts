@@ -1,7 +1,7 @@
 // D-008: non-Latin-1 text in PDF invoices. Pure unit test (no DB).
 import assert from "node:assert/strict";
 import { inflateSync } from "node:zlib";
-import { PdfDocument, pdfSafeText, fitText } from "../lib/orders/pdf-writer";
+import { PdfDocument, pdfSafeText, fitText } from "../../lib/orders/pdf-writer";
 
 function streamText(buf: Buffer): string {
   // concatenate all hex strings in all flate streams, decoded as latin1

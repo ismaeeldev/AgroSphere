@@ -1,11 +1,11 @@
 // The dev gallery 404s in production builds, so its fixtures are verified here: the server-safe components render real
-// markup for every state (long text, unknown signal, empty timeline) without throwing. Run: npx tsx tests/superadmin-d-gallery.test.mts
+// markup for every state (long text, unknown signal, empty timeline) without throwing. Run: npx tsx tests/superadmin/superadmin-d-gallery.test.mts
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { Timeline } from "../components/platform/ui/Timeline";
-import { TenantHealthCard } from "../components/platform/ui/TenantHealthCard";
+import { Timeline } from "../../components/platform/ui/Timeline";
+import { TenantHealthCard } from "../../components/platform/ui/TenantHealthCard";
 
 const h = renderToStaticMarkup(React.createElement(TenantHealthCard, { name: "A very long tenant name ".repeat(5), signals: [
   { label: "Subscription", value: "Active", state: "ok" }, { label: "Last order", value: "9 days ago", state: "warn" },

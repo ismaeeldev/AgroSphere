@@ -1,23 +1,23 @@
 // Super Admin audit C - pure/static checks (no DB): KPI helpers + definitions, announcement validation fuzz, SLA business-hours clock,
 // ticket lifecycle, ticket input fuzz, CSV formula injection, internal-note isolation, XSS-safe thread rendering.
-// Run: npx tsx tests/superadmin-c-pure.test.mts
+// Run: npx tsx tests/superadmin/superadmin-c-pure.test.mts
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { arrFromMrr, churnRatePct, isPartialBucket, KPI_DEFINITIONS, periodDelta } from "../lib/platform-analytics/kpis";
-import { announcementSchema, isLive, sortBySeverity } from "../lib/platform-settings/announcements";
-import { alignToBusinessTime, businessMsBetween, computeBusinessHoursDeadline, getSlaState } from "../lib/support/business-hours";
-import { canTransition, STAFF_TRANSITIONS } from "../lib/support/state-machine";
-import { parseReply, parseTicketInput, priorityForPlan } from "../lib/support/shared";
-import { escapeCsvCell } from "../lib/csv";
-import { cleanSubject, maskEmail } from "../lib/email-log";
-import { envHealth } from "../lib/platform-settings/env-health";
-import { getModerationSla } from "../lib/moderation/queue";
-import { getModerationSla } from "../lib/moderation/queue";
-import { computeNrr } from "../lib/billing/mrr-snapshot";
+import { arrFromMrr, churnRatePct, isPartialBucket, KPI_DEFINITIONS, periodDelta } from "../../lib/platform-analytics/kpis";
+import { announcementSchema, isLive, sortBySeverity } from "../../lib/platform-settings/announcements";
+import { alignToBusinessTime, businessMsBetween, computeBusinessHoursDeadline, getSlaState } from "../../lib/support/business-hours";
+import { canTransition, STAFF_TRANSITIONS } from "../../lib/support/state-machine";
+import { parseReply, parseTicketInput, priorityForPlan } from "../../lib/support/shared";
+import { escapeCsvCell } from "../../lib/csv";
+import { cleanSubject, maskEmail } from "../../lib/email-log";
+import { envHealth } from "../../lib/platform-settings/env-health";
+import { getModerationSla } from "../../lib/moderation/queue";
+import { getModerationSla } from "../../lib/moderation/queue";
+import { computeNrr } from "../../lib/billing/mrr-snapshot";
 
 let n = 0;
 const ok = (m: string) => { n++; console.log(`ok - ${m}`); };
-const read = (f: string) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+const read = (f: string) => readFileSync(new URL(`../../${f}`, import.meta.url), "utf8");
 
 // ---- KPI helpers ----
 assert.equal(arrFromMrr(12345), 148140); ok("ARR = MRR x 12");
@@ -144,12 +144,12 @@ assert.ok(!JSON.stringify(eh).includes("SECRET"), "env health never carries a va
 ok("env health is booleans only");
 
 // ---- marketing / legal / acceptance / billing-settings input checks ----
-const { sectionEditSchema, LIMITS } = await import("../lib/platform-settings/marketing");
+const { sectionEditSchema, LIMITS } = await import("../../lib/platform-settings/marketing");
 for (const v of [{ headline: "<script>alert(1)</script>" }, { body: "<img src=x onerror=1>" }, { headline: "a\u0000b" }, { headline: "x".repeat(LIMITS.headline + 1) }, { body: "x".repeat(LIMITS.body + 1) }, { headline: 5 }, { headline: ["a"] }, { body: null }, { imageUrl: "http://169.254.169.254/latest/meta-data" }, { isVisible: true }, { tenantId: "t" }, { __proto__: { x: 1 }, order: 1 }]) assert.equal(sectionEditSchema.safeParse(v).success, false, JSON.stringify(v)?.slice(0, 50));
 assert.ok(sectionEditSchema.safeParse({ headline: "مرحبا 🌱 '; DROP TABLE x;-- {{7*7}} javascript:alert(1)" }).success, "hostile plain text is stored inert");
 assert.ok(!/fetch\(|axios|http\.get/.test(read("lib/platform-settings/marketing.ts") + read("lib/platform-settings/seeds.ts")), "no server-side fetch of admin-supplied URLs (no SSRF surface)");
 ok("marketing section input fuzz (HTML, control chars, lengths, types, mass assignment incl. URL fields) and no SSRF surface");
-const { parseAcceptanceFilters, acceptancesCsv } = await import("../lib/platform-settings/legal-acceptance-view");
+const { parseAcceptanceFilters, acceptancesCsv } = await import("../../lib/platform-settings/legal-acceptance-view");
 assert.deepEqual(parseAcceptanceFilters(new URLSearchParams("doc=terms&version=3&page=2")), { doc: "terms", version: 3, page: 2 });
 assert.deepEqual(parseAcceptanceFilters(new URLSearchParams("doc=evil&version=-1&page=abc&doc=x")), { doc: undefined, version: undefined, page: 1 });
 assert.equal(parseAcceptanceFilters(new URLSearchParams("version=3")).version, undefined, "version without a valid document is ignored");
@@ -157,7 +157,7 @@ assert.equal(parseAcceptanceFilters({ doc: ["dpa", "terms"], version: "1; DROP",
 const csv = acceptancesCsv([{ id: "1", acceptedAt: "2026-01-01T00:00:00.000Z", tenantId: "t1", tenantName: "=HYPERLINK(\"http://evil\")", applicant: "+cmd@x.test", versions: { terms: 2, privacy: 1, dpa: null } }]);
 assert.ok(csv.includes("'=HYPERLINK") && csv.includes("'+cmd@x.test"), "formula injection neutralised in the acceptance export");
 ok("legal acceptance view: filter parsing is strict; CSV export neutralises formulas");
-const { MIN_GRACE_DAYS, MAX_GRACE_DAYS, setGracePeriodDays } = await import("../lib/billing/settings");
+const { MIN_GRACE_DAYS, MAX_GRACE_DAYS, setGracePeriodDays } = await import("../../lib/billing/settings");
 for (const d of [0, -1, 0.5, Number.NaN, Infinity, MAX_GRACE_DAYS + 1, MIN_GRACE_DAYS - 1]) await assert.rejects(() => setGracePeriodDays(d, { id: null, name: "t" }), RangeError, String(d));
 assert.match(read("lib/billing/settings.ts"), /BILLING_GRACE_PERIOD_EDITED/);
 assert.match(read("lib/billing/jobs.ts"), /graceDays: getGracePeriodDays/);
@@ -168,8 +168,8 @@ assert.ok(!/firstResponseAt/.test(read("lib/support/staff-service.ts").split("ex
 ok("internal notes do not stop the SLA clock");
 
 // ---- comparison path ----
-const { buildComparison, comparisonCsvRows, parsePreset, parseCompare } = await import("../lib/platform-analytics/compare");
-const { comparisonFor, resolveRange } = await import("../components/platform/ui/date-range");
+const { buildComparison, comparisonCsvRows, parsePreset, parseCompare } = await import("../../lib/platform-analytics/compare");
+const { comparisonFor, resolveRange } = await import("../../components/platform/ui/date-range");
 const nowC = new Date("2026-11-20T10:00:00Z");
 const rc = resolveRange("30d", "previous", nowC);
 assert.deepEqual(rc.range, { from: "2026-10-22", to: "2026-11-20" });

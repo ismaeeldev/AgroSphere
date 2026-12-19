@@ -1,6 +1,6 @@
-// Live perf + layout probes for the marketing site (prod server :3300). Usage: node scripts/marketing-live-perf.cjs [perf|overflow|misc] [--out f.json]
+// Live perf + layout probes for the marketing site (prod server :3300). Usage: node scripts/marketing/marketing-live-perf.cjs [perf|overflow|misc] [--out f.json]
 const { chromium } = require("playwright");
-const { withBrowserLock } = require("./browserlock.cjs");
+const { withBrowserLock } = require("../dev/browserlock.cjs");
 const fs = require("fs");
 const BASE = "http://localhost:3300";
 const mode = process.argv[2] || "perf";

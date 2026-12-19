@@ -1,8 +1,8 @@
-// SF1 perf: in-process tenant L1 + layout/catalog structure. Run: npx tsx --env-file=.env.local tests/sf1-perf-cache.test.mts
+// SF1 perf: in-process tenant L1 + layout/catalog structure. Run: npx tsx --env-file=.env.local tests/storefront/sf1-perf-cache.test.mts
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-const { getCachedTenant, invalidateTenantCache } = await import("../lib/tenant-cache");
-const { prisma } = await import("../lib/prisma");
+const { getCachedTenant, invalidateTenantCache } = await import("../../lib/tenant-cache");
+const { prisma } = await import("../../lib/prisma");
 
 const a = await getCachedTenant("demo");
 assert.ok(a, "demo tenant resolves");

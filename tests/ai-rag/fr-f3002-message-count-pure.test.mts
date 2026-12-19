@@ -1,7 +1,7 @@
 // F-3002: three provider steps of one answered message count as ONE message in the usage view (the same unit the gate enforces).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { countAnsweredMessages } from "../lib/ai/byok/ledger";
+import { countAnsweredMessages } from "../../lib/ai/byok/ledger";
 
 test("rows of one message count once", () => {
   assert.equal(countAnsweredMessages([{ messageId: "m1" }, { messageId: "m1" }, { messageId: "m1" }]), 1);

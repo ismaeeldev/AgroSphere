@@ -1,7 +1,7 @@
 // Audit B phase 5: non-Stripe storefront journeys over real HTTP against :3300. Throwaway tenant cmrc3 only.
-// npx tsx --env-file=.env.local scripts/audit-b-5.mts
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
+// npx tsx --env-file=.env.local scripts/audit/audit-b-5.mts
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
 const { Client, ADDR, idem, check } = await import("./audit-b-lib.mts");
 const t = await prisma.tenant.findFirstOrThrow({ where: { subdomain: "cmrc3", isDemo: true }, select: { id: true } });
 const W = async <T,>(f: (tx: any) => Promise<T>): Promise<T> => { for (let i = 0; ; i++) { try { return await withTenantContext(t.id, f); } catch (e) { if (i >= 4) throw e; await new Promise((r) => setTimeout(r, 3000)); } } };

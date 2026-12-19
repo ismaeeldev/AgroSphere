@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { computeDelta, formatBucket, formatCompact, formatValue, niceMoneyTicks, niceTicks, ratioPercent, toMinor } from "../lib/dashboard/chart-math";
+import { computeDelta, formatBucket, formatCompact, formatValue, niceMoneyTicks, niceTicks, ratioPercent, toMinor } from "../../lib/dashboard/chart-math";
 
 let n = 0;
 const t = (name: string, fn: () => void) => { fn(); n++; console.log(`ok - ${name}`); };

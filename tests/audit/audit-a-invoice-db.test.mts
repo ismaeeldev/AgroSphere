@@ -1,12 +1,12 @@
 // audit-a: invoice numbering, content and cache rules against real Neon (THROWAWAY tenant, tag auda, purged). Cloudinary and the PDF upload are fakes.
-// Run: npx tsx --env-file=.env.local tests/audit-a-invoice-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/audit/audit-a-invoice-db.test.mts
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
 
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const H = await import("./helpers/audit-a.mts");
-const { generateInvoicePdf, InvoiceError } = await import("../lib/orders/generate-invoice");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const H = await import("../helpers/audit-a.mts");
+const { generateInvoicePdf, InvoiceError } = await import("../../lib/orders/generate-invoice");
 
 const fx = await H.seedTenant("business", [10, 19.99], [100, 100], { connect: false });
 const uploads: { publicId: string; bytes: number }[] = [];

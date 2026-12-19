@@ -1,7 +1,7 @@
 // F-1052 guard (database-free): credit note number format, issuing wiring, visibility. Real issuing is tested in fr-f1052-credit-note-db.
-// Run: npx tsx tests/fr-f1052-credit-note.test.mts
+// Run: npx tsx tests/checkout-payments/fr-f1052-credit-note.test.mts
 import { readFileSync } from "node:fs";
-import { formatCreditNoteNumber } from "../lib/orders/credit-note-number";
+import { formatCreditNoteNumber } from "../../lib/orders/credit-note-number";
 
 let failures = 0;
 function check(name: string, ok: boolean) {

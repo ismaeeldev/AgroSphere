@@ -1,8 +1,8 @@
 // F-201 guard (database-free): the 72 h overdue rule and the job's wiring.
-// The real refund run is covered by tests/fr-f201-oversold-auto-refund-db.test.mts.
-// Run: npx tsx tests/fr-f201-oversold-auto-refund.test.mts
+// The real refund run is covered by tests/checkout-payments/fr-f201-oversold-auto-refund-db.test.mts.
+// Run: npx tsx tests/checkout-payments/fr-f201-oversold-auto-refund.test.mts
 import { readFileSync } from "node:fs";
-import { isOversoldOverdue, OVERSOLD_AUTO_REFUND_AFTER_HOURS } from "../lib/orders/oversold-window";
+import { isOversoldOverdue, OVERSOLD_AUTO_REFUND_AFTER_HOURS } from "../../lib/orders/oversold-window";
 
 let failures = 0;
 function check(name: string, ok: boolean) {

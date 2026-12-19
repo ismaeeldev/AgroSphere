@@ -1,12 +1,12 @@
 // Module 15.5 - post-deploy smoke test: the 4 interfaces + (opt-in) the 3 synthetic checks, against a live deployment.
-//   npx tsx scripts/smoke-test.mts agrosphere.com [--tenant demo] [--login] [--synthetic] [--staging]
+//   npx tsx scripts/ops/smoke-test.mts agrosphere.com [--tenant demo] [--login] [--synthetic] [--staging]
 //     --login      also logs in as the published demo owner + demo customer (demo tenant only; never real accounts)
 //     --synthetic  runs the checkout/chat/diagnose probes ONCE (chat + diagnose make real, tiny AI vendor calls: opt-in)
 //     --staging    staging mode: no HSTS enforcement; the staging banner MUST be present on all 4 interfaces, robots disallow-all, sitemap empty; default tenant stg-standard
-//   Local dry run:  npx tsx scripts/smoke-test.mts localhost:3000 --http --staging   (needs a running server; not started by this script)
+//   Local dry run:  npx tsx scripts/ops/smoke-test.mts localhost:3000 --http --staging   (needs a running server; not started by this script)
 // The super-admin login is page-render only here: a real platform_owner login needs MFA and is an operator step (see the checklist).
-import { DEMO_CUSTOMER_EMAIL, DEMO_OWNER_EMAIL, DEMO_PASSWORD } from "../lib/demo/constants";
-import { runSmoke, targetsForDomain } from "../lib/deploy/smoke";
+import { DEMO_CUSTOMER_EMAIL, DEMO_OWNER_EMAIL, DEMO_PASSWORD } from "../../lib/demo/constants";
+import { runSmoke, targetsForDomain } from "../../lib/deploy/smoke";
 
 const args = process.argv.slice(2);
 const root = args.find((a) => !a.startsWith("--"));
@@ -28,7 +28,7 @@ for (const r of results) console.log(`${r.ok ? "PASS" : "FAIL"}  ${r.interface.p
 let failed = results.filter((r) => !r.ok).length;
 
 if (args.includes("--synthetic")) {
-  const { makeRealProbes, syntheticConfig } = await import("../lib/observability/synthetic");
+  const { makeRealProbes, syntheticConfig } = await import("../../lib/observability/synthetic");
   const cfg = syntheticConfig({ ...process.env, SYNTHETIC_BASE_URL: targets.tenant, SYNTHETIC_TENANT_SUBDOMAIN: tenant, NODE_ENV: production ? "production" : process.env.NODE_ENV } as Record<string, string | undefined>);
   const probes = makeRealProbes(cfg);
   for (const k of ["checkout", "chat", "diagnose"] as const) {

@@ -1,8 +1,8 @@
 // F-2709: a price or stock question in the plain chatbot never quotes a figure from an uploaded document; it gets the product-page reply and no model call.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { runChat, type ChatDeps, type ChatEvent } from "../lib/ai/chat/service";
-import { isPriceOrStockQuestion, PRICE_STOCK_REPLY } from "../lib/ai/chat/price-question";
+import { runChat, type ChatDeps, type ChatEvent } from "../../lib/ai/chat/service";
+import { isPriceOrStockQuestion, PRICE_STOCK_REPLY } from "../../lib/ai/chat/price-question";
 
 function make() {
   let modelCalls = 0;

@@ -1,6 +1,6 @@
-// Agent A live check: catalog interactions CLS + screenshots. Usage: node scripts/sfa-live.cjs <baseUrl> <tag> [--shots] [--widths 1440,390]
+// Agent A live check: catalog interactions CLS + screenshots. Usage: node scripts/storefront/sfa-live.cjs <baseUrl> <tag> [--shots] [--widths 1440,390]
 const { chromium } = require("playwright");
-const { withBrowserLock } = require("./browserlock.cjs");
+const { withBrowserLock } = require("../dev/browserlock.cjs");
 const BASE = process.argv[2]; const TAG = process.argv[3];
 const shots = process.argv.includes("--shots");
 const wi = process.argv.indexOf("--widths");

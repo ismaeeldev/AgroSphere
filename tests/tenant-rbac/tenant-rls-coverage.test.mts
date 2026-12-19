@@ -1,6 +1,6 @@
 // Module 16.1 - automated cross-module guard: EVERY tenant-scoped table (a Prisma model with a `tenantId` field) must have
 // row level security ENABLED and FORCED plus at least one policy, in the REAL database (read-only catalog queries).
-// Run: npx tsx --env-file=.env.local tests/tenant-rls-coverage.test.mts
+// Run: npx tsx --env-file=.env.local tests/tenant-rbac/tenant-rls-coverage.test.mts
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
@@ -10,7 +10,7 @@ const EXEMPT: Record<string, string> = {
   AuditLog: "tenantId nullable; platform rows have no tenant. Policy-based, checked separately below if RLS is on",
 };
 
-const root = path.resolve(import.meta.dirname, "..");
+const root = path.resolve(import.meta.dirname, "..", "..");
 const schema = readFileSync(path.join(root, "prisma/schema.prisma"), "utf8");
 const models: { name: string; tenantScoped: boolean }[] = [];
 for (const m of schema.matchAll(/^model\s+(\w+)\s*\{([\s\S]*?)^\}/gm)) {

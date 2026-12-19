@@ -1,6 +1,6 @@
 // Every API route that calls enforceStepUp must only be called from the UI through stepUpFetch (which opens the StepUpHost
 // dialog on 403 mfa_step_up_required and retries once). A bare fetch() to such a route would surface as a dead-end 403 toast.
-// Static scan. Run: npx tsx tests/superadmin-d-stepup-ui.test.mts
+// Static scan. Run: npx tsx tests/superadmin/superadmin-d-stepup-ui.test.mts
 import fs from "node:fs";
 import path from "node:path";
 

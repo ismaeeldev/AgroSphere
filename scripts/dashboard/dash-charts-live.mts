@@ -1,4 +1,4 @@
-// DEV-ONLY: live chart verification. usage: npx tsx scripts/dash-charts-live.mts [slug ...] [--quick]
+// DEV-ONLY: live chart verification. usage: npx tsx scripts/dashboard/dash-charts-live.mts [slug ...] [--quick]
 // Per page x theme x width: screenshot, horizontal overflow, CLS, axe violations; at 1440 also chart interactions.
 import { chromium, type Page } from "playwright";
 import { mkdirSync, readFileSync } from "node:fs";

@@ -1,25 +1,25 @@
-// SF-A (dashboard -> own storefront) regressions. Run: npx tsx --env-file=.env.local tests/dashboard-sfa-storefront.test.mts
+// SF-A (dashboard -> own storefront) regressions. Run: npx tsx --env-file=.env.local tests/dashboard/dashboard-sfa-storefront.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const ROOT = new URL("..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1").replace(/%20/g, " ");
+const ROOT = new URL("../..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1").replace(/%20/g, " ");
 const src = (p: string) => readFileSync(join(ROOT, p), "utf8");
 const CLOUD = process.env.CLOUDINARY_CLOUD_NAME ?? "democloud";
 const own = (t: string) => `https://res.cloudinary.com/${CLOUD}/image/upload/v1/agrosphere/${t}/cms/a.png`;
 
 describe("SF-A: tenant-owned image URLs only", () => {
   it("branding logo/favicon reject a foreign host and another tenant's asset when the tenant is known", async () => {
-    const { parseThemeInput } = await import("../lib/cms/theme-service");
+    const { parseThemeInput } = await import("../../lib/cms/theme-service");
     const base = { primaryColor: "#112233", secondaryColor: "#445566", accentColor: "#778899", fontFamily: "geist-sans" };
     assert.equal(parseThemeInput({ ...base, logoUrl: "https://evil.example/x.png" }, "t1").ok, false);
     assert.equal(parseThemeInput({ ...base, logoUrl: own("t2") }, "t1").ok, false);
     assert.equal(parseThemeInput({ ...base, logoUrl: own("t1"), faviconUrl: own("t1") }, "t1").ok, true);
   });
   it("SEO og image and section images follow the same rule; bundled /paths stay valid for sections", async () => {
-    const { parseSeoInput } = await import("../lib/cms/theme-service");
-    const { parseSectionInput, getSectionSpec, SECTION_INVENTORY } = await import("../lib/cms/shared");
+    const { parseSeoInput } = await import("../../lib/cms/theme-service");
+    const { parseSectionInput, getSectionSpec, SECTION_INVENTORY } = await import("../../lib/cms/shared");
     assert.equal(parseSeoInput({ ogImage: "http://evil.example/x.png" }, "t1").ok, false);
     assert.equal(parseSeoInput({ ogImage: own("t1") }, "t1").ok, true);
     const spec = getSectionSpec("home", "hero")!;

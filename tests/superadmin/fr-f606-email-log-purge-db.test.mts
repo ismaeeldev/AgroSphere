@@ -2,9 +2,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 test("purgeOldEmailLog deletes only rows older than 90 days", async () => {
-  const { prisma } = await import("../lib/prisma");
-  const { withPlatformContext } = await import("../lib/auth-db");
-  const { purgeOldEmailLog } = await import("../lib/retention/contact-data");
+  const { prisma } = await import("../../lib/prisma");
+  const { withPlatformContext } = await import("../../lib/auth-db");
+  const { purgeOldEmailLog } = await import("../../lib/retention/contact-data");
   const tag = `f606-${Date.now().toString(36)}`;
   const old = new Date(Date.now() - 100 * 86_400_000);
   const [a, b] = await withPlatformContext(async (tx) => [

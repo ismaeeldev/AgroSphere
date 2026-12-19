@@ -1,9 +1,9 @@
 // D-01 regression: the sidebar settings children and the in-page SettingsNav must list the same destinations,
-// and every destination must have a real page. Static (no server). Run: npx tsx tests/superadmin-d-nav.test.mts
+// and every destination must have a real page. Static (no server). Run: npx tsx tests/superadmin/superadmin-d-nav.test.mts
 import fs from "node:fs";
 import path from "node:path";
-import { PLATFORM_SETTINGS_CHILDREN, PLATFORM_BREADCRUMB_LABELS } from "../components/platform/layout/platform-nav";
-import { SETTINGS_ITEMS } from "../components/platform/settings/SettingsNav";
+import { PLATFORM_SETTINGS_CHILDREN, PLATFORM_BREADCRUMB_LABELS } from "../../components/platform/layout/platform-nav";
+import { SETTINGS_ITEMS } from "../../components/platform/settings/SettingsNav";
 
 let failed = 0;
 const ok = (c: boolean, m: string) => { if (!c) { failed++; console.error("FAIL", m); } else console.log("ok  ", m); };

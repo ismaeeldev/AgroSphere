@@ -1,13 +1,13 @@
 // F-1318/F-1733 (real Neon, THROWAWAY tenant, purged): a recall notice records who was notified and when; the count and a per-row flag show on the recall report.
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const H = await import("./helpers/audit-a.mts");
-const { snapshotLots } = await import("../lib/orders/snapshot-lot");
-const { sendRecallNotices } = await import("../lib/orders/recall-notice");
-const { recordRecallNotices, readRecallNoticeSummary } = await import("../lib/orders/recall-notice-log");
-const { readRecall, recallCsv } = await import("../lib/orders/recall-report");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const H = await import("../helpers/audit-a.mts");
+const { snapshotLots } = await import("../../lib/orders/snapshot-lot");
+const { sendRecallNotices } = await import("../../lib/orders/recall-notice");
+const { recordRecallNotices, readRecallNoticeSummary } = await import("../../lib/orders/recall-notice-log");
+const { readRecall, recallCsv } = await import("../../lib/orders/recall-report");
 const fx = await H.seedTenant("business", [10, 20], [50, 50]);
 after(async () => { await H.purgeAll(fx.T); await prisma.$disconnect(); });
 describe("F-1318 recall notice log", () => {

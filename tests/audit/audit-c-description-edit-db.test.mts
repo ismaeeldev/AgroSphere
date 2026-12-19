@@ -1,15 +1,15 @@
 // Audit C-010: a seeded product with a <20-word description must stay editable (price/unpublish) via PATCH; changing it to another short text and creating stay strict.
-// Run: npx tsx --env-file=.env.local tests/audit-c-description-edit-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/audit/audit-c-description-edit-db.test.mts
 import assert from "node:assert/strict";
-import { actAs, call, createTenant, installSessionStub, purgeTenant } from "./helpers/r12i.mts";
+import { actAs, call, createTenant, installSessionStub, purgeTenant } from "../helpers/r12i.mts";
 
 installSessionStub();
 const run = Date.now().toString(36);
 const sub = `auditc2-${run}`;
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const products = await import("../app/api/dashboard/products/route");
-const one = await import("../app/api/dashboard/products/[id]/route");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const products = await import("../../app/api/dashboard/products/route");
+const one = await import("../../app/api/dashboard/products/[id]/route");
 const T = await createTenant(sub, "business", `auditc2 ${run}`);
 const OWNER = `auditc2_owner_${run}`;
 try {

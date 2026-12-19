@@ -2,11 +2,11 @@
 // before migration 20261116150000_rag_hybrid_search_11_1. NEVER re-embeds and never touches content or vectors.
 // Setting "metadata" fires the BEFORE UPDATE trigger that recomputes "searchVec", so one UPDATE does both.
 // Batched (default 500 rows), one short RLS-scoped transaction per batch per tenant, safe to re-run (only rows with NULL metadata).
-//   npx tsx --env-file=.env.local scripts/backfill-rag-metadata.mts --dry-run        count what would change
-//   npx tsx --env-file=.env.local scripts/backfill-rag-metadata.mts [--tenant <id>] [--batch 500]
-import { withTenantContext } from "../lib/auth-db";
-import { prisma } from "../lib/prisma";
-import { buildChunkMetadata } from "../lib/rag/metadata";
+//   npx tsx --env-file=.env.local scripts/ai-rag/backfill-rag-metadata.mts --dry-run        count what would change
+//   npx tsx --env-file=.env.local scripts/ai-rag/backfill-rag-metadata.mts [--tenant <id>] [--batch 500]
+import { withTenantContext } from "../../lib/auth-db";
+import { prisma } from "../../lib/prisma";
+import { buildChunkMetadata } from "../../lib/rag/metadata";
 
 const args = process.argv.slice(2);
 const dry = args.includes("--dry-run");

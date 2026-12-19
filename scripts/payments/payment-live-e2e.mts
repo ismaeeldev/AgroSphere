@@ -4,23 +4,23 @@
 //   handler with the real charge -> second order paid with the dispute test card -> real dispute -> lost -> recovery via real transfer reversal.
 // After EVERY step: assertPaymentInvariants + DB-vs-Stripe comparison. Throwaway tenant (purged). Webhook TRANSPORT is not exercised here (signature
 // handling is covered by tests and `stripe listen`); the handlers receive the real Stripe objects exactly as the webhook would deliver them.
-//   npx tsx --env-file=.env.local scripts/payment-live-e2e.mts [--connect-account=acct_...]
+//   npx tsx --env-file=.env.local scripts/payments/payment-live-e2e.mts [--connect-account=acct_...]
 import assert from "node:assert/strict";
 const key = process.env.STRIPE_SECRET_KEY ?? "";
 if (!key.startsWith("sk_test_")) throw new Error("refusing: not a Stripe TEST key");
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const { getStripe } = await import("../lib/stripe/client");
-const { accountIdColumns } = await import("../lib/stripe/connect-account-crypto");
-const H = await import("../tests/helpers/audit-a.mts");
-const { assertPaymentInvariants } = await import("../tests/helpers/payment-invariants.mts");
-const { createStripeCheckoutSession } = await import("../lib/checkout/stripe-session");
-const { handlePaymentConfirmation } = await import("../lib/stripe/handlers/payment-confirmation");
-const { handleChargeRefunded } = await import("../lib/stripe/handlers/refund");
-const { handleDisputeWebhook } = await import("../lib/stripe/handlers/dispute");
-const { issueRefund } = await import("../lib/payments/issue-refund");
-const { reconcileOrderStripeFeeSafe } = await import("../lib/payments/fee-reconcile");
-const { inngest } = await import("../lib/inngest/client");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const { getStripe } = await import("../../lib/stripe/client");
+const { accountIdColumns } = await import("../../lib/stripe/connect-account-crypto");
+const H = await import("../../tests/helpers/audit-a.mts");
+const { assertPaymentInvariants } = await import("../../tests/helpers/payment-invariants.mts");
+const { createStripeCheckoutSession } = await import("../../lib/checkout/stripe-session");
+const { handlePaymentConfirmation } = await import("../../lib/stripe/handlers/payment-confirmation");
+const { handleChargeRefunded } = await import("../../lib/stripe/handlers/refund");
+const { handleDisputeWebhook } = await import("../../lib/stripe/handlers/dispute");
+const { issueRefund } = await import("../../lib/payments/issue-refund");
+const { reconcileOrderStripeFeeSafe } = await import("../../lib/payments/fee-reconcile");
+const { inngest } = await import("../../lib/inngest/client");
 const { randomUUID } = await import("node:crypto");
 const stripe = getStripe();
 const ACCT = process.argv.find((a) => a.startsWith("--connect-account="))?.split("=")[1] ?? "acct_1UhLwHAyefwaDr3Z";
@@ -169,7 +169,7 @@ try {
     await assertPaymentInvariants(fx.T, "after dispute");
   });
 } finally {
-  const { purgeTenant } = await import("../tests/helpers/r12i.mts");
+  const { purgeTenant } = await import("../../tests/helpers/r12i.mts");
   await purgeTenant(fx.T).catch((e) => log("purge failed", String(e).slice(0, 200)));
   await prisma.$disconnect();
 }

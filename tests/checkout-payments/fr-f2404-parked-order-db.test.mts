@@ -2,12 +2,12 @@
 // Real DB, throwaway tenant.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkOrder, seedTenant, purgeAll as purgeTenant } from "./helpers/audit-a.mts";
+import { mkOrder, seedTenant, purgeAll as purgeTenant } from "../helpers/audit-a.mts";
 
 test("hasAmountMismatchAlert matches only the parked Session of that order", async () => {
-  const { withTenantContext } = await import("../lib/auth-db");
-  const { hasAmountMismatchAlert } = await import("../lib/checkout/stripe-session");
-  const { WEBHOOK_ALERT_ACTIONS } = await import("../lib/stripe/webhook-guards");
+  const { withTenantContext } = await import("../../lib/auth-db");
+  const { hasAmountMismatchAlert } = await import("../../lib/checkout/stripe-session");
+  const { WEBHOOK_ALERT_ACTIONS } = await import("../../lib/stripe/webhook-guards");
   const fx = await seedTenant("standard", [10], [100]);
   try {
     const o = await mkOrder(fx, fx.c1, [[0, 1]]);

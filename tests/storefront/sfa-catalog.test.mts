@@ -1,10 +1,10 @@
-// SF-A regression tests (pure + static, no DB). Run: npx tsx tests/sfa-catalog.test.mts
+// SF-A regression tests (pure + static, no DB). Run: npx tsx tests/storefront/sfa-catalog.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { buildProductJsonLd, ldScriptJson } from "../lib/seo/product-jsonld";
-import { tenantSitemap } from "../lib/seo/robots-sitemap";
-import { liveRating, pickRelated, searchTerms } from "../lib/storefront/catalog";
+import { buildProductJsonLd, ldScriptJson } from "../../lib/seo/product-jsonld";
+import { tenantSitemap } from "../../lib/seo/robots-sitemap";
+import { liveRating, pickRelated, searchTerms } from "../../lib/storefront/catalog";
 
 const src = (p: string) => readFileSync(p, "utf8");
 const prod = { id: "p1", name: "Neem </script> Oil", description: "d", images: ["/images/a.png", "https://x.test/b.jpg"], sku: "S1", categoryId: "c1", categoryName: "Organic", priceValue: "12.5", currency: "USD", stock: 3, purchasable: true };

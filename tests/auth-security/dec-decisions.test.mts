@@ -1,14 +1,14 @@
-// DEC-1/4/5/6 regression tests (pure/static, no DB, no network). Run: npx tsx --env-file=.env.local tests/dec-decisions.test.mts
+// DEC-1/4/5/6 regression tests (pure/static, no DB, no network). Run: npx tsx --env-file=.env.local tests/auth-security/dec-decisions.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 process.env.AUTH_SECRET ||= "test-secret-test-secret-test-secret";
-const { decideTrialAction, trialEndFrom, trialDaysRemaining, TRIAL_DAYS } = await import("../lib/billing/trial");
-const { signMarketingUnsubToken, parseMarketingUnsubToken, listUnsubscribeHeaders, marketingUnsubUrl } = await import("../lib/cart-recovery/unsubscribe");
-const { buildAbandonedCartEmail } = await import("../lib/cart-recovery/recover");
-const { buildOrderConfirmationHtml } = await import("../lib/notifications/order-confirmation");
-const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+const { decideTrialAction, trialEndFrom, trialDaysRemaining, TRIAL_DAYS } = await import("../../lib/billing/trial");
+const { signMarketingUnsubToken, parseMarketingUnsubToken, listUnsubscribeHeaders, marketingUnsubUrl } = await import("../../lib/cart-recovery/unsubscribe");
+const { buildAbandonedCartEmail } = await import("../../lib/cart-recovery/recover");
+const { buildOrderConfirmationHtml } = await import("../../lib/notifications/order-confirmation");
+const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
 
 const DAY = 86_400_000;
 const approved = new Date("2026-01-01T00:00:00Z");

@@ -1,7 +1,7 @@
 // F-3308: when the Anthropic fallback serves a turn, the daily cap is topped up by the difference from the OpenAI reservation.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fallbackTopUpUsd, ESTIMATED_CHAT_COST_USD, ANTHROPIC_FALLBACK_TOPUP_USD } from "../lib/ai/chat/constants";
+import { fallbackTopUpUsd, ESTIMATED_CHAT_COST_USD, ANTHROPIC_FALLBACK_TOPUP_USD } from "../../lib/ai/chat/constants";
 
 test("no top-up when OpenAI serves the turn", () => {
   assert.equal(fallbackTopUpUsd("openai"), 0);

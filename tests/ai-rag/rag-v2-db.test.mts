@@ -1,19 +1,19 @@
 // Module 11 rg1 on the REAL dev DB (throwaway tenants tagged rg1, purged at the end; no vendors).
 // Covers: migration objects, hybrid FTS, RLS/tenant isolation of every new SQL path, injection-shaped input, empty/odd inputs,
 // NULL metadata/tsvector (pre-backfill rows), flag-off regression (identical to the old retrieval), fault-injected fallback.
-// Run: npx tsx --env-file=.env.local tests/rag-v2-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/ai-rag/rag-v2-db.test.mts
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { prisma } from "../lib/prisma";
-import { withTenantContext } from "../lib/auth-db";
-import * as db from "../lib/rag/db";
-import { retrieveRelevantChunks } from "../lib/rag/retrieve";
-import { hybridCandidates } from "../lib/rag/hybrid";
-import { retrieveV2 } from "../lib/rag/retrieve-v2";
-import { __v2Hooks, retrieveTenantChunks } from "../lib/ai/chat/retrieval";
-import { RETRIEVAL_MIN_SIMILARITY, RETRIEVAL_TOP_K } from "../lib/ai/chat/constants";
-import { buildChunkMetadata } from "../lib/rag/metadata";
-import { createTenant, purgeTenant } from "./helpers/r12i.mts";
+import { prisma } from "../../lib/prisma";
+import { withTenantContext } from "../../lib/auth-db";
+import * as db from "../../lib/rag/db";
+import { retrieveRelevantChunks } from "../../lib/rag/retrieve";
+import { hybridCandidates } from "../../lib/rag/hybrid";
+import { retrieveV2 } from "../../lib/rag/retrieve-v2";
+import { __v2Hooks, retrieveTenantChunks } from "../../lib/ai/chat/retrieval";
+import { RETRIEVAL_MIN_SIMILARITY, RETRIEVAL_TOP_K } from "../../lib/ai/chat/constants";
+import { buildChunkMetadata } from "../../lib/rag/metadata";
+import { createTenant, purgeTenant } from "../helpers/r12i.mts";
 
 const basis = (k: number) => {
   const v = new Array(1536).fill(0);

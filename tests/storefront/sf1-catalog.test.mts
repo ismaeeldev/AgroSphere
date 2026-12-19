@@ -1,7 +1,7 @@
-// SF1 catalog: sort + in-stock URL contract. Run: npx tsx tests/sf1-catalog.test.mts
+// SF1 catalog: sort + in-stock URL contract. Run: npx tsx tests/storefront/sf1-catalog.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { buildCatalogHref } from "../lib/storefront/catalog-url";
+import { buildCatalogHref } from "../../lib/storefront/catalog-url";
 
 describe("SF1 catalog URL contract", () => {
   it("omits defaults", () => assert.equal(buildCatalogHref({ q: "", category: null, page: 1, sort: "new", inStock: false }), "/products"));

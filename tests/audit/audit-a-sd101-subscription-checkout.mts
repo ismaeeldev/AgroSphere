@@ -1,10 +1,10 @@
 // A-001 / SD-101 regression: the platform subscription is created via Stripe Checkout (subscription mode) and recorded by the webhook.
-// REAL Stripe TEST mode + throwaway tenant, both removed at the end. Run: npx tsx --env-file=.env.local tests/audit-a-sd101-subscription-checkout.mts
+// REAL Stripe TEST mode + throwaway tenant, both removed at the end. Run: npx tsx --env-file=.env.local tests/audit/audit-a-sd101-subscription-checkout.mts
 import assert from "node:assert/strict";
-const { prisma } = await import("../lib/prisma");
-const { getStripe } = await import("../lib/stripe/client");
-const { createSubscriptionCheckoutUrl, handleSubscriptionCheckoutCompleted } = await import("../lib/billing/subscription-checkout");
-const { routeStripeWebhookEvent } = await import("../lib/stripe/webhook-router");
+const { prisma } = await import("../../lib/prisma");
+const { getStripe } = await import("../../lib/stripe/client");
+const { createSubscriptionCheckoutUrl, handleSubscriptionCheckoutCompleted } = await import("../../lib/billing/subscription-checkout");
+const { routeStripeWebhookEvent } = await import("../../lib/stripe/webhook-router");
 if (!(process.env.STRIPE_SECRET_KEY ?? "").startsWith("sk_test_")) throw new Error("not a test key");
 const stripe = getStripe();
 const sub = `a101-${Date.now().toString(36)}`;

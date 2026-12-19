@@ -1,8 +1,8 @@
-// Audit B UI pass 2: login (open-redirect), cart merge, checkout form, Stripe failure UX. node scripts/audit-b-ui2.cjs
+// Audit B UI pass 2: login (open-redirect), cart merge, checkout form, Stripe failure UX. node scripts/audit/audit-b-ui2.cjs
 const { chromium } = require("playwright");
-const { withBrowserLock } = require("./browserlock.cjs");
+const { withBrowserLock } = require("../dev/browserlock.cjs");
 const path = require("path");
-const OUT = path.join(__dirname, "..", "..", "docs", "audit-evidence", "B");
+const OUT = path.join(__dirname, "..", "..", "..", "docs", "audit-evidence", "B");
 const B = "http://cmrc3.localhost:3300";
 const log = (...a) => console.log(...a);
 (async () => { await withBrowserLock(async () => {

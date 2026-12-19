@@ -2,8 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { checkIpCeiling, IP_CHAT_PER_HOUR, IP_SESSION_PER_HOUR } from "../lib/ai/byok/visitor-limits";
-import { createMemoryStore } from "../lib/rate-limit/store";
+import { checkIpCeiling, IP_CHAT_PER_HOUR, IP_SESSION_PER_HOUR } from "../../lib/ai/byok/visitor-limits";
+import { createMemoryStore } from "../../lib/rate-limit/store";
 test("chat: the 121st request from one IP is refused, another IP and another tenant are not", async () => {
   const store = createMemoryStore();
   let ok = 0;
@@ -23,7 +23,7 @@ test("session creation has its own bucket and limit", async () => {
   assert.equal((await checkIpCeiling({ tenantId: "t", ip: "7.7.7.7", bucket: "chat", store })).allowed, true);
 });
 test("both routes call it", () => {
-  const c = readFileSync(new URL("../app/api/chat/route.ts", import.meta.url), "utf8");
-  const s = readFileSync(new URL("../app/api/chat/session/route.ts", import.meta.url), "utf8");
+  const c = readFileSync(new URL("../../app/api/chat/route.ts", import.meta.url), "utf8");
+  const s = readFileSync(new URL("../../app/api/chat/session/route.ts", import.meta.url), "utf8");
   assert.ok(c.includes("checkIpCeiling") && s.includes("checkIpCeiling"));
 });

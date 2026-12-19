@@ -1,12 +1,12 @@
 // Closing pass F item 5: admin-assisted MFA recovery (staff by owner/admin, tenant owner by platform owner, platform owner by CLI helper).
-// Throwaway tenant (tag auda) + throwaway platform_owner user; purged at the end. Run: npx tsx --env-file=.env.local tests/closing-f-mfa-admin-reset-db.test.mts
+// Throwaway tenant (tag auda) + throwaway platform_owner user; purged at the end. Run: npx tsx --env-file=.env.local tests/closing/closing-f-mfa-admin-reset-db.test.mts
 import assert from "node:assert/strict";
 import fs from "node:fs";
-const H = await import("./helpers/audit-a.mts");
-const { withTenantContext, withPlatformContext } = await import("../lib/auth-db");
-const { prisma } = await import("../lib/prisma");
-const { resetStaffMfa, resetTenantOwnerMfa, resetPlatformOwnerMfa } = await import("../lib/mfa-admin-reset");
-const { hashRecoveryCode } = await import("../lib/mfa-recovery");
+const H = await import("../helpers/audit-a.mts");
+const { withTenantContext, withPlatformContext } = await import("../../lib/auth-db");
+const { prisma } = await import("../../lib/prisma");
+const { resetStaffMfa, resetTenantOwnerMfa, resetPlatformOwnerMfa } = await import("../../lib/mfa-admin-reset");
+const { hashRecoveryCode } = await import("../../lib/mfa-recovery");
 
 const A = await H.seedTenant("business", [10], [50]);
 const B = await H.seedTenant("business", [10], [50]);
@@ -89,7 +89,7 @@ await check("routes + script exist, are guarded and CSRF-wrapped", async () => {
   assert.ok(/guardDashboardRoute\(\["tenant_owner", "tenant_admin"\]/.test(staff) && /withCsrfCheck/.test(staff));
   const sa = fs.readFileSync("app/api/super-admin/tenants/[id]/owner-mfa-reset/route.ts", "utf8");
   assert.ok(/guardSuperAdminRoute\(\["platform_owner"\]\)/.test(sa) && /enforceStepUp/.test(sa) && /demoTenantGuard/.test(sa));
-  assert.ok(fs.readFileSync("scripts/reset-platform-owner-mfa.mts", "utf8").includes('CONFIRM !== "yes"'));
+  assert.ok(fs.readFileSync("scripts/db/reset-platform-owner-mfa.mts", "utf8").includes('CONFIRM !== "yes"'));
   assert.ok(fs.existsSync("../docs/MFA-RECOVERY-RUNBOOK.md"));
 });
 

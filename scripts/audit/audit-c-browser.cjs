@@ -1,6 +1,6 @@
 // DEV-ONLY (audit C): human-style browser pass on throwaway tenant aucc1 only. Max 2 Chromium via browserlock.
 const { chromium } = require("playwright");
-const { withBrowserLock } = require("./browserlock.cjs");
+const { withBrowserLock } = require("../dev/browserlock.cjs");
 const base = "http://aucc1.localhost:3300";
 const out = "../docs/audit-evidence/C";
 const log = (...a) => console.log(...a);

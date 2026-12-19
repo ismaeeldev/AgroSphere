@@ -1,6 +1,6 @@
 // Area A, database privilege review (read-only catalog queries): SECURITY DEFINER functions are not callable by PUBLIC and pin search_path;
 // platform_analytics_role (BYPASSRLS) is read-only and cannot read credential columns; app_user is not a superuser / BYPASSRLS.
-// Run: npx tsx --env-file=.env.local tests/superadmin-a-db-privileges.test.mts
+// Run: npx tsx --env-file=.env.local tests/superadmin/superadmin-a-db-privileges.test.mts
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";

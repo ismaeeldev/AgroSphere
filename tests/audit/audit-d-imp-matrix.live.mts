@@ -1,5 +1,5 @@
 // Audit D LIVE (HTTP): with a REAL impersonation cookie on a throwaway tenant host, every mutating app/api route must refuse (read-only, SD-117/118).
-// Run: IMP_COOKIES=<scratchpad json> IMP_HOST=auditd2.localhost:3300 npx tsx tests/audit-d-imp-matrix.live.mts   (never writes the cookie anywhere)
+// Run: IMP_COOKIES=<scratchpad json> IMP_HOST=auditd2.localhost:3300 npx tsx tests/audit/audit-d-imp-matrix.live.mts   (never writes the cookie anywhere)
 import fs from "node:fs"; import path from "node:path";
 const host = process.env.IMP_HOST ?? "auditd2.localhost:3300";
 const cookies = JSON.parse(fs.readFileSync(process.env.IMP_COOKIES!, "utf8")) as { name: string; value: string }[];

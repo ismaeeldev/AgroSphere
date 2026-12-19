@@ -3,10 +3,10 @@
 // tests/helpers/r12i.mts), so role, tenant-match, suspension, plan, CSRF, validation, RLS and SQL are all genuine.
 // Tenants: the demo tenant is used READ-ONLY (isolation probes); two throwaway tenants are created and fully purged:
 //   B (business plan, holds tagged rows) and S (startup plan, for wrong-plan 403s).
-// Run: npx tsx --env-file=.env.local tests/dashboard-api-handlers-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/dashboard/dashboard-api-handlers-db.test.mts
 import { after as nAfter, describe as nDescribe, it as nIt } from "node:test";
 import assert from "node:assert/strict";
-import { actAs, isolated, call, createTenant, installSessionStub, MARK, purgeTenant, TAG, type CallResult } from "./helpers/r12i.mts";
+import { actAs, isolated, call, createTenant, installSessionStub, MARK, purgeTenant, TAG, type CallResult } from "../helpers/r12i.mts";
 
 installSessionStub();
 
@@ -22,8 +22,8 @@ function describe(name: string, fn: () => void) { const st: Suite = { name, befo
 function it(title: string, fn: () => Promise<void>) { curSuite!.cases.push({ title, fn }); }
 function before(fn: () => Promise<void>) { (curSuite ? curSuite.befores : topBefore).push(fn); }
 function after(fn: () => Promise<void>) { topAfter.push(fn); }
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
 
 const run = Date.now().toString(36);
 const subB = `${TAG}-b-${run}`;
@@ -164,18 +164,18 @@ interface RouteSpec {
 }
 
 const ROUTES: RouteSpec[] = [
-  { name: "products", load: () => import("../app/api/dashboard/products/route.ts"), key: "products", seeded: () => ids.products, allowed: "tenant_owner", denied: "content_manager", searchParam: `q=${MARK}`, sorts: ["name", "price", "stock"], statusParam: "active", legacy: true, post: { body: {} } },
-  { name: "orders", load: () => import("../app/api/dashboard/orders/route.ts"), key: "orders", seeded: () => ids.orders, allowed: "order_manager", denied: "product_manager", searchParam: `q=${MARK}&view=all`, sorts: ["createdAt", "total", "customerName", "status"], statusParam: "payment_confirmed", legacy: true },
-  { name: "customers", load: () => import("../app/api/dashboard/customers/route.ts"), key: "customers", seeded: () => ids.customers, allowed: "tenant_admin", denied: "order_manager", searchParam: `q=${MARK}`, sorts: ["name", "email", "joinDate", "orderCount", "totalSpend", "lastOrderDate"], legacy: true },
-  { name: "discounts", load: () => import("../app/api/dashboard/discounts/route.ts"), key: "discounts", seeded: () => ids.discounts, allowed: "order_manager", denied: "product_manager", plan: "standard", searchParam: "q=R12IMARK", sorts: ["code", "redemptionsUsed", "status", "createdAt"], statusParam: "active", legacy: true, post: { body: {} } },
-  { name: "bundles", load: () => import("../app/api/dashboard/bundles/route.ts"), key: "bundles", seeded: () => ids.bundles, allowed: "product_manager", denied: "order_manager", plan: "standard", searchParam: `q=${MARK}`, sorts: ["name", "price", "constituentCount", "createdAt"], statusParam: "active", legacy: true, post: { body: {} } },
-  { name: "audit", load: () => import("../app/api/dashboard/audit/route.ts"), key: "entries", seeded: () => ids.audit, allowed: "tenant_owner", denied: "order_manager", plan: "standard", searchParam: `q=${MARK}`, legacy: true },
-  { name: "support", load: () => import("../app/api/dashboard/support/route.ts"), key: "rows", seeded: () => ids.tickets, allowed: "tenant_owner", denied: "product_manager", searchParam: `q=${MARK}`, statusParam: "open", legacy: true, post: { body: {} } },
-  { name: "support-inbox", load: () => import("../app/api/dashboard/support-inbox/route.ts"), key: "messages", seeded: () => ids.messages, allowed: "order_manager", denied: "content_manager", searchParam: `q=${MARK}`, statusParam: "open", legacy: true },
-  { name: "diagnosis-log", load: () => import("../app/api/dashboard/ai/diagnosis-log/route.ts"), key: "rows", seeded: () => ids.diagnosis, allowed: "tenant_admin", denied: "order_manager", plan: "business", searchParam: `disease=${encodeURIComponent(`${MARK} blight`)}`, sorts: ["createdAt", "disease"], alwaysPaged: true },
-  { name: "staff", load: () => import("../app/api/dashboard/staff/route.ts"), key: "activeStaff", seeded: () => ids.staff, allowed: "tenant_owner", denied: "order_manager", searchParam: `q=${MARK}`, sorts: ["name", "email", "createdAt"], legacy: true },
-  { name: "case-studies", load: () => import("../app/api/dashboard/case-studies/route.ts"), key: "caseStudies", seeded: () => ids.caseStudies, allowed: "content_manager", denied: "order_manager", searchParam: `q=${MARK}`, sorts: ["crop", "location", "status", "createdAt"], statusParam: "published", legacy: true, post: { body: {} } },
-  { name: "invoices (new)", load: () => import("../app/api/dashboard/invoices/route.ts"), key: "invoices", idKey: "orderId", seeded: () => ids.invoiceOrders, allowed: "finance_manager", denied: "product_manager", searchParam: `q=${MARK}`, sorts: ["invoiceNumber", "createdAt", "total", "tax", "customerName"], statusParam: "paid", alwaysPaged: true },
+  { name: "products", load: () => import("../../app/api/dashboard/products/route.ts"), key: "products", seeded: () => ids.products, allowed: "tenant_owner", denied: "content_manager", searchParam: `q=${MARK}`, sorts: ["name", "price", "stock"], statusParam: "active", legacy: true, post: { body: {} } },
+  { name: "orders", load: () => import("../../app/api/dashboard/orders/route.ts"), key: "orders", seeded: () => ids.orders, allowed: "order_manager", denied: "product_manager", searchParam: `q=${MARK}&view=all`, sorts: ["createdAt", "total", "customerName", "status"], statusParam: "payment_confirmed", legacy: true },
+  { name: "customers", load: () => import("../../app/api/dashboard/customers/route.ts"), key: "customers", seeded: () => ids.customers, allowed: "tenant_admin", denied: "order_manager", searchParam: `q=${MARK}`, sorts: ["name", "email", "joinDate", "orderCount", "totalSpend", "lastOrderDate"], legacy: true },
+  { name: "discounts", load: () => import("../../app/api/dashboard/discounts/route.ts"), key: "discounts", seeded: () => ids.discounts, allowed: "order_manager", denied: "product_manager", plan: "standard", searchParam: "q=R12IMARK", sorts: ["code", "redemptionsUsed", "status", "createdAt"], statusParam: "active", legacy: true, post: { body: {} } },
+  { name: "bundles", load: () => import("../../app/api/dashboard/bundles/route.ts"), key: "bundles", seeded: () => ids.bundles, allowed: "product_manager", denied: "order_manager", plan: "standard", searchParam: `q=${MARK}`, sorts: ["name", "price", "constituentCount", "createdAt"], statusParam: "active", legacy: true, post: { body: {} } },
+  { name: "audit", load: () => import("../../app/api/dashboard/audit/route.ts"), key: "entries", seeded: () => ids.audit, allowed: "tenant_owner", denied: "order_manager", plan: "standard", searchParam: `q=${MARK}`, legacy: true },
+  { name: "support", load: () => import("../../app/api/dashboard/support/route.ts"), key: "rows", seeded: () => ids.tickets, allowed: "tenant_owner", denied: "product_manager", searchParam: `q=${MARK}`, statusParam: "open", legacy: true, post: { body: {} } },
+  { name: "support-inbox", load: () => import("../../app/api/dashboard/support-inbox/route.ts"), key: "messages", seeded: () => ids.messages, allowed: "order_manager", denied: "content_manager", searchParam: `q=${MARK}`, statusParam: "open", legacy: true },
+  { name: "diagnosis-log", load: () => import("../../app/api/dashboard/ai/diagnosis-log/route.ts"), key: "rows", seeded: () => ids.diagnosis, allowed: "tenant_admin", denied: "order_manager", plan: "business", searchParam: `disease=${encodeURIComponent(`${MARK} blight`)}`, sorts: ["createdAt", "disease"], alwaysPaged: true },
+  { name: "staff", load: () => import("../../app/api/dashboard/staff/route.ts"), key: "activeStaff", seeded: () => ids.staff, allowed: "tenant_owner", denied: "order_manager", searchParam: `q=${MARK}`, sorts: ["name", "email", "createdAt"], legacy: true },
+  { name: "case-studies", load: () => import("../../app/api/dashboard/case-studies/route.ts"), key: "caseStudies", seeded: () => ids.caseStudies, allowed: "content_manager", denied: "order_manager", searchParam: `q=${MARK}`, sorts: ["crop", "location", "status", "createdAt"], statusParam: "published", legacy: true, post: { body: {} } },
+  { name: "invoices (new)", load: () => import("../../app/api/dashboard/invoices/route.ts"), key: "invoices", idKey: "orderId", seeded: () => ids.invoiceOrders, allowed: "finance_manager", denied: "product_manager", searchParam: `q=${MARK}`, sorts: ["invoiceNumber", "createdAt", "total", "tax", "customerName"], statusParam: "paid", alwaysPaged: true },
 ];
 
 for (const R of ROUTES) {
@@ -399,7 +399,7 @@ for (const R of ROUTES) {
 describe("handler: notifications/read (POST)", () => {
   let mod: unknown;
   before(async () => {
-    mod = await import("../app/api/dashboard/notifications/read/route.ts");
+    mod = await import("../../app/api/dashboard/notifications/read/route.ts");
   });
   const body = { items: [{ key: "pending", fingerprint: "3" }] };
   it("401 unauthenticated, 403 customer / platform role", async () => {
@@ -450,8 +450,8 @@ describe("handler: invoices register semantics", () => {
   let mod: unknown;
   let inv: unknown;
   before(async () => {
-    mod = await import("../app/api/dashboard/invoices/route.ts");
-    inv = await import("../app/api/dashboard/orders/[id]/invoice/route.ts");
+    mod = await import("../../app/api/dashboard/invoices/route.ts");
+    inv = await import("../../app/api/dashboard/orders/[id]/invoice/route.ts");
   });
   it("lists exactly the invoice-eligible orders (paid, refunded) and hides pending, failed and unpaid-cancelled ones", async () => {
     asB(["finance_manager"]);

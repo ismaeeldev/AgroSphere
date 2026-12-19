@@ -1,11 +1,11 @@
 // Navbar browser matrix (storefront + marketing): Chromium/Firefox/WebKit, dark, RTL, touch, custom logo, mobile menus.
-// Usage: MK=http://localhost:3300/ ST=http://demo.localhost:3300/ ONLY=chromium node scripts/nav-browser-matrix.cjs   (needs a running server; never commit credentials)
+// Usage: MK=http://localhost:3300/ ST=http://demo.localhost:3300/ ONLY=chromium node scripts/dev/nav-browser-matrix.cjs   (needs a running server; never commit credentials)
 // Cross-browser / dark / RTL / touch / custom-logo / mobile-menu matrix for both navbars.
 // env: MK (marketing origin), ST (store origin), ONLY (optional filter: browser name)
 const path = require("path");
-const root = path.join(__dirname, "..");
+const root = path.join(__dirname, "..", "..");
 const pw = require(path.join(root, "node_modules/playwright"));
-const { withBrowserLock } = require(path.join(root, "scripts/browserlock.cjs"));
+const { withBrowserLock } = require(path.join(root, "scripts/dev/browserlock.cjs"));
 const MK = process.env.MK || "http://localhost:3000/";
 const ST = process.env.ST || "http://demo.localhost:3000/";
 const out = require("os").tmpdir();

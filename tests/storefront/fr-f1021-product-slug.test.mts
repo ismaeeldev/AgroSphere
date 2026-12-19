@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { productSlug, productSegment, productIdFromSegment, productPath } from "../lib/product-slug.ts";
-import { tenantSitemap } from "../lib/seo/robots-sitemap.ts";
+import { productSlug, productSegment, productIdFromSegment, productPath } from "../../lib/product-slug.ts";
+import { tenantSitemap } from "../../lib/seo/robots-sitemap.ts";
 
 test("F-1021 slug round trip, rename-safe, old id URL resolves", () => {
   const id = "clx9abc123def456ghi789jkl";

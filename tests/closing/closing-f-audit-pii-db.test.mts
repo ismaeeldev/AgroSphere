@@ -1,13 +1,13 @@
 // Closing pass F item 4 (real Neon, throwaway tenants, purged): AuditLog pseudonymisation on customer erasure and tenant purge, Officer purge.
-// Run: npx tsx --env-file=.env.local tests/closing-f-audit-pii-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/closing/closing-f-audit-pii-db.test.mts
 import assert from "node:assert/strict";
-import { createTenant, purgeTenant } from "./helpers/r12i.mts";
+import { createTenant, purgeTenant } from "../helpers/r12i.mts";
 
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const { hardDeleteTenant, purgeDeps } = await import("../lib/inngest/functions/tenant-deletion-expiry");
-const { eraseCustomerIdentityTx } = await import("../lib/profile/delete-account");
-const { pseudonymizeAuditLog } = await import("../lib/audit/pseudonymize");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const { hardDeleteTenant, purgeDeps } = await import("../../lib/inngest/functions/tenant-deletion-expiry");
+const { eraseCustomerIdentityTx } = await import("../../lib/profile/delete-account");
+const { pseudonymizeAuditLog } = await import("../../lib/audit/pseudonymize");
 const OPTS = { timeout: 120_000, maxWait: 30_000 };
 
 let failures = 0;

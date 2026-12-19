@@ -1,5 +1,5 @@
 // useUrlList.set must compose two calls made in the same tick (audit From then To), and UrlPagination must not show a stale "Loading...".
-// Run: npx tsx tests/dashboard-url-list-race.test.mts
+// Run: npx tsx tests/dashboard/dashboard-url-list-race.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { createElement as h } from "react";
@@ -7,10 +7,10 @@ import { renderToString } from "react-dom/server";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { SearchParamsContext, PathnameContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
-import { useUrlList, type UrlListState } from "../components/dashboard/lists/useUrlList";
-import { PaginationView } from "../components/dashboard/lists/UrlPagination";
+import { useUrlList, type UrlListState } from "../../components/dashboard/lists/useUrlList";
+import { PaginationView } from "../../components/dashboard/lists/UrlPagination";
 
-const ROOT = new URL("..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1").replace(/%20/g, " ");
+const ROOT = new URL("../..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1").replace(/%20/g, " ");
 
 describe("useUrlList.set", () => {
   it("two set() calls in one tick keep both params (live URL, not the render snapshot)", () => {

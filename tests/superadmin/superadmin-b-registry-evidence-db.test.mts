@@ -1,16 +1,16 @@
 // Audit B SA-045: registry evidence is server-validated (type + 500 char cap) BEFORE any write; a pending throwaway tenant stays pending.
-// Run: npx tsx --env-file=.env.local tests/superadmin-b-registry-evidence-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/superadmin/superadmin-b-registry-evidence-db.test.mts
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { installCookieJar, jar, createPlatformUser, mkSession, callPlatform, cleanupPlatformUsers } from "./helpers/superadmin-a.mts";
+import { installCookieJar, jar, createPlatformUser, mkSession, callPlatform, cleanupPlatformUsers } from "../helpers/superadmin-a.mts";
 
 installCookieJar();
 describe("approve registry evidence validation", async () => {
-  const { prisma } = await import("../lib/prisma");
-  const { hashSessionToken } = await import("../lib/auth/session-token");
-  const { issueStepUpToken } = await import("../lib/guards/require-recent-mfa");
+  const { prisma } = await import("../../lib/prisma");
+  const { hashSessionToken } = await import("../../lib/auth/session-token");
+  const { issueStepUpToken } = await import("../../lib/guards/require-recent-mfa");
   const { generateSecret } = await import("otplib");
-  const approve = await import("../app/api/super-admin/tenants/[id]/approve/route");
+  const approve = await import("../../app/api/super-admin/tenants/[id]/approve/route");
   let tid = "", uid = "", raw = "";
   before(async () => {
     tid = (await prisma.tenant.create({ data: { name: "SAB evidence", subdomain: `sabev${Date.now().toString(36)}`, businessCategory: "Synthetic test data", status: "pending", plan: "startup", ownerName: "O", ownerEmail: "o@sab.example.test" }, select: { id: true } })).id;

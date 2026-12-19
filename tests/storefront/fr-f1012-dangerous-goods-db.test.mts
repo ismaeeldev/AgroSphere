@@ -3,8 +3,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
-const { renderPackingSlipPdf } = await import("../lib/orders/packing-slip-pdf");
-const { productBaseSchema } = await import("../lib/product-validation");
+const { renderPackingSlipPdf } = await import("../../lib/orders/packing-slip-pdf");
+const { productBaseSchema } = await import("../../lib/product-validation");
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 test("slip flags the line", () => {
   const raw = renderPackingSlipPdf({ orderId: "ord_abcdef123456", createdAt: "2026-11-20T10:00:00Z", tenantName: "G", primaryColor: "#1B5E20", supportEmail: null, customerName: "S", shippingAddress: { fullName: "S", line1: "1 Rd", city: "T", country: "KE" }, lines: [{ name: "Acid X", quantity: 1, dangerous: true }, { name: "Seeds", quantity: 2 }] }).toString("latin1");
@@ -13,9 +13,9 @@ test("slip flags the line", () => {
 });
 test("schema default false; saved; form and page wired", () => {
   assert.equal(productBaseSchema.shape.dangerousGoods.parse(undefined), false);
-  assert.ok(read("../lib/product-create.ts").includes("dangerousGoods: input.dangerousGoods === true"));
-  assert.ok(read("../app/api/dashboard/products/[id]/route.ts").includes("dangerousGoods: input.dangerousGoods === true"));
-  assert.ok(read("../components/dashboard/products/ProductFormClient.tsx").includes("Dangerous goods (hazardous to carry)"));
-  assert.ok(read("../app/(storefront)/products/[id]/page.tsx").includes("Dangerous goods: delivered only by carriers"));
-  assert.ok(read("../lib/orders/packing-slip-document.ts").includes("dangerous: i.product.dangerousGoods"));
+  assert.ok(read("../../lib/product-create.ts").includes("dangerousGoods: input.dangerousGoods === true"));
+  assert.ok(read("../../app/api/dashboard/products/[id]/route.ts").includes("dangerousGoods: input.dangerousGoods === true"));
+  assert.ok(read("../../components/dashboard/products/ProductFormClient.tsx").includes("Dangerous goods (hazardous to carry)"));
+  assert.ok(read("../../app/(storefront)/products/[id]/page.tsx").includes("Dangerous goods: delivered only by carriers"));
+  assert.ok(read("../../lib/orders/packing-slip-document.ts").includes("dangerous: i.product.dangerousGoods"));
 });

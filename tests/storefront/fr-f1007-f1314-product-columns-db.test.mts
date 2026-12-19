@@ -1,16 +1,16 @@
 // F-1013 / F-1007 / F-1314: pack size, unit and target crops persist; the database refuses a size without a unit and more than 20 crops.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createTenant, purgeTenant } from "./helpers/r12i.mts";
+import { createTenant, purgeTenant } from "../helpers/r12i.mts";
 test("schema normalises crops", async () => {
-  const { productBaseSchema } = await import("../lib/product-validation");
+  const { productBaseSchema } = await import("../../lib/product-validation");
   const s = productBaseSchema.shape.targetCrops;
   assert.deepEqual(s.parse(["Rice", " rice ", "Maize"]), ["Rice", "Maize"]);
   assert.deepEqual(s.parse(undefined), []);
   assert.throws(() => s.parse(Array.from({ length: 21 }, (_, i) => `c${i}`)));
 });
 test("DB constraints", async () => {
-  const { withTenantContext } = await import("../lib/auth-db");
+  const { withTenantContext } = await import("../../lib/auth-db");
   const run = Date.now().toString(36);
   const t = await createTenant(`f1013-${run}`, "standard", `F1013 ${run}`);
   try {

@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const root = join(import.meta.dirname, "..");
+const root = join(import.meta.dirname, "..", "..");
 
 test("the resultingOrderId link is awaited and its failure is caught, not thrown", () => {
   const src = readFileSync(join(root, "lib/checkout/stripe-session.ts"), "utf8");

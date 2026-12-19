@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
-import { renderPackingSlipPdf, type PackingSlipData } from "../lib/orders/packing-slip-pdf";
+import { renderPackingSlipPdf, type PackingSlipData } from "../../lib/orders/packing-slip-pdf";
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 function text(d: PackingSlipData): string {
   const raw = renderPackingSlipPdf(d).toString("latin1"); let out = "";
@@ -23,8 +23,8 @@ test("many lines paginate", () => {
   assert.ok(text(big).includes("Page 2 of"));
 });
 test("route is order-staff gated, tenant-scoped and linked from the order page", () => {
-  const r = read("../app/api/dashboard/orders/[id]/packing-slip/route.ts");
+  const r = read("../../app/api/dashboard/orders/[id]/packing-slip/route.ts");
   assert.ok(r.includes("guardOrdersRoute") && r.includes("guard.tenantId") && r.includes("no-store"));
-  assert.ok(read("../lib/orders/packing-slip-document.ts").includes("notIn: [\"pending\", \"payment_failed\"]"));
-  assert.ok(read("../components/dashboard/orders/OrderDetailClient.tsx").includes("/packing-slip"));
+  assert.ok(read("../../lib/orders/packing-slip-document.ts").includes("notIn: [\"pending\", \"payment_failed\"]"));
+  assert.ok(read("../../components/dashboard/orders/OrderDetailClient.tsx").includes("/packing-slip"));
 });

@@ -1,7 +1,7 @@
 // F-3007: a paused-assistant warning whose e-mail failed gives its slot back, so the next attempt in the same period sends it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { warnOnce, type WarningStore, type WarningNotifier } from "../lib/ai/byok/warnings";
+import { warnOnce, type WarningStore, type WarningNotifier } from "../../lib/ai/byok/warnings";
 
 // Mirrors the database store: claimNotify creates the row or claims an unsent one in a single step.
 function memoryStore(): WarningStore {

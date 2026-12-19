@@ -1,7 +1,7 @@
 // Agent A: verified-buyer review walk on a THROWAWAY tenant (sflite). Logs in as the seeded demo customer "farmer" who has a delivered order
 // containing CalMag Fruit Set (DEMO-FRT-102, unreviewed), posts a review through the UI. Cleanup is done by sfa-review-cleanup.mts.
 const { chromium } = require("playwright");
-const { withBrowserLock } = require("./browserlock.cjs");
+const { withBrowserLock } = require("../dev/browserlock.cjs");
 const B = process.argv[2];
 (async () => {
   await withBrowserLock(async () => {

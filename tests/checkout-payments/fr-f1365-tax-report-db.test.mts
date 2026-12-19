@@ -2,10 +2,10 @@
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const H = await import("./helpers/audit-a.mts");
-const { readTaxReport, taxReportCsv } = await import("../lib/finance/tax-report");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const H = await import("../helpers/audit-a.mts");
+const { readTaxReport, taxReportCsv } = await import("../../lib/finance/tax-report");
 const fx = await H.seedTenant("business", [10, 20], [50, 50]);
 after(async () => { await H.purgeAll(fx.T); await prisma.$disconnect(); });
 describe("F-1365 tax report", () => {
@@ -24,8 +24,8 @@ describe("F-1365 tax report", () => {
     assert.ok(taxReportCsv(rows).includes("Tax payable (collected - refunded)"));
   });
   it("route is finance-gated and linked", () => {
-    const r = readFileSync(new URL("../app/api/dashboard/finance/tax-report/route.ts", import.meta.url), "utf8");
+    const r = readFileSync(new URL("../../app/api/dashboard/finance/tax-report/route.ts", import.meta.url), "utf8");
     assert.ok(r.includes("FINANCE_ROLES") && r.includes("writeTenantAudit") && r.includes("no-store"));
-    assert.ok(readFileSync(new URL("../app/(dashboard)/dashboard/finance/page.tsx", import.meta.url), "utf8").includes("/api/dashboard/finance/tax-report"));
+    assert.ok(readFileSync(new URL("../../app/(dashboard)/dashboard/finance/page.tsx", import.meta.url), "utf8").includes("/api/dashboard/finance/tax-report"));
   });
 });

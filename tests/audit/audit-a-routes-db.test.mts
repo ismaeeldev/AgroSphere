@@ -1,17 +1,17 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- test harness: fake Stripe / session stubs / loosely typed route modules */
 // audit-a: dashboard money routes driven for real (guards, CSRF, validation, RLS, SQL are genuine; only the session layer and Stripe are faked), THROWAWAY tenants (tag auda, purged).
 // Role matrix + plan gates + cross-tenant ids + input handling + the refund route's money rules.
-// Run: npx tsx --env-file=.env.local tests/audit-a-routes-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/audit/audit-a-routes-db.test.mts
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
-import { actAs, isolated, call, installSessionStub } from "./helpers/r12i.mts";
+import { actAs, isolated, call, installSessionStub } from "../helpers/r12i.mts";
 
 installSessionStub();
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const H = await import("./helpers/audit-a.mts");
-const { getStripe } = await import("../lib/stripe/client");
-const { inngest } = await import("../lib/inngest/client");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const H = await import("../helpers/audit-a.mts");
+const { getStripe } = await import("../../lib/stripe/client");
+const { inngest } = await import("../../lib/inngest/client");
 (inngest as unknown as { send: unknown }).send = async () => ({ ids: [] });
 await H.captureEmails();
 
@@ -26,22 +26,22 @@ const B = await H.seedTenant("business", [10, 19.99, 0.1], [50, 50, 50]);
 const S = await H.seedTenant("startup", [10], [50]);
 const X = await H.seedTenant("business", [10], [50]);
 const mods: Record<string, any> = {
-  orders: await import("../app/api/dashboard/orders/route"),
-  order: await import("../app/api/dashboard/orders/[id]/route"),
-  transition: await import("../app/api/dashboard/orders/[id]/transition/route"),
-  refund: await import("../app/api/dashboard/orders/[id]/refund/route"),
-  resolve: await import("../app/api/dashboard/orders/[id]/resolve-oversold/route"),
-  notes: await import("../app/api/dashboard/orders/[id]/notes/route"),
-  exp: await import("../app/api/dashboard/orders/export/route"),
-  lookup: await import("../app/api/dashboard/orders/lookup/route"),
-  returns: await import("../app/api/dashboard/orders/returns/route"),
-  invoices: await import("../app/api/dashboard/invoices/route"),
-  discounts: await import("../app/api/dashboard/discounts/route"),
-  discount: await import("../app/api/dashboard/discounts/[id]/route"),
-  bundles: await import("../app/api/dashboard/bundles/route"),
-  finance: await import("../app/api/dashboard/finance/overview/route"),
-  restock: await import("../app/api/dashboard/products/[id]/restock/route"),
-  pb: await import("../app/api/dashboard/products/[id]/price-breaks/route"),
+  orders: await import("../../app/api/dashboard/orders/route"),
+  order: await import("../../app/api/dashboard/orders/[id]/route"),
+  transition: await import("../../app/api/dashboard/orders/[id]/transition/route"),
+  refund: await import("../../app/api/dashboard/orders/[id]/refund/route"),
+  resolve: await import("../../app/api/dashboard/orders/[id]/resolve-oversold/route"),
+  notes: await import("../../app/api/dashboard/orders/[id]/notes/route"),
+  exp: await import("../../app/api/dashboard/orders/export/route"),
+  lookup: await import("../../app/api/dashboard/orders/lookup/route"),
+  returns: await import("../../app/api/dashboard/orders/returns/route"),
+  invoices: await import("../../app/api/dashboard/invoices/route"),
+  discounts: await import("../../app/api/dashboard/discounts/route"),
+  discount: await import("../../app/api/dashboard/discounts/[id]/route"),
+  bundles: await import("../../app/api/dashboard/bundles/route"),
+  finance: await import("../../app/api/dashboard/finance/overview/route"),
+  restock: await import("../../app/api/dashboard/products/[id]/restock/route"),
+  pb: await import("../../app/api/dashboard/products/[id]/price-breaks/route"),
 };
 const roleName: Record<string, string> = { owner: "tenant_owner", admin: "tenant_admin", fin: "finance_manager", om: "order_manager", pm: "product_manager", cm: "content_manager" };
 const as = <T,>(fx: typeof B, role: string, fn: () => Promise<T>) => isolated(async () => { actAs({ id: (fx as any)[role], tenantId: fx.T, roles: [roleName[role]] } as any); return fn(); });
@@ -273,7 +273,7 @@ describe("export / list input handling and CSV content", () => {
 
 describe("order notes: author-or-admin rules and ids", () => {
   it("only the author or an owner/admin may edit or delete; a note id under the wrong order is 404; limits and plain-text storage", async () => {
-    const notesItem = await import("../app/api/dashboard/orders/[id]/notes/[noteId]/route");
+    const notesItem = await import("../../app/api/dashboard/orders/[id]/notes/[noteId]/route");
     const om2 = `auda_om2_${Math.random().toString(36).slice(2, 8)}`;
     await withTenantContext(B.T, (tx) => tx.user.create({ data: { id: om2, tenantId: B.T, roles: ["order_manager"], name: "om two", email: `${om2}@audita.invalid`, passwordHash: "x" } }));
     const o1 = await H.mkOrder(B, B.c1, [[0, 1]]);

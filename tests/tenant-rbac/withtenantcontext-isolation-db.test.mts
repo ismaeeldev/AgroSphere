@@ -2,7 +2,7 @@
 // (failed statement, timeout mid-transaction) leaves app.tenant_id set on a connection that is later reused. Also unit-tests the pool hooks
 // (lib/db/pool-hooks.ts) against a fake pg client: deferred COMMIT only for pure reads, release held until the COMMIT settles, a failed COMMIT
 // or a release inside an open transaction destroys the connection.
-// Run: DB_ROUNDTRIP_OPT=1 npx tsx --env-file=.env.local tests/withtenantcontext-isolation-db.test.mts   (also run with the var unset)
+// Run: DB_ROUNDTRIP_OPT=1 npx tsx --env-file=.env.local tests/tenant-rbac/withtenantcontext-isolation-db.test.mts   (also run with the var unset)
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 
@@ -10,10 +10,10 @@ const TAG = "sp1";
 const N_TENANTS = 4;
 
 describe(`withTenantContext isolation on pooled connections (hooks ${process.env.DB_ROUNDTRIP_OPT === "1" ? "ON" : "OFF"})`, async () => {
-  const { prisma } = await import("../lib/prisma");
-  const { withTenantContext, withPlatformContext } = await import("../lib/auth-db");
+  const { prisma } = await import("../../lib/prisma");
+  const { withTenantContext, withPlatformContext } = await import("../../lib/auth-db");
   // @ts-ignore .mts helper import (run by tsx)
-  const { createTenant, purgeTenant } = await import("./helpers/r12i.mts");
+  const { createTenant, purgeTenant } = await import("../helpers/r12i.mts");
   const ids: string[] = [];
   const stamp = Date.now().toString(36);
 
@@ -106,7 +106,7 @@ describe(`withTenantContext isolation on pooled connections (hooks ${process.env
 
 describe("pool hooks against a fake pg client", { skip: process.env.DB_ROUNDTRIP_OPT !== "1" && "hooks are OFF (set DB_ROUNDTRIP_OPT=1)" }, async () => {
   // Fresh module instance for the fake pool (the real one is hooked through lib/prisma).
-  const hooks = (await import(`../lib/db/pool-hooks.ts?fake=${Date.now()}`)) as typeof import("../lib/db/pool-hooks");
+  const hooks = (await import(`../lib/db/pool-hooks.ts?fake=${Date.now()}`)) as typeof import("../../lib/db/pool-hooks");
   type Rec = { sent: string[]; released: unknown[]; failCommit?: boolean; commitGate?: () => void; hold?: boolean };
   function makePool(rec: Rec) {
     const client: Record<string, unknown> = {

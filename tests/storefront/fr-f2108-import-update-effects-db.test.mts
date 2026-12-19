@@ -1,12 +1,12 @@
 // F-2108 (real Neon, THROWAWAY tenant, purged): a CSV "update existing" row that lowers the price audits it, prunes tiers at/above the new price and resolves open low-stock events.
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const H = await import("./helpers/audit-a.mts");
-const E = await import("../lib/product-import/engine");
-const C = await import("../lib/product-import/constants");
-const { emptyMapping } = await import("../lib/product-import/mapping");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const H = await import("../helpers/audit-a.mts");
+const E = await import("../../lib/product-import/engine");
+const C = await import("../../lib/product-import/constants");
+const { emptyMapping } = await import("../../lib/product-import/mapping");
 const fx = await H.seedTenant("business", [10], [2]);
 after(async () => { await H.purgeAll(fx.T); await prisma.$disconnect(); });
 describe("F-2108 CSV update side effects", () => {

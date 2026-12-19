@@ -1,12 +1,12 @@
 // F-3622: the stock-change preview reports current vs sheet stock without writing anything (real Neon, throwaway tenant).
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const H = await import("./helpers/audit-a.mts");
-const C = await import("../lib/product-import/constants");
-const { emptyMapping } = await import("../lib/product-import/mapping");
-const { buildStockPreview, diffStock } = await import("../lib/product-import/stock-preview");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const H = await import("../helpers/audit-a.mts");
+const C = await import("../../lib/product-import/constants");
+const { emptyMapping } = await import("../../lib/product-import/mapping");
+const { buildStockPreview, diffStock } = await import("../../lib/product-import/stock-preview");
 const fx = await H.seedTenant("business", [10, 12], [50, 30]);
 after(async () => { await H.purgeAll(fx.T); await prisma.$disconnect(); });
 describe("F-3622 stock preview", () => {

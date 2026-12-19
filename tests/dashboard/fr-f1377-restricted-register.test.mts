@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { registerCsv, type RegisterRow } from "../lib/orders/restricted-register";
+import { registerCsv, type RegisterRow } from "../../lib/orders/restricted-register";
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 const row: RegisterRow = { date: new Date("2026-11-20T10:00:00Z"), orderId: "ord1", orderStatus: "delivered", product: "Cypermethrin 10 EC", sku: "CY-10", lot: "L-77", quantity: 3, buyerName: "Sam Buyer", buyerEmail: "sam@x.test", licence: "LIC-123" };
 test("CSV has the register columns and the row", () => {
@@ -14,9 +14,9 @@ test("CSV has the register columns and the row", () => {
   assert.ok(!lines[2].split(",")[3].startsWith("="), "formula injection neutralised");
 });
 test("only paid statuses, gated route, snapshot lot at checkout", () => {
-  const r = read("../lib/orders/restricted-register.ts");
+  const r = read("../../lib/orders/restricted-register.ts");
   assert.ok(!r.includes('"pending"') && !r.includes('"payment_failed"') && !r.includes('"cancelled"') && r.includes('regulatoryClass: "restricted_use"'));
-  const route = read("../app/api/dashboard/orders/restricted-register/route.ts");
+  const route = read("../../app/api/dashboard/orders/restricted-register/route.ts");
   assert.ok(route.includes("guardOrdersRoute") && route.includes("writeTenantAudit") && route.includes("no-store"));
-  assert.ok(read("../lib/checkout/stripe-session.ts").includes("lotNumber: it.product.lotNumber"));
+  assert.ok(read("../../lib/checkout/stripe-session.ts").includes("lotNumber: it.product.lotNumber"));
 });

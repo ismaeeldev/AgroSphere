@@ -1,13 +1,13 @@
 // Module 11.1 pipeline integration on the real dev DB with FAKE extractor/embedder/classifier (no paid vendors).
 // Fixture tag r11a: one TenantDocument per case on an existing Business tenant; every row is deleted at the end.
-// Run: npx tsx --env-file=.env.local tests/module11-pipeline-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/ai-rag/module11-pipeline-db.test.mts
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
-import { prisma } from "../lib/prisma";
-import * as db from "../lib/rag/db";
-import { runDocumentPipeline, clearFileCache, type PipelineDeps, type StepApi } from "../lib/rag/pipeline";
-import type { ExtractBatch } from "../lib/rag/extract";
-import { RagFailure } from "../lib/rag/errors";
+import { prisma } from "../../lib/prisma";
+import * as db from "../../lib/rag/db";
+import { runDocumentPipeline, clearFileCache, type PipelineDeps, type StepApi } from "../../lib/rag/pipeline";
+import type { ExtractBatch } from "../../lib/rag/extract";
+import { RagFailure } from "../../lib/rag/errors";
 
 const T = process.env.R11A_TENANT || "cmw7mwnam0000wkulyef9fgpu";
 const PDF = Buffer.concat([Buffer.from("%PDF-1.7\n"), Buffer.alloc(64, 1)]);

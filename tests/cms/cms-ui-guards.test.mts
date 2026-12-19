@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
 const content = read("components/dashboard/settings/ContentEditor.tsx"), section = read("components/dashboard/settings/SectionForm.tsx");
 const seo = read("components/dashboard/settings/SeoEditor.tsx"), pol = read("components/dashboard/settings/StorePoliciesCard.tsx");
 

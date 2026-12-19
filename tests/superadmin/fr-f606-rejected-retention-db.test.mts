@@ -1,10 +1,10 @@
 // F-606: rejected applications lose personal data after 12 months; pending/recent ones are untouched.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createTenant, purgeTenant } from "./helpers/r12i.mts";
+import { createTenant, purgeTenant } from "../helpers/r12i.mts";
 test("rejected application anonymised after 12 months only", async () => {
-  const { prisma } = await import("../lib/prisma");
-  const { anonymizeOldRejectedApplications } = await import("../lib/retention/contact-data");
+  const { prisma } = await import("../../lib/prisma");
+  const { anonymizeOldRejectedApplications } = await import("../../lib/retention/contact-data");
   const run = Date.now().toString(36);
   const ids: string[] = [];
   try {

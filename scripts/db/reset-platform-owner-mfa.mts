@@ -1,9 +1,9 @@
 // Break-glass: a platform_owner lost the authenticator AND every recovery code. Requires DATABASE access (that is the trust anchor).
-//   OWNER_EMAIL=owner@company.com OPERATOR='your name' CONFIRM=yes npx tsx --env-file=<prod env> scripts/reset-platform-owner-mfa.mts
+//   OWNER_EMAIL=owner@company.com OPERATOR='your name' CONFIRM=yes npx tsx --env-file=<prod env> scripts/db/reset-platform-owner-mfa.mts
 // Clears the owner's MFA secret + recovery codes, revokes every session (sessionVersion bump), writes an AuditLog row. The password is untouched;
 // the owner re-enrols MFA (and gets new recovery codes) at next sign-in. Dry-run unless CONFIRM=yes. Runbook: docs/MFA-RECOVERY-RUNBOOK.md.
-import { prisma } from "../lib/prisma";
-import { resetPlatformOwnerMfa } from "../lib/mfa-admin-reset";
+import { prisma } from "../../lib/prisma";
+import { resetPlatformOwnerMfa } from "../../lib/mfa-admin-reset";
 
 const email = (process.env.OWNER_EMAIL ?? "").trim().toLowerCase();
 const operator = (process.env.OPERATOR ?? "").trim();

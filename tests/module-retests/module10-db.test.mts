@@ -1,14 +1,14 @@
 // Module 10 DB re-test on the real dev DB (fixture tag r10a, all rows removed at the end): order scoping,
 // published-only case studies, email-change token lifecycle, erasure completeness and rollback.
-// Run: npx tsx --env-file=.env.local tests/module10-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/module-retests/module10-db.test.mts
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
-import { prisma } from "../lib/prisma";
-import { withTenantContext } from "../lib/auth-db";
-import { listCustomerOrders } from "../lib/profile/orders";
-import { getPublishedCase, getPublishedCases, getPublishedTags, getSimilarCases } from "../lib/storefront/case-studies";
-import { consumeEmailChangeToken, requestEmailChange } from "../lib/profile/email-change";
-import { eraseCustomerIdentityTx, DELETED_CUSTOMER_NAME } from "../lib/profile/delete-account";
+import { prisma } from "../../lib/prisma";
+import { withTenantContext } from "../../lib/auth-db";
+import { listCustomerOrders } from "../../lib/profile/orders";
+import { getPublishedCase, getPublishedCases, getPublishedTags, getSimilarCases } from "../../lib/storefront/case-studies";
+import { consumeEmailChangeToken, requestEmailChange } from "../../lib/profile/email-change";
+import { eraseCustomerIdentityTx, DELETED_CUSTOMER_NAME } from "../../lib/profile/delete-account";
 
 const T = process.env.R10A_TENANT || "cmw7mwnam0000wkulyef9fgpu";
 const tag = "r10a" + Date.now().toString(36);

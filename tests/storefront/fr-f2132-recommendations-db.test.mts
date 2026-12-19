@@ -1,11 +1,11 @@
 // F-2132: cart recommendations skip products already in the cart or inside a bundle, and never suggest a licence-only product. Real DB, throwaway tenant.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { seedTenant, purgeAll as purgeTenant } from "./helpers/audit-a.mts";
+import { seedTenant, purgeAll as purgeTenant } from "../helpers/audit-a.mts";
 
 test("recommendations exclude the given ids and licence-only products", async () => {
-  const { withTenantContext } = await import("../lib/auth-db");
-  const { getCartRecommendations } = await import("../lib/cart/cart");
+  const { withTenantContext } = await import("../../lib/auth-db");
+  const { getCartRecommendations } = await import("../../lib/cart/cart");
   const fx = await seedTenant("standard", [10, 20, 30], [100, 100, 100]);
   try {
     const [p0, p1, p2] = fx.products;

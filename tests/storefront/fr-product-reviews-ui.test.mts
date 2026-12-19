@@ -8,7 +8,7 @@ import { renderToString } from "react-dom/server";
 const review = (id: string, rating: number) => ({ id, rating, body: "Worked well on my maize, easy to mix and no burn.", tenantResponse: null, createdAt: "2026-11-01T00:00:00.000Z", author: "Asha K." });
 
 async function render(props: Record<string, unknown>) {
-  const { ProductReviews } = await import("../components/storefront/reviews/ProductReviews.tsx");
+  const { ProductReviews } = await import("../../components/storefront/reviews/ProductReviews.tsx");
   // React's server output separates adjacent text pieces with <!-- --> markers; strip them so text can be matched as a user reads it.
   return renderToString(h(ProductReviews as never, { productId: "p1", ...props } as never)).replace(/<!-- -->/g, "");
 }
@@ -44,7 +44,7 @@ test("a visitor who is not signed in gets a real Sign in link that returns to th
   assert.ok(html.includes(`href="${href.replace(/&/g, "&amp;")}"`), "link target");
   assert.match(html, />Sign in<\/a>/);
   assert.match(html, /No customer reviews yet/);
-  const { isValidRedirectTarget } = await import("../lib/redirect-validation.ts");
+  const { isValidRedirectTarget } = await import("../../lib/redirect-validation.ts");
   assert.equal(isValidRedirectTarget(decodeURIComponent(href.split("returnTo=")[1])), true, "the return address passes the open-redirect check");
 });
 

@@ -2,12 +2,12 @@
 import { chromium } from "playwright";
 import { randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
-import { withBrowserLock, log } from "./superadmin-d-live-lib.mts";
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const { generateTotpSecret } = await import("../lib/mfa");
-const { encrypt } = await import("../lib/encryption");
-const { signStatusToken } = await import("../lib/application-status-token");
+import { withBrowserLock, log } from "../superadmin/superadmin-d-live-lib.mts";
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const { generateTotpSecret } = await import("../../lib/mfa");
+const { encrypt } = await import("../../lib/encryption");
+const { signStatusToken } = await import("../../lib/application-status-token");
 const OUT = "D:/WEB DEV/AgroSphere FYP/docs/audit-evidence/A";
 const v1 = await prisma.tenant.findUniqueOrThrow({ where: { subdomain: "aaud-v1" } });
 const v2 = await prisma.tenant.findFirstOrThrow({ where: { subdomain: { startsWith: "rejected-" }, name: "Audit A v2" } });
@@ -33,7 +33,7 @@ const g = async (u: string) => { const r = await fetch(u, { redirect: "manual" }
 log({ step: "A-002 status rejected", ...(await g(`http://localhost:3300/get-started/status?token=${signStatusToken(v2.id)}`)) });
 log({ step: "A-002 status approved", ...(await g(`http://localhost:3300/get-started/status?token=${signStatusToken(v1.id)}`)) });
 log({ step: "A-002 status tampered", ...(await g(`http://localhost:3300/get-started/status?token=${signStatusToken(v1.id).slice(0, -3)}abc`)) });
-const { getStripe } = await import("../lib/stripe/client");
+const { getStripe } = await import("../../lib/stripe/client");
 const st = getStripe();
 for (const t of await prisma.tenant.findMany({ where: { subdomain: { startsWith: "aaud" }, stripeCustomerId: { not: null } }, select: { stripeCustomerId: true } })) await st.customers.del(t.stripeCustomerId!).then(() => log({ step: "stripe customer deleted", id: t.stripeCustomerId })).catch((e) => log({ step: "stripe del failed", e: String(e).slice(0, 80) }));
 console.log("DONE");

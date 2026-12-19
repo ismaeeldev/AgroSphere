@@ -1,10 +1,10 @@
 // F-2773 (real Neon, THROWAWAY tenant, purged): a Business store can switch photo diagnosis off. Default on; the settings parser takes only true/false.
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const { createTenant, purgeTenant } = await import("./helpers/r12i.mts");
-const { parsePersonaInput } = await import("../lib/ai/chat/persona");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const { createTenant, purgeTenant } = await import("../helpers/r12i.mts");
+const { parsePersonaInput } = await import("../../lib/ai/chat/persona");
 
 const run = Date.now().toString(36);
 const T = await createTenant(`f2773-${run}`, "business", `F2773 ${run}`);

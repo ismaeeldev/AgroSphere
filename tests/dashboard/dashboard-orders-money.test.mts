@@ -1,9 +1,9 @@
 // Order money shown in the dashboard is derived from integer minor units (no float drift).
-// Run: npx tsx tests/dashboard-orders-money.test.mts
+// Run: npx tsx tests/dashboard/dashboard-orders-money.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { formatMoney, formatMinor, lineTotalMinor, orderMoneyMinor, refundableMinor, sumMinor, toMinor, fromMinor } from "../lib/orders/money";
-import { canonicalQuery } from "../components/dashboard/lists/SavedViews";
+import { formatMoney, formatMinor, lineTotalMinor, orderMoneyMinor, refundableMinor, sumMinor, toMinor, fromMinor } from "../../lib/orders/money";
+import { canonicalQuery } from "../../components/dashboard/lists/SavedViews";
 
 describe("minor-unit helpers", () => {
   it("float multiply drift is avoided", () => {

@@ -1,4 +1,4 @@
-// Unit test for the staging seed guard (offline, no DB access). Run: npx tsx tests/staging-seed-guard.test.mts
+// Unit test for the staging seed guard (offline, no DB access). Run: npx tsx tests/infra-ops/staging-seed-guard.test.mts
 import { assertStagingSeedAllowed, databaseLooksLikeProduction, normalizeDbHost } from "@/lib/deploy/staging-seed";
 
 let failed = 0;

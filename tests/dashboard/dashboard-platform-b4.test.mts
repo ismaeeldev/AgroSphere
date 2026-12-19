@@ -1,10 +1,10 @@
 // PLATFORM batch 4: case studies, dosage calculator, staff forms use the shared form kit and keep their a11y wiring.
-// Run: npx tsx tests/dashboard-platform-b4.test.mts
+// Run: npx tsx tests/dashboard/dashboard-platform-b4.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-const ROOT = new URL("..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1").replace(/%20/g, " ");
+const ROOT = new URL("../..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1").replace(/%20/g, " ");
 const src = (p: string) => readFileSync(join(ROOT, p), "utf8");
 
 describe("case study editor", () => {

@@ -1,12 +1,12 @@
 // F-009: legal material-change emails go through the outbox: one row per distinct owner, idempotent, retried until sent.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createTenant, purgeTenant } from "./helpers/r12i.mts";
+import { createTenant, purgeTenant } from "../helpers/r12i.mts";
 test("legal change emails are queued once per owner and retried until sent", async () => {
-  const { prisma } = await import("../lib/prisma");
-  const { withTenantContext } = await import("../lib/auth-db");
-  const { enqueueLegalChangeEmails } = await import("../lib/legal-documents");
-  const { processOutboxForTenant } = await import("../lib/notifications/outbox");
+  const { prisma } = await import("../../lib/prisma");
+  const { withTenantContext } = await import("../../lib/auth-db");
+  const { enqueueLegalChangeEmails } = await import("../../lib/legal-documents");
+  const { processOutboxForTenant } = await import("../../lib/notifications/outbox");
   const run = Date.now().toString(36);
   const ids: string[] = [];
   try {

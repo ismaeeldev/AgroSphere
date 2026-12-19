@@ -1,12 +1,12 @@
 // Super Admin server-render profile: counts Neon round trips and wall time for (1) the guard pipeline every /super-admin request runs,
 // (2) the overview data loaders run one after another vs batched with Promise.all, (3) the support queue and audit first page.
-// Usage: DEBUG_DB_TRACE=1 npx tsx --env-file=.env.local scripts/superadmin-c-ttfb.mts [label]
+// Usage: DEBUG_DB_TRACE=1 npx tsx --env-file=.env.local scripts/superadmin/superadmin-c-ttfb.mts [label]
 // Creates (and removes) one throwaway platform_owner + session; read-only otherwise.
-import { installCookieJar, jar, createPlatformUser, mkSession, cleanupPlatformUsers } from "../tests/helpers/superadmin-a.mts";
+import { installCookieJar, jar, createPlatformUser, mkSession, cleanupPlatformUsers } from "../../tests/helpers/superadmin-a.mts";
 
 installCookieJar();
 const label = process.argv[2] ?? "run";
-const { withTrace } = await import("../lib/db/trace");
+const { withTrace } = await import("../../lib/db/trace");
 const { generateSecret } = await import("otplib");
 
 const rows: { step: string; wallMs: number; roundTrips: number; connects: number }[] = [];
@@ -21,12 +21,12 @@ try {
   const owner = await createPlatformUser(["platform_owner"], { mfaSecretPlain: generateSecret() });
   const sess = await mkSession(owner.id, { mfaVerifiedAt: new Date() });
   jar.platform = sess.raw;
-  const { guardSuperAdminRoute } = await import("../lib/guards");
+  const { guardSuperAdminRoute } = await import("../../lib/guards");
   await step("warm-up (connection + module load)", () => guardSuperAdminRoute(["platform_owner", "platform_staff"]));
   await step("guard pipeline (layout)", () => guardSuperAdminRoute(["platform_owner", "platform_staff"]));
 
-  const d = await import("../lib/platform-analytics/dashboard");
-  const { loadComparison } = await import("../lib/platform-analytics/compare");
+  const d = await import("../../lib/platform-analytics/dashboard");
+  const { loadComparison } = await import("../../lib/platform-analytics/compare");
   const loaders: [string, () => Promise<unknown>][] = [
     ["status", d.loadStatusCounts], ["plan tiers", d.loadPlanTiers], ["gmv", d.loadGmv], ["mrr", d.loadMrr], ["mrr by tier", d.loadMrrByTier],
     ["trend 30d", () => d.loadTrend("30d")], ["dormant", d.loadDormant], ["ai usage", d.loadAiUsage], ["pgvector", d.loadPgvector],
@@ -36,9 +36,9 @@ try {
   await step("overview loaders Promise.all (what Suspense streaming does)", () => Promise.all(loaders.map(([, f]) => f())));
   for (const [n, f] of loaders) await step(`  loader: ${n}`, f);
 
-  const { listStaffTickets } = await import("../lib/support/staff-service");
+  const { listStaffTickets } = await import("../../lib/support/staff-service");
   await step("support queue first page", () => listStaffTickets({}, null, 25));
-  const { getPlatformAuditLog } = await import("../lib/audit/platform-audit-log");
+  const { getPlatformAuditLog } = await import("../../lib/audit/platform-audit-log");
   await step("audit log first page", () => getPlatformAuditLog({}, { cursor: null, limit: 50 }));
 } finally {
   await cleanupPlatformUsers().catch(() => undefined);

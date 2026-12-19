@@ -1,7 +1,7 @@
 // F-627: an ON override needs a reason and an expiry (1..365 days); off/clear need neither.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-const { overrideTermsError } = await import("../lib/platform-settings/flag-overrides");
+const { overrideTermsError } = await import("../../lib/platform-settings/flag-overrides");
 const now = new Date("2026-06-01T00:00:00Z");
 const day = (n: number) => new Date(now.getTime() + n * 86_400_000);
 test("terms", () => {

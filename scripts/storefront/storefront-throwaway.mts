@@ -1,8 +1,8 @@
 // DEV-ONLY: STOREFRONT audit throwaway tenants "sflite" (default palette) and "sfdark" (very dark brand colors), demo-seeded.
-//   npx tsx --env-file=.env.local scripts/storefront-throwaway.mts create|purge
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const { provisionDemoTenant, deleteThrowawayDemoTenant } = await import("../lib/demo/provision");
+//   npx tsx --env-file=.env.local scripts/storefront/storefront-throwaway.mts create|purge
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const { provisionDemoTenant, deleteThrowawayDemoTenant } = await import("../../lib/demo/provision");
 const SUBS = process.argv[3] ? [process.argv[3]] : ["sflite", "sfdark"];
 const mode = process.argv[2];
 try {

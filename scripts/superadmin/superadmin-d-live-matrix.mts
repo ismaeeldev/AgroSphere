@@ -1,5 +1,5 @@
 // DEV-ONLY: full page x theme x width matrix with defect probes (resumable: existing screenshots are skipped, probes still logged only for new shots).
-// usage: SA_CREDS=<path> npx tsx scripts/superadmin-d-live-matrix.mts [--theme=light|dark] [--widths=1440,390] [--force] [slug ...]
+// usage: SA_CREDS=<path> npx tsx scripts/superadmin/superadmin-d-live-matrix.mts [--theme=light|dark] [--widths=1440,390] [--force] [slug ...]
 // Per shot: overflow offenders (elements wider than the viewport, outside overflow containers), axe color-contrast targets,
 // touch targets < 44px (<= 768 only), screenshot. One Chromium (browserlock). Output: docs/screenshots/superadmin/<slug>-<theme>-<w>.png
 import { chromium } from "playwright";

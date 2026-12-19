@@ -1,22 +1,22 @@
-// AI BYOK live browser confirmation (docs/AI-BYOK-MASTER-PROMPT.md section 15). Real Chromium through scripts/browserlock.cjs,
+// AI BYOK live browser confirmation (docs/AI-BYOK-MASTER-PROMPT.md section 15). Real Chromium through scripts/dev/browserlock.cjs,
 // ONE page per launch, human-style clicking and typing, screenshots in docs/audit-evidence/AI/, axe (WCAG 2.2 AA) on each page.
 //
 // Prerequisites (lead): production rebuilt WITH AI_BYOK_ENFORCED=1, AI_KEY_MASTER_KEY_V1 and AI_KEY_MASTER_VERSION=1 in its env,
-// then:  npx tsx --env-file=.env.local scripts/ai-byok-live-seed.mts      (throwaway tenants + manifest)
-//        node --env-file=.env.local scripts/ai-byok-live-browser.cjs all   (this script; or one scenario name)
-//        npx tsx --env-file=.env.local scripts/ai-byok-live-purge.mts      (purge)
+// then:  npx tsx --env-file=.env.local scripts/ai-rag/ai-byok-live-seed.mts      (throwaway tenants + manifest)
+//        node --env-file=.env.local scripts/ai-rag/ai-byok-live-browser.cjs all   (this script; or one scenario name)
+//        npx tsx --env-file=.env.local scripts/ai-rag/ai-byok-live-purge.mts      (purge)
 // The platform OPENAI_API_KEY from .env.local is typed into the UI as the throwaway tenant's OWN key (a few cents of spend) and is
 // never printed: logs show only pass/fail lines.
 //
 // Scenarios: connect | usage | limits | remove | roles | startup | keyboard | superadmin | demo | all
 // Each scenario runs desktop (1280x900) AND mobile (390x844); connect/usage also run dark. Output lines: OK / FAIL name.
 const { chromium } = require("playwright");
-const { withBrowserLock } = require("./browserlock.cjs");
+const { withBrowserLock } = require("../dev/browserlock.cjs");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const axeSrc = fs.readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
-const OUT = path.join(__dirname, "..", "..", "docs", "audit-evidence", "AI");
+const OUT = path.join(__dirname, "..", "..", "..", "docs", "audit-evidence", "AI");
 fs.mkdirSync(OUT, { recursive: true });
 const M = JSON.parse(fs.readFileSync(path.join(os.tmpdir(), "ai-byok-live.json"), "utf8"));
 const ROOT = M.root;

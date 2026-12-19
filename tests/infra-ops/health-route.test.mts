@@ -1,4 +1,4 @@
-// Offline test for GET/HEAD /api/health (no DB, no vendor). Run: npx tsx tests/health-route.test.mts
+// Offline test for GET/HEAD /api/health (no DB, no vendor). Run: npx tsx tests/infra-ops/health-route.test.mts
 import * as route from "@/app/api/health/route";
 
 let failed = 0;

@@ -1,15 +1,15 @@
 // Audit B-004 (real Neon): ownership transfer must move Tenant.ownerEmail/ownerName to the new owner, and a bad target must roll back the demotion.
-// Run: npx tsx --env-file=.env.local tests/audit-b-ownership-transfer.test.mts
+// Run: npx tsx --env-file=.env.local tests/audit/audit-b-ownership-transfer.test.mts
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import bcrypt from "bcryptjs";
 
 const sub = `abo${Date.now().toString(36)}`;
 describe("audit B-004 ownership transfer", async () => {
-  const { prisma } = await import("../lib/prisma");
-  const { withTenantContext } = await import("../lib/auth-db");
-  const { applyOwnershipTransfer, InvalidTransferTargetError } = await import("../lib/ownership-transfer");
-  const { createTenant, purgeTenant } = await import("./helpers/r12i.mts");
+  const { prisma } = await import("../../lib/prisma");
+  const { withTenantContext } = await import("../../lib/auth-db");
+  const { applyOwnershipTransfer, InvalidTransferTargetError } = await import("../../lib/ownership-transfer");
+  const { createTenant, purgeTenant } = await import("../helpers/r12i.mts");
   let t = "";
   const ids: Record<string, string> = {};
   const mk = async (roles: string[], email: string, name: string) =>

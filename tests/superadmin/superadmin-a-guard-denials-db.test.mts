@@ -1,17 +1,17 @@
 // NOTE: the round-trip assertion needs DEBUG_DB_TRACE=1
 // Platform guard denial paths after the single-round-trip merge: revoked sessionVersion, expired, removed roles, wrong role, stale/absent MFA,
-// unenrolled MFA, impersonation row replay, and exactly one DB round trip on the happy path. Run: npx tsx --env-file=.env.local tests/superadmin-a-guard-denials-db.test.mts
+// unenrolled MFA, impersonation row replay, and exactly one DB round trip on the happy path. Run: npx tsx --env-file=.env.local tests/superadmin/superadmin-a-guard-denials-db.test.mts
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { installCookieJar, jar, createPlatformUser, mkSession, cleanupPlatformUsers } from "./helpers/superadmin-a.mts";
+import { installCookieJar, jar, createPlatformUser, mkSession, cleanupPlatformUsers } from "../helpers/superadmin-a.mts";
 
 installCookieJar();
 describe("platform guard denials", async () => {
-  const { prisma } = await import("../lib/prisma");
-  const { withPlatformContext } = await import("../lib/auth-db");
-  const { guardSuperAdminRoute } = await import("../lib/guards");
+  const { prisma } = await import("../../lib/prisma");
+  const { withPlatformContext } = await import("../../lib/auth-db");
+  const { guardSuperAdminRoute } = await import("../../lib/guards");
   const { generateSecret } = await import("otplib");
-  const { withTrace } = await import("../lib/db/trace");
+  const { withTrace } = await import("../../lib/db/trace");
   let owner: { id: string }; let staff: { id: string };
   const deny = async (type: string, roles: ("platform_owner" | "platform_staff")[] = ["platform_owner", "platform_staff"]) =>
     assert.rejects(() => guardSuperAdminRoute(roles), (e: { type?: string }) => e?.type === type, type);

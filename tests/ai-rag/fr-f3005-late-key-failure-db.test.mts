@@ -2,11 +2,11 @@
 // The warning e-mail is replaced by a test notifier, so nothing is sent.
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const { createTenant, purgeTenant } = await import("./helpers/r12i.mts");
-const { markKeyStatus } = await import("../lib/ai/byok/key-service");
-const { __setWarningNotifier } = await import("../lib/ai/byok/warnings");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const { createTenant, purgeTenant } = await import("../helpers/r12i.mts");
+const { markKeyStatus } = await import("../../lib/ai/byok/key-service");
+const { __setWarningNotifier } = await import("../../lib/ai/byok/warnings");
 
 const run = Date.now().toString(36);
 const T = await createTenant(`f3005-${run}`, "business", `F3005 ${run}`);

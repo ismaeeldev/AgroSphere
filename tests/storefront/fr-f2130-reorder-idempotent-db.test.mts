@@ -1,12 +1,12 @@
 // F-2130 / F-2128 / F-2147 (real Neon, THROWAWAY tenant, purged): reorder twice keeps the order quantity; the cart caps distinct lines; tiers above a cart line are refused.
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const H = await import("./helpers/audit-a.mts");
-const { reorderFromOrder } = await import("../lib/orders/reorder");
-const cart = await import("../lib/cart/cart");
-const { validatePriceBreaks } = await import("../lib/pricing/volume-pricing");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const H = await import("../helpers/audit-a.mts");
+const { reorderFromOrder } = await import("../../lib/orders/reorder");
+const cart = await import("../../lib/cart/cart");
+const { validatePriceBreaks } = await import("../../lib/pricing/volume-pricing");
 const fx = await H.seedTenant("standard", [10, 20], [500, 500]);
 after(async () => { await H.purgeAll(fx.T); await prisma.$disconnect(); });
 describe("F-2130 reorder is idempotent", () => {

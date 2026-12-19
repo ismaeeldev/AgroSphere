@@ -1,7 +1,7 @@
 // F-611: the price-change notice says the price drops for locked tenants on a decrease, and keeps the lock wording on an increase.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-const { priceChangeNoticeHtml } = await import("../lib/notifications/platform-billing");
+const { priceChangeNoticeHtml } = await import("../../lib/notifications/platform-billing");
 const base = { tenantName: "Farm", tierName: "Standard", lockEndsOn: "2027-01-01" };
 describe("F-611 price change notice", () => {
   it("decrease: lower price applies from the next invoice", () => {

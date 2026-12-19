@@ -1,17 +1,17 @@
 // Module 15.1/15.3 - environment parity verification. NEVER prints a value: only variable NAMES and fixed-vocabulary reasons.
 //
-//   npx tsx scripts/verify-env-parity.mts --check-example
+//   npx tsx scripts/checks/verify-env-parity.mts --check-example
 //       Static: every variable the source reads (process.env.X / env.X) and every variable in the spec is declared in .env.example.
-//   npx tsx scripts/verify-env-parity.mts --production <file> [--staging <file>] [--local <file>]
+//   npx tsx scripts/checks/verify-env-parity.mts --production <file> [--staging <file>] [--local <file>]
 //       Evaluates each env file (e.g. from `vercel env pull --environment=production .env.production.pulled`) against the
 //       per-environment rules, and fails if any secret is identical across environments.
 //
 // Exit code 1 on any failure. Pulled env files contain secrets: keep them OUTSIDE the repo and delete them afterwards.
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import path from "node:path";
-import { ENV_SPEC, RUNTIME_PROVIDED, compareDistinct, evaluateEnv, parseEnvText, parseExampleNames, summarize, type EnvName, type Finding } from "../lib/deploy/env-spec";
+import { ENV_SPEC, RUNTIME_PROVIDED, compareDistinct, evaluateEnv, parseEnvText, parseExampleNames, summarize, type EnvName, type Finding } from "../../lib/deploy/env-spec";
 
-const root = path.resolve(import.meta.dirname, "..");
+const root = path.resolve(import.meta.dirname, "..", "..");
 const args = process.argv.slice(2);
 const flag = (n: string) => (args.includes(n) ? args[args.indexOf(n) + 1] : undefined);
 

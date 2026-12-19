@@ -4,10 +4,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 test("a second account on the same mailbox cannot reuse a one-per-customer code", async () => {
-  const { withTenantContext } = await import("../lib/auth-db");
-  const H = await import("./helpers/audit-a.mts");
-  const { validateDiscountCode } = await import("../lib/discounts/validate");
-  const { redeemDiscountCode } = await import("../lib/discounts/redemption");
+  const { withTenantContext } = await import("../../lib/auth-db");
+  const H = await import("../helpers/audit-a.mts");
+  const { validateDiscountCode } = await import("../../lib/discounts/validate");
+  const { redeemDiscountCode } = await import("../../lib/discounts/redemption");
   const fx = await H.seedTenant("standard", [10], [100]);
   try {
     await withTenantContext(fx.T, async (tx) => {

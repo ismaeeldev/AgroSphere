@@ -2,8 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { parsePolicyInput } from "../lib/store-policies/shared";
-import { createTenant, purgeTenant } from "./helpers/r12i.mts";
+import { parsePolicyInput } from "../../lib/store-policies/shared";
+import { createTenant, purgeTenant } from "../helpers/r12i.mts";
 test("parse", () => {
   const ok = (c: unknown) => { const r = parsePolicyInput({ country: c }); assert.ok(r.ok, JSON.stringify(r)); return r.ok ? r.data.country : "x"; };
   assert.equal(ok("Kenya"), "KE");
@@ -17,17 +17,17 @@ test("parse", () => {
 });
 test("connect country precedence + route lock (source)", async () => {
   process.env.AUTH_SECRET ||= "x";
-  const { accountCountry } = await import("../lib/stripe/connect");
+  const { accountCountry } = await import("../../lib/stripe/connect");
   assert.equal(accountCountry("KE", { STRIPE_CONNECT_DEFAULT_COUNTRY: "US" } as never), "KE", "the store's country wins");
   assert.equal(accountCountry(null, { STRIPE_CONNECT_DEFAULT_COUNTRY: "US" } as never), "US", "env default only as fallback");
   assert.equal(accountCountry(null, {} as never), undefined);
   assert.equal(accountCountry("xx", { STRIPE_CONNECT_DEFAULT_COUNTRY: "GB" } as never), "GB", "an invalid stored value is ignored");
-  const r = readFileSync(new URL("../app/api/dashboard/settings/policies/route.ts", import.meta.url), "utf8");
+  const r = readFileSync(new URL("../../app/api/dashboard/settings/policies/route.ts", import.meta.url), "utf8");
   assert.ok(r.includes("country_locked") && r.includes("stripeConnectAccountId"));
 });
 test("a Connect account is created for the store's country", async () => {
-  const { prisma } = await import("../lib/prisma");
-  const { ensureConnectAccount } = await import("../lib/stripe/connect");
+  const { prisma } = await import("../../lib/prisma");
+  const { ensureConnectAccount } = await import("../../lib/stripe/connect");
   const run = Date.now().toString(36);
   const id = await createTenant(`f1668-${run}`, "standard", `F1668 ${run}`);
   try {

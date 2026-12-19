@@ -2,11 +2,11 @@
 // expiry/reuse, status tokens, SD-113 reapply, legal acceptance versions. Needs aaud-appr (approved) and aaud-rej (rejected) from audit-a-live.mts.
 import { chromium } from "playwright";
 import { randomBytes } from "node:crypto";
-import { withBrowserLock, log } from "./superadmin-d-live-lib.mts";
-const { prisma } = await import("../lib/prisma");
-const { signStatusToken } = await import("../lib/application-status-token");
-const { createTenantResetToken } = await import("../lib/password-reset");
-const { withPlatformContext } = await import("../lib/auth-db");
+import { withBrowserLock, log } from "../superadmin/superadmin-d-live-lib.mts";
+const { prisma } = await import("../../lib/prisma");
+const { signStatusToken } = await import("../../lib/application-status-token");
+const { createTenantResetToken } = await import("../../lib/password-reset");
+const { withPlatformContext } = await import("../../lib/auth-db");
 const OUT = "D:/WEB DEV/AgroSphere FYP/docs/audit-evidence/A";
 const appr = await prisma.tenant.findUniqueOrThrow({ where: { subdomain: "aaud-appr" } });
 const rej = await prisma.tenant.findUniqueOrThrow({ where: { subdomain: "aaud-rej" } });

@@ -1,16 +1,16 @@
 // audit-a A-016: the order confirmation email and the oversold staff alert survive a Resend outage (durable outbox, retried by the 5-minute job).
 // Real Neon, THROWAWAY tenant (tag auda, purged). Resend and Inngest are fakes.
-// Run: npx tsx --env-file=.env.local tests/audit-a-confirm-outbox-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/audit/audit-a-confirm-outbox-db.test.mts
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
 
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const H = await import("./helpers/audit-a.mts");
-const { handlePaymentConfirmation } = await import("../lib/stripe/handlers/payment-confirmation");
-const { processOutboxForTenant } = await import("../lib/notifications/outbox");
-const { resend } = await import("../lib/resend");
-const { inngest } = await import("../lib/inngest/client");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const H = await import("../helpers/audit-a.mts");
+const { handlePaymentConfirmation } = await import("../../lib/stripe/handlers/payment-confirmation");
+const { processOutboxForTenant } = await import("../../lib/notifications/outbox");
+const { resend } = await import("../../lib/resend");
+const { inngest } = await import("../../lib/inngest/client");
 
 (inngest as unknown as { send: unknown }).send = async () => ({ ids: [] });
 let down = true;

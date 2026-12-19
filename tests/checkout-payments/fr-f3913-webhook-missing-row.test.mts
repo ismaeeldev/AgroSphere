@@ -1,6 +1,6 @@
 // F-3913 regression: the Stripe webhook worker must not stamp processedAt when the stored event row is missing.
 // It throws instead, so Inngest retries and the onFailure alert fires; the mark-processed step comes after the throw.
-// Run: npx tsx tests/fr-f3913-webhook-missing-row.test.mts
+// Run: npx tsx tests/checkout-payments/fr-f3913-webhook-missing-row.test.mts
 import { readFileSync } from "node:fs";
 
 let failures = 0;

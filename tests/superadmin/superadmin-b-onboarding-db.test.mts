@@ -1,9 +1,9 @@
 // Audit B SA-199: onboarding sequence. Pure step logic + DB run with a fake clock restricted to one throwaway tenant. Purged.
-// Run: npx tsx --env-file=.env.local tests/superadmin-b-onboarding-db.test.mts
-import { createTenant, purgeTenant } from "./helpers/r12i.mts";
-const { dueOnboardingStep, runOnboardingSequence, onboardingEmail } = await import("../lib/onboarding-sequence");
-const { prisma } = await import("../lib/prisma");
-const { withPlatformContext } = await import("../lib/auth-db");
+// Run: npx tsx --env-file=.env.local tests/superadmin/superadmin-b-onboarding-db.test.mts
+import { createTenant, purgeTenant } from "../helpers/r12i.mts";
+const { dueOnboardingStep, runOnboardingSequence, onboardingEmail } = await import("../../lib/onboarding-sequence");
+const { prisma } = await import("../../lib/prisma");
+const { withPlatformContext } = await import("../../lib/auth-db");
 let failed = 0;
 const check = (n: string, c: boolean, d = "") => { console.log(`${c ? "ok  " : "FAIL"} - ${n}${d ? `  [${d}]` : ""}`); if (!c) failed++; };
 check("step logic", dueOnboardingStep(2.9, []) === null && dueOnboardingStep(3, []) === 1 && dueOnboardingStep(3, [1]) === null && dueOnboardingStep(7, [1]) === 2 && dueOnboardingStep(7, []) === 2 && dueOnboardingStep(7, [2]) === null && dueOnboardingStep(31, []) === null && dueOnboardingStep(-1, []) === null);

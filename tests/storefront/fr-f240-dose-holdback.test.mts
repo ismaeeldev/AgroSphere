@@ -2,8 +2,8 @@
 // number is replaced by the no-grounded-answer text and never reaches the farmer. Other questions still stream live.
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { runChat, NO_CONTEXT_REPLY, type ChatDeps, type ChatEvent } from "../lib/ai/chat/service";
-import { isDoseQuestion } from "../lib/ai/chat/dose-question";
+import { runChat, NO_CONTEXT_REPLY, type ChatDeps, type ChatEvent } from "../../lib/ai/chat/service";
+import { isDoseQuestion } from "../../lib/ai/chat/dose-question";
 
 function make(parts: string[]) {
   const saved: string[] = [];

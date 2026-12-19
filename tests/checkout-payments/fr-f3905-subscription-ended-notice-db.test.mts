@@ -1,10 +1,10 @@
 // F-3905 (real Neon, THROWAWAY tenant, purged): when the platform subscription ends, the active store is suspended and the owner gets one notice; a replay sends nothing more.
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const { createTenant, purgeTenant } = await import("./helpers/r12i.mts");
-const { handleSubscriptionDeleted } = await import("../lib/stripe/handlers/subscription-deleted");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const { createTenant, purgeTenant } = await import("../helpers/r12i.mts");
+const { handleSubscriptionDeleted } = await import("../../lib/stripe/handlers/subscription-deleted");
 
 const run = Date.now().toString(36);
 const T = await createTenant(`f3905-${run}`, "business", `F3905 ${run}`);

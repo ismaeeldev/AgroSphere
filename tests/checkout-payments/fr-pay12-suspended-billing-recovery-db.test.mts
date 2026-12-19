@@ -3,9 +3,9 @@
 // /dashboard/billing/subscribe and /dashboard/billing/portal, so the recovery flow answered 403 tenant_suspended.
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-const { prisma } = await import("../lib/prisma");
-const { createTenant, purgeTenant } = await import("./helpers/r12i.mts");
-const { rejectIfTenantSuspended } = await import("../lib/guards/reject-if-tenant-suspended");
+const { prisma } = await import("../../lib/prisma");
+const { createTenant, purgeTenant } = await import("../helpers/r12i.mts");
+const { rejectIfTenantSuspended } = await import("../../lib/guards/reject-if-tenant-suspended");
 const run = Date.now().toString(36);
 const T = await createTenant(`pay12-${run}`, "business", `PAY12 ${run}`);
 after(async () => { await purgeTenant(T).catch(() => undefined); await prisma.$disconnect(); });

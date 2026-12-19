@@ -1,7 +1,7 @@
 // F-2168: the product share image is a 1200x630 crop of the upload, not the original file. Pure.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { socialImageUrl } from "../lib/storefront/image-delivery";
+import { socialImageUrl } from "../../lib/storefront/image-delivery";
 
 test("a Cloudinary upload becomes a 1200x630 fill crop", () => {
   const src = "https://res.cloudinary.com/demo/image/upload/v1700000000/agrosphere/t/products/x.jpg";

@@ -1,7 +1,7 @@
-// Module 14.6 restore helper. Usage: BACKUP_ENCRYPTION_KEY=<base64> npx tsx scripts/backup-restore-decrypt.mts <file.dump.enc> <manifest.json> <out.dump>
+// Module 14.6 restore helper. Usage: BACKUP_ENCRYPTION_KEY=<base64> npx tsx scripts/ops/backup-restore-decrypt.mts <file.dump.enc> <manifest.json> <out.dump>
 // Verifies manifest sha256 of the ciphertext, decrypts, verifies plaintext sha256, writes the .dump for pg_restore.
 import { readFile, writeFile } from "node:fs/promises";
-import { decryptBackup, parseKey, sha256Hex } from "../lib/backup/crypto";
+import { decryptBackup, parseKey, sha256Hex } from "../../lib/backup/crypto";
 
 const [enc, manifestPath, out] = process.argv.slice(2);
 if (!enc || !manifestPath || !out) { console.error("usage: backup-restore-decrypt <file.dump.enc> <manifest.json> <out.dump>"); process.exit(2); }

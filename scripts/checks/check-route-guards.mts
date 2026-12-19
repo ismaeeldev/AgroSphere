@@ -3,7 +3,7 @@
 //   GUARD  - an auth guard reachable from the route file (direct token OR in a local/@/lib module it imports, depth 3),
 //   LIMIT  - a rate limit reachable the same way (public + costly routes only need one).
 // A mutating route without CSRF, a non-public route without GUARD, or a PUBLIC_ABUSE route without LIMIT fails the check
-// unless it is in the documented allowlists below. Run: npx tsx scripts/check-route-guards.mts [--matrix]
+// unless it is in the documented allowlists below. Run: npx tsx scripts/checks/check-route-guards.mts [--matrix]
 import fs from "node:fs";
 import path from "node:path";
 import ts from "typescript";
@@ -22,7 +22,7 @@ export const CSRF_EXCEPTIONS: Record<string, string> = {
   "app/api/platform-auth/[...nextauth]/route.ts": "Auth.js owns CSRF (own csrf token)",
 };
 
-/** Same allowlist as scripts/check-route-wrapping.mts (handlers that are deliberately not withErrorHandling). */
+/** Same allowlist as scripts/checks/check-route-wrapping.mts (handlers that are deliberately not withErrorHandling). */
 const WRAP_EXCEPTIONS = new Set(["app/api/inngest/route.ts", "app/api/webhooks/stripe/route.ts", "app/api/webhooks/resend/route.ts", "app/api/auth/[...nextauth]/route.ts", "app/api/platform-auth/[...nextauth]/route.ts", "app/api/chat/route.ts"]);
 
 /** Routes with no session guard on purpose (public, token-bearing, or signature-bearing). */

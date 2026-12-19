@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-const { trialEndForCheckout } = await import("../lib/billing/subscription-checkout");
+const { trialEndForCheckout } = await import("../../lib/billing/subscription-checkout");
 const now = new Date("2026-11-22T00:00:00Z");
 test("trial_end rules", () => {
   assert.equal(trialEndForCheckout(null, now), undefined);
@@ -12,7 +12,7 @@ test("trial_end rules", () => {
   assert.equal(trialEndForCheckout(new Date("2026-11-01T00:00:00Z"), now), undefined, "trial already over");
 });
 test("checkout passes it; MRR excludes trialing subscriptions", () => {
-  const c = readFileSync(new URL("../lib/billing/subscription-checkout.ts", import.meta.url), "utf8");
+  const c = readFileSync(new URL("../../lib/billing/subscription-checkout.ts", import.meta.url), "utf8");
   assert.ok(c.includes("trial_end: trialEndForCheckout(t.trialEndsAt)"));
-  for (const f of ["../lib/billing/platform-mrr.ts", "../lib/billing/mrr-snapshot.ts"]) assert.ok(readFileSync(new URL(f, import.meta.url), "utf8").includes("IS DISTINCT FROM 'trialing'"), f);
+  for (const f of ["../../lib/billing/platform-mrr.ts", "../../lib/billing/mrr-snapshot.ts"]) assert.ok(readFileSync(new URL(f, import.meta.url), "utf8").includes("IS DISTINCT FROM 'trialing'"), f);
 });

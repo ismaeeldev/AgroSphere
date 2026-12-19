@@ -1,10 +1,10 @@
 // SF-A catalog on real Neon with a THROWAWAY demo-like tenant (tag sfax), purged afterwards.
-// Run: npx tsx --env-file=.env.local tests/sfa-catalog-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/storefront/sfa-catalog-db.test.mts
 import assert from "node:assert/strict";
-const { prisma } = await import("../lib/prisma");
-const { provisionDemoTenant, deleteThrowawayDemoTenant } = await import("../lib/demo/provision");
-const { parseCatalogQuery, getCatalogPage, getStorefrontProduct, getCompareSnapshot } = await import("../lib/storefront/catalog");
-const { getHomeCatalog } = await import("../lib/storefront/home-catalog");
+const { prisma } = await import("../../lib/prisma");
+const { provisionDemoTenant, deleteThrowawayDemoTenant } = await import("../../lib/demo/provision");
+const { parseCatalogQuery, getCatalogPage, getStorefrontProduct, getCompareSnapshot } = await import("../../lib/storefront/catalog");
+const { getHomeCatalog } = await import("../../lib/storefront/home-catalog");
 
 const sub = `sfax-${Date.now().toString(36)}`;
 let pass = 0;

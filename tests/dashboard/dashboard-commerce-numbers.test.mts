@@ -1,15 +1,15 @@
 // COMMERCE batch 2: the numbers on the Products and Customers pages equal an independent calculation (integer minor units).
-// Run: npx tsx tests/dashboard-commerce-numbers.test.mts
+// Run: npx tsx tests/dashboard/dashboard-commerce-numbers.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { stockValueMinor, priceTotalMinor, centsToMinor } from "../lib/products/stock-value";
-import { averageOrderMinor, ordersTotalMinor } from "../lib/customers/metrics";
-import { formatMoney, toMinor, fromMinor } from "../lib/orders/money";
-import { formatMinor as fieldFormat, moneyFormat, parseMinor } from "../components/dashboard/ui/form-logic";
+import { stockValueMinor, priceTotalMinor, centsToMinor } from "../../lib/products/stock-value";
+import { averageOrderMinor, ordersTotalMinor } from "../../lib/customers/metrics";
+import { formatMoney, toMinor, fromMinor } from "../../lib/orders/money";
+import { formatMinor as fieldFormat, moneyFormat, parseMinor } from "../../components/dashboard/ui/form-logic";
 
-const ROOT = new URL("..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1").replace(/%20/g, " ");
+const ROOT = new URL("../..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1").replace(/%20/g, " ");
 const src = (p: string) => readFileSync(join(ROOT, p), "utf8");
 
 // Independent calculation: parse the decimal STRING ("19.99") into cents with string arithmetic and BigInt, no floats.

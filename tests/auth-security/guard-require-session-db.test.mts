@@ -1,12 +1,12 @@
 // Real Neon (tag r12j): revocation and guard behaviour of lib/guards/require-session.ts with the REAL NextAuth session layer.
 // Only next/headers is stubbed (cookies + request headers), so auth(), the session callback, the Prisma adapter, RLS and the
 // guard pipeline all run for real. Throwaway tenant, users and sessions are created here and removed at the end.
-// Run: npx tsx --env-file=.env.local tests/guard-require-session-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/auth-security/guard-require-session-db.test.mts
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import Module from "node:module";
 import { randomBytes } from "node:crypto";
-import { hashSessionToken } from "../lib/auth/session-token";
+import { hashSessionToken } from "../../lib/auth/session-token";
 
 const TAG = "r12j";
 const sub = `${TAG}${Date.now().toString(36)}`;
@@ -39,11 +39,11 @@ const tok = () => randomBytes(24).toString("hex");
 const future = () => new Date(Date.now() + 3600_000);
 
 describe("requireSession revocation + guards on real Neon (r12j)", async () => {
-  const { prisma } = await import("../lib/prisma");
-  const { withTenantContext, withPlatformContext } = await import("../lib/auth-db");
-  const { requireSession } = await import("../lib/guards/require-session");
-  const { guardDashboardRoute } = await import("../lib/guards");
-  const { createTenant, purgeTenant } = await import("./helpers/r12i.mts");
+  const { prisma } = await import("../../lib/prisma");
+  const { withTenantContext, withPlatformContext } = await import("../../lib/auth-db");
+  const { requireSession } = await import("../../lib/guards/require-session");
+  const { guardDashboardRoute } = await import("../../lib/guards");
+  const { createTenant, purgeTenant } = await import("../helpers/r12i.mts");
   let tenantId = "";
   let ownerId = "";
   let platId = "";

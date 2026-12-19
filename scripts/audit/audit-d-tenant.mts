@@ -1,8 +1,8 @@
 // DEV-ONLY Audit D: bare NON-demo throwaway tenant auditd2 (active, standard) + owner + customer.  create <credsFile> | purge
 import { writeFileSync } from "node:fs";
 import bcrypt from "bcryptjs";
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
 const mode = process.argv[2]; const SUB = "auditd2";
 try {
   if (mode === "create") {
@@ -17,7 +17,7 @@ try {
     writeFileSync(process.argv[3], JSON.stringify({ tenantId: t.id, pass: pw }));
     console.log("created", t.id);
   } else if (mode === "purge") {
-    const { purgeTenant } = await import("../tests/helpers/r12i.mts");
+    const { purgeTenant } = await import("../../tests/helpers/r12i.mts");
     const ts = await prisma.tenant.findMany({ where: { subdomain: SUB }, select: { id: true } });
     for (const t of ts) await purgeTenant(t.id).catch((e) => console.error("purge failed", String(e).slice(0, 200)));
     console.log("leftover", await prisma.tenant.count({ where: { subdomain: SUB } }));

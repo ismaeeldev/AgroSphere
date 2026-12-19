@@ -1,14 +1,14 @@
 // F-2107: a base-price change while volume tiers survive is refused (409) until the staff member confirms, so tier discounts cannot silently deepen.
 // Real route + DB, throwaway tenant.
 import assert from "node:assert/strict";
-import { actAs, call, createTenant, installSessionStub, purgeTenant } from "./helpers/r12i.mts";
+import { actAs, call, createTenant, installSessionStub, purgeTenant } from "../helpers/r12i.mts";
 
 installSessionStub();
 const run = Date.now().toString(36);
 const sub = `f2107-${run}`;
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const one = await import("../app/api/dashboard/products/[id]/route");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const one = await import("../../app/api/dashboard/products/[id]/route");
 const T = await createTenant(sub, "business", `f2107 ${run}`);
 const OWNER = `f2107_owner_${run}`;
 try {

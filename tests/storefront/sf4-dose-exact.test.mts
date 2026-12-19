@@ -1,10 +1,10 @@
 // SF4 dose calculator: exact (BigInt rational) maths. Golden cases for every conversion and rounding rule, refusal rules, property tests
-// with a seeded PRNG. No DB, no network. Run: npx tsx tests/sf4-dose-exact.test.mts
+// with a seeded PRNG. No DB, no network. Run: npx tsx tests/storefront/sf4-dose-exact.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { computeDosePlan, isGuidanceVerified, parseArea, MAX_PACKS, NO_GUIDANCE_MESSAGE, type PlanConfig, type PlanInput, type DosePlan } from "../lib/dosage/plan";
-import { formatQty, parseDecimal, rat, toFixedString, ceilRat, mul, div, EXACT_AREA_UNITS, ACRES_PER_UNIT_EXACT, qtyText } from "../lib/dosage/exact";
-import { convertAreaText } from "../lib/dosage/calc";
+import { computeDosePlan, isGuidanceVerified, parseArea, MAX_PACKS, NO_GUIDANCE_MESSAGE, type PlanConfig, type PlanInput, type DosePlan } from "../../lib/dosage/plan";
+import { formatQty, parseDecimal, rat, toFixedString, ceilRat, mul, div, EXACT_AREA_UNITS, ACRES_PER_UNIT_EXACT, qtyText } from "../../lib/dosage/exact";
+import { convertAreaText } from "../../lib/dosage/calc";
 
 let seed = 20261120;
 const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32);
@@ -308,7 +308,7 @@ describe("round 2: stage, target, seed treatment", () => {
 });
 
 describe("round 2: tank-mix compatibility only reports what the store entered", async () => {
-  const { findMixConflicts, MIX_DISCLAIMER } = await import("../lib/dosage/mix");
+  const { findMixConflicts, MIX_DISCLAIMER } = await import("../../lib/dosage/mix");
   const A = { productId: "a", name: "Alpha", incompatibleProductIds: ["b"] };
   const B = { productId: "b", name: "Beta", incompatibleProductIds: [] as string[] };
   const C = { productId: "c", name: "Gamma", incompatibleProductIds: [] as string[] };

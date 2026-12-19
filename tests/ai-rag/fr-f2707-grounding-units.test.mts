@@ -1,8 +1,8 @@
 // F-2707: the grounding check understands other digit scripts and units: a wrong-unit number is not grounded; Urdu/Hindi digits and unit words work.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkGrounding, extractClaims, unitClass, ungroundedAgainstTexts } from "../lib/rag/grounding";
-import { foldDigits, numbersIn } from "../lib/rag/terms";
+import { checkGrounding, extractClaims, unitClass, ungroundedAgainstTexts } from "../../lib/rag/grounding";
+import { foldDigits, numbersIn } from "../../lib/rag/terms";
 const chunk = (content: string) => [{ id: "c1", content }];
 test("digit folding", () => {
   assert.equal(foldDigits("۲.۵ گرام ٣ ४"), "2.5 گرام 3 4");

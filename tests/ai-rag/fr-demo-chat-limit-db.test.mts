@@ -1,13 +1,13 @@
 // DB: the demo chat claim is atomic and per customer (throwaway tenant, never the real demo tenant).
 import assert from "node:assert/strict";
 import { after, test } from "node:test";
-import { seedTenant, purgeTenant } from "./helpers/audit-a.mts";
+import { seedTenant, purgeTenant } from "../helpers/audit-a.mts";
 
 const fx = await seedTenant("business");
 after(async () => { await purgeTenant(fx.T); });
 
 test("14 claims (bursts of 4): exactly 10 winners 1..10; release floors at 0; other customer unaffected", async () => {
-  const { claimDemoChatMessage, releaseDemoChatMessage, getDemoChatUsed } = await import("../lib/ai/chat/demo-limit.ts");
+  const { claimDemoChatMessage, releaseDemoChatMessage, getDemoChatUsed } = await import("../../lib/ai/chat/demo-limit.ts");
   assert.equal(await getDemoChatUsed(fx.T, fx.c1), 0);
   const results: Array<number | null> = [];
   for (const n of [4, 4, 4, 2]) results.push(...(await Promise.all(Array.from({ length: n }, () => claimDemoChatMessage(fx.T, fx.c1)))));

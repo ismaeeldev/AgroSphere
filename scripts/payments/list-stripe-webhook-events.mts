@@ -1,5 +1,5 @@
 // Module 15.6 - derives the LIVE-mode webhook endpoint event lists from the handler registry (lib/stripe/webhook-router.ts).
-//   npx tsx scripts/list-stripe-webhook-events.mts [--json]      static, no network
+//   npx tsx scripts/payments/list-stripe-webhook-events.mts [--json]      static, no network
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -24,7 +24,7 @@ export function split(rows: { event: string; handler: string }[]) {
 }
 
 if (process.argv[1]?.endsWith("list-stripe-webhook-events.mts")) {
-  const rows = parseRegistry(readFileSync(path.resolve(import.meta.dirname, "..", "lib/stripe/webhook-router.ts"), "utf8"));
+  const rows = parseRegistry(readFileSync(path.resolve(import.meta.dirname, "..", "..", "lib/stripe/webhook-router.ts"), "utf8"));
   const s = split(rows);
   if (process.argv.includes("--json")) console.log(JSON.stringify(s, null, 1));
   else {

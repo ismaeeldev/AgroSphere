@@ -1,7 +1,7 @@
-// F-2743: diagnosis recommendations rank by a smoothed rating, so one 5-star review does not beat 200 reviews at 4.8. Pure. Run: npx tsx --test tests/fr-f2743-rating-rank.test.mts
+// F-2743: diagnosis recommendations rank by a smoothed rating, so one 5-star review does not beat 200 reviews at 4.8. Pure. Run: npx tsx --test tests/ai-rag/fr-f2743-rating-rank.test.mts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { rankForRecommendation, smoothedRating, MAX_RECOMMENDED_PRODUCTS } from "../lib/diagnosis/match";
+import { rankForRecommendation, smoothedRating, MAX_RECOMMENDED_PRODUCTS } from "../../lib/diagnosis/match";
 
 test("F-2743: one 5.0 review ranks below 200 reviews averaging 4.8", () => {
   assert.ok(smoothedRating(4.8, 200) > smoothedRating(5, 1));

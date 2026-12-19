@@ -1,6 +1,6 @@
 // A-002 regression: the application status token must sign/verify when only NEXTAUTH_SECRET is set (AUTH_SECRET is its documented alias), also in production.
 import assert from "node:assert/strict";
-const { signStatusToken, verifyStatusToken } = await import("../lib/application-status-token");
+const { signStatusToken, verifyStatusToken } = await import("../../lib/application-status-token");
 const env = process.env as Record<string, string | undefined>;
 const saved = { a: env.AUTH_SECRET, n: env.NEXTAUTH_SECRET, e: env.NODE_ENV };
 try {

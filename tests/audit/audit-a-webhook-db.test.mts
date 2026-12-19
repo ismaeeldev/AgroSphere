@@ -1,18 +1,18 @@
 // audit-a: webhook HANDLERS against real Neon on a THROWAWAY tenant (tag auda, purged): out-of-order / duplicate / replayed / stale events, refund + dispute lifecycle,
 // payment confirmed by the webhook alone (the customer's redirect never happened). Stripe and email are fakes; nothing leaves the machine.
-// Run: npx tsx --env-file=.env.local tests/audit-a-webhook-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/audit/audit-a-webhook-db.test.mts
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
 
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const H = await import("./helpers/audit-a.mts");
-const { handlePaymentConfirmation } = await import("../lib/stripe/handlers/payment-confirmation");
-const { processChargeRefunded, processRefundFailed } = await import("../lib/stripe/handlers/refund");
-const { processDispute } = await import("../lib/stripe/handlers/dispute");
-const { preflightEvent, EventParkedError } = await import("../lib/stripe/webhook-guards");
-const { getStripe } = await import("../lib/stripe/client");
-const { inngest } = await import("../lib/inngest/client");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const H = await import("../helpers/audit-a.mts");
+const { handlePaymentConfirmation } = await import("../../lib/stripe/handlers/payment-confirmation");
+const { processChargeRefunded, processRefundFailed } = await import("../../lib/stripe/handlers/refund");
+const { processDispute } = await import("../../lib/stripe/handlers/dispute");
+const { preflightEvent, EventParkedError } = await import("../../lib/stripe/webhook-guards");
+const { getStripe } = await import("../../lib/stripe/client");
+const { inngest } = await import("../../lib/inngest/client");
 
 const emails = await H.captureEmails();
 void emails;
@@ -71,7 +71,7 @@ describe("refund ordering, replay and failure", () => {
     const guardDeps = { findOrderByPaymentIntent: async () => null, loadOrder: async () => null, chargePaymentIntent: async () => pi, alert: async (a: unknown) => { alerts.push(a); } };
     await assert.rejects(() => preflightEvent(refundEvent(ch), guardDeps as never), (e: unknown) => e instanceof EventParkedError);
     await H.retrying(() => handlePaymentConfirmation(H.sessionEvent(o.id, o.session, pi, 2000)));
-    const { defaultGuardDeps } = await import("../lib/stripe/webhook-guards");
+    const { defaultGuardDeps } = await import("../../lib/stripe/webhook-guards");
     assert.equal(await preflightEvent(refundEvent(ch), { ...defaultGuardDeps, alert: async () => {} }), "proceed");
     await processChargeRefunded(refundEvent(ch), refundDeps([{ id: "re_e1", status: "succeeded", amount: 500, metadata: { initiatedBy: "staff" } }]) as never);
     assert.equal(Number((await H.orderRow(fx, o.id)).refundedAmount), 5);
@@ -156,7 +156,7 @@ describe("dispute lifecycle", () => {
 
 describe("Stripe Connect account status webhooks (payments gate)", () => {
   it("restricted flips the store off ONCE (one owner email across replays), recovery flips it on, a merely 'verifying' account changes nothing, deauthorisation clears both flags", async () => {
-    const { handleAccountStatusWebhook } = await import("../lib/stripe/handlers/account-status");
+    const { handleAccountStatusWebhook } = await import("../../lib/stripe/handlers/account-status");
     const acct = `acct_audita_${fx.sub}`;
     await prisma.tenant.update({ where: { id: fx.T }, data: { stripeConnectAccountId: acct, stripeOnboardingComplete: true, stripeDetailsSubmitted: true, ownerEmail: `owner@${fx.sub}.example.test`, ownerName: "Owner" } });
     const sent = await H.captureEmails();

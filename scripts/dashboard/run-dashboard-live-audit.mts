@@ -1,8 +1,8 @@
 import { chromium } from "playwright";
 
-const H = await import("../tests/helpers/audit-a.mts");
-const { createTenantSession } = await import("../lib/auth/tenant-credentials");
-const { withTenantContext } = await import("../lib/auth-db");
+const H = await import("../../tests/helpers/audit-a.mts");
+const { createTenantSession } = await import("../../lib/auth/tenant-credentials");
+const { withTenantContext } = await import("../../lib/auth-db");
 
 const routes = [
   "/dashboard",

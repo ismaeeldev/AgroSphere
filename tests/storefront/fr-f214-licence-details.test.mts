@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseLicenceDetails } from "../lib/checkout/licence-format";
+import { parseLicenceDetails } from "../../lib/checkout/licence-format";
 
 const now = new Date("2026-11-26T10:00:00Z");
 test("F-214 empty optional fields are fine", () => {

@@ -1,12 +1,12 @@
 // F-119 (real Neon, THROWAWAY tenant, purged; Stripe faked): a tenant past trial+grace whose subscription webhook was missed is NOT suspended
 // when Stripe has a live subscription for its customer (the id is adopted); with none it is suspended; if Stripe cannot be asked the run skips it.
-// Run: npx tsx --env-file=.env.local --test --test-force-exit tests/fr-f119-reconcile-db.test.mts
+// Run: npx tsx --env-file=.env.local --test --test-force-exit tests/checkout-payments/fr-f119-reconcile-db.test.mts
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
-const { prisma } = await import("../lib/prisma");
-const R = await import("./helpers/r12i.mts");
-const { runTrialExpiry } = await import("../lib/billing/trial");
-const { reconcileSubscriptionFromStripe } = await import("../lib/billing/subscription-checkout");
+const { prisma } = await import("../../lib/prisma");
+const R = await import("../helpers/r12i.mts");
+const { runTrialExpiry } = await import("../../lib/billing/trial");
+const { reconcileSubscriptionFromStripe } = await import("../../lib/billing/subscription-checkout");
 const made: string[] = [];
 const mk = async (tag: string) => {
   const sub = `f119-${tag}-${Date.now().toString(36)}`;

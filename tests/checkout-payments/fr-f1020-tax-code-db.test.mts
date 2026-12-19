@@ -2,12 +2,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-const { buildCheckoutSessionParams } = await import("../lib/checkout/take-rate");
-const { collapseBundleLines } = await import("../lib/bundles/shared");
-const { productBaseSchema } = await import("../lib/product-validation");
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const H = await import("./helpers/audit-a.mts");
+const { buildCheckoutSessionParams } = await import("../../lib/checkout/take-rate");
+const { collapseBundleLines } = await import("../../lib/bundles/shared");
+const { productBaseSchema } = await import("../../lib/product-validation");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const H = await import("../helpers/audit-a.mts");
 test("collapse keeps the tax code of loose lines only", () => {
   const lines = collapseBundleLines([
     { name: "Seed", price: 10, quantity: 2, taxCode: "txcd_40000000" },
@@ -26,7 +26,7 @@ test("schema accepts txcd_######## or empty, refuses anything else", () => {
   assert.equal(f.parse(""), null);
   assert.equal(f.parse(undefined), null);
   assert.throws(() => f.parse("40000000"));
-  assert.ok(readFileSync(new URL("../components/dashboard/products/ProductFormClient.tsx", import.meta.url), "utf8").includes("Stripe tax code"));
+  assert.ok(readFileSync(new URL("../../components/dashboard/products/ProductFormClient.tsx", import.meta.url), "utf8").includes("Stripe tax code"));
 });
 test("the database refuses a malformed code", async () => {
   const fx = await H.seedTenant("business", [10], [5]);

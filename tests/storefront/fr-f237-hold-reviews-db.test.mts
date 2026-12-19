@@ -1,10 +1,10 @@
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const H = await import("./helpers/audit-a.mts");
-const { submitReview } = await import("../lib/reviews/storefront");
-const { parsePolicyInput } = await import("../lib/store-policies/shared");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const H = await import("../helpers/audit-a.mts");
+const { submitReview } = await import("../../lib/reviews/storefront");
+const { parsePolicyInput } = await import("../../lib/store-policies/shared");
 
 describe("F-237 hold new reviews for approval", () => {
   let fx: Awaited<ReturnType<typeof H.seedTenant>> | null = null;

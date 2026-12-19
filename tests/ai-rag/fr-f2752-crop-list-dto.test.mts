@@ -2,8 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { toConfigDTO } from "../lib/dosage/queries";
-import { cropOnLabel } from "../lib/dosage/crop-fit";
+import { toConfigDTO } from "../../lib/dosage/queries";
+import { cropOnLabel } from "../../lib/dosage/crop-fit";
 
 const row = (name: string, targetCrops: string[] | undefined) =>
   ({
@@ -27,7 +27,7 @@ test("choosing rice offers no wheat-only product; a crop-free product stays avai
 });
 
 test("the calculator renders only the crop-fitting list", () => {
-  const s = readFileSync(new URL("../app/(storefront)/precision-dose/PrecisionDoseClient.tsx", import.meta.url), "utf8");
+  const s = readFileSync(new URL("../../app/(storefront)/precision-dose/PrecisionDoseClient.tsx", import.meta.url), "utf8");
   assert.ok(s.includes("cropOnLabel(p.labelCrops, crop.name)"));
   assert.ok(s.includes("{cropProducts.map((p) => {"));
 });

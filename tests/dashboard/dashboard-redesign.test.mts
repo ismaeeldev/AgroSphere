@@ -2,7 +2,7 @@
 // static scans (colours, inline script/style, motion-reduce, 44px targets, aria), skeleton parity, command-palette /
 // mobile-drawer keyboard structure, role/plan nav + locked affordances, and computed WCAG contrast of the token
 // pairs the redesign introduced across a palette of tenant primaries (incl. worst cases).
-// Run: npx tsx --env-file=.env.local tests/dashboard-redesign.test.mts
+// Run: npx tsx --env-file=.env.local tests/dashboard/dashboard-redesign.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { createElement as h, type ReactElement } from "react";
@@ -11,15 +11,15 @@ import { readFileSync } from "node:fs";
 import { hex as ratio } from "wcag-contrast";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
 import { SearchParamsContext, PathnameContext } from "next/dist/shared/lib/hooks-client-context.shared-runtime";
-import { getVisibleNavSections } from "../lib/dashboard-nav";
-import { getLockedNavSections } from "../lib/dashboard-nav-locked";
-import { readableInkOnTint, readableInk } from "../lib/theme/contrast";
+import { getVisibleNavSections } from "../../lib/dashboard-nav";
+import { getLockedNavSections } from "../../lib/dashboard-nav-locked";
+import { readableInkOnTint, readableInk } from "../../lib/theme/contrast";
 import type { Role, PlanTier } from "@prisma/client";
 
 const router = { back() {}, forward() {}, refresh() {}, push() {}, replace() {}, prefetch() {} };
 const wrap = (el: ReactElement, path = "/dashboard"): string =>
   renderToString(h(AppRouterContext.Provider, { value: router as never }, h(PathnameContext.Provider, { value: path }, h(SearchParamsContext.Provider, { value: new URLSearchParams() as never }, el))));
-const src = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+const src = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
 
 const NEW_FILES = [
   "components/dashboard/home/Panels.tsx",
@@ -38,8 +38,8 @@ const ROLES: Role[] = ["tenant_owner", "tenant_admin", "order_manager", "finance
 const PLANS: PlanTier[] = ["startup", "standard", "business"];
 
 describe("Home pure helpers", async () => {
-  const p = await import("../lib/dashboard-home/panels");
-  const P = await import("../components/dashboard/home/Panels");
+  const p = await import("../../lib/dashboard-home/panels");
+  const P = await import("../../components/dashboard/home/Panels");
   it("halfOverHalfChange", () => {
     assert.equal(p.halfOverHalfChange([]), null);
     assert.equal(p.halfOverHalfChange([{ revenue: 0 }, { revenue: 0 }, { revenue: 5 }, { revenue: 5 }]), null);
@@ -64,13 +64,13 @@ describe("Home pure helpers", async () => {
 });
 
 describe("Home sections render in every state", async () => {
-  const P = await import("../components/dashboard/home/Panels");
+  const P = await import("../../components/dashboard/home/Panels");
   const series = Array.from({ length: 30 }, (_, i) => ({ bucket: `2026-10-${String((i % 28) + 1).padStart(2, "0")}`, revenue: 100 + i * 3, orders: i % 4 }));
   it("revenue trend populated: heading, delta with text+icon, table fallback, chart wrapper", () => {
     const html = wrap(h(P.RevenueTrendView, { trend: { currency: "USD", series, total: 4200, orderCount: 61, hasAnySales: true } }));
     assert.match(html, /Revenue, last 30 days/);
     assert.match(html, /Up \d+(\.\d+)?%/);
-    // The chart and its table-view toggle are client-only (ssr:false, lazy) and are covered in tests/dashboard-charts.test.mts.
+    // The chart and its table-view toggle are client-only (ssr:false, lazy) and are covered in tests/dashboard/dashboard-charts.test.mts.
     assert.match(html, /\$4,200\.00/);
   });
   it("revenue trend empty state is warm copy, no chart, no table", () => {
@@ -115,7 +115,7 @@ describe("Home sections render in every state", async () => {
     assert.equal(wrap(h(P.QuickActionsBar, { actions: [] })), "");
   });
   it("widget error + skeleton parity (aria-busy, same min height)", async () => {
-    const S = await import("../components/dashboard/home/shell");
+    const S = await import("../../components/dashboard/home/shell");
     assert.match(wrap(h(S.WidgetError, { title: "Recent orders" })), /role="alert"/);
     const sk = wrap(h(S.WidgetSkeleton, { title: "Recent orders", className: "sm:col-span-2" }));
     assert.match(sk, /aria-busy="true"/);
@@ -124,8 +124,8 @@ describe("Home sections render in every state", async () => {
 });
 
 describe("Shell nav per role and plan", async () => {
-  const { DashboardSidebarNav } = await import("../components/dashboard/layout/DashboardSidebarNav");
-  const { DashboardMobileNav } = await import("../components/dashboard/layout/DashboardMobileNav");
+  const { DashboardSidebarNav } = await import("../../components/dashboard/layout/DashboardSidebarNav");
+  const { DashboardMobileNav } = await import("../../components/dashboard/layout/DashboardMobileNav");
   for (const role of ROLES) {
     for (const plan of PLANS) {
       it(`${role}/${plan}: sidebar renders exactly the visible sections, one aria-current at most`, () => {

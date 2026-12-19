@@ -1,16 +1,16 @@
 // SF2 additive features, real Neon with TWO throwaway tenants (tag sf2r): address book (limits, single default, promotion, cross-tenant and
 // cross-customer isolation, RLS), return requests (eligibility, window, one open request, lifecycle, audit, injected email, no external
 // address), store policy parsing, minimum order maths, invoice tax IDs. Purged at the end.
-// Run: npx tsx --env-file=.env.local tests/sf2-addresses-returns-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/storefront/sf2-addresses-returns-db.test.mts
 import assert from "node:assert/strict";
 
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const { provisionDemoTenant, deleteThrowawayDemoTenant } = await import("../lib/demo/provision");
-const A = await import("../lib/addresses/server");
-const R = await import("../lib/returns/server");
-const P = await import("../lib/store-policies/shared");
-const { renderInvoicePdf } = await import("../lib/orders/invoice-pdf");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const { provisionDemoTenant, deleteThrowawayDemoTenant } = await import("../../lib/demo/provision");
+const A = await import("../../lib/addresses/server");
+const R = await import("../../lib/returns/server");
+const P = await import("../../lib/store-policies/shared");
+const { renderInvoicePdf } = await import("../../lib/orders/invoice-pdf");
 
 const subA = `sf2ra-${Date.now().toString(36)}`;
 const subB = `sf2rb-${Date.now().toString(36)}`;

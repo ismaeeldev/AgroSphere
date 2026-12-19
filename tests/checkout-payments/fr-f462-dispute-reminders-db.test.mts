@@ -1,8 +1,8 @@
 // F-462: evidence-deadline reminders at 3 days and 1 day, once each, to owner/admin/finance, through the outbox.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { evidenceReminderStage } from "../lib/disputes-evidence-stage";
-import * as H from "./helpers/audit-a.mts";
+import { evidenceReminderStage } from "../../lib/disputes-evidence-stage";
+import * as H from "../helpers/audit-a.mts";
 test("stage rules", () => {
   const now = new Date("2026-06-10T12:00:00Z");
   const at = (h: number) => new Date(now.getTime() + h * 3_600_000);
@@ -15,9 +15,9 @@ test("stage rules", () => {
   assert.equal(evidenceReminderStage(null, now), null);
 });
 test("queues one reminder per stage and the outbox delivers it", async () => {
-  const { withTenantContext } = await import("../lib/auth-db");
-  const { runDisputeRemindersForTenant } = await import("../lib/disputes-evidence-reminders");
-  const { processOutboxForTenant } = await import("../lib/notifications/outbox");
+  const { withTenantContext } = await import("../../lib/auth-db");
+  const { runDisputeRemindersForTenant } = await import("../../lib/disputes-evidence-reminders");
+  const { processOutboxForTenant } = await import("../../lib/notifications/outbox");
   const a = await H.seedTenant("standard");
   try {
     const o = await H.mkOrder(a, a.c1, [[0, 1]], { status: "disputed" });

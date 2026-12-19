@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "crypto";
 import bcrypt from "bcryptjs";
-import { PASSWORD_BCRYPT_COST, DUMMY_PASSWORD_HASH, hashPassword, isBreachedPassword } from "../lib/auth/password-hash";
+import { PASSWORD_BCRYPT_COST, DUMMY_PASSWORD_HASH, hashPassword, isBreachedPassword } from "../../lib/auth/password-hash";
 
 test("new hashes use cost 12 and verify", async () => {
   assert.equal(PASSWORD_BCRYPT_COST, 12);

@@ -1,5 +1,5 @@
 // DEV-ONLY (PLATFORM batch 3): real mutating pass on the pb3 throwaway tenant ONLY. Never run against demo.
-//   npx tsx --env-file=.env.local scripts/dash-b3-mutate.mts [agents|docs|settings|rules|support|inbox ...]
+//   npx tsx --env-file=.env.local scripts/dashboard/dash-b3-mutate.mts [agents|docs|settings|rules|support|inbox ...]
 import { chromium, type Page } from "playwright";
 import { mkdirSync, writeFileSync } from "node:fs";
 const base = "http://pb3.localhost:3000";
@@ -234,8 +234,8 @@ try {
 
   if (want("inbox")) {
     mkdirSync(`${shots}/support-inbox`, { recursive: true });
-    const { prisma } = await import("../lib/prisma");
-    const { withTenantContext } = await import("../lib/auth-db");
+    const { prisma } = await import("../../lib/prisma");
+    const { withTenantContext } = await import("../../lib/auth-db");
     const t = await prisma.tenant.findUniqueOrThrow({ where: { subdomain: "pb3" }, select: { id: true } });
     await withTenantContext(t.id, (tx) => tx.customerMessage.create({ data: { tenantId: t.id, name: "Wanjiku Test", email: "wanjiku@example.invalid", subject: "Is the blight spray safe near beehives? ".repeat(3), body: "Long unbroken text: " + "A".repeat(160) + "\nSecond line of the message." } }));
     await prisma.$disconnect();

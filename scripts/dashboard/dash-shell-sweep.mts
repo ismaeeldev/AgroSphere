@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // Shell sweep: gallery + one real page at 5 widths x 2 themes. Records horizontal scroll, CLS, breadcrumb text and axe contrast/aria violations.
-// Run: npx tsx scripts/dash-shell-sweep.mts [path=/dashboard/_gallery]. Needs docs/screenshots/dashboard/.auth.json (scripts/dash-session.mts).
+// Run: npx tsx scripts/dashboard/dash-shell-sweep.mts [path=/dashboard/_gallery]. Needs docs/screenshots/dashboard/.auth.json (scripts/dashboard/dash-session.mts).
 import fs from "node:fs";
 import { chromium } from "playwright";
 const path = process.argv[2] ?? "/dashboard/_gallery";

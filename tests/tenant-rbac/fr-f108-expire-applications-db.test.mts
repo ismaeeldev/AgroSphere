@@ -1,10 +1,10 @@
 // F-108 (real Neon, THROWAWAY tenants, purged): a pending application older than 60 days is closed and its subdomain released; recent ones and active stores are untouched.
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
-const { prisma } = await import("../lib/prisma");
-const R = await import("./helpers/r12i.mts");
-const { expireStaleApplications } = await import("../lib/applications/expire");
-const { EXPIRED_REASON } = await import("../lib/applications/withdraw");
+const { prisma } = await import("../../lib/prisma");
+const R = await import("../helpers/r12i.mts");
+const { expireStaleApplications } = await import("../../lib/applications/expire");
+const { EXPIRED_REASON } = await import("../../lib/applications/withdraw");
 const made: string[] = [];
 const mk = async (tag: string, status: "pending" | "active", ageDays: number) => {
   const sub = `f108-${tag}-${Date.now().toString(36)}`;

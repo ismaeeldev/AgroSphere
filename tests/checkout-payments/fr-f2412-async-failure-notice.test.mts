@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const root = join(import.meta.dirname, "..");
+const root = join(import.meta.dirname, "..", "..");
 
 test("async payment failure enqueues the payment_failed customer notice after the transaction", () => {
   const src = readFileSync(join(root, "lib/stripe/handlers/async-payment.ts"), "utf8");

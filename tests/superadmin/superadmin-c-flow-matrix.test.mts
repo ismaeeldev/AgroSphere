@@ -2,12 +2,12 @@
 // is classified by its own guard, cross-checked against the nav (ownerOnly flags), and the REAL guard pipeline is run for each role
 // (anonymous, staff, owner, enrolled-but-stale-MFA, no-MFA) to assert redirect-type outcome. API routes: every route is covered by the
 // scripts/check-route-guards inventory; here we additionally assert each owner-only PAGE has an owner-only API twin where one exists.
-// Run: npx tsx --env-file=.env.local tests/superadmin-c-flow-matrix.test.mts
+// Run: npx tsx --env-file=.env.local tests/superadmin/superadmin-c-flow-matrix.test.mts
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { installCookieJar, jar, createPlatformUser, mkSession, cleanupPlatformUsers } from "./helpers/superadmin-a.mts";
+import { installCookieJar, jar, createPlatformUser, mkSession, cleanupPlatformUsers } from "../helpers/superadmin-a.mts";
 
 installCookieJar();
 const ROOT = path.join("app", "(platform)", "super-admin");
@@ -44,7 +44,7 @@ describe("page inventory", () => {
   });
 
   it("nav ownerOnly flags agree with each destination page's own gate", async () => {
-    const nav = await import("../components/platform/layout/platform-nav");
+    const nav = await import("../../components/platform/layout/platform-nav");
     const items = [...nav.PLATFORM_NAV_ITEMS.map((i) => ({ href: i.href, ownerOnly: i.ownerOnly })), ...nav.PLATFORM_SETTINGS_CHILDREN.map((i) => ({ href: i.href, ownerOnly: i.ownerOnly }))];
     const wrong: string[] = [];
     for (const it2 of items) {
@@ -58,8 +58,8 @@ describe("page inventory", () => {
   });
 
   it("every page route is reachable from the nav, a settings tab, or is a documented detail/auth page", async () => {
-    const nav = await import("../components/platform/layout/platform-nav");
-    const settings = await import("../components/platform/settings/SettingsNav");
+    const nav = await import("../../components/platform/layout/platform-nav");
+    const settings = await import("../../components/platform/settings/SettingsNav");
     const reach = new Set<string>([...nav.PLATFORM_NAV_ITEMS.map((i) => i.href), ...settings.SETTINGS_ITEMS.map((i) => i.href), "/super-admin"]);
     const orphan = pages.filter((p) => p.gate !== "public" && !p.route.includes("[") && !reach.has(p.route)).map((p) => p.route);
     // Allowed: pure redirects and sub-pages linked from their parent (new tenant form, legacy aliases).
@@ -69,9 +69,9 @@ describe("page inventory", () => {
 });
 
 describe("guard pipeline x role (real sessions)", async () => {
-  const { prisma } = await import("../lib/prisma");
+  const { prisma } = await import("../../lib/prisma");
   const { generateSecret } = await import("otplib");
-  const { guardSuperAdminRoute, GuardError } = await import("../lib/guards");
+  const { guardSuperAdminRoute, GuardError } = await import("../../lib/guards");
   let owner: { id: string }, staff: { id: string }, plain: { id: string };
   let ownerS: Awaited<ReturnType<typeof mkSession>>, staffS: Awaited<ReturnType<typeof mkSession>>, staleS: Awaited<ReturnType<typeof mkSession>>, plainS: Awaited<ReturnType<typeof mkSession>>;
 

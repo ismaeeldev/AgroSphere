@@ -1,7 +1,7 @@
 // Audit C-001: the Products list stock filter and the CSV export of that filtered view must select the SAME rows.
-// Run: npx tsx tests/audit-c-stock-filter.test.mts
+// Run: npx tsx tests/audit/audit-c-stock-filter.test.mts
 import assert from "node:assert/strict";
-import { isLowStock, matchesStockFilter, type StockFilter } from "../lib/low-stock";
+import { isLowStock, matchesStockFilter, type StockFilter } from "../../lib/low-stock";
 
 const D = 5;
 const rows = [

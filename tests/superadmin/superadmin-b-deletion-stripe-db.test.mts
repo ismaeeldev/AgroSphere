@@ -1,11 +1,11 @@
 // Audit B-06: a hard-deleted tenant's platform Stripe subscription must be cancelled (it was never cancelled -> billing continued forever).
 // Stripe is injected via purgeDeps (no network). ONE throwaway tenant, purged.
-// Run: npx tsx --env-file=.env.local tests/superadmin-b-deletion-stripe-db.test.mts
-import { createTenant, purgeTenant } from "./helpers/r12i.mts";
+// Run: npx tsx --env-file=.env.local tests/superadmin/superadmin-b-deletion-stripe-db.test.mts
+import { createTenant, purgeTenant } from "../helpers/r12i.mts";
 
-const { prisma } = await import("../lib/prisma");
-const { hardDeleteTenant, purgeDeps } = await import("../lib/inngest/functions/tenant-deletion-expiry");
-const { cancelSubscriptionNow } = await import("../lib/billing/stripe-subscription");
+const { prisma } = await import("../../lib/prisma");
+const { hardDeleteTenant, purgeDeps } = await import("../../lib/inngest/functions/tenant-deletion-expiry");
+const { cancelSubscriptionNow } = await import("../../lib/billing/stripe-subscription");
 const run = Date.now().toString(36);
 let failed = 0;
 const check = (n: string, c: boolean, d = "") => { console.log(`${c ? "ok  " : "FAIL"} - ${n}${d ? `  [${d}]` : ""}`); if (!c) failed++; };

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { filterProfileOrders, type ProfileOrderRow } from "../lib/profile/orders-shared";
+import { filterProfileOrders, type ProfileOrderRow } from "../../lib/profile/orders-shared";
 
 const o = (id: string, status: ProfileOrderRow["status"]): ProfileOrderRow => ({ id, orderNumber: `#${id}`, createdAt: "2026-01-01", itemCount: 1, total: 1, refundedAmount: 0, currency: "USD", status });
 const all = [o("AAAA1111", "delivered"), o("BBBB2222", "shipped"), o("CCCC3333", "cancelled"), o("DDDD4444", "delivered")];

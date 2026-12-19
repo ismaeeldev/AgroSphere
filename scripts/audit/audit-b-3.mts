@@ -1,7 +1,7 @@
 // Audit B phase 3: retry the race orders left pending by DB-latency timeouts (simulates Inngest retry), then inspect oversold bookkeeping.
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const { routeStripeWebhookEvent } = await import("../lib/stripe/webhook-router");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const { routeStripeWebhookEvent } = await import("../../lib/stripe/webhook-router");
 const { check } = await import("./audit-b-lib.mts");
 const t = await prisma.tenant.findFirstOrThrow({ where: { subdomain: "cmrc3", isDemo: true }, select: { id: true } });
 const W = async <T,>(f: (tx: any) => Promise<T>): Promise<T> => { for (let i = 0; ; i++) { try { return await withTenantContext(t.id, f); } catch (e) { if (i >= 4) throw e; await new Promise((r) => setTimeout(r, 3000)); } } };

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { capUndeclaredJsonBody } from "../lib/body-limit";
+import { capUndeclaredJsonBody } from "../../lib/body-limit";
 
 // D-002: chunked (no Content-Length) JSON bodies must obey the 1 MB cap.
 function chunked(size: number, url = "http://x/api/contact") {

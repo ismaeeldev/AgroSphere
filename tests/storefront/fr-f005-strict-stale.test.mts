@@ -1,7 +1,7 @@
 // F-005: pricing and legal reads are served stale for at most one minute; copy sections keep the long window.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-const { staleWindowMs, cachedRead, clearMarketingCache } = await import("../lib/marketing-cache");
+const { staleWindowMs, cachedRead, clearMarketingCache } = await import("../../lib/marketing-cache");
 test("windows by key", () => {
   assert.equal(staleWindowMs("pricing:plans"), 60_000);
   assert.equal(staleWindowMs("legal:dpa"), 60_000);

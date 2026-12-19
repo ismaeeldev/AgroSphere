@@ -1,5 +1,5 @@
 // DEV-ONLY: one INP-style measurement per key page using a real interaction. Per interaction: Event Timing duration (resolution 8ms)
-// and a click/keypress -> next-paint proxy (double rAF). usage: SA_CREDS=<path> npx tsx scripts/superadmin-d-live-inp.mts
+// and a click/keypress -> next-paint proxy (double rAF). usage: SA_CREDS=<path> npx tsx scripts/superadmin/superadmin-d-live-inp.mts
 import { chromium, type Page } from "playwright";
 import { BASE, login, log, withBrowserLock } from "./superadmin-d-live-lib.mts";
 

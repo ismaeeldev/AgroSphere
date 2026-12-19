@@ -3,10 +3,10 @@
 //  (b) an update that arrives BEFORE checkout stored the subscription id must be retried (parked), not silently acked and lost.
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-const { prisma } = await import("../lib/prisma");
-const { createTenant, purgeTenant } = await import("./helpers/r12i.mts");
-const { handleSubscriptionUpdated } = await import("../lib/stripe/handlers/subscription-updated");
-const { EventParkedError } = await import("../lib/stripe/webhook-guards");
+const { prisma } = await import("../../lib/prisma");
+const { createTenant, purgeTenant } = await import("../helpers/r12i.mts");
+const { handleSubscriptionUpdated } = await import("../../lib/stripe/handlers/subscription-updated");
+const { EventParkedError } = await import("../../lib/stripe/webhook-guards");
 const run = Date.now().toString(36);
 const T = await createTenant(`pay8-${run}`, "business", `PAY8 ${run}`);
 const sub = `sub_pay8_${run}`;

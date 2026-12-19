@@ -1,14 +1,14 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- test harness: fake Stripe / session stubs / loosely typed route modules */
 // LIVE check of the storefront money path against the running server (default http://127.0.0.1:3300; override with LIVE_PORT). NOT a *.test.mts: run it by hand
-// AFTER a rebuild: npx tsx --env-file=.env.local tests/audit-a-live-storefront.mts
+// AFTER a rebuild: npx tsx --env-file=.env.local tests/audit/audit-a-live-storefront.mts
 // Uses ONE throwaway tenant (tag auda) with a fake Connect id, real customer sessions and the REAL Stripe TEST API (the fake connected account makes Stripe
 // refuse the session, so no money can move). Every expectation is printed as "ok" or "FAIL expected ... got ...". Exit code 1 on any FAIL. Purges its tenant.
 import http from "node:http";
-const { prisma } = await import("../lib/prisma");
-const H = await import("./helpers/audit-a.mts");
-const { createTenantSession } = await import("../lib/auth/tenant-credentials");
-const { tenantSessionCookie } = await import("../lib/auth/tenant-auth");
-const { withTenantContext } = await import("../lib/auth-db");
+const { prisma } = await import("../../lib/prisma");
+const H = await import("../helpers/audit-a.mts");
+const { createTenantSession } = await import("../../lib/auth/tenant-credentials");
+const { tenantSessionCookie } = await import("../../lib/auth/tenant-auth");
+const { withTenantContext } = await import("../../lib/auth-db");
 
 const PORT = Number(process.env.LIVE_PORT ?? 3300);
 let failed = 0;
@@ -91,7 +91,7 @@ try {
   await H.fillCart(A, A.c1, [[2, 1]]); // 4.00 -> 0.04 after 99%
   const tiny = await post({ shippingAddress: addr, discountCode: "AUDA99" });
   // Informational: with a FAKE connected account Stripe may report the bad destination before it checks the amount, so only the mapping is asserted in
-  // tests/audit-a-checkout-db.test.mts (A-004). Either answer below is acceptable here; a 500 is not.
+  // tests/audit/audit-a-checkout-db.test.mts (A-004). Either answer below is acceptable here; a 500 is not.
   console.log(`info A-004 0.04 net -> ${tiny.status} ${tiny.json?.error} (400 charge_too_small once Stripe checks the amount first, 422 payment_unavailable if it rejects the fake account first)`);
   expectEq("A-004 a tiny net is a clean 4xx, never a 5xx", tiny.status >= 400 && tiny.status < 500, true);
 

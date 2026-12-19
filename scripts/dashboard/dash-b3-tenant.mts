@@ -1,7 +1,7 @@
 // DEV-ONLY (PLATFORM batch 3): throwaway tenant "pb3" for real mutating passes.
-//   npx tsx --env-file=.env.local scripts/dash-b3-tenant.mts create | plan <startup|standard|business> | purge
-const { prisma } = await import("../lib/prisma");
-const { provisionDemoTenant, deleteThrowawayDemoTenant } = await import("../lib/demo/provision");
+//   npx tsx --env-file=.env.local scripts/dashboard/dash-b3-tenant.mts create | plan <startup|standard|business> | purge
+const { prisma } = await import("../../lib/prisma");
+const { provisionDemoTenant, deleteThrowawayDemoTenant } = await import("../../lib/demo/provision");
 const SUB = "pb3";
 const mode = process.argv[2];
 try {

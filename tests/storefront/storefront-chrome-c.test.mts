@@ -1,12 +1,12 @@
 // SF-C chrome rules: announcement / closed notice resolution, policy parsing, checkout gate, and static guards for the mini-cart,
-// instant search, footer newsletter and policy pages. Run: npx tsx tests/storefront-chrome-c.test.mts
+// instant search, footer newsletter and policy pages. Run: npx tsx tests/storefront/storefront-chrome-c.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
-import { EMPTY_POLICIES, isSafeAnnouncementLink, parsePolicyInput, resolveStoreNotice } from "../lib/store-policies/shared";
-import { assessCheckoutGate } from "../lib/checkout/take-rate";
+import { EMPTY_POLICIES, isSafeAnnouncementLink, parsePolicyInput, resolveStoreNotice } from "../../lib/store-policies/shared";
+import { assessCheckoutGate } from "../../lib/checkout/take-rate";
 
-const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
 const NOW = new Date("2026-11-20T12:00:00Z");
 const base = { ...EMPTY_POLICIES };
 
@@ -68,8 +68,8 @@ describe("static guards", () => {
     assert.match(f, /aria-live="polite"/);
   });
   it("policy pages exist and the footer links to them", () => {
-    assert.ok(existsSync(new URL("../app/(storefront)/policies/privacy/page.tsx", import.meta.url)));
-    assert.ok(existsSync(new URL("../app/(storefront)/policies/terms/page.tsx", import.meta.url)));
+    assert.ok(existsSync(new URL("../../app/(storefront)/policies/privacy/page.tsx", import.meta.url)));
+    assert.ok(existsSync(new URL("../../app/(storefront)/policies/terms/page.tsx", import.meta.url)));
     assert.match(read("components/storefront/layout/StorefrontFooter.tsx"), /\/policies\/privacy/);
   });
   it("migration adds the six Tenant columns", () => {

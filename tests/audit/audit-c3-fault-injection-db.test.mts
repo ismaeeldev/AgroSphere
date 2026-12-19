@@ -3,19 +3,19 @@
 // Prisma roll back) during order creation, payment confirmation and refund: no partial rows, retry applies exactly once. (2) Redis unreachable:
 // limiter fail modes match docs/RATE-LIMIT-COVERAGE.md / REDIS-KEY-NAMESPACE.md and never surface a 500 for the memory/open modes.
 // THROWAWAY tenant (tag auda), purged. Stripe is faked.
-// Run: npx tsx --env-file=.env.local tests/audit-c3-fault-injection-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/audit/audit-c3-fault-injection-db.test.mts
 process.env.UPSTASH_REDIS_REST_URL = "http://127.0.0.1:9"; // dead endpoint: every Redis call fails
 process.env.UPSTASH_REDIS_REST_TOKEN = "dead";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const H = await import("./helpers/audit-a.mts");
-const { createStripeCheckoutSession } = await import("../lib/checkout/stripe-session");
-const { handlePaymentConfirmation } = await import("../lib/stripe/handlers/payment-confirmation");
-const { processChargeRefunded } = await import("../lib/stripe/handlers/refund");
-const { inngest } = await import("../lib/inngest/client");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const H = await import("../helpers/audit-a.mts");
+const { createStripeCheckoutSession } = await import("../../lib/checkout/stripe-session");
+const { handlePaymentConfirmation } = await import("../../lib/stripe/handlers/payment-confirmation");
+const { processChargeRefunded } = await import("../../lib/stripe/handlers/refund");
+const { inngest } = await import("../../lib/inngest/client");
 
 await H.captureEmails();
 (inngest as any).send = async () => ({ ids: [] });
@@ -122,19 +122,19 @@ try {
     const quiet = console.error;
     console.error = () => {};
     try {
-      const { checkChatThrottle } = await import("../lib/ai/chat/rate-limit");
+      const { checkChatThrottle } = await import("../../lib/ai/chat/rate-limit");
       const r = await checkChatThrottle(`anon-${fx.sub}`);
       assert.equal(r.allowed, true, "chat throttle (memory fail mode) must still answer, not 500");
       let denied = 0;
       for (let i = 0; i < 12; i++) if (!(await checkChatThrottle(`anon2-${fx.sub}`)).allowed) denied++;
       assert.ok(denied > 0, "memory fallback still bounds abuse per process");
-      const { checkVerificationEmailRateLimit } = await import("../lib/email-verification-rate-limit");
+      const { checkVerificationEmailRateLimit } = await import("../../lib/email-verification-rate-limit");
       assert.equal(await checkVerificationEmailRateLimit(fx.T, "a@example.test", "1.2.3.4"), false, "verify-email is fail-CLOSED");
-      const { checkContactRateLimit } = await import("../lib/contact-rate-limit");
+      const { checkContactRateLimit } = await import("../../lib/contact-rate-limit");
       await assert.rejects(() => checkContactRateLimit("1.2.3.4"), undefined, "contact is documented 'throws' (route turns it into the generic 500)");
-      const idem = await import("../lib/checkout/idempotency");
+      const idem = await import("../../lib/checkout/idempotency");
       assert.equal(await idem.getCachedCheckoutSuccess(fx.T, fx.c1, "k"), null, "checkout idempotency cache fails open");
-      const { checkAndReserveAiCostBudget } = await import("../lib/ai/cost-budget");
+      const { checkAndReserveAiCostBudget } = await import("../../lib/ai/cost-budget");
       const cap = await checkAndReserveAiCostBudget(fx.T, "openai", 0.002).catch((e: unknown) => ({ threw: String((e as Error).message).slice(0, 80) }));
       console.log("        note: AI cost-cap with Redis down ->", JSON.stringify(cap));
     } finally {

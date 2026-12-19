@@ -1,6 +1,6 @@
 // DEV-ONLY Audit D: suspend/reactivate via real UI + measure storefront/API effect latency (SD-140/SD-322).
 import { chromium } from "playwright";
-import { BASE, login, log, stepUpIfPrompted, withBrowserLock } from "./superadmin-d-live-lib.mts";
+import { BASE, login, log, stepUpIfPrompted, withBrowserLock } from "../superadmin/superadmin-d-live-lib.mts";
 const tenant = process.env.SA_TENANT_ID!; const SF = "http://auditd2.localhost:3300";
 const code = async (u: string) => { try { return (await fetch(SF + u, { redirect: "manual", signal: AbortSignal.timeout(30000) })).status; } catch { return -1; } };
 async function until(want: (s: number) => boolean, t0: number) { for (let i = 0; i < 60; i++) { const s = await code("/"); if (want(s)) return { ms: Date.now() - t0, s }; await new Promise((r) => setTimeout(r, 500)); } return { ms: -1, s: await code("/") }; }

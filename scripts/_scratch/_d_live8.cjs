@@ -1,5 +1,5 @@
 const { chromium } = require("playwright");
-const { withBrowserLock } = require("./browserlock.cjs");
+const { withBrowserLock } = require("../dev/browserlock.cjs");
 (async () => {
   await withBrowserLock(async () => {
     const browser = await chromium.launch();

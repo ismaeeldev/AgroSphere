@@ -1,12 +1,12 @@
 // DEC-3: session lifetimes (platform 30 min idle / 12 h abs; staff 2 h / 7 d; customer 30 d / 90 d), pure policy + DB-backed session creation.
-// Run: npx tsx --env-file=.env.local tests/dec3-session-lifetimes.test.mts
+// Run: npx tsx --env-file=.env.local tests/auth-security/dec3-session-lifetimes.test.mts
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import bcrypt from "bcryptjs";
 import {
   CUSTOMER_SESSION_POLICY, PLATFORM_SESSION_POLICY, STAFF_SESSION_POLICY,
   initialSessionTimes, nextSlidingExpiry, slidExpiry, tenantSessionPolicyForRoles,
-} from "../lib/auth/session-policy";
+} from "../../lib/auth/session-policy";
 
 const H = 3600, D = 24 * H;
 assert.deepEqual(PLATFORM_SESSION_POLICY, { idleSeconds: 30 * 60, absoluteSeconds: 12 * H });
@@ -48,12 +48,12 @@ assert.ok(fs.readFileSync("lib/guards/types.ts", "utf8").includes("PLATFORM_MFA_
 console.log("ok static contracts");
 
 // DB: created sessions carry the right idle/absolute columns and expiry
-const { createTenant, purgeTenant, installSessionStub } = await import("./helpers/r12i.mts");
+const { createTenant, purgeTenant, installSessionStub } = await import("../helpers/r12i.mts");
 installSessionStub();
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const { tenantCredentialsLogin } = await import("../lib/auth/tenant-credentials");
-const { hashSessionToken } = await import("../lib/auth/session-token");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const { tenantCredentialsLogin } = await import("../../lib/auth/tenant-credentials");
+const { hashSessionToken } = await import("../../lib/auth/session-token");
 const run = Date.now().toString(36);
 const T = await createTenant(`dec3-${run}`, "business", `dec3 ${run}`);
 try {

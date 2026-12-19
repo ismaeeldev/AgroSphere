@@ -1,7 +1,7 @@
 // Audit B: pure tests for tenant health signals + Connect classification + dependency probe timeouts. No DB/network.
-import { buildHealthSignals } from "../lib/tenant-health";
-import { classifyConnect } from "../lib/platform-system";
-import { runProbe, withTimeout } from "../lib/system-health";
+import { buildHealthSignals } from "../../lib/tenant-health";
+import { classifyConnect } from "../../lib/platform-system";
+import { runProbe, withTimeout } from "../../lib/system-health";
 
 let failed = 0;
 const check = (n: string, c: boolean, d = "") => { console.log(`${c ? "ok  " : "FAIL"} - ${n}${d ? `  [${d}]` : ""}`); if (!c) failed++; };

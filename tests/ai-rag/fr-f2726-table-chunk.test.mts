@@ -1,7 +1,7 @@
 // F-2726 regression: a long label table split across chunks must repeat its header, so a chunk that holds a dose
 // also holds the crop/unit header that gives the dose its meaning.
-// Run: npx tsx tests/fr-f2726-table-chunk.test.mts
-import { chunkPages } from "../lib/rag/chunking";
+// Run: npx tsx tests/ai-rag/fr-f2726-table-chunk.test.mts
+import { chunkPages } from "../../lib/rag/chunking";
 
 let failures = 0;
 function check(name: string, ok: boolean) {

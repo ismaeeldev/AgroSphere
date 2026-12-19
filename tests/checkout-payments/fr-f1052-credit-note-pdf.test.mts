@@ -4,8 +4,8 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { inflateSync } from "node:zlib";
-import { renderCreditNotePdf, creditNoteTaxPart, type CreditNoteData } from "../lib/orders/credit-note-pdf";
-import { parsePolicyInput, EMPTY_POLICIES } from "../lib/store-policies/shared";
+import { renderCreditNotePdf, creditNoteTaxPart, type CreditNoteData } from "../../lib/orders/credit-note-pdf";
+import { parsePolicyInput, EMPTY_POLICIES } from "../../lib/store-policies/shared";
 
 const base: CreditNoteData = {
   number: 7, createdAt: "2026-11-20T10:00:00.000Z", currency: "USD", amount: 11, cumulativeRefunded: 11, orderId: "ord_abcdef123456",
@@ -61,13 +61,13 @@ describe("F-1052 credit note PDF", () => {
   });
 
   it("both download routes are authenticated, tenant/customer scoped and the pages link to them", () => {
-    const dash = read("../app/api/dashboard/orders/[id]/credit-notes/[number]/route.ts");
+    const dash = read("../../app/api/dashboard/orders/[id]/credit-notes/[number]/route.ts");
     assert.ok(dash.includes("guardOrdersRoute") && dash.includes("guard.tenantId") && !dash.includes("customerId"));
-    const sf = read("../app/api/storefront/profile/orders/[id]/credit-notes/[number]/route.ts");
+    const sf = read("../../app/api/storefront/profile/orders/[id]/credit-notes/[number]/route.ts");
     assert.ok(sf.includes("resolveCustomerCaller") && sf.includes("customerId: resolved.caller.customer.id"));
-    const doc = read("../lib/orders/credit-note-document.ts");
+    const doc = read("../../lib/orders/credit-note-document.ts");
     assert.ok(doc.includes("private, no-store") && doc.includes("application/pdf") && doc.includes("withTenantContext"));
-    assert.ok(read("../app/(storefront)/profile/orders/[id]/page.tsx").includes("/credit-notes/"));
-    assert.ok(read("../components/dashboard/orders/OrderDetailClient.tsx").includes("/credit-notes/"));
+    assert.ok(read("../../app/(storefront)/profile/orders/[id]/page.tsx").includes("/credit-notes/"));
+    assert.ok(read("../../components/dashboard/orders/OrderDetailClient.tsx").includes("/credit-notes/"));
   });
 });

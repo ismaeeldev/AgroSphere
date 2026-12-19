@@ -2,9 +2,9 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { DETAIL_READ_ROLES, KNOWN_DASHBOARD_ROUTES, detailId, matchDashboardRoute } from "../lib/dashboard/known-routes";
+import { DETAIL_READ_ROLES, KNOWN_DASHBOARD_ROUTES, detailId, matchDashboardRoute } from "../../lib/dashboard/known-routes";
 
-const root = path.resolve(import.meta.dirname, "..", "app", "(dashboard)", "dashboard");
+const root = path.resolve(import.meta.dirname, "..", "..", "app", "(dashboard)", "dashboard");
 const found: string[] = [];
 (function walk(dir: string, rel: string) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {

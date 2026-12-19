@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { JsonLd } from "../components/marketing/JsonLd";
+import { JsonLd } from "../../components/marketing/JsonLd";
 
 const html = renderToStaticMarkup(React.createElement(JsonLd, { data: { name: "</script><script>alert(1)</script>" } }));
 assert.equal((html.match(/<\/script>/g) ?? []).length, 1, "JsonLd must not allow breaking out of the script element");

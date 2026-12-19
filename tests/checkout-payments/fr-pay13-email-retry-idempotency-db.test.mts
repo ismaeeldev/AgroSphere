@@ -3,9 +3,9 @@
 // mailed again (up to 8 attempts). Every send now carries a deterministic Resend idempotency key (content hash + recipient), which Resend dedupes for 24h.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-const { resend } = await import("../lib/resend");
-const { sendIndividually } = await import("../lib/notifications/send-individually");
-const { sendRefundEmail } = await import("../lib/notifications/refunds-disputes");
+const { resend } = await import("../../lib/resend");
+const { sendIndividually } = await import("../../lib/notifications/send-individually");
+const { sendRefundEmail } = await import("../../lib/notifications/refunds-disputes");
 
 const calls: { to: unknown; key: string | undefined }[] = [];
 (resend.emails as unknown as { send: unknown }).send = async (p: { to: unknown }, o?: { idempotencyKey?: string }) => { calls.push({ to: p.to, key: o?.idempotencyKey }); return { data: { id: "x" }, error: null }; };
@@ -35,7 +35,7 @@ test("default (non-retry) alerts carry NO key, so a legitimately repeated identi
   assert.equal(calls[0].key, undefined);
 });
 test("refund-failed notices are keyed by the Stripe refund id: two different failed refunds of one amount both notify", async () => {
-  const { sendRefundFailedEmail } = await import("../lib/notifications/refunds-disputes");
+  const { sendRefundFailedEmail } = await import("../../lib/notifications/refunds-disputes");
   calls.length = 0;
   const base = { orderId: "ord_pay13b", customerEmail: "c@example.com", customerName: "C", tenantName: "T", currency: "USD", refundAmount: 5 };
   await sendRefundFailedEmail({ ...base, refundId: "re_1" } as never); await sendRefundFailedEmail({ ...base, refundId: "re_2" } as never); await sendRefundFailedEmail({ ...base, refundId: "re_1" } as never);

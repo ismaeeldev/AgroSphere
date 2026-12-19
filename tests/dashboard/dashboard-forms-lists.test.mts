@@ -1,7 +1,7 @@
 // Dashboard forms, URL-driven lists and overlay system, code level: list-param contract, renderToString state tests for
 // retrofitted pages, static scans (shared pieces, UrlPagination, colours, inline script/style, motion-reduce, 44px, aria),
 // overlay scoping and contrast over the 15 tenant primaries.
-// Run: npx tsx --env-file=.env.local tests/dashboard-forms-lists.test.mts
+// Run: npx tsx --env-file=.env.local tests/dashboard/dashboard-forms-lists.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { createElement as h, type ReactElement } from "react";
@@ -14,12 +14,12 @@ import { SearchParamsContext, PathnameContext } from "next/dist/shared/lib/hooks
 const router = { back() {}, forward() {}, refresh() {}, push() {}, replace() {}, prefetch() {} };
 const wrap = (el: ReactElement, query = "", path = "/dashboard/x"): string =>
   renderToString(h(AppRouterContext.Provider, { value: router as never }, h(PathnameContext.Provider, { value: path }, h(SearchParamsContext.Provider, { value: new URLSearchParams(query) as never }, el)))).replace(/<!-- -->/g, "");
-const ROOT = new URL("..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1").replace(/%20/g, " ");
+const ROOT = new URL("../..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1").replace(/%20/g, " ");
 const src = (p: string) => readFileSync(join(ROOT, p), "utf8");
 
 // ---------------------------------------------------------------------------------------------------------------
 describe("list param contract (lib/dashboard-list-params)", async () => {
-  const { parseListParams, pageMeta, sliceForPage, LIST_MAX_PAGE_SIZE } = await import("../lib/dashboard-list-params");
+  const { parseListParams, pageMeta, sliceForPage, LIST_MAX_PAGE_SIZE } = await import("../../lib/dashboard-list-params");
   const get = (q: string) => new URLSearchParams(q);
   it("caps pageSize at 100 and floors page at 1", () => {
     assert.equal(LIST_MAX_PAGE_SIZE, 100);
@@ -54,7 +54,7 @@ describe("list param contract (lib/dashboard-list-params)", async () => {
 
 describe("audit and diagnosis parsers accept the new paging params", async () => {
   it("parseAuditQuery returns page (null when absent) and caps the size", async () => {
-    const { parseAuditQuery } = await import("../lib/audit/shared");
+    const { parseAuditQuery } = await import("../../lib/audit/shared");
     const a = parseAuditQuery(new URLSearchParams("page=2&pageSize=9999"));
     assert.ok(a.ok);
     if (a.ok) {
@@ -66,7 +66,7 @@ describe("audit and diagnosis parsers accept the new paging params", async () =>
     if (b.ok) assert.equal((b as { page: number | null }).page, null);
   });
   it("parseLogFilters whitelists sort and dir and caps pageSize", async () => {
-    const { parseLogFilters } = await import("../lib/diagnosis/log-filters");
+    const { parseLogFilters } = await import("../../lib/diagnosis/log-filters");
     const f = parseLogFilters(new URLSearchParams("sort=disease&dir=asc&pageSize=900&page=2")) as { sort: string; dir: string; pageSize: number; page: number };
     assert.equal(f.sort, "disease");
     assert.equal(f.dir, "asc");
@@ -79,7 +79,7 @@ describe("audit and diagnosis parsers accept the new paging params", async () =>
 
 // ---------------------------------------------------------------------------------------------------------------
 describe("shared form pieces in every state", async () => {
-  const { FormFooter, FormSectionCard, FieldError } = await import("../components/dashboard/forms/FormCards");
+  const { FormFooter, FormSectionCard, FieldError } = await import("../../components/dashboard/forms/FormCards");
   it("FormFooter: clean, dirty, saving, error, with a loading submit", () => {
     assert.match(wrap(h(FormFooter, { dirty: false, saving: false })), /All changes saved\./);
     assert.match(wrap(h(FormFooter, { dirty: true, saving: false, onDiscard: () => {} })), /You have unsaved changes\./);
@@ -102,8 +102,8 @@ describe("shared form pieces in every state", async () => {
 
 describe("retrofitted form pages render (initial state)", async () => {
   it("account profile and password forms: labelled fields, loading-capable submit, no throw", async () => {
-    const { AccountProfileForm } = await import("../components/dashboard/account/AccountProfileForm");
-    const { AccountPasswordForm } = await import("../components/dashboard/account/AccountPasswordForm");
+    const { AccountProfileForm } = await import("../../components/dashboard/account/AccountProfileForm");
+    const { AccountPasswordForm } = await import("../../components/dashboard/account/AccountPasswordForm");
     const p = wrap(h(AccountProfileForm, { initialName: "Amina" }));
     assert.match(p, /<form/);
     assert.match(p, /Amina/);
@@ -111,10 +111,10 @@ describe("retrofitted form pages render (initial state)", async () => {
     assert.match(pw, /type="password"/);
   });
   it("support settings, chat settings, timezone and low-stock cards render their section cards", async () => {
-    const { SupportSettingsClient } = await import("../components/dashboard/customers/SupportSettingsClient");
-    const { ChatSettingsClient } = await import("../components/dashboard/ai/ChatSettingsClient");
-    const { TimezoneCard } = await import("../components/dashboard/settings/TimezoneCard");
-    const { LowStockDigestCard } = await import("../components/dashboard/settings/LowStockDigestCard");
+    const { SupportSettingsClient } = await import("../../components/dashboard/customers/SupportSettingsClient");
+    const { ChatSettingsClient } = await import("../../components/dashboard/ai/ChatSettingsClient");
+    const { TimezoneCard } = await import("../../components/dashboard/settings/TimezoneCard");
+    const { LowStockDigestCard } = await import("../../components/dashboard/settings/LowStockDigestCard");
     for (const [name, el] of [["support", h(SupportSettingsClient)], ["chat", h(ChatSettingsClient)], ["tz", h(TimezoneCard)], ["digest", h(LowStockDigestCard)]] as const) {
       const html = wrap(el);
       assert.ok(html.length > 200, name);
@@ -123,7 +123,7 @@ describe("retrofitted form pages render (initial state)", async () => {
     assert.match(wrap(h(LowStockDigestCard)), /<section[^>]*aria-labelledby=/);
   });
   it("bundle editor view: sectioned cards, sticky save bar, field errors inline", async () => {
-    const { BundleEditorView } = await import("../components/dashboard/bundles/BundleEditorClient");
+    const { BundleEditorView } = await import("../../components/dashboard/bundles/BundleEditorClient");
     const noop = () => {};
     const base = {
       lines: [], price: "", name: "", error: null, saving: false, savingsText: "", opts: [], optsLoading: false, q: "", isActive: true,
@@ -137,7 +137,7 @@ describe("retrofitted form pages render (initial state)", async () => {
     assert.match(wrap(h(BundleEditorView as never, { ...base, dirty: true, saving: true })), /aria-busy="true"/);
   });
   it("support page client renders the ticket form inside a section card with an empty list", async () => {
-    const { SupportClient } = await import("../components/dashboard/support/SupportClient");
+    const { SupportClient } = await import("../../components/dashboard/support/SupportClient");
     const html = wrap(h(SupportClient as never, { initialRows: [], loadError: false, priorityPlan: false }), "?page=1&pageSize=25");
     assert.match(html, /<section[^>]*aria-labelledby=/);
   });
@@ -146,15 +146,15 @@ describe("retrofitted form pages render (initial state)", async () => {
 describe("URL-driven list clients render with their URL state (first-load skeleton, no throw)", async () => {
   const q = "?page=3&pageSize=500&q=rice&sort=name&dir=asc";
   const cases: [string, string, string, Record<string, unknown>][] = [
-    ["products", "../components/dashboard/products/ProductsListClient", "ProductsListClient", {}],
-    ["orders", "../components/dashboard/orders/OrdersListClient", "OrdersListClient", {}],
-    ["customers", "../components/dashboard/customers/CustomersListClient", "CustomersListClient", {}],
-    ["discounts", "../components/dashboard/discounts/DiscountsListClient", "DiscountsListClient", {}],
-    ["audit", "../components/dashboard/audit/AuditLogClient", "AuditLogClient", {}],
-    ["support inbox", "../components/dashboard/support-inbox/SupportInboxClient", "SupportInboxClient", {}],
-    ["diagnosis log", "../components/dashboard/diagnosis/DiagnosisLogClient", "DiagnosisLogClient", { thresholdPercent: 60 }],
-    ["case studies", "../components/dashboard/case-studies/CaseStudiesListClient", "CaseStudiesListClient", {}],
-    ["staff", "../components/dashboard/staff/StaffManagementClient", "StaffManagementClient", { currentUserId: "u1", isOwner: true }],
+    ["products", "../../components/dashboard/products/ProductsListClient", "ProductsListClient", {}],
+    ["orders", "../../components/dashboard/orders/OrdersListClient", "OrdersListClient", {}],
+    ["customers", "../../components/dashboard/customers/CustomersListClient", "CustomersListClient", {}],
+    ["discounts", "../../components/dashboard/discounts/DiscountsListClient", "DiscountsListClient", {}],
+    ["audit", "../../components/dashboard/audit/AuditLogClient", "AuditLogClient", {}],
+    ["support inbox", "../../components/dashboard/support-inbox/SupportInboxClient", "SupportInboxClient", {}],
+    ["diagnosis log", "../../components/dashboard/diagnosis/DiagnosisLogClient", "DiagnosisLogClient", { thresholdPercent: 60 }],
+    ["case studies", "../../components/dashboard/case-studies/CaseStudiesListClient", "CaseStudiesListClient", {}],
+    ["staff", "../../components/dashboard/staff/StaffManagementClient", "StaffManagementClient", { currentUserId: "u1", isOwner: true }],
   ];
   for (const [name, mod, exp, props] of cases) {
     it(`${name}: renders a search field or filters, a busy/skeleton table, never "No records" while loading`, async () => {
@@ -166,7 +166,7 @@ describe("URL-driven list clients render with their URL state (first-load skelet
     });
   }
   it("bundles list view: loading, error and populated states", async () => {
-    const { BundlesListView } = await import("../components/dashboard/bundles/BundlesListClient");
+    const { BundlesListView } = await import("../../components/dashboard/bundles/BundlesListClient");
     const noop = () => {};
     const loading = wrap(h(BundlesListView as never, { rows: [], loading: true, error: null, onRetry: noop, onChanged: noop }));
     assert.match(loading, /aria-busy="true"/);
@@ -373,7 +373,7 @@ describe("overlay system (dialogs, sheets, menus, popovers, tooltips, tabs, acco
 
 describe("contrast of the overlay and form surfaces over the 15 tenant primaries", async () => {
   const { hex: ratio } = await import("wcag-contrast");
-  const { readableInkOnTint, readableInk } = await import("../lib/theme/contrast");
+  const { readableInkOnTint, readableInk } = await import("../../lib/theme/contrast");
   const PRIMARIES = ["#1B5E20", "#4CAF50", "#A8D5A2", "#FFFF00", "#FFFFFF", "#000000", "#0000FF", "#FF0000", "#FFD600", "#E0F2F1", "#7B1FA2", "#FF9800", "#B0BEC5", "#0A0A0A", "#F5F5F5"];
   const blend = (fg: string, bg: string, a: number): string => {
     const c = (h: string, i: number) => parseInt(h.slice(1 + i * 2, 3 + i * 2), 16);

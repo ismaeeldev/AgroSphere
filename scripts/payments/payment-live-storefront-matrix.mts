@@ -2,21 +2,21 @@
 // Stripe; the payment is a real PaymentIntent with the Session's destination/on_behalf_of/fee; the real paid Session goes to handlePaymentConfirmation.
 // Asserts the money lands in the company's own connected account per the fee rule, in every scenario:
 //   multi-line carts, percentage + fixed coupons, USD / EUR / JPY (zero-decimal), and real Stripe Tax (temporary CA registration on the test connected account).
-//   npx tsx --env-file=.env.local scripts/payment-live-storefront-matrix.mts [--connect-account=acct_...]
+//   npx tsx --env-file=.env.local scripts/payments/payment-live-storefront-matrix.mts [--connect-account=acct_...]
 import assert from "node:assert/strict";
 const key = process.env.STRIPE_SECRET_KEY ?? "";
 if (!key.startsWith("sk_test_")) throw new Error("refusing: not a Stripe TEST key");
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const { getStripe } = await import("../lib/stripe/client");
-const { accountIdColumns } = await import("../lib/stripe/connect-account-crypto");
-const H = await import("../tests/helpers/audit-a.mts");
-const { purgeTenant } = await import("../tests/helpers/r12i.mts");
-const { assertPaymentInvariants } = await import("../tests/helpers/payment-invariants.mts");
-const { createStripeCheckoutSession } = await import("../lib/checkout/stripe-session");
-const { handlePaymentConfirmation } = await import("../lib/stripe/handlers/payment-confirmation");
-const { currencyExponent } = await import("../lib/checkout/take-rate");
-const { inngest } = await import("../lib/inngest/client");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const { getStripe } = await import("../../lib/stripe/client");
+const { accountIdColumns } = await import("../../lib/stripe/connect-account-crypto");
+const H = await import("../../tests/helpers/audit-a.mts");
+const { purgeTenant } = await import("../../tests/helpers/r12i.mts");
+const { assertPaymentInvariants } = await import("../../tests/helpers/payment-invariants.mts");
+const { createStripeCheckoutSession } = await import("../../lib/checkout/stripe-session");
+const { handlePaymentConfirmation } = await import("../../lib/stripe/handlers/payment-confirmation");
+const { currencyExponent } = await import("../../lib/checkout/take-rate");
+const { inngest } = await import("../../lib/inngest/client");
 const { randomUUID } = await import("node:crypto");
 import type Stripe from "stripe";
 const stripe = getStripe();

@@ -1,9 +1,9 @@
 // Audit D (D-002, SD-413): per-account failure ceiling across IPs; known IP exempt; unknown == known accounts; CSRF http origin gating (D-003).
-// Run: npx tsx --env-file=.env.local tests/audit-d-login-ceiling.test.mts
+// Run: npx tsx --env-file=.env.local tests/audit/audit-d-login-ceiling.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-const { runLoginAttempt, LOGIN_ACCOUNT_CEILING } = await import("../lib/rate-limit/login-guard");
-const { createMemoryStore } = await import("../lib/rate-limit/store");
+const { runLoginAttempt, LOGIN_ACCOUNT_CEILING } = await import("../../lib/rate-limit/login-guard");
+const { createMemoryStore } = await import("../../lib/rate-limit/store");
 const fail = async () => false; const pass = async () => true;
 
 describe("login account ceiling across IPs", () => {

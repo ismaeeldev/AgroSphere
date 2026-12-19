@@ -1,7 +1,7 @@
 // Cross-browser smoke (Firefox, WebKit): every marketing page at 1280 and 390. Reports console/page errors, horizontal overflow,
 // h1 count, layout-shift (Chromium-only API: skipped elsewhere), nav dropdown opens, mobile menu opens/closes, demo tab switch.
 const { firefox, webkit } = require("playwright");
-const { withBrowserLock } = require("./browserlock.cjs");
+const { withBrowserLock } = require("../dev/browserlock.cjs");
 const PAGES = ["/", "/features", "/pricing", "/about", "/contact", "/get-started", "/faq", "/changelog", "/security", "/status", "/privacy", "/terms", "/dpa", "/demo", "/integrations", "/nope"];
 (async () => {
   await withBrowserLock(async () => {

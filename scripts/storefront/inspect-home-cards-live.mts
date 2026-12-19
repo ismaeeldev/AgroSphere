@@ -3,9 +3,9 @@ const { loadEnvConfig } = nextEnv;
 loadEnvConfig(process.cwd());
 
 import { chromium } from "playwright";
-import * as H from "../tests/helpers/audit-a.mts";
-import { createTenantSession } from "../lib/auth/tenant-credentials";
-import { withTenantContext } from "../lib/auth-db";
+import * as H from "../../tests/helpers/audit-a.mts";
+import { createTenantSession } from "../../lib/auth/tenant-credentials";
+import { withTenantContext } from "../../lib/auth-db";
 
 async function main() {
   const A = await H.seedTenant("business", [12, 19.99, 4], [10, 50, 40]);

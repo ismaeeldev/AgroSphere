@@ -1,15 +1,15 @@
 // Super Admin audit C - support against the real DB (throwaway tenant + throwaway platform_staff user, both purged):
 // internal notes never reach the tenant, staff thread shows them, SLA-breach alert fires once per deadline and re-arms on reopen,
 // priority by plan, assignment guard, closed-ticket rules, hostile text stored inert, pagination ties.
-// Run: npx tsx --env-file=.env.local tests/superadmin-c-support-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/superadmin/superadmin-c-support-db.test.mts
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { prisma } from "../lib/prisma";
-import { withPlatformContext } from "../lib/auth-db";
-import { createTenant, purgeTenant } from "./helpers/r12i.mts";
-import { addTenantReply, createTenantTicket, getTenantTicket } from "../lib/support/tenant-service";
-import { addInternalNote, addStaffReply, assignTicket, getStaffTicket, listStaffTickets, staffTransition } from "../lib/support/staff-service";
-import { runSlaBreachAlerts } from "../lib/support/sla-alerts";
+import { prisma } from "../../lib/prisma";
+import { withPlatformContext } from "../../lib/auth-db";
+import { createTenant, purgeTenant } from "../helpers/r12i.mts";
+import { addTenantReply, createTenantTicket, getTenantTicket } from "../../lib/support/tenant-service";
+import { addInternalNote, addStaffReply, assignTicket, getStaffTicket, listStaffTickets, staffTransition } from "../../lib/support/staff-service";
+import { runSlaBreachAlerts } from "../../lib/support/sla-alerts";
 
 const SUB = `sacsup${Date.now().toString(36)}`;
 let tenantId = "";

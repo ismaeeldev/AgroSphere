@@ -1,12 +1,12 @@
 // DEV-ONLY (audit A2): HTTP-level live checks against the prod build on :3300. Throwaway tenants only (prefix a2live), purged at the end.
-//   npx tsx --env-file=.env.local scripts/audit-a2-live.mts <super-admin-creds.json>
+//   npx tsx --env-file=.env.local scripts/audit/audit-a2-live.mts <super-admin-creds.json>
 // Covers: signup submit end to end, reject -> reapply same subdomain, tenant host pages by lifecycle state, U-2 cookie behaviour and
 // cross-host cookie reuse, platform MFA recovery code at login + step-up (single use), audit rows for the actions performed.
 import { readFileSync } from "node:fs";
 import { generate } from "otplib";
-const { prisma } = await import("../lib/prisma");
-const { purgeTenant, createTenant } = await import("../tests/helpers/r12i.mts");
-const { replaceRecoveryCodes } = await import("../lib/mfa-recovery");
+const { prisma } = await import("../../lib/prisma");
+const { purgeTenant, createTenant } = await import("../../tests/helpers/r12i.mts");
+const { replaceRecoveryCodes } = await import("../../lib/mfa-recovery");
 const bcrypt = (await import("bcryptjs")).default;
 
 const creds = JSON.parse(readFileSync(process.argv[2], "utf8")) as { email: string; pass: string; secret: string };
@@ -89,7 +89,7 @@ try {
   await hostCheck("trialExpiredButActive");
 
   // ---- 5. trial job on a date-shifted tenant (real DB run of runTrialExpiry; Inngest dev server is not running on :8288) ----
-  const { runTrialExpiry, decideTrialAction } = await import("../lib/billing/trial");
+  const { runTrialExpiry, decideTrialAction } = await import("../../lib/billing/trial");
   rec("trial.decide", decideTrialAction({ trialEndsAt: new Date(Date.now() - 30 * 864e5), trialReminderSentAt: null, stripeSubscriptionId: null, status: "active", isDemo: false } as never, new Date(), 3));
   const trialRes = await runTrialExpiry();
   const afterTrial = await prisma.tenant.findUnique({ where: { id: t3 }, select: { status: true, suspensionReason: true } });
@@ -103,7 +103,7 @@ try {
   const t5 = await createTenant(sub4, "standard", "A2 Live Other");
   created.push(t5);
   const pw = "A2-Live-Passw0rd!x1";
-  const { withTenantContext } = await import("../lib/auth-db");
+  const { withTenantContext } = await import("../../lib/auth-db");
   const ownerEmail = `owner@${sub3}.example.test`;
   await withTenantContext(t4, (tx) => tx.user.create({ data: { tenantId: t4, roles: ["tenant_owner"], name: "A2 Owner", email: ownerEmail, passwordHash: bcrypt.hashSync(pw, 10), emailVerified: new Date() } }));
   const th = `http://${sub3}.${ROOT}`;
@@ -124,7 +124,7 @@ try {
 
   // ---- 7. platform MFA recovery codes at login and step-up ----
   const sa = await prisma.user.findFirst({ where: { tenantId: null, email: creds.email }, select: { id: true } }).catch(() => null);
-  const { withPlatformContext } = await import("../lib/auth-db");
+  const { withPlatformContext } = await import("../../lib/auth-db");
   const saId = sa?.id ?? (await withPlatformContext((tx) => tx.user.findFirst({ where: { tenantId: null, email: creds.email }, select: { id: true } })))?.id;
   if (saId) {
     const codes = await withPlatformContext((tx) => replaceRecoveryCodes(saId, tx as never));

@@ -1,10 +1,10 @@
 // F-1008: rolling 30-day per-customer / per-licence limit (pure decision + real DB sums on a throwaway tenant).
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const H = await import("./helpers/audit-a.mts");
-const { checkRollingLimits, findRollingLimitConflicts, rollingLimitMessage } = await import("../lib/checkout/rolling-limit");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const H = await import("../helpers/audit-a.mts");
+const { checkRollingLimits, findRollingLimitConflicts, rollingLimitMessage } = await import("../../lib/checkout/rolling-limit");
 const fx = await H.seedTenant("business", [10, 20], [500, 500]);
 after(async () => { await H.purgeAll(fx.T); await prisma.$disconnect(); });
 const DAY = 24 * 3600 * 1000;

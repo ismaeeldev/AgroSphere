@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { registrationRequiredError } from "../lib/product-validation";
+import { registrationRequiredError } from "../../lib/product-validation";
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 test("a new restricted-use product needs registration number and country; general-use does not", () => {
   assert.ok(registrationRequiredError({ regulatoryClass: "restricted_use", registrationNumber: null, registrationCountry: null }));
@@ -11,9 +11,9 @@ test("a new restricted-use product needs registration number and country; genera
   assert.equal(registrationRequiredError({ regulatoryClass: "general_use", registrationNumber: null, registrationCountry: null }), null);
 });
 test("create enforces it, edit does not lock legacy products, page and form show it", () => {
-  assert.ok(read("../app/api/dashboard/products/route.ts").includes("registrationRequiredError(input)"));
-  assert.ok(!read("../app/api/dashboard/products/[id]/route.ts").includes("registrationRequiredError"));
-  assert.ok(read("../app/(storefront)/products/[id]/page.tsx").includes("Registration number"));
-  assert.ok(read("../components/dashboard/products/ProductFormClient.tsx").includes("Registration number"));
-  assert.ok(read("../lib/product-create.ts").includes("registrationNumber: input.registrationNumber"));
+  assert.ok(read("../../app/api/dashboard/products/route.ts").includes("registrationRequiredError(input)"));
+  assert.ok(!read("../../app/api/dashboard/products/[id]/route.ts").includes("registrationRequiredError"));
+  assert.ok(read("../../app/(storefront)/products/[id]/page.tsx").includes("Registration number"));
+  assert.ok(read("../../components/dashboard/products/ProductFormClient.tsx").includes("Registration number"));
+  assert.ok(read("../../lib/product-create.ts").includes("registrationNumber: input.registrationNumber"));
 });

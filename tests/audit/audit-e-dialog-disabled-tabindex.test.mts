@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { chromium } from "playwright";
-import { tabbableItems, TABBABLE } from "../components/ui/dialog";
+import { tabbableItems, TABBABLE } from "../../components/ui/dialog";
 const require = createRequire(import.meta.url);
 const { withBrowserLock } = require("C:/Users/User/AppData/Local/Temp/claude/d--WEB-DEV-AgroSphere-FYP/affe8b82-f0df-4ae0-b4a5-4ac19b1d32a8/scratchpad/browserlock.cjs");
 

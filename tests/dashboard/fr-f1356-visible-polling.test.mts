@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { startVisiblePolling } from "../lib/visible-polling";
+import { startVisiblePolling } from "../../lib/visible-polling";
 
 test("F-1356 polls while visible, skips while hidden, stops on cleanup", async () => {
   let visible = true;

@@ -2,11 +2,11 @@
 // Only the owning customer can release it. Real DB, throwaway tenant.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkOrder, seedTenant, purgeAll as purgeTenant } from "./helpers/audit-a.mts";
+import { mkOrder, seedTenant, purgeAll as purgeTenant } from "../helpers/audit-a.mts";
 
 test("releaseCancelledCheckout cancels the owner's pending order and ignores other customers", async () => {
-  const { withTenantContext } = await import("../lib/auth-db");
-  const { releaseCancelledCheckout } = await import("../lib/checkout/stripe-session");
+  const { withTenantContext } = await import("../../lib/auth-db");
+  const { releaseCancelledCheckout } = await import("../../lib/checkout/stripe-session");
   const fx = await seedTenant("standard", [10], [100]);
   try {
     const o = await mkOrder(fx, fx.c1, [[0, 1]]);

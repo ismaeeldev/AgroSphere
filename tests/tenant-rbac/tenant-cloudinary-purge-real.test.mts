@@ -1,9 +1,9 @@
 // REAL Cloudinary (throwaway tenant ids tagged cdl1 / cdl2): 3 tiny assets (public image, authenticated image, authenticated raw) under
 // cdl1's folder + 1 asset under cdl2's. The helper purges cdl1 only; cdl1 must list 0 afterwards and cdl2's asset must be untouched.
-// Everything is removed at the end. Run: npx tsx --env-file=.env.local tests/tenant-cloudinary-purge-real.test.mts
+// Everything is removed at the end. Run: npx tsx --env-file=.env.local tests/tenant-rbac/tenant-cloudinary-purge-real.test.mts
 import assert from "node:assert/strict";
 import { v2 as cloudinary } from "cloudinary";
-import { purgeTenantCloudinaryAssets } from "../lib/cloudinary/purge-tenant-assets";
+import { purgeTenantCloudinaryAssets } from "../../lib/cloudinary/purge-tenant-assets";
 
 cloudinary.config({ cloud_name: process.env.CLOUDINARY_CLOUD_NAME, api_key: process.env.CLOUDINARY_API_KEY, api_secret: process.env.CLOUDINARY_API_SECRET, secure: true });
 const rnd = () => Math.random().toString(36).slice(2).padEnd(10, "0").slice(0, 10) + Date.now().toString(36).slice(-6).padStart(6, "0");

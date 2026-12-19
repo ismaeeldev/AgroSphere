@@ -1,6 +1,6 @@
-// Agent A final audit. Usage: node scripts/sfa-audit.cjs <base> <tag> <vitals|layout|keys|contrast>
+// Agent A final audit. Usage: node scripts/storefront/sfa-audit.cjs <base> <tag> <vitals|layout|keys|contrast>
 const { chromium } = require("playwright");
-const { withBrowserLock } = require("./browserlock.cjs");
+const { withBrowserLock } = require("../dev/browserlock.cjs");
 const fs = require("fs");
 const [BASE, TAG, MODE] = process.argv.slice(2);
 const med = (a) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
@@ -125,7 +125,7 @@ async function keys(b, pages, pdp) {
 }
 
 async function contrast(b, pages) {
-  const css = JSON.parse(fs.readFileSync("scripts/.sfa-brand-css.json", "utf8"));
+  const css = JSON.parse(fs.readFileSync("scripts/storefront/.sfa-brand-css.json", "utf8"));
   for (const [brand, rules] of Object.entries(css)) {
     for (const w of [1440, 390]) {
       for (const path of pages) {

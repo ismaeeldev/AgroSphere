@@ -1,8 +1,8 @@
 // chat bubble vs calculator peek bar / sheet at 390 and 320
 const { chromium } = require("playwright");
-const { withBrowserLock } = require("./browserlock.cjs");
+const { withBrowserLock } = require("../dev/browserlock.cjs");
 const path = require("path");
-const SHOTS = path.join(__dirname, "..", "..", "docs", "storefront-shots");
+const SHOTS = path.join(__dirname, "..", "..", "..", "docs", "storefront-shots");
 (async () => {
   await withBrowserLock(async () => {
     const browser = await chromium.launch();

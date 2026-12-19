@@ -2,9 +2,9 @@
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-const { prisma } = await import("../lib/prisma");
-const H = await import("./helpers/audit-a.mts");
-const { recentFailedPayments, tooManyFailedPayments, FAILED_PAYMENT_LIMIT } = await import("../lib/checkout/card-testing");
+const { prisma } = await import("../../lib/prisma");
+const H = await import("../helpers/audit-a.mts");
+const { recentFailedPayments, tooManyFailedPayments, FAILED_PAYMENT_LIMIT } = await import("../../lib/checkout/card-testing");
 const fx = await H.seedTenant("business", [10], [50]);
 after(async () => { await H.purgeAll(fx.T); await prisma.$disconnect(); });
 describe("F-1691 card-testing guard", () => {
@@ -19,7 +19,7 @@ describe("F-1691 card-testing guard", () => {
     assert.equal(await recentFailedPayments(fx.T, fx.c1, new Date(Date.now() + 2 * 3_600_000)), 0, "an hour later the block lifts");
   });
   it("route applies it with a 429", () => {
-    const r = readFileSync(new URL("../app/api/storefront/checkout/create-session/route.ts", import.meta.url), "utf8");
+    const r = readFileSync(new URL("../../app/api/storefront/checkout/create-session/route.ts", import.meta.url), "utf8");
     assert.ok(r.includes("tooManyFailedPayments(await recentFailedPayments(") && r.includes("too_many_failed_payments") && r.includes("429"));
   });
 });

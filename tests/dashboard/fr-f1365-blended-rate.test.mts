@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { taxReportCsv } from "../lib/finance/tax-report";
+import { taxReportCsv } from "../../lib/finance/tax-report";
 test("F-1365 blended effective rate column", () => {
   const csv = taxReportCsv([
     { month: "2026-10", currency: "USD", orders: 2, net: 200, tax: 16, gross: 216, refundedGross: 0, refundedTax: 0, netOfRefundsTax: 16 },

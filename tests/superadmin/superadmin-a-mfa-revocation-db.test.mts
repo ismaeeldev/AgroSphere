@@ -1,22 +1,22 @@
 // SA-012 (SRS 5.1.6a): platform MFA reset / enrolment must kill every OTHER session of the account (sessionVersion bump), keep the
 // operator's own session usable for re-enrolment, and clear/stamp Session.mfaVerifiedAt. Real Neon, real route handlers.
-// Run: npx tsx --env-file=.env.local tests/superadmin-a-mfa-revocation-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/superadmin/superadmin-a-mfa-revocation-db.test.mts
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { installCookieJar, jar, createPlatformUser, mkSession, callPlatform, cleanupPlatformUsers } from "./helpers/superadmin-a.mts";
+import { installCookieJar, jar, createPlatformUser, mkSession, callPlatform, cleanupPlatformUsers } from "../helpers/superadmin-a.mts";
 
 installCookieJar();
 
 describe("SA-012 platform MFA reset/enrol revoke other sessions", async () => {
-  const { prisma } = await import("../lib/prisma");
-  const { withPlatformContext } = await import("../lib/auth-db");
-  const { requireSession } = await import("../lib/guards/require-session");
+  const { prisma } = await import("../../lib/prisma");
+  const { withPlatformContext } = await import("../../lib/auth-db");
+  const { requireSession } = await import("../../lib/guards/require-session");
   const { generateSecret, generate } = await import("otplib");
-  const { hashSessionToken } = await import("../lib/auth/session-token");
-  const { encrypt } = await import("../lib/encryption");
-  const { MFA_PENDING_COOKIE_NAME } = await import("../lib/mfa-pending-cookie");
-  const reset = await import("../app/api/platform/mfa/reset/route");
-  const verify = await import("../app/api/platform/mfa/verify/route");
+  const { hashSessionToken } = await import("../../lib/auth/session-token");
+  const { encrypt } = await import("../../lib/encryption");
+  const { MFA_PENDING_COOKIE_NAME } = await import("../../lib/mfa-pending-cookie");
+  const reset = await import("../../app/api/platform/mfa/reset/route");
+  const verify = await import("../../app/api/platform/mfa/verify/route");
   const secret = generateSecret();
   let uid = "";
   let current: Awaited<ReturnType<typeof mkSession>>;

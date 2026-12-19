@@ -1,10 +1,10 @@
 // SF3 PWA: the service worker is an offline FALLBACK only (never a cache of pages / API / personal data), registered in production only,
-// and the offline page needs no inline style or script (CSP). Run: npx tsx tests/sf3-pwa.test.mts
+// and the offline page needs no inline style or script (CSP). Run: npx tsx tests/storefront/sf3-pwa.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const read = (p: string) => readFileSync(new URL("../" + p, import.meta.url), "utf8");
+const read = (p: string) => readFileSync(new URL("../../" + p, import.meta.url), "utf8");
 
 describe("service worker", () => {
   const sw = read("public/sw.js");

@@ -1,7 +1,7 @@
 // F-2100 regression: an order amount above Decimal(10,2) is refused with a clean error, not stored.
-// Run: npx tsx tests/fr-f2100-order-limit.test.mts
+// Run: npx tsx tests/storefront/fr-f2100-order-limit.test.mts
 import { readFileSync } from "node:fs";
-import { isOrderAmountTooLarge, MAX_ORDER_AMOUNT_MAJOR } from "../lib/checkout/order-limits";
+import { isOrderAmountTooLarge, MAX_ORDER_AMOUNT_MAJOR } from "../../lib/checkout/order-limits";
 
 let failures = 0;
 function check(name: string, ok: boolean) {

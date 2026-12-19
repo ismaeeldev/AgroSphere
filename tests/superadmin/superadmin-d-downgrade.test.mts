@@ -1,5 +1,5 @@
 // D-18 regression: the tenant edit form must be able to confirm an over-quota downgrade (API 409 downgrade_over_quota ->
-// acknowledgeOverQuota). Static. Run: npx tsx tests/superadmin-d-downgrade.test.mts
+// acknowledgeOverQuota). Static. Run: npx tsx tests/superadmin/superadmin-d-downgrade.test.mts
 import fs from "node:fs";
 const ui = fs.readFileSync("components/platform/tenants/TenantEditCard.tsx", "utf8");
 const api = fs.readFileSync("app/api/super-admin/tenants/[id]/update/route.ts", "utf8");

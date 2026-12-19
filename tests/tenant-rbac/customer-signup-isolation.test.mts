@@ -1,9 +1,9 @@
-// Customer signup isolation regressions. Run: npx tsx tests/customer-signup-isolation.test.mts
+// Customer signup isolation regressions. Run: npx tsx tests/tenant-rbac/customer-signup-isolation.test.mts
 // Static part always runs. The live part runs only when QA_TENANT_A / QA_TENANT_B (throwaway subdomains) are set and the dev
 // server is reachable: same email on two stores yields independent accounts, a duplicate returns the fresh-signup body.
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { normalizeEmail } from "../lib/storefront/customer-api";
+import { normalizeEmail } from "../../lib/storefront/customer-api";
 
 // The duplicate-email response is byte-identical to a fresh signup, so the confirmation screen must not claim a new account
 // or that the visitor is signed in (a duplicate sets no session).

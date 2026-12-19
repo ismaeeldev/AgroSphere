@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { productBaseSchema } from "../lib/product-validation";
+import { productBaseSchema } from "../../lib/product-validation";
 
 // D-006: digit-string stock/threshold (form posts, CSV import) must parse; the regex had lost its backslashes (/^s*d+s*$/) so every string was NaN.
 const shape = productBaseSchema.shape;

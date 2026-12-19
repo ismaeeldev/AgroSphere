@@ -1,14 +1,14 @@
 // SD-110 (invite token 72h, reset 1h) + SD-116 (legal material-change email, no null-version acceptance) regression.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { prisma } from "../lib/prisma";
-const { createTenant, purgeTenant } = await import("./helpers/r12i.mts");
-const { createTenantResetToken, INVITE_TOKEN_EXPIRY_MS } = await import("../lib/password-reset");
-const { notifyLegalMaterialChange } = await import("../lib/legal-documents");
-const la = await import("../lib/legal-acceptance");
+import { prisma } from "../../lib/prisma";
+const { createTenant, purgeTenant } = await import("../helpers/r12i.mts");
+const { createTenantResetToken, INVITE_TOKEN_EXPIRY_MS } = await import("../../lib/password-reset");
+const { notifyLegalMaterialChange } = await import("../../lib/legal-documents");
+const la = await import("../../lib/legal-acceptance");
 assert.equal(INVITE_TOKEN_EXPIRY_MS, 72 * 3600_000);
-assert.match(readFileSync(new URL("../lib/notifications/tenant-applicant.ts", import.meta.url), "utf8"), /ttlMs: INVITE_TOKEN_EXPIRY_MS/);
-assert.match(readFileSync(new URL("../app/api/get-started/submit/route.ts", import.meta.url), "utf8"), /assertLegalPublished\(\)/);
+assert.match(readFileSync(new URL("../../lib/notifications/tenant-applicant.ts", import.meta.url), "utf8"), /ttlMs: INVITE_TOKEN_EXPIRY_MS/);
+assert.match(readFileSync(new URL("../../app/api/get-started/submit/route.ts", import.meta.url), "utf8"), /assertLegalPublished\(\)/);
 const sub = "a2leg" + Date.now().toString(36);
 const id = await createTenant(sub, "standard", "A2 Legal Test");
 const email = `owner@${sub}.example.test`;

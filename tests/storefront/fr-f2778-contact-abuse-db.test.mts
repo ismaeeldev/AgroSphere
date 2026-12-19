@@ -1,13 +1,13 @@
 // F-2778: the storefront contact form ignores bots (honeypot), limits one sender address per hour, and the saved message is what staff see.
-// Throwaway tenant, real route, purged after. Run: npx tsx --env-file=.env.local --test --test-force-exit tests/fr-f2778-contact-abuse-db.test.mts
+// Throwaway tenant, real route, purged after. Run: npx tsx --env-file=.env.local --test --test-force-exit tests/storefront/fr-f2778-contact-abuse-db.test.mts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createTenant, purgeTenant } from "./helpers/r12i.mts";
+import { createTenant, purgeTenant } from "../helpers/r12i.mts";
 
 test("F-2778: honeypot drops bot submissions; per-address limit stops floods from one sender", async () => {
   const { NextRequest } = await import("next/server");
-  const { withTenantContext } = await import("../lib/auth-db");
-  const route = await import("../app/api/storefront/contact-messages/route");
+  const { withTenantContext } = await import("../../lib/auth-db");
+  const route = await import("../../app/api/storefront/contact-messages/route");
   const run = Date.now().toString(36);
   const sub = `f2778-${run}`;
   const T = await createTenant(sub, "standard", `F2778 ${run}`);

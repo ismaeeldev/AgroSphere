@@ -1,10 +1,10 @@
 // SF-C-01 regression (static): the storefront shell must not change geometry with scroll, and the hero must not claim anything it cannot prove.
-// Live shift probe: npm run check:storefront-cls. Run: npx tsx tests/storefront-shell-cls.test.mts
+// Live shift probe: npm run check:storefront-cls. Run: npx tsx tests/storefront/storefront-shell-cls.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
 const nav = read("components/storefront/layout/StorefrontNavbar.tsx");
 const css = read("app/globals.css");
 const hero = read("components/storefront/sections/Hero.tsx");

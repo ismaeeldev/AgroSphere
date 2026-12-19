@@ -1,17 +1,17 @@
 // SA-021 / SRS 2.2.1 step 2: the approve route REQUIRES all three review checks server-side. Refusals happen before any write, so a pending
-// throwaway tenant stays pending. Run: npx tsx --env-file=.env.local tests/superadmin-a-approve-checklist-db.test.mts
+// throwaway tenant stays pending. Run: npx tsx --env-file=.env.local tests/superadmin/superadmin-a-approve-checklist-db.test.mts
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { installCookieJar, jar, createPlatformUser, mkSession, callPlatform, cleanupPlatformUsers } from "./helpers/superadmin-a.mts";
+import { installCookieJar, jar, createPlatformUser, mkSession, callPlatform, cleanupPlatformUsers } from "../helpers/superadmin-a.mts";
 
 installCookieJar();
 
 describe("approve requires the review checklist", async () => {
-  const { prisma } = await import("../lib/prisma");
-  const { hashSessionToken } = await import("../lib/auth/session-token");
-  const { issueStepUpToken } = await import("../lib/guards/require-recent-mfa");
+  const { prisma } = await import("../../lib/prisma");
+  const { hashSessionToken } = await import("../../lib/auth/session-token");
+  const { issueStepUpToken } = await import("../../lib/guards/require-recent-mfa");
   const { generateSecret } = await import("otplib");
-  const approve = await import("../app/api/super-admin/tenants/[id]/approve/route");
+  const approve = await import("../../app/api/super-admin/tenants/[id]/approve/route");
   let tid = "";
   let uid = "";
   let raw = "";

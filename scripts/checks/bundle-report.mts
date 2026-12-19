@@ -1,12 +1,12 @@
 // Per-route client JS size for the tenant dashboard, from the PRODUCTION build output (.next), without running a build or a server.
 // For every app route under /(dashboard)/dashboard it unions the client chunks the route's client-reference manifest lists (root layout +
 // dashboard layout + page + the client components they reference) and sums raw and gzip bytes. Chunks shared by all routes are shown once as
-// "shared". Run: npx tsx scripts/bundle-report.mts [budgetKbGzip=300]
+// "shared". Run: npx tsx scripts/checks/bundle-report.mts [budgetKbGzip=300]
 import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { gzipSync } from "node:zlib";
 import path from "node:path";
 
-const root = path.resolve(import.meta.dirname, "..");
+const root = path.resolve(import.meta.dirname, "..", "..");
 const appDir = path.join(root, ".next/server/app/(dashboard)/dashboard");
 const budget = Number(process.argv[2] ?? 300) * 1024;
 const sizeCache = new Map<string, { raw: number; gz: number }>();

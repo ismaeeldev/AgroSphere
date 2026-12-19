@@ -1,8 +1,8 @@
 // F-2774: a short follow-up is searched together with the farmer's previous question; a long message is searched as typed.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { runChat, type ChatDeps, type ChatEvent } from "../lib/ai/chat/service";
-import { followUpQuery } from "../lib/ai/chat/follow-up";
+import { runChat, type ChatDeps, type ChatEvent } from "../../lib/ai/chat/service";
+import { followUpQuery } from "../../lib/ai/chat/follow-up";
 
 const prior = [
   { role: "user", content: "How much Product X for wheat?" },

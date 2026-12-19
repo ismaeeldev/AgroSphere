@@ -1,5 +1,5 @@
-// DEV-ONLY: print the CURRENT 6-digit TOTP code for the demo owner enrolled by scripts/dev-enrol-demo-mfa.mts.
-//   npx tsx scripts/dev-demo-totp.mts [--secret-file <path>]
+// DEV-ONLY: print the CURRENT 6-digit TOTP code for the demo owner enrolled by scripts/dev/dev-enrol-demo-mfa.mts.
+//   npx tsx scripts/dev/dev-demo-totp.mts [--secret-file <path>]
 // Prints only the code (valid ~30s). The secret itself is never printed.
 import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";

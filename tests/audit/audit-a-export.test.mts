@@ -1,9 +1,9 @@
-// audit-a: order CSV export accuracy and formula-injection guard (pure, no DB). Run: npx tsx --env-file=.env.local tests/audit-a-export.test.mts
+// audit-a: order CSV export accuracy and formula-injection guard (pure, no DB). Run: npx tsx --env-file=.env.local tests/audit/audit-a-export.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-const { orderCsvColumns } = await import("../lib/orders/export-orders");
-const { generateCsv } = await import("../lib/csv");
+const { orderCsvColumns } = await import("../../lib/orders/export-orders");
+const { generateCsv } = await import("../../lib/csv");
 
 const base = { id: "o1", createdAt: new Date("2026-03-01T10:00:00Z"), currency: "USD", subtotal: 100, discountAmount: 0, tax: 0, total: 100, refundedAmount: 0, applicationFeeAmount: 3.2, shippingAddress: {}, customer: { name: "n", email: "e@x.invalid" }, items: [] };
 const cell = (row: Record<string, unknown>, header: string) => orderCsvColumns().find((c) => c.header === header)!.value({ ...base, ...row } as never);

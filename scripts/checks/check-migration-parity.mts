@@ -1,13 +1,13 @@
 // Module 15.5 - schema <-> migrations <-> live DB parity. READ-ONLY.
-//   npx tsx scripts/check-migration-parity.mts            static only (schema.prisma vs concatenated migration SQL)
-//   npx tsx --env-file=.env.local scripts/check-migration-parity.mts --live   also compares information_schema/pg_indexes
+//   npx tsx scripts/checks/check-migration-parity.mts            static only (schema.prisma vs concatenated migration SQL)
+//   npx tsx --env-file=.env.local scripts/checks/check-migration-parity.mts --live   also compares information_schema/pg_indexes
 //                                                          (Neon websocket Pool, SELECTs only; skipped with a note when no URL)
 // Compares tables, columns and plain-column indexes (by column list, so Prisma's generated index names do not matter).
 // Expression/partial indexes in SQL are counted as "sql-only extras" (allowed: Prisma cannot express them). Exit 1 on drift.
 import fs from "node:fs";
 import path from "node:path";
 
-const root = path.resolve(import.meta.dirname, "..");
+const root = path.resolve(import.meta.dirname, "..", "..");
 const schema = fs.readFileSync(path.join(root, "prisma", "schema.prisma"), "utf8");
 const migDir = path.join(root, "prisma", "migrations");
 

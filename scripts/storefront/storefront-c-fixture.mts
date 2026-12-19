@@ -1,7 +1,7 @@
 // DEV-ONLY: flips the SF-C storefront states on the throwaway tenant (default sflite; NEVER demo). Usage:
-//   npx tsx --env-file=.env.local scripts/storefront-c-fixture.mts <announce|expired|close|clear|empty|restore> [subdomain]
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
+//   npx tsx --env-file=.env.local scripts/storefront/storefront-c-fixture.mts <announce|expired|close|clear|empty|restore> [subdomain]
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
 const { revalidateTag } = await import("next/cache").catch(() => ({ revalidateTag: () => {} }));
 const mode = process.argv[2];
 const sub = process.argv[3] ?? "sflite";

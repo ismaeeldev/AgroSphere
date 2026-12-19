@@ -1,4 +1,4 @@
-// Marketing shell + SEO regression (no DB, no network). Run: npx tsx tests/marketing-shell-seo.test.mts
+// Marketing shell + SEO regression (no DB, no network). Run: npx tsx tests/marketing/marketing-shell-seo.test.mts
 // 1. every internal href in navbar/footer/breadcrumbs resolves to an existing app/(marketing) route (no dead nav links)
 // 2. every indexable page has a unique title + description through withSeo, with a canonical equal to its own route
 // 3. the marketing sitemap lists exactly the public pages and none of the private ones
@@ -6,7 +6,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-const root = path.resolve(import.meta.dirname, "..");
+const root = path.resolve(import.meta.dirname, "..", "..");
 const imp = (rel: string) => import(pathToFileURL(path.join(root, rel)).href);
 let pass = 0;
 const fails: string[] = [];

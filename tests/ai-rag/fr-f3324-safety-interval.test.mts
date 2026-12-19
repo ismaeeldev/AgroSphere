@@ -1,7 +1,7 @@
 // F-3324: only a stated waiting time (a number and a unit, not negated) is shown as the product's safety interval.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { extractSafetyInterval } from "../lib/diagnosis/followup/refine";
+import { extractSafetyInterval } from "../../lib/diagnosis/followup/refine";
 
 test("a negated sentence is not shown as the interval", () => {
   assert.equal(extractSafetyInterval("No waiting period is required for organic mulch."), null);

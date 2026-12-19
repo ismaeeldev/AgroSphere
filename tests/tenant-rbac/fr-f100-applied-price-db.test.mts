@@ -2,9 +2,9 @@
 // One throwaway tenant is reused for every case (the shared database makes purging each tenant slow).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createTenant, purgeTenant } from "./helpers/r12i.mts";
+import { createTenant, purgeTenant } from "../helpers/r12i.mts";
 test("approval price lock", async () => {
-  const { prisma } = await import("../lib/prisma");
+  const { prisma } = await import("../../lib/prisma");
   const run = Date.now().toString(36);
   const id = await createTenant(`f100-${run}`, "standard", `F100 ${run}`);
   try {

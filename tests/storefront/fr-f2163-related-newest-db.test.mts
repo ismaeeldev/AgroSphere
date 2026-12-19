@@ -1,11 +1,11 @@
 // F-2163: related products come from the newest of the category, not only the oldest 12. Real DB, throwaway tenant.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { seedTenant, purgeAll as purgeTenant } from "./helpers/audit-a.mts";
+import { seedTenant, purgeAll as purgeTenant } from "../helpers/audit-a.mts";
 
 test("a product created last in a 40-product category can appear as related", async () => {
-  const { withTenantContext } = await import("../lib/auth-db");
-  const { getRelatedProducts } = await import("../lib/storefront/catalog");
+  const { withTenantContext } = await import("../../lib/auth-db");
+  const { getRelatedProducts } = await import("../../lib/storefront/catalog");
   const fx = await seedTenant("standard", [10], [100]);
   try {
     const p0 = fx.products[0];

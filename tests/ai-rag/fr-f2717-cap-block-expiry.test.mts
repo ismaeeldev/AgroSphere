@@ -1,7 +1,7 @@
 // F-2717: the browser-side "daily limit" block expires in minutes, and an old day-key value from the previous version is ignored.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isCapBlockFresh, CAP_BLOCK_MS } from "../components/storefront/chatbot/stream-client";
+import { isCapBlockFresh, CAP_BLOCK_MS } from "../../components/storefront/chatbot/stream-client";
 test("fresh, expired and legacy values", () => {
   const now = 1_700_000_000_000;
   assert.equal(isCapBlockFresh(String(now - 60_000), now), true);

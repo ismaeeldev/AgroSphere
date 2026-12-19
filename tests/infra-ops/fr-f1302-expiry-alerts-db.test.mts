@@ -1,10 +1,10 @@
 // F-1302 (real Neon, THROWAWAY tenant, purged; email faked): near-expiry and expired products are alerted once per stage; a failed send is retried; far dates are ignored.
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const H = await import("./helpers/audit-a.mts");
-const { runExpiryAlertsForTenant, expiryAlertStageFor, listExpiryTenantIds } = await import("../lib/products/expiry-alerts");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const H = await import("../helpers/audit-a.mts");
+const { runExpiryAlertsForTenant, expiryAlertStageFor, listExpiryTenantIds } = await import("../../lib/products/expiry-alerts");
 const fx = await H.seedTenant("business", [10, 20, 30], [50, 50, 50]);
 after(async () => { await H.purgeAll(fx.T); await prisma.$disconnect(); });
 const day = (o: number) => new Date(Date.now() + o * 86_400_000);

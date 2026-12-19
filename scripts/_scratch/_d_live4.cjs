@@ -1,14 +1,14 @@
 // Agent D: typing CLS two ways (fill() and real keyboard.type per digit), axe on the dose page, result screenshots.
-// node scripts/_d_live4.cjs <tenant> <tag>
+// node scripts/_scratch/_d_live4.cjs <tenant> <tag>
 const { chromium } = require("playwright");
-const { withBrowserLock } = require("./browserlock.cjs");
+const { withBrowserLock } = require("../dev/browserlock.cjs");
 const fs = require("fs");
 const path = require("path");
 const axeSrc = fs.readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
 const tenant = process.argv[2] || "sfdark";
 const tag = process.argv[3] || "";
 const BASE = `http://${tenant}.localhost:3300`;
-const SHOTS = path.join(__dirname, "..", "..", "docs", "storefront-shots");
+const SHOTS = path.join(__dirname, "..", "..", "..", "docs", "storefront-shots");
 const log = (k, v) => console.log(k, "=>", typeof v === "string" ? v : JSON.stringify(v));
 // counts ALL shifts, including those the browser exempts after input (hadRecentInput), and tags them
 const INIT = `(() => { window.__cls = { all: 0, counted: 0, entries: [] }; new PerformanceObserver((l) => { for (const e of l.getEntries()) { window.__cls.all += e.value; if (!e.hadRecentInput) window.__cls.counted += e.value; window.__cls.entries.push({ v: +e.value.toFixed(5), input: e.hadRecentInput, src: (e.sources||[]).slice(0,2).map((s)=>s.node&&s.node.nodeName+"."+String(s.node.className||"").slice(0,28)) }); } }).observe({ type: 'layout-shift', buffered: true }); })();`;

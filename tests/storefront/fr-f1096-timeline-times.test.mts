@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildOrderTimeline } from "../lib/profile/order-timeline";
+import { buildOrderTimeline } from "../../lib/profile/order-timeline";
 
 test("F-1096 each reached status carries its own time (packing = 'Being prepared')", () => {
   const steps = buildOrderTimeline("shipped", "2026-01-01T09:00:00Z", [

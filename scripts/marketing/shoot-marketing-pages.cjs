@@ -1,9 +1,9 @@
-// Screenshots + overflow/CLS probe for non-home marketing pages. BASE=http://localhost:3300 node scripts/shoot-marketing-pages.cjs
+// Screenshots + overflow/CLS probe for non-home marketing pages. BASE=http://localhost:3300 node scripts/marketing/shoot-marketing-pages.cjs
 const { chromium } = require("playwright");
-const { withBrowserLock } = require("./browserlock.cjs");
+const { withBrowserLock } = require("../dev/browserlock.cjs");
 const fs = require("fs"), path = require("path");
 const BASE = process.env.BASE || "http://localhost:3300";
-const OUT = path.resolve(__dirname, "../../docs/marketing-shots/pages");
+const OUT = path.resolve(__dirname, "../../../docs/marketing-shots/pages");
 fs.mkdirSync(OUT, { recursive: true });
 const PAGES = ["features", "pricing", "about", "contact", "get-started", "faq", "changelog", "security", "status", "privacy", "terms", "dpa", "demo", "integrations", "no-such-page"];
 const WIDTHS = [1440, 1280, 1024, 768, 390, 320];

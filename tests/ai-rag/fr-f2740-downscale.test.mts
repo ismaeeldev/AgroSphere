@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { targetDimensions, rawPhotoTooLarge, stillTooLarge, DIAGNOSIS_MAX_RAW_BYTES } from "../lib/diagnosis/downscale";
+import { targetDimensions, rawPhotoTooLarge, stillTooLarge, DIAGNOSIS_MAX_RAW_BYTES } from "../../lib/diagnosis/downscale";
 test("long edge is capped at 1600, aspect kept, small images untouched", () => {
   assert.deepEqual(targetDimensions(8000, 6000), { width: 1600, height: 1200 });
   assert.deepEqual(targetDimensions(3000, 4000), { width: 1200, height: 1600 });
@@ -14,8 +14,8 @@ test("size gates", () => {
   assert.ok(stillTooLarge({ size: 5 * 1024 * 1024 + 1 }) && !stillTooLarge({ size: 900_000 }));
 });
 test("client prepares the image before upload and falls back safely", () => {
-  const c = readFileSync(new URL("../components/storefront/diagnose/DiagnoseClient.tsx", import.meta.url), "utf8");
+  const c = readFileSync(new URL("../../components/storefront/diagnose/DiagnoseClient.tsx", import.meta.url), "utf8");
   assert.ok(c.indexOf("prepareDiagnosisImage(file)") > 0 && c.indexOf("prepareDiagnosisImage(file)") < c.indexOf('form.set("image"'));
-  const d = readFileSync(new URL("../lib/diagnosis/downscale.ts", import.meta.url), "utf8");
+  const d = readFileSync(new URL("../../lib/diagnosis/downscale.ts", import.meta.url), "utf8");
   assert.ok(d.includes("catch {\n    return file;"));
 });

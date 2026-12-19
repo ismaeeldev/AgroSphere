@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 test("licence gate precedes order creation, independent of price", () => {
-  const s = readFileSync(new URL("../app/api/storefront/checkout/create-session/route.ts", import.meta.url), "utf8");
+  const s = readFileSync(new URL("../../app/api/storefront/checkout/create-session/route.ts", import.meta.url), "utf8");
   const gate = s.indexOf("applicator_credential_required");
   const create = s.indexOf("await createTenantCheckoutSession(");
   assert.ok(gate > 0 && create > gate, "gate must come before the service call");

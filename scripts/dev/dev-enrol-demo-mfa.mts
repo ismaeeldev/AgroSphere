@@ -1,7 +1,7 @@
 // DEV-ONLY: enrol TOTP for the DEMO tenant's owner so /dashboard/billing (which hard-requires MFA) can be tested visually.
-//   npx tsx --env-file=.env.local scripts/dev-enrol-demo-mfa.mts [--secret-file <path>]        enrol
-//   npx tsx --env-file=.env.local scripts/dev-enrol-demo-mfa.mts --undo [--secret-file <path>] un-enrol (MFA off again)
-// Then get the current 6-digit login code with:  npx tsx scripts/dev-demo-totp.mts [--secret-file <path>]
+//   npx tsx --env-file=.env.local scripts/dev/dev-enrol-demo-mfa.mts [--secret-file <path>]        enrol
+//   npx tsx --env-file=.env.local scripts/dev/dev-enrol-demo-mfa.mts --undo [--secret-file <path>] un-enrol (MFA off again)
+// Then get the current 6-digit login code with:  npx tsx scripts/dev/dev-demo-totp.mts [--secret-file <path>]
 //
 // Safety: refuses when NODE_ENV=production, and refuses unless the tenant is the demo tenant (isDemo) AND the user is its
 // tenant_owner. Uses the project's own helpers (generateTotpSecret, encrypt) and the same User fields the real

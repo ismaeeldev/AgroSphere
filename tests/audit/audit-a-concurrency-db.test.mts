@@ -1,17 +1,17 @@
 // audit-a (A2): larger-N races against real Neon on THROWAWAY tenants (tag auda, purged): 20 parallel refunds against a faithful Stripe cap,
 // 20 parallel confirmations for the last unit, 10 parallel redemptions of a code with limit 3, leap-day usage period.
-// Run: npx tsx --env-file=.env.local tests/audit-a-concurrency-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/audit/audit-a-concurrency-db.test.mts
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
 
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const H = await import("./helpers/audit-a.mts");
-const { issueRefund } = await import("../lib/payments/issue-refund");
-const { transitionOrderStatus } = await import("../lib/orders/state-machine");
-const { handlePaymentConfirmation } = await import("../lib/stripe/handlers/payment-confirmation");
-const { getStripe } = await import("../lib/stripe/client");
-const { inngest } = await import("../lib/inngest/client");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const H = await import("../helpers/audit-a.mts");
+const { issueRefund } = await import("../../lib/payments/issue-refund");
+const { transitionOrderStatus } = await import("../../lib/orders/state-machine");
+const { handlePaymentConfirmation } = await import("../../lib/stripe/handlers/payment-confirmation");
+const { getStripe } = await import("../../lib/stripe/client");
+const { inngest } = await import("../../lib/inngest/client");
 
 await H.captureEmails();
 (inngest as unknown as { send: unknown }).send = async () => ({ ids: [] });
@@ -70,7 +70,7 @@ describe("coupon with usage limit 3 under 6 parallel paid orders (dev DB latency
 
 describe("leap day / month end in billing periods", () => {
   it("anchor on Feb 29 lands on Feb 28 in common years and returns to Feb 29 in leap years, never drifting", async () => {
-    const { usagePeriod } = await import("../lib/billing/period");
+    const { usagePeriod } = await import("../../lib/billing/period");
     const anchor = new Date("2028-02-29T00:00:00Z");
     const p = (iso: string) => { const r = usagePeriod(anchor, new Date(iso)); return [r.start.toISOString().slice(0, 10), r.end.toISOString().slice(0, 10)]; };
     assert.deepEqual(p("2028-03-15T00:00:00Z"), ["2028-02-29", "2028-03-29"]);

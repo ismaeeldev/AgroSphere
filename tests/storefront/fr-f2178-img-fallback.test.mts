@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-const root = join(import.meta.dirname, "..");
+const root = join(import.meta.dirname, "..", "..");
 
 for (const rel of ["components/storefront/catalog/ProductCard.tsx", "components/storefront/cart/CartItem.tsx"]) {
   test(`${rel} uses SafeImg and has no bare <img>`, () => {

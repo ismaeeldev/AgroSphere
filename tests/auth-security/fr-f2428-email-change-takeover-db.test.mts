@@ -2,12 +2,12 @@
 // Real DB, throwaway tenant.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { seedTenant, purgeAll as purgeTenant } from "./helpers/audit-a.mts";
+import { seedTenant, purgeAll as purgeTenant } from "../helpers/audit-a.mts";
 
 test("confirming an email change reports the old address and bumps sessionVersion", async () => {
-  const { withTenantContext } = await import("../lib/auth-db");
-  const { hashToken } = await import("../lib/password-reset");
-  const { consumeEmailChangeToken } = await import("../lib/profile/email-change");
+  const { withTenantContext } = await import("../../lib/auth-db");
+  const { hashToken } = await import("../../lib/password-reset");
+  const { consumeEmailChangeToken } = await import("../../lib/profile/email-change");
   const fx = await seedTenant("standard", [10], [100]);
   try {
     const before = await withTenantContext(fx.T, (tx) => tx.user.findUniqueOrThrow({ where: { id: fx.c1 }, select: { email: true, sessionVersion: true } }));

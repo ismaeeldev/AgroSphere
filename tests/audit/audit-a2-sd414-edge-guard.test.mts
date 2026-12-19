@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 const env = process.env as Record<string, string | undefined>;
 const saved = { u: env.UPSTASH_REDIS_REST_URL, t: env.UPSTASH_REDIS_REST_TOKEN, n: env.NODE_ENV, r: env.ROOT_DOMAIN };
-const { edgeThrottle, isAuthPath } = await import("../lib/rate-limit/edge-proxy");
+const { edgeThrottle, isAuthPath } = await import("../../lib/rate-limit/edge-proxy");
 const req = (p: string) => ({ headers: { get: () => null }, method: "POST", nextUrl: { pathname: p } });
 try {
   delete env.UPSTASH_REDIS_REST_URL; delete env.UPSTASH_REDIS_REST_TOKEN;

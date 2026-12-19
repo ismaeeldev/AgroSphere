@@ -1,11 +1,11 @@
 // F-2104: dismissing the cart "price changed" notice rebases the line's baseline, so it does not come back until the price moves again.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { seedTenant, purgeAll as purgeTenant } from "./helpers/audit-a.mts";
+import { seedTenant, purgeAll as purgeTenant } from "../helpers/audit-a.mts";
 
 test("acknowledgePriceChange clears the notice and a later change shows again", async () => {
-  const { withTenantContext } = await import("../lib/auth-db");
-  const cart = await import("../lib/cart/cart");
+  const { withTenantContext } = await import("../../lib/auth-db");
+  const cart = await import("../../lib/cart/cart");
   const fx = await seedTenant("standard", [10], [500]);
   try {
     const p0 = fx.products[0];

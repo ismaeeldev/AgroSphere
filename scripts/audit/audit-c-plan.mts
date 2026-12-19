@@ -1,8 +1,8 @@
 // DEV-ONLY (audit C): plan/quota enforcement on aucc2 (downgrade to startup / standard, N and N+1 seats, module gates).
 import { createHash } from "node:crypto";
 import { req, login } from "./audit-c-lib.mts";
-const { prisma } = await import("../lib/prisma");
-const { withPlatformContext, withTenantContext } = await import("../lib/auth-db");
+const { prisma } = await import("../../lib/prisma");
+const { withPlatformContext, withTenantContext } = await import("../../lib/auth-db");
 const S = "aucc2";
 const t = (await prisma.tenant.findUnique({ where: { subdomain: S }, select: { id: true } }))!;
 const setPlan = (p: string) => prisma.$transaction(async (tx) => { await tx.$executeRaw`SELECT set_config('app.tenant_id', ${t.id}, true)`; await tx.$executeRaw`SELECT set_config('app.demo_maintenance', 'true', true)`; await tx.$executeRaw`UPDATE "Tenant" SET plan = ${p}::"PlanTier" WHERE id = ${t.id}`; });

@@ -1,11 +1,11 @@
 // F-2144: a bundle line remembers the price it was added at, and the cart flags it when the bundle price changes afterwards. Real DB, throwaway tenant.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { seedTenant, purgeAll as purgeTenant } from "./helpers/audit-a.mts";
+import { seedTenant, purgeAll as purgeTenant } from "../helpers/audit-a.mts";
 
 test("bundle cart line flags a later bundle price change", async () => {
-  const bundles = await import("../lib/bundles/server");
-  const cart = await import("../lib/cart/cart");
+  const bundles = await import("../../lib/bundles/server");
+  const cart = await import("../../lib/cart/cart");
   const fx = await seedTenant("standard", [10, 20], [100, 100]);
   try {
     const [p0, p1] = fx.products;

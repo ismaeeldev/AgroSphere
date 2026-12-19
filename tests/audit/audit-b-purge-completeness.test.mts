@@ -1,17 +1,17 @@
 // Audit B-008 (real Neon): after the 30-day purge no table may keep customer PII for the tenant (SRS 2.2.3 / 4.10.2 / 5.15).
 // A throwaway tenant gets an order-history customer (so the User row is anonymised, not deleted) with a saved address and a return request;
 // it is soft-deleted + expired directly in the DB and hardDeleteTenant() (the nightly job's exported body) runs with Cloudinary stubbed.
-// Run: npx tsx --env-file=.env.local tests/audit-b-purge-completeness.test.mts
+// Run: npx tsx --env-file=.env.local tests/audit/audit-b-purge-completeness.test.mts
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import bcrypt from "bcryptjs";
-import { createTenant, purgeTenant } from "./helpers/r12i.mts";
+import { createTenant, purgeTenant } from "../helpers/r12i.mts";
 
 const sub = `abp${Date.now().toString(36)}`;
 describe("audit B-008 tenant purge completeness", async () => {
-  const { prisma } = await import("../lib/prisma");
-  const { withTenantContext } = await import("../lib/auth-db");
-  const { hardDeleteTenant, purgeDeps } = await import("../lib/inngest/functions/tenant-deletion-expiry");
+  const { prisma } = await import("../../lib/prisma");
+  const { withTenantContext } = await import("../../lib/auth-db");
+  const { hardDeleteTenant, purgeDeps } = await import("../../lib/inngest/functions/tenant-deletion-expiry");
   let t = "";
   before(async () => {
     purgeDeps.destroyAsset = async () => true;

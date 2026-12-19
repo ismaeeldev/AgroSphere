@@ -1,7 +1,7 @@
 // D-009: store names / user text in email subjects must not carry CR/LF or be unbounded. Pure unit test.
 import assert from "node:assert/strict";
 import fs from "node:fs";
-const { cleanEmailSubject } = await import("../lib/resend");
+const { cleanEmailSubject } = await import("../../lib/resend");
 assert.equal(cleanEmailSubject("Verify your email for Evil\r\nBcc: x@y.z"), "Verify your email for Evil Bcc: x@y.z");
 assert.equal(cleanEmailSubject("a\u2028b\u2029c\u0000d\u0007e"), "a b c d e");
 assert.equal(cleanEmailSubject("  spaced   out  "), "spaced out");

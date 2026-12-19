@@ -1,6 +1,6 @@
 // F-002 + F-015 regression: the public FAQ states the trial length from the real constant and the cancel consequence.
-// Run: npx tsx tests/fr-f002-trial-faq.test.mts
-import { FAQ_GROUPS } from "../lib/marketing-faq";
+// Run: npx tsx tests/marketing/fr-f002-trial-faq.test.mts
+import { FAQ_GROUPS } from "../../lib/marketing-faq";
 import { readFileSync } from "node:fs";
 
 let failures = 0;

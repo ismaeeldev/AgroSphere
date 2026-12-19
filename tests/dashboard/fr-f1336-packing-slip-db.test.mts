@@ -1,9 +1,9 @@
 // F-1336 (real Neon, THROWAWAY tenant, purged): the loader returns a PDF for a paid order of the tenant, nothing for pending, other tenants or unknown ids.
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
-const { prisma } = await import("../lib/prisma");
-const H = await import("./helpers/audit-a.mts");
-const { loadPackingSlipPdf } = await import("../lib/orders/packing-slip-document");
+const { prisma } = await import("../../lib/prisma");
+const H = await import("../helpers/audit-a.mts");
+const { loadPackingSlipPdf } = await import("../../lib/orders/packing-slip-document");
 const fx = await H.seedTenant("business", [10, 20], [50, 50]);
 after(async () => { await H.purgeAll(fx.T); await prisma.$disconnect(); });
 describe("F-1336 packing slip loader", () => {

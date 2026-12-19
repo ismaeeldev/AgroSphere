@@ -1,12 +1,12 @@
 // F-414 regression (real Neon, THROWAWAY tenant, purged): staff return sealed units of a shipped/delivered order to stock.
-// Run: npx tsx --env-file=.env.local --test --test-force-exit tests/fr-f414-restock-db.test.mts
+// Run: npx tsx --env-file=.env.local --test --test-force-exit tests/checkout-payments/fr-f414-restock-db.test.mts
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
 
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const H = await import("./helpers/audit-a.mts");
-const { restockReturnedItems } = await import("../lib/orders/restock-returned");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const H = await import("../helpers/audit-a.mts");
+const { restockReturnedItems } = await import("../../lib/orders/restock-returned");
 await H.captureEmails();
 
 const fx = await H.seedTenant("business", [10, 20], [100, 100]);

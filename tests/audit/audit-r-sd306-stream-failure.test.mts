@@ -1,8 +1,8 @@
 // SD-306: a provider stream that fails after the first token must not be saved as a complete turn.
-// Run: npx tsx tests/audit-r-sd306-stream-failure.test.mts
+// Run: npx tsx tests/audit/audit-r-sd306-stream-failure.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { runChat, type ChatDeps, type ChatEvent } from "../lib/ai/chat/service";
+import { runChat, type ChatDeps, type ChatEvent } from "../../lib/ai/chat/service";
 
 function make(stream: () => AsyncGenerator<string>) {
   const seen = { saved: 0, hook: 0 };

@@ -1,8 +1,8 @@
 // Audit B phase 9: order IDOR (U-5), suspension (SD-322), AI gating + cross-tenant (SD-336). Throwaway cmrc3 + qab2. `purge2` removes qab2.
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const { provisionDemoTenant, deleteThrowawayDemoTenant } = await import("../lib/demo/provision");
-const { invalidateTenantCache } = await import("../lib/tenant-cache");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const { provisionDemoTenant, deleteThrowawayDemoTenant } = await import("../../lib/demo/provision");
+const { invalidateTenantCache } = await import("../../lib/tenant-cache");
 const { Client, check } = await import("./audit-b-lib.mts");
 if (process.argv[2] === "purge2") { await deleteThrowawayDemoTenant("qab2").catch((e) => console.error(String(e).slice(0, 200))); console.log("leftover qab2", await prisma.tenant.count({ where: { subdomain: "qab2" } })); await prisma.$disconnect(); process.exit(0); }
 const retry = async <T,>(f: () => Promise<T>): Promise<T> => { for (let i = 0; ; i++) { try { return await f(); } catch (e) { if (i >= 5) throw e; await new Promise((r) => setTimeout(r, 4000)); } } };

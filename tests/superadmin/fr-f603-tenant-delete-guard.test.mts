@@ -1,8 +1,8 @@
 // F-603 regression: tenant deletion needs a reason and must not strand paid, undelivered orders or open disputes without an explicit,
 // audited acknowledgement.
-// Run: npx tsx tests/fr-f603-tenant-delete-guard.test.mts
+// Run: npx tsx tests/superadmin/fr-f603-tenant-delete-guard.test.mts
 import { readFileSync } from "node:fs";
-import { OPEN_PAID_ORDER_STATUSES, deleteBlockedByOpenOrders, openOrdersMessage } from "../lib/tenant-delete-guard";
+import { OPEN_PAID_ORDER_STATUSES, deleteBlockedByOpenOrders, openOrdersMessage } from "../../lib/tenant-delete-guard";
 
 let failures = 0;
 function check(name: string, ok: boolean) {

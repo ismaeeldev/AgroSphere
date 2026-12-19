@@ -1,8 +1,8 @@
-// Static guard for marketing motion/CLS rules (no server). Run: npx tsx tests/marketing-motion-static.test.mts
+// Static guard for marketing motion/CLS rules (no server). Run: npx tsx tests/marketing/marketing-motion-static.test.mts
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 
-const root = path.resolve(import.meta.dirname, "..");
+const root = path.resolve(import.meta.dirname, "..", "..");
 const files: string[] = [];
 const walk = (d: string) => {
   for (const n of readdirSync(d)) {

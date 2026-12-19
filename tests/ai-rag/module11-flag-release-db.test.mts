@@ -1,12 +1,12 @@
 // Module 11.1/11.4: deleting the tenant's only pending_review document releases hasReviewedAiContent, so the next upload is
-// reviewed again. Real dev DB, throwaway tenant tag r11b (removed at the end). Run: npx tsx --env-file=.env.local tests/module11-flag-release-db.test.mts
+// reviewed again. Real dev DB, throwaway tenant tag r11b (removed at the end). Run: npx tsx --env-file=.env.local tests/ai-rag/module11-flag-release-db.test.mts
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
-import { prisma } from "../lib/prisma";
-import { withTenantContext } from "../lib/auth-db";
-import * as db from "../lib/rag/db";
-import { runDocumentPipeline, clearFileCache, type PipelineDeps, type StepApi } from "../lib/rag/pipeline";
-import type { ExtractBatch } from "../lib/rag/extract";
+import { prisma } from "../../lib/prisma";
+import { withTenantContext } from "../../lib/auth-db";
+import * as db from "../../lib/rag/db";
+import { runDocumentPipeline, clearFileCache, type PipelineDeps, type StepApi } from "../../lib/rag/pipeline";
+import type { ExtractBatch } from "../../lib/rag/extract";
 
 const TID = `r11b_${Date.now().toString(36)}`;
 const USER = process.env.R11A_USER || "dm_demo_usr_admin";

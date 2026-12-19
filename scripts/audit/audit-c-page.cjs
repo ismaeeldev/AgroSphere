@@ -1,11 +1,11 @@
-// DEV-ONLY (audit C): ONE page per browser launch. usage: node scripts/audit-c-page.cjs /dashboard/finance [grep-regex]
+// DEV-ONLY (audit C): ONE page per browser launch. usage: node scripts/audit/audit-c-page.cjs /dashboard/finance [grep-regex]
 const { chromium } = require("playwright");
-const { withBrowserLock } = require("./browserlock.cjs");
+const { withBrowserLock } = require("../dev/browserlock.cjs");
 const fs = require("fs");
 const path = require("path");
 const os = require("os");
 const base = "http://aucc1.localhost:3300";
-const out = path.join(__dirname, "../../docs/audit-evidence/C");
+const out = path.join(__dirname, "../../../docs/audit-evidence/C");
 const state = path.join(os.tmpdir(), "audit-c-state.json");
 const p = "/" + (process.argv[2] || "dashboard").replace(/^[/]+/, "").replace(/^.*Git[/]/, "");
 const re = process.argv[3] ? new RegExp(process.argv[3], "i") : null;

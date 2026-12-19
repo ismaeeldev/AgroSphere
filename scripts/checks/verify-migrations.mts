@@ -1,13 +1,13 @@
 // Module 15.3/15.5 - READ-ONLY check of prisma/migrations vs the _prisma_migrations table, plus direct RLS/role inspection.
-//   npx tsx --env-file=<env file> scripts/verify-migrations.mts            compare against the DB in DIRECT_URL/DATABASE_URL
-//   npx tsx scripts/verify-migrations.mts --list                           ordered migration plan from disk (no DB needed)
+//   npx tsx --env-file=<env file> scripts/checks/verify-migrations.mts            compare against the DB in DIRECT_URL/DATABASE_URL
+//   npx tsx scripts/checks/verify-migrations.mts --list                           ordered migration plan from disk (no DB needed)
 // Never writes. The one known checksum mismatch (20261019100830_add_rls_policies) is flagged as KNOWN, never altered.
 // Exit 1 on anything unexpected. Against a FRESH production DB before the first deploy, every migration shows as pending (expected).
 import path from "node:path";
 import { Pool, neonConfig } from "@neondatabase/serverless";
-import { KNOWN_CHECKSUM_MISMATCH, RLS_EXEMPT_TABLES, RLS_INSPECTION_SQL, compareMigrations, readDiskMigrations } from "../lib/deploy/migrations";
+import { KNOWN_CHECKSUM_MISMATCH, RLS_EXEMPT_TABLES, RLS_INSPECTION_SQL, compareMigrations, readDiskMigrations } from "../../lib/deploy/migrations";
 
-const dir = path.resolve(import.meta.dirname, "..", "prisma", "migrations");
+const dir = path.resolve(import.meta.dirname, "..", "..", "prisma", "migrations");
 const disk = readDiskMigrations(dir);
 if (process.argv.includes("--list")) {
   disk.forEach((m, i) => console.log(`${String(i + 1).padStart(3, " ")}  ${m.name}`));

@@ -1,11 +1,11 @@
 // Marketing pricing accuracy (no DB, no network). The public /pricing page must advertise exactly what billing seeds and enforces:
 // plan prices, which tier introduces each feature, staff-seat and storage limits, and the Stripe-fee wording.
-// Run: npx tsx tests/marketing-pricing-accuracy.test.mts
+// Run: npx tsx tests/marketing/marketing-pricing-accuracy.test.mts
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
-const root = path.resolve(import.meta.dirname, "..");
+const root = path.resolve(import.meta.dirname, "..", "..");
 const imp = (rel: string) => import(pathToFileURL(path.join(root, rel)).href);
 let pass = 0;
 const fails: string[] = [];

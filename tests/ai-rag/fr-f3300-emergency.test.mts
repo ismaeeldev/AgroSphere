@@ -1,7 +1,7 @@
 // F-3300 + F-3301 regression: emergency messages get fixed emergency guidance; the system prompt carries explicit safety rules.
-// Run: npx tsx tests/fr-f3300-emergency.test.mts
+// Run: npx tsx tests/ai-rag/fr-f3300-emergency.test.mts
 import { readFileSync } from "node:fs";
-import { detectEmergency, EMERGENCY_REPLY } from "../lib/ai/chat/emergency";
+import { detectEmergency, EMERGENCY_REPLY } from "../../lib/ai/chat/emergency";
 
 let failures = 0;
 function check(name: string, ok: boolean) {

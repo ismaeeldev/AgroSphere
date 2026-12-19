@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { DASH_THEME_COOKIE, DASH_THEME_SCRIPT, parseDashTheme } from "../lib/dashboard/theme-pref";
+import { DASH_THEME_COOKIE, DASH_THEME_SCRIPT, parseDashTheme } from "../../lib/dashboard/theme-pref";
 
 const t = (n: string, f: () => void) => { f(); console.log("ok ", n); };
 t("parse defaults to system", () => {

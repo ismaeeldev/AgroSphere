@@ -1,6 +1,6 @@
 // F-3031 regression: impersonation is rejected for the AI documents and chat-logs routes, as it already is for the
 // AI keys/settings routes. Checks that every route using guardAiRoute gets the rejection through the shared guard.
-// Run: npx tsx tests/fr-f3031-ai-impersonation.test.mts
+// Run: npx tsx tests/ai-rag/fr-f3031-ai-impersonation.test.mts
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 

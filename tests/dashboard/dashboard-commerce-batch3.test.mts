@@ -1,10 +1,10 @@
 // COMMERCE batch 3: discount totals and bundle price math reconcile with an independent calculation.
-// Run: npx tsx tests/dashboard-commerce-batch3.test.mts
+// Run: npx tsx tests/dashboard/dashboard-commerce-batch3.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { discountOffMinor, previewDiscount } from "../lib/discounts/preview";
-import { applyDiscountToLineItems } from "../lib/discounts/apply";
-import { allocateBundleUnitPrices, bundleSavings } from "../lib/bundles/shared";
+import { discountOffMinor, previewDiscount } from "../../lib/discounts/preview";
+import { applyDiscountToLineItems } from "../../lib/discounts/apply";
+import { allocateBundleUnitPrices, bundleSavings } from "../../lib/bundles/shared";
 
 // Independent calc: BigInt, no floats. value is given as basis points / minor units.
 function pctOff(baseMinor: number, bp: number): number {

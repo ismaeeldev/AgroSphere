@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { disclaimerVersionOf, DIAGNOSIS_DISCLAIMER_TEXT, DIAGNOSIS_DISCLAIMER_VERSION } from "../lib/diagnosis/config";
+import { disclaimerVersionOf, DIAGNOSIS_DISCLAIMER_TEXT, DIAGNOSIS_DISCLAIMER_VERSION } from "../../lib/diagnosis/config";
 test("version is stable for the same text and changes with it", () => {
   assert.equal(disclaimerVersionOf(DIAGNOSIS_DISCLAIMER_TEXT), DIAGNOSIS_DISCLAIMER_VERSION);
   assert.notEqual(disclaimerVersionOf(DIAGNOSIS_DISCLAIMER_TEXT + "!"), DIAGNOSIS_DISCLAIMER_VERSION);

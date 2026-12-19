@@ -4,14 +4,14 @@
 //  - guided diagnosis follow-up: transitions, expiry, replay, skipped step, tampered answer, foreign request, flag off, retention
 //  - dashboard settings + chat-logs handlers (plan gate, CSRF, validation, audit, thumbs-down filter, monthly usage)
 // Only the session layer is stubbed (tests/helpers/r12i.mts + a customer-session stub). Run:
-//   npx tsx --env-file=.env.local tests/rag2-db.test.mts
+//   npx tsx --env-file=.env.local tests/ai-rag/rag2-db.test.mts
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import Module from "node:module";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
-import { actAs, call, createTenant, installSessionStub, isolated, purgeTenant } from "./helpers/r12i.mts";
+import { actAs, call, createTenant, installSessionStub, isolated, purgeTenant } from "../helpers/r12i.mts";
 
 installSessionStub();
 const TAG = "rg2";
@@ -36,16 +36,16 @@ const als = new AsyncLocalStorage<{ customer: { id: string; name: string; email:
   };
 }
 
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const { executeToolCall } = await import("../lib/ai/tools/registry");
-const { TOOL_NAMES } = await import("../lib/ai/tools/tool-names");
-const { signAnonymousId, ANONYMOUS_ID_COOKIE_NAME } = await import("../lib/guest-identity");
-const { saveFeedback, loadOwnFeedback } = await import("../lib/ai/chat/feedback");
-const { startFollowup, answerFollowup } = await import("../lib/diagnosis/followup/service");
-const { listChatLogs, getFeedbackSummary } = await import("../lib/rag/chat-logs");
-const { getAgentMonthlyUsage } = await import("../lib/ai/tools/usage");
-const { anonymizeDiagnosisRows } = await import("../lib/retention/anonymize-diagnosis");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const { executeToolCall } = await import("../../lib/ai/tools/registry");
+const { TOOL_NAMES } = await import("../../lib/ai/tools/tool-names");
+const { signAnonymousId, ANONYMOUS_ID_COOKIE_NAME } = await import("../../lib/guest-identity");
+const { saveFeedback, loadOwnFeedback } = await import("../../lib/ai/chat/feedback");
+const { startFollowup, answerFollowup } = await import("../../lib/diagnosis/followup/service");
+const { listChatLogs, getFeedbackSummary } = await import("../../lib/rag/chat-logs");
+const { getAgentMonthlyUsage } = await import("../../lib/ai/tools/usage");
+const { anonymizeDiagnosisRows } = await import("../../lib/retention/anonymize-diagnosis");
 
 let A = "";
 let Bt = "";
@@ -332,7 +332,7 @@ const errShape = (r: R) => {
 
 describe("POST /api/chat/feedback handler", () => {
   it("rejects a cross-origin request (CSRF) and an unknown / non-business tenant with the error shape", async () => {
-    const fb = await import("../app/api/chat/feedback/route");
+    const fb = await import("../../app/api/chat/feedback/route");
     const csrf = await send(fb, sfReq(subA, "/api/chat/feedback", { origin: "http://evil.example", cookie: anonCookie(anonA), body: { messageId: msgA, rating: "up" } }));
     assert.equal(csrf.status, 403);
     const noOrigin = await send(fb, sfReq(subA, "/api/chat/feedback", { origin: null, cookie: anonCookie(anonA), body: { messageId: msgA, rating: "up" } }));
@@ -345,7 +345,7 @@ describe("POST /api/chat/feedback handler", () => {
     assert.equal(ghost.status, 404);
   });
   it("validates the body, saves, and keeps votes private to the visitor", async () => {
-    const fb = await import("../app/api/chat/feedback/route");
+    const fb = await import("../../app/api/chat/feedback/route");
     const c = anonCookie(anonA);
     for (const bad of [{}, { messageId: msgA }, { messageId: msgA, rating: "love" }, { messageId: msgA, rating: "up", reason: "wrong" }, { messageId: msgA, rating: "down", reason: "not-in-list" }, { messageId: "x", rating: "up" }, { messageId: msgA, rating: "up", extra: 1 }]) {
       const r = await send(fb, sfReq(subA, "/api/chat/feedback", { cookie: c, body: bad }));
@@ -367,7 +367,7 @@ describe("POST /api/chat/feedback handler", () => {
     assert.equal((await send(fb, sfReq(subA, "/api/chat/feedback", { cookie: c, body: { messageId: msgB, rating: "up" } }))).status, 404);
   });
   it("is rate limited per visitor (429 + Retry-After, error shape)", async () => {
-    const fb = await import("../app/api/chat/feedback/route");
+    const fb = await import("../../app/api/chat/feedback/route");
     const c = anonCookie(randomUUID());
     let last: R | null = null;
     for (let i = 0; i < 22; i++) last = await send(fb, sfReq(subA, "/api/chat/feedback", { cookie: c, body: { messageId: msgA, rating: "up" } }));
@@ -380,7 +380,7 @@ describe("POST /api/chat/feedback handler", () => {
 
 describe("POST /api/chat error shapes (no vendor call is reachable from these paths)", () => {
   it("404 when the chatbot is not live, 409 without an acknowledged session, 400 on an empty message", async () => {
-    const chat = await import("../app/api/chat/route");
+    const chat = await import("../../app/api/chat/route");
     const off = await send(chat, sfReq(subS, "/api/chat", { cookie: anonCookie(anonA), body: { sessionId: sessA, message: "hi" } }));
     assert.equal(off.status, 404);
     errShape(off);
@@ -501,7 +501,7 @@ describe("guided diagnosis follow-up (service + handler)", () => {
     await withTenantContext(A, (tx) => tx.product.update({ where: { id: f.neem }, data: { isActive: true } }));
   });
   it("handler: CSRF, plan gate, validation, rate limit and error shape", async () => {
-    const h = await import("../app/api/diagnose/followup/route");
+    const h = await import("../../app/api/diagnose/followup/route");
     const c = anonCookie(anon);
     assert.equal((await send(h, sfReq(subA, "/api/diagnose/followup", { origin: "http://evil.example", cookie: c, body: { action: "start", requestId: reqId } }))).status, 403);
     const startup = await send(h, sfReq(subS, "/api/diagnose/followup", { cookie: c, body: { action: "start", requestId: reqId } }));
@@ -537,7 +537,7 @@ describe("guided diagnosis follow-up (service + handler)", () => {
 // ---- dashboard settings + chat-logs handlers -------------------------------------------------------------------------
 describe("dashboard AI settings + chat logs handlers", () => {
   it("settings: plan gate, role gate, CSRF, validation, persistence, audit", async () => {
-    const settings = await import("../app/api/dashboard/ai/settings/route");
+    const settings = await import("../../app/api/dashboard/ai/settings/route");
     await isolated(async () => {
       // startup tenant: plan required (403) even for its owner
       await withTenantContext(S, (tx) => tx.user.create({ data: { id: `${TAG}_ownerS_${run}`, tenantId: S, roles: ["tenant_owner"], name: "o", email: `${TAG}-ownerS-${run}@example.test`, passwordHash: "x" } }));
@@ -588,7 +588,7 @@ describe("dashboard AI settings + chat logs handlers", () => {
     });
   });
   it("chat-logs route: Business gate, thumbs-down filter, first page carries the totals", async () => {
-    const logs = await import("../app/api/dashboard/ai/chat-logs/route");
+    const logs = await import("../../app/api/dashboard/ai/chat-logs/route");
     await isolated(async () => {
       actAs({ id: f.ownerA, tenantId: A, roles: ["tenant_owner"] });
       const all = await call(logs, { method: "GET", tenantId: A, subdomain: subA });

@@ -1,4 +1,4 @@
-// Commerce live-audit regressions (source-level). Run: npx tsx tests/dashboard-commerce-audit.test.mts
+// Commerce live-audit regressions (source-level). Run: npx tsx tests/dashboard/dashboard-commerce-audit.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

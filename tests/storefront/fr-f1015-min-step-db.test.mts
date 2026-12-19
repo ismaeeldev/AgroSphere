@@ -1,11 +1,11 @@
 // F-1015 (real Neon, THROWAWAY tenant, purged): minimum order quantity and pack multiples are enforced at checkout with clear messages; the database refuses 0.
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const H = await import("./helpers/audit-a.mts");
-const { readCheckoutCart, findStockConflicts } = await import("../lib/checkout/cart");
-const { stockConflictMessage } = await import("../lib/checkout/shared");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const H = await import("../helpers/audit-a.mts");
+const { readCheckoutCart, findStockConflicts } = await import("../../lib/checkout/cart");
+const { stockConflictMessage } = await import("../../lib/checkout/shared");
 const fx = await H.seedTenant("business", [10, 20], [500, 500]);
 after(async () => { await H.purgeAll(fx.T); await prisma.$disconnect(); });
 const check = async (qty: number) => { await H.fillCart(fx, fx.c1, [[0, qty]]); return findStockConflicts((await readCheckoutCart(fx.T, fx.c1))!.lines); };

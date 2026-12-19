@@ -1,25 +1,25 @@
 // Audit B (task 1): tenant lifecycle transition matrix through the REAL super-admin route handlers (owner session + valid step-up proof):
 // every legal and illegal transition, replay/idempotency, concurrent admin actions on one tenant, suspend effects (tenant-cache status,
 // storefront resolution, dashboard guard incl. the SRS 2.2.3 in-flight fulfillment exception), delete -> retired subdomain -> restore.
-// Throwaway tenants + a throwaway platform owner, purged. Run: npx tsx --env-file=.env.local tests/superadmin-b-lifecycle-matrix-db.test.mts
-import { installCookieJar, jar, createPlatformUser, mkSession, callPlatform, cleanupPlatformUsers } from "./helpers/superadmin-a.mts";
-import { createTenant, purgeTenant } from "./helpers/r12i.mts";
+// Throwaway tenants + a throwaway platform owner, purged. Run: npx tsx --env-file=.env.local tests/superadmin/superadmin-b-lifecycle-matrix-db.test.mts
+import { installCookieJar, jar, createPlatformUser, mkSession, callPlatform, cleanupPlatformUsers } from "../helpers/superadmin-a.mts";
+import { createTenant, purgeTenant } from "../helpers/r12i.mts";
 
 installCookieJar();
 const run = Date.now().toString(36);
-const { prisma } = await import("../lib/prisma");
-const { issueStepUpToken } = await import("../lib/guards/require-recent-mfa");
-const { stepUpBinder } = await import("../lib/guards/step-up");
-const { getCachedTenant } = await import("../lib/tenant-cache");
-const { classifyStorefrontTenant } = await import("../lib/storefront/resolve-tenant");
-const { inngest } = await import("../lib/inngest/client");
+const { prisma } = await import("../../lib/prisma");
+const { issueStepUpToken } = await import("../../lib/guards/require-recent-mfa");
+const { stepUpBinder } = await import("../../lib/guards/step-up");
+const { getCachedTenant } = await import("../../lib/tenant-cache");
+const { classifyStorefrontTenant } = await import("../../lib/storefront/resolve-tenant");
+const { inngest } = await import("../../lib/inngest/client");
 (inngest as { send: unknown }).send = async () => ({ ids: [] }); // no Inngest dev server in tests
 console.log("t0 imports");
-const suspend = await import("../app/api/super-admin/tenants/[id]/suspend/route");
-const reactivate = await import("../app/api/super-admin/tenants/[id]/reactivate/route");
-const del = await import("../app/api/super-admin/tenants/[id]/delete/route");
-const restore = await import("../app/api/super-admin/tenants/[id]/restore/route");
-const reject = await import("../app/api/super-admin/tenants/[id]/reject/route");
+const suspend = await import("../../app/api/super-admin/tenants/[id]/suspend/route");
+const reactivate = await import("../../app/api/super-admin/tenants/[id]/reactivate/route");
+const del = await import("../../app/api/super-admin/tenants/[id]/delete/route");
+const restore = await import("../../app/api/super-admin/tenants/[id]/restore/route");
+const reject = await import("../../app/api/super-admin/tenants/[id]/reject/route");
 
 let failed = 0;
 const check = (n: string, c: boolean, d = "") => { console.log(`${c ? "ok  " : "FAIL"} - ${n}${d ? `  [${d}]` : ""}`); if (!c) failed++; };
@@ -44,7 +44,7 @@ const mk = async (tag: string, data: Record<string, unknown> = {}) => {
 };
 const row = (id: string) => prisma.tenant.findUniqueOrThrow({ where: { id }, select: { status: true, suspensionReason: true, deletedAt: true, subdomainRetired: true, deletionRecoveryExpiresAt: true } });
 const auditN = async (id: string, action: string) => {
-  const { withPlatformContext } = await import("../lib/auth-db");
+  const { withPlatformContext } = await import("../../lib/auth-db");
   return withPlatformContext((tx) => tx.auditLog.count({ where: { targetId: id, action } }));
 };
 
@@ -65,7 +65,7 @@ try {
   const cached = await getCachedTenant(a.sub);
   check("tenant cache shows suspended right after suspend (invalidated, not stale 45s)", cached?.status === "suspended", cached?.status);
   check("storefront resolution blocks a suspended tenant", classifyStorefrontTenant(cached) === "blocked");
-  const guard = await import("../lib/guards/reject-if-tenant-suspended");
+  const guard = await import("../../lib/guards/reject-if-tenant-suspended");
   const fakeSession = (tenantId: string) => ({ user: { id: "u", tenantId, roles: ["tenant_owner"], isImpersonation: false } }) as never;
   const rej = async (path: string) => guard.rejectIfTenantSuspended(fakeSession(a.id), path).then(() => "allowed", (e) => (e as { type?: string }).type ?? "blocked");
   check("suspended: product write path blocked", (await rej("/dashboard/products")) === "tenant_suspended");

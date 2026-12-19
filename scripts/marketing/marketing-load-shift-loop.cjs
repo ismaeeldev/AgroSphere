@@ -1,6 +1,6 @@
-// Repeats a cold load of one page and prints layout-shift entries with rects. Usage: node scripts/marketing-load-shift-loop.cjs /pricing 1440 10
+// Repeats a cold load of one page and prints layout-shift entries with rects. Usage: node scripts/marketing/marketing-load-shift-loop.cjs /pricing 1440 10
 const { chromium } = require("playwright");
-const { withBrowserLock } = require("./browserlock.cjs");
+const { withBrowserLock } = require("../dev/browserlock.cjs");
 const [path = "/pricing", w = "1440", n = "10"] = process.argv.slice(2);
 const INIT = `window.__ls=[];new PerformanceObserver(l=>{for(const e of l.getEntries()){if(e.hadRecentInput)continue;window.__ls.push({v:+e.value.toFixed(4),t:Math.round(e.startTime),s:(e.sources||[]).slice(0,4).map(s=>({n:s.node&&(s.node.nodeName+'.'+String(s.node.className||'').slice(0,50)),p:[s.previousRect.x,s.previousRect.y,s.previousRect.width,s.previousRect.height].map(Math.round),c:[s.currentRect.x,s.currentRect.y,s.currentRect.width,s.currentRect.height].map(Math.round)}))})}}).observe({type:'layout-shift',buffered:true});`;
 (async () => {

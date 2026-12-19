@@ -1,12 +1,12 @@
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
-import { parseCancelReason } from "../lib/orders/cancel-reasons";
+import { parseCancelReason } from "../../lib/orders/cancel-reasons";
 
-const { prisma } = await import("../lib/prisma");
-const { inngest } = await import("../lib/inngest/client");
-const H = await import("./helpers/audit-a.mts");
-const sm = await import("../lib/orders/state-machine");
-const { saveCancelReason } = await import("../lib/orders/save-cancel-reason");
+const { prisma } = await import("../../lib/prisma");
+const { inngest } = await import("../../lib/inngest/client");
+const H = await import("../helpers/audit-a.mts");
+const sm = await import("../../lib/orders/state-machine");
+const { saveCancelReason } = await import("../../lib/orders/save-cancel-reason");
 await H.captureEmails();
 (inngest as unknown as { send: unknown }).send = async () => ({ ids: ["x"] });
 const fx = await H.seedTenant("standard", [10], [50]);

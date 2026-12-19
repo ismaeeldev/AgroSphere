@@ -1,5 +1,5 @@
 // F-006 regression: marketing copy must not promise continuous backup (the system takes a regular logical dump).
-// Run: npx tsx tests/fr-f006-backup-claim.test.mts
+// Run: npx tsx tests/storefront/fr-f006-backup-claim.test.mts
 import { readFileSync } from "node:fs";
 
 let failures = 0;

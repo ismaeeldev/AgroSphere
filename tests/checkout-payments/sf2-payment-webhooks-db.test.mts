@@ -3,21 +3,21 @@
 // replaced), never to a real address. Covers: pre-Stripe gate (not onboarded) + readiness helper, session params (cancel_url, tax,
 // destination charge, no platform-fee wording), paid -> payment_confirmed (stock once, tax/total from Stripe, cart cleared, one email),
 // replay idempotency, amount-mismatch parking, expired session, async failure, partial then full refund, dispute open/closed.
-// Run: npx tsx --env-file=.env.local tests/sf2-payment-webhooks-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/checkout-payments/sf2-payment-webhooks-db.test.mts
 import assert from "node:assert/strict";
 
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const { provisionDemoTenant, deleteThrowawayDemoTenant } = await import("../lib/demo/provision");
-const { resend } = await import("../lib/resend");
-const { handlePaymentConfirmation } = await import("../lib/stripe/handlers/payment-confirmation");
-const { handleSessionExpired } = await import("../lib/stripe/handlers/session-expired");
-const { handleAsyncPaymentFailed } = await import("../lib/stripe/handlers/async-payment");
-const { processChargeRefunded } = await import("../lib/stripe/handlers/refund");
-const { processDispute } = await import("../lib/stripe/handlers/dispute");
-const { getPaymentReadiness } = await import("../lib/checkout/readiness");
-const { createStripeCheckoutSession, CheckoutUnavailableError } = await import("../lib/checkout/stripe-session");
-const { buildCheckoutSessionParams } = await import("../lib/checkout/take-rate");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const { provisionDemoTenant, deleteThrowawayDemoTenant } = await import("../../lib/demo/provision");
+const { resend } = await import("../../lib/resend");
+const { handlePaymentConfirmation } = await import("../../lib/stripe/handlers/payment-confirmation");
+const { handleSessionExpired } = await import("../../lib/stripe/handlers/session-expired");
+const { handleAsyncPaymentFailed } = await import("../../lib/stripe/handlers/async-payment");
+const { processChargeRefunded } = await import("../../lib/stripe/handlers/refund");
+const { processDispute } = await import("../../lib/stripe/handlers/dispute");
+const { getPaymentReadiness } = await import("../../lib/checkout/readiness");
+const { createStripeCheckoutSession, CheckoutUnavailableError } = await import("../../lib/checkout/stripe-session");
+const { buildCheckoutSessionParams } = await import("../../lib/checkout/take-rate");
 
 // ---- email capture: NOTHING leaves the machine ------------------------------------------------------------------------------------
 const sent: { to: unknown; subject: string; html: string }[] = [];
@@ -183,7 +183,7 @@ try {
   ok("dispute: created -> disputed with reason + evidence deadline; closed(won) -> outcome won");
 
   // 8. Customer-facing order detail + timeline (profile order tracking)
-  const { getCustomerOrderDetail } = await import("../lib/profile/order-detail");
+  const { getCustomerOrderDetail } = await import("../../lib/profile/order-detail");
   const detail = await getCustomerOrderDetail(T, cust.id, o1.id);
   assert.ok(detail);
   assert.equal(detail!.status, "refunded");

@@ -1,4 +1,4 @@
-// Dashboard coverage guard. Run: npx tsx scripts/check-dashboard-coverage.mts
+// Dashboard coverage guard. Run: npx tsx scripts/checks/check-dashboard-coverage.mts
 //   --json            print the full per-file inventory (used to build docs/DASHBOARD-COVERAGE-AUDIT.md)
 //   --write-manifest  regenerate docs/dashboard-coverage-manifest.json (human review required: it is the "reviewed" list)
 // Enumerates app/(dashboard)/** and components/dashboard/** (tier "dashboard") plus every shared file they import
@@ -14,7 +14,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 
-export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const TREE_ROOTS = ["app/(dashboard)", "components/dashboard"];
 const SHARED_DIRS = ["components", "context", "hooks"];
 const EXTS = [".tsx", ".ts"];
@@ -392,7 +392,7 @@ if (isMain) {
   const { violations, inventory } = run();
   if (args.includes("--write-manifest")) {
     const files = Object.values(inventory).map(({ path: p, tier, kind, runtime }) => ({ path: p, tier, kind, runtime })).sort((a, b) => a.path.localeCompare(b.path));
-    const out: Manifest = { generatedBy: "scripts/check-dashboard-coverage.mts --write-manifest", note: "Reviewed dashboard files. A file under app/(dashboard), components/dashboard, or imported by them must be listed here (with its classification) or check:dashboard fails. Regenerate only after reviewing new files against docs/DASHBOARD-DESIGN-SYSTEM.md.", files };
+    const out: Manifest = { generatedBy: "scripts/checks/check-dashboard-coverage.mts --write-manifest", note: "Reviewed dashboard files. A file under app/(dashboard), components/dashboard, or imported by them must be listed here (with its classification) or check:dashboard fails. Regenerate only after reviewing new files against docs/DASHBOARD-DESIGN-SYSTEM.md.", files };
     fs.writeFileSync(path.join(ROOT, "..", "docs", "dashboard-coverage-manifest.json"), JSON.stringify(out, null, 1) + "\n");
     console.log(`manifest written: ${files.length} files`);
   }

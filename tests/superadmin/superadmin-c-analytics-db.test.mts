@@ -1,14 +1,14 @@
 // Super Admin audit C-01..: platform KPIs (MRR, plan mix, GMV, leaderboard, signups, churn) equal an INDEPENDENT JS recomputation over
 // a known dataset seeded into THROWAWAY tenants. Because the dev DB holds other tenants, every platform metric is measured as
-// (after seeding) - (before seeding). Run: npx tsx --env-file=.env.local tests/superadmin-c-analytics-db.test.mts
+// (after seeding) - (before seeding). Run: npx tsx --env-file=.env.local tests/superadmin/superadmin-c-analytics-db.test.mts
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { prisma } from "../lib/prisma";
-import { withTenantContext } from "../lib/auth-db";
-import { createTenant, purgeTenant } from "./helpers/r12i.mts";
-import { getPlatformMRRByTier } from "../lib/billing/platform-mrr";
-import { getRangeTotals } from "../lib/platform-analytics/range-totals";
-import { platformAnalyticsDb, getLeaderboard, getPlanTierDistribution, getPlatformGmv, getSignupTrend, getTenantStatusCounts } from "../lib/platform-analytics-db";
+import { prisma } from "../../lib/prisma";
+import { withTenantContext } from "../../lib/auth-db";
+import { createTenant, purgeTenant } from "../helpers/r12i.mts";
+import { getPlatformMRRByTier } from "../../lib/billing/platform-mrr";
+import { getRangeTotals } from "../../lib/platform-analytics/range-totals";
+import { platformAnalyticsDb, getLeaderboard, getPlanTierDistribution, getPlatformGmv, getSignupTrend, getTenantStatusCounts } from "../../lib/platform-analytics-db";
 
 const SUB = `sacan${Date.now().toString(36)}`;
 const ids: string[] = [];

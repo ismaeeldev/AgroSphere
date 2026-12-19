@@ -4,9 +4,9 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { randomBytes } from "node:crypto";
-import { decryptBackup, sha256Hex } from "../lib/backup/crypto";
-import { runLogicalBackup, pruneBackups, BACKUP_PREFIX, type BackupRecorder } from "../lib/backup/run";
-import { LocalDirBackupStorage, MemoryBackupStorage } from "../lib/backup/storage";
+import { decryptBackup, sha256Hex } from "../../lib/backup/crypto";
+import { runLogicalBackup, pruneBackups, BACKUP_PREFIX, type BackupRecorder } from "../../lib/backup/run";
+import { LocalDirBackupStorage, MemoryBackupStorage } from "../../lib/backup/storage";
 
 let failed = 0;
 const check = (name: string, ok: boolean) => { console.log(`${ok ? "PASS" : "FAIL"} ${name}`); if (!ok) failed++; };

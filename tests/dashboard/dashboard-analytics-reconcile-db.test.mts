@@ -2,18 +2,18 @@
 // Analytics CLV / cohort / product trend / funnel, Diagnosis stats) equals an INDEPENDENT JS calculation over a known dataset
 // seeded into THROWAWAY tenants (real Neon). Tenant time zone America/Los_Angeles on purpose: it has a DST end (1 Nov 2026)
 // inside the 30-day window and puts "late evening local" orders on the next UTC day.
-// Run: npx tsx --env-file=.env.local tests/dashboard-analytics-reconcile-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/dashboard/dashboard-analytics-reconcile-db.test.mts
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { prisma } from "../lib/prisma";
-import { withTenantContext } from "../lib/auth-db";
-import { createTenant, purgeTenant } from "./helpers/r12i.mts";
-import { getFinanceOverview, getRevenueForWindow } from "../lib/finance/queries";
-import { getRevenueWidget } from "../lib/dashboard-home/widgets";
-import { getRevenueTrend } from "../lib/dashboard-home/panels";
-import { getCohortRetention, getCustomerLifetimeValue, getDiagnosisFunnel, getProductPerformanceTrend } from "../lib/analytics/queries";
-import { loadDiagnosisStats } from "../lib/diagnosis/dashboard";
-import { toMinor } from "../lib/dashboard/chart-math";
+import { prisma } from "../../lib/prisma";
+import { withTenantContext } from "../../lib/auth-db";
+import { createTenant, purgeTenant } from "../helpers/r12i.mts";
+import { getFinanceOverview, getRevenueForWindow } from "../../lib/finance/queries";
+import { getRevenueWidget } from "../../lib/dashboard-home/widgets";
+import { getRevenueTrend } from "../../lib/dashboard-home/panels";
+import { getCohortRetention, getCustomerLifetimeValue, getDiagnosisFunnel, getProductPerformanceTrend } from "../../lib/analytics/queries";
+import { loadDiagnosisStats } from "../../lib/diagnosis/dashboard";
+import { toMinor } from "../../lib/dashboard/chart-math";
 
 const TZ = "America/Los_Angeles";
 const SUB = `chartsrec${Date.now().toString(36)}`;

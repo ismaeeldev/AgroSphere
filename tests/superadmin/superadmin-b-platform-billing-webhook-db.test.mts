@@ -1,13 +1,13 @@
 // Audit B: platform billing webhook handlers - duplicate / late / out-of-order delivery, reactivation rules, Connect events ignored.
 // Handlers are called with injected side effects (no email, no Redis). One throwaway tenant, purged.
-// Run: npx tsx --env-file=.env.local tests/superadmin-b-platform-billing-webhook-db.test.mts
-import { createTenant, purgeTenant } from "./helpers/r12i.mts";
+// Run: npx tsx --env-file=.env.local tests/superadmin/superadmin-b-platform-billing-webhook-db.test.mts
+import { createTenant, purgeTenant } from "../helpers/r12i.mts";
 
 const run = Date.now().toString(36);
-const { prisma } = await import("../lib/prisma");
-const { withPlatformContext } = await import("../lib/auth-db");
-const B = await import("../lib/stripe/handlers/platform-billing");
-const { reactivateTenant } = await import("../lib/tenant-lifecycle");
+const { prisma } = await import("../../lib/prisma");
+const { withPlatformContext } = await import("../../lib/auth-db");
+const B = await import("../../lib/stripe/handlers/platform-billing");
+const { reactivateTenant } = await import("../../lib/tenant-lifecycle");
 let failed = 0;
 const check = (n: string, c: boolean, d = "") => { console.log(`${c ? "ok  " : "FAIL"} - ${n}${d ? `  [${d}]` : ""}`); if (!c) failed++; };
 

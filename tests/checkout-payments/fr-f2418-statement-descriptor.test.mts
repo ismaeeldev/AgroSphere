@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { statementDescriptorSuffix } from "../lib/checkout/take-rate";
+import { statementDescriptorSuffix } from "../../lib/checkout/take-rate";
 test("suffix rules", () => {
   assert.equal(statementDescriptorSuffix("Green Valley Agro"), "GREEN VALLEY AGRO");
   assert.equal(statementDescriptorSuffix("Café d'Élite *Seeds* & Co <b>"), "CAFE D ELITE SEEDS CO");
@@ -12,7 +12,7 @@ test("suffix rules", () => {
   assert.equal(statementDescriptorSuffix("किसान"), undefined, "non-latin only -> platform descriptor alone");
 });
 test("builder passes it on the PaymentIntent", () => {
-  const t = readFileSync(new URL("../lib/checkout/take-rate.ts", import.meta.url), "utf8");
+  const t = readFileSync(new URL("../../lib/checkout/take-rate.ts", import.meta.url), "utf8");
   assert.ok(t.includes("statement_descriptor_suffix: statementDescriptorSuffix(input.storeName)"));
-  assert.ok(readFileSync(new URL("../lib/checkout/stripe-session.ts", import.meta.url), "utf8").includes("storeName: tenant.name"));
+  assert.ok(readFileSync(new URL("../../lib/checkout/stripe-session.ts", import.meta.url), "utf8").includes("storeName: tenant.name"));
 });

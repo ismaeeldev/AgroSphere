@@ -2,10 +2,10 @@
 // because the diagnosis does not know the farmer's crop. A product with no crop list is still recommendable.
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const H = await import("./helpers/audit-a.mts");
-const { findRecommendedProducts } = await import("../lib/diagnosis/match");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const H = await import("../helpers/audit-a.mts");
+const { findRecommendedProducts } = await import("../../lib/diagnosis/match");
 const fx = await H.seedTenant("business", [10, 20], [50, 50]);
 after(async () => { await H.purgeAll(fx.T); await prisma.$disconnect(); });
 describe("F-2733 diagnosis recommendations need a crop-free label", () => {

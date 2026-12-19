@@ -1,27 +1,27 @@
 // Audit B task 4 (simulated, safe on the shared DB): (A) Neon connection reset injected at the END of a platform transaction (all writes executed,
 // then the connection "dies" before commit) for suspend / delete / restore / approve / regulatory: the transaction must roll back with NO partial
 // state (no status change, no audit row, no owner user). (B) jobs "killed" mid-step then retried: no double effects.
-// Run: npx tsx --env-file=.env.local tests/superadmin-b-fault-resilience-db.test.mts
-import { installCookieJar, jar, createPlatformUser, mkSession, callPlatform, cleanupPlatformUsers } from "./helpers/superadmin-a.mts";
-import { createTenant, purgeTenant } from "./helpers/r12i.mts";
+// Run: npx tsx --env-file=.env.local tests/superadmin/superadmin-b-fault-resilience-db.test.mts
+import { installCookieJar, jar, createPlatformUser, mkSession, callPlatform, cleanupPlatformUsers } from "../helpers/superadmin-a.mts";
+import { createTenant, purgeTenant } from "../helpers/r12i.mts";
 
 installCookieJar();
 const run = Date.now().toString(36);
-const { prisma } = await import("../lib/prisma");
-const { withPlatformContext, withTenantContext } = await import("../lib/auth-db");
-const { issueStepUpToken } = await import("../lib/guards/require-recent-mfa");
-const { hashSessionToken } = await import("../lib/auth/session-token");
+const { prisma } = await import("../../lib/prisma");
+const { withPlatformContext, withTenantContext } = await import("../../lib/auth-db");
+const { issueStepUpToken } = await import("../../lib/guards/require-recent-mfa");
+const { hashSessionToken } = await import("../../lib/auth/session-token");
 const { generateSecret } = await import("otplib");
-const { inngest } = await import("../lib/inngest/client");
+const { inngest } = await import("../../lib/inngest/client");
 (inngest as { send: unknown }).send = async () => ({ ids: [] });
-const suspend = await import("../app/api/super-admin/tenants/[id]/suspend/route");
-const del = await import("../app/api/super-admin/tenants/[id]/delete/route");
-const restore = await import("../app/api/super-admin/tenants/[id]/restore/route");
-const approve = await import("../app/api/super-admin/tenants/[id]/approve/route");
-const regulatory = await import("../app/api/super-admin/tenants/[id]/regulatory/route");
-const L = await import("../lib/customer-export-links");
-const { runOnboardingSequence } = await import("../lib/onboarding-sequence");
-const { runPriceReconcile } = await import("../lib/billing/price-reconcile");
+const suspend = await import("../../app/api/super-admin/tenants/[id]/suspend/route");
+const del = await import("../../app/api/super-admin/tenants/[id]/delete/route");
+const restore = await import("../../app/api/super-admin/tenants/[id]/restore/route");
+const approve = await import("../../app/api/super-admin/tenants/[id]/approve/route");
+const regulatory = await import("../../app/api/super-admin/tenants/[id]/regulatory/route");
+const L = await import("../../lib/customer-export-links");
+const { runOnboardingSequence } = await import("../../lib/onboarding-sequence");
+const { runPriceReconcile } = await import("../../lib/billing/price-reconcile");
 
 let failed = 0;
 const check = (n: string, c: boolean, d = "") => { console.log(`${c ? "ok  " : "FAIL"} - ${n}${d ? `  [${d}]` : ""}`); if (!c) failed++; };

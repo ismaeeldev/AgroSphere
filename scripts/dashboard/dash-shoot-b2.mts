@@ -1,4 +1,4 @@
-// DEV-ONLY: batch-2 screenshots. usage: npx tsx scripts/dash-shoot-b2.mts [slug ...]  (auth pages use a fresh context)
+// DEV-ONLY: batch-2 screenshots. usage: npx tsx scripts/dashboard/dash-shoot-b2.mts [slug ...]  (auth pages use a fresh context)
 import { chromium } from "playwright";
 import { mkdirSync } from "node:fs";
 const base = process.env.DASH_BASE ?? "http://demo.localhost:3000";

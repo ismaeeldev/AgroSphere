@@ -1,4 +1,4 @@
-// DEV-ONLY: commerce batch-2 screenshots. usage: npx tsx scripts/dash-shoot-commerce3.mts [slug ...] [--w=1440,390] [--theme=light]
+// DEV-ONLY: commerce batch-2 screenshots. usage: npx tsx scripts/dashboard/dash-shoot-commerce3.mts [slug ...] [--w=1440,390] [--theme=light]
 import { chromium } from "playwright";
 import { mkdirSync } from "node:fs";
 const base = process.env.DASH_BASE ?? "http://demo.localhost:3000";

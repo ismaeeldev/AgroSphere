@@ -1,5 +1,5 @@
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
 const { Client } = await import("./audit-b-lib.mts");
 const t = await prisma.tenant.findFirstOrThrow({ where: { subdomain: "cmrc3" }, select: { id: true } });
 const o = await withTenantContext(t.id, (tx) => tx.order.findFirst({ where: { tenantId: t.id, shippingAddress: { path: ["line1"], equals: "ZZMARKER-ADDR-9731" }, customer: { email: "auditb2@example.test" } }, select: { id: true } }));

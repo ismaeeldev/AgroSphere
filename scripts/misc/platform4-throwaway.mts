@@ -1,7 +1,7 @@
 // DEV-ONLY: PLATFORM batch-4 throwaway tenant "pfb4" (demo-seeded).  create | purge
-//   npx tsx --env-file=.env.local scripts/commerce2-throwaway.mts create|purge
-const { prisma } = await import("../lib/prisma");
-const { provisionDemoTenant, deleteThrowawayDemoTenant } = await import("../lib/demo/provision");
+//   npx tsx --env-file=.env.local scripts/storefront/commerce2-throwaway.mts create|purge
+const { prisma } = await import("../../lib/prisma");
+const { provisionDemoTenant, deleteThrowawayDemoTenant } = await import("../../lib/demo/provision");
 const SUB = "pfb4";
 const mode = process.argv[2];
 try {

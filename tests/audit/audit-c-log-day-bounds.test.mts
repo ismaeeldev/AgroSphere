@@ -1,7 +1,7 @@
-// Audit C-011: audit-log and diagnosis-log from/to filters use the TENANT-LOCAL day (was UTC). Run: npx tsx tests/audit-c-log-day-bounds.test.mts
+// Audit C-011: audit-log and diagnosis-log from/to filters use the TENANT-LOCAL day (was UTC). Run: npx tsx tests/audit/audit-c-log-day-bounds.test.mts
 import assert from "node:assert/strict";
-import { parseAuditQuery } from "../lib/audit/shared";
-import { parseLogFilters } from "../lib/diagnosis/log-filters";
+import { parseAuditQuery } from "../../lib/audit/shared";
+import { parseLogFilters } from "../../lib/diagnosis/log-filters";
 
 const sp = (q: string) => new URLSearchParams(q);
 // UTC default unchanged (platform audit relies on it)

@@ -1,9 +1,9 @@
 // F-630: failed owner-invite emails are retried automatically on a backoff ladder and cleared once sent.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createTenant, purgeTenant } from "./helpers/r12i.mts";
-import { inviteRetryDue, retryFailedInvites } from "../lib/tenant-invite-retry";
-import { prisma } from "../lib/prisma";
+import { createTenant, purgeTenant } from "../helpers/r12i.mts";
+import { inviteRetryDue, retryFailedInvites } from "../../lib/tenant-invite-retry";
+import { prisma } from "../../lib/prisma";
 
 test("ladder windows", () => {
   const now = new Date("2026-01-10T12:00:00Z");

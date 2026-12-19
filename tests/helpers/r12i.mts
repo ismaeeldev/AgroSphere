@@ -90,6 +90,8 @@ export interface CallOpts {
   subdomain: string;
   origin?: string | null;
   params?: Record<string, string>;
+  /** Extra request headers (e.g. Idempotency-Key). */
+  headers?: Record<string, string>;
 }
 export interface CallResult {
   status: number;
@@ -109,6 +111,7 @@ export async function call(mod: any, o: CallOpts): Promise<CallResult> {
 async function callOnce(mod: any, o: CallOpts): Promise<CallResult> {
   const method = o.method ?? "GET";
   const headers: Record<string, string> = { "x-tenant-id": o.tenantId, "x-tenant-subdomain": o.subdomain, "content-type": "application/json" };
+  Object.assign(headers, o.headers ?? {});
   if (o.origin !== null) headers.origin = o.origin ?? `http://${o.subdomain}.localhost:3000`;
   const init: RequestInit = { method, headers };
   if (method !== "GET" && o.body !== undefined) init.body = JSON.stringify(o.body);
@@ -136,6 +139,8 @@ export async function purgeTenant(tenantId: string): Promise<void> {
     await tx.$executeRawUnsafe(`DELETE FROM "OrderItem" WHERE "orderId" IN (SELECT id FROM "Order" WHERE "tenantId" = $1)`, tenantId);
     // Chat messages have no tenantId column and a RESTRICT foreign key to ChatSession: remove them before the sessions.
     await tx.$executeRawUnsafe(`DELETE FROM "ChatMessage" WHERE "chatSessionId" IN (SELECT id FROM "ChatSession" WHERE "tenantId" = $1)`, tenantId);
+    // 17.13: PageRedirect points at CustomPage (FK); redirects first so the generic pass never depends on cascade order (both tables also carry tenantId and are covered generically).
+    await tx.$executeRawUnsafe(`DELETE FROM "PageRedirect" WHERE "tenantId" = $1`, tenantId);
   }).catch(() => 0);
   let remaining = tables;
   for (let pass = 0; pass < 6 && remaining.length; pass++) {

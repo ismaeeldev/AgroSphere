@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-// SHELL final pass live checks. Run: MSYS_NO_PATHCONV=1 npx tsx scripts/dash-shell-final.mts [combo|theme|forced|rtl|motion|crumbs|heading]
+// SHELL final pass live checks. Run: MSYS_NO_PATHCONV=1 npx tsx scripts/dashboard/dash-shell-final.mts [combo|theme|forced|rtl|motion|crumbs|heading]
 import fs from "node:fs";
 import { chromium } from "playwright";
 const dir = "../docs/screenshots/dashboard/shell/final";

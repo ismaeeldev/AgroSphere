@@ -5,7 +5,7 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { limit } from "../lib/rate-limit/limit";
+import { limit } from "../../lib/rate-limit/limit";
 
 const run = Date.now().toString(36);
 

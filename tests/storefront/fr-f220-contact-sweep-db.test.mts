@@ -1,10 +1,10 @@
 // F-220 (real Neon, THROWAWAY tenant, purged): old unconfirmed subscribers and old resolved messages are deleted; confirmed ones, open messages and recent rows stay.
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const H = await import("./helpers/audit-a.mts");
-const { sweepContactData } = await import("../lib/retention/contact-data");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const H = await import("../helpers/audit-a.mts");
+const { sweepContactData } = await import("../../lib/retention/contact-data");
 const fx = await H.seedTenant("business", [10], [5]);
 after(async () => { await H.purgeAll(fx.T); await prisma.$disconnect(); });
 const ago = (d: number) => new Date(Date.now() - d * 86_400_000);
@@ -26,8 +26,8 @@ describe("F-220 contact data sweep", () => {
 });
 describe("F-013 pre-sales ticket anonymisation", () => {
   it("anonymises only old resolved pre-sales tickets (throwaway rows removed after)", async () => {
-    const { withPlatformContext } = await import("../lib/auth-db");
-    const { anonymizeOldPreSalesTickets } = await import("../lib/retention/contact-data");
+    const { withPlatformContext } = await import("../../lib/auth-db");
+    const { anonymizeOldPreSalesTickets } = await import("../../lib/retention/contact-data");
     const mk = (status: "resolved" | "open", ageDays: number) => withPlatformContext((tx) => tx.supportTicket.create({ data: { type: "pre_sales", status, submittedBy: `f013-${status}-${ageDays}@x.test`, subject: "Hi", body: "I have a question about pricing", createdAt: ago(ageDays) } as never, select: { id: true } }));
     const oldRes = await mk("resolved", 800), oldOpen = await mk("open", 800), recentRes = await mk("resolved", 10);
     const ids = [oldRes.id, oldOpen.id, recentRes.id];

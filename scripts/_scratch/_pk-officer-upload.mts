@@ -1,9 +1,9 @@
 // DEV one-off: uploads the five Pakistani demo-officer portraits to Cloudinary exactly like app/api/dashboard/agents/upload-image
-// (folder agrosphere/{tenantId}/officers, quota recorded) and prints the URLs. Usage: tsx --env-file=.env.local scripts/_pk-officer-upload.mts <dir>
+// (folder agrosphere/{tenantId}/officers, quota recorded) and prints the URLs. Usage: tsx --env-file=.env.local scripts/_scratch/_pk-officer-upload.mts <dir>
 import { readFileSync } from "node:fs";
 import { v2 as cloudinary } from "cloudinary";
-const { prisma } = await import("../lib/prisma");
-const { recordUploadedAsset } = await import("../lib/storage-assets");
+const { prisma } = await import("../../lib/prisma");
+const { recordUploadedAsset } = await import("../../lib/storage-assets");
 cloudinary.config({ cloud_name: process.env.CLOUDINARY_CLOUD_NAME, api_key: process.env.CLOUDINARY_API_KEY, api_secret: process.env.CLOUDINARY_API_SECRET });
 const dir = process.argv[2];
 const t = await prisma.tenant.findFirst({ where: { subdomain: "demo" }, select: { id: true } });

@@ -1,4 +1,4 @@
-// DEV-ONLY: batch-5 screenshots. usage: npx tsx scripts/dash-shoot-b5.mts <slug ...>  (WIDTHS env, DASH_BASE env)
+// DEV-ONLY: batch-5 screenshots. usage: npx tsx scripts/dashboard/dash-shoot-b5.mts <slug ...>  (WIDTHS env, DASH_BASE env)
 import { chromium } from "playwright";
 import { mkdirSync } from "node:fs";
 const base = process.env.DASH_BASE ?? "http://demo.localhost:3000";

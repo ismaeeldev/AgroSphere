@@ -1,5 +1,5 @@
-// DEV-ONLY Audit D: print throwaway tenant status + recent platform audit rows.  npx tsx --env-file=.env.local scripts/audit-d-peek.mts <tenantId>
-import { withPlatformContext } from "../lib/auth-db";
+// DEV-ONLY Audit D: print throwaway tenant status + recent platform audit rows.  npx tsx --env-file=.env.local scripts/audit/audit-d-peek.mts <tenantId>
+import { withPlatformContext } from "../../lib/auth-db";
 const id = process.argv[2];
 await withPlatformContext(async (tx) => {
   const t = await tx.tenant.findUnique({ where: { id }, select: { subdomain: true, status: true, plan: true, deletedAt: true } as never });

@@ -1,8 +1,8 @@
-// audit-a: platform billing regressions (no DB, no network). Run: npx tsx --env-file=.env.local tests/audit-a-billing.test.mts
+// audit-a: platform billing regressions (no DB, no network). Run: npx tsx --env-file=.env.local tests/audit/audit-a-billing.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 
-const { updateSubscriptionPrice } = await import("../lib/billing/stripe-subscription");
+const { updateSubscriptionPrice } = await import("../../lib/billing/stripe-subscription");
 
 /** Minimal Stripe fake that reproduces Stripe's idempotency contract: a repeated key (same account, within 24h) returns the FIRST response and executes nothing. */
 function fakeSubscriptionStripe(startMinor: number) {
@@ -54,7 +54,7 @@ describe("A-001 subscription price update must not be swallowed by Stripe's 24h 
 
 describe("A-002 the dunning email must not promise grace to a tenant that is already suspended for billing", () => {
   it("dunningReminderEmail: suspended tenant gets a suspension-aware message, active tenant keeps the grace countdown", async () => {
-    const { dunningReminderEmail } = await import("../lib/notifications/platform-billing");
+    const { dunningReminderEmail } = await import("../../lib/notifications/platform-billing");
     const active = dunningReminderEmail({ to: "o@x.invalid", tenantName: "T", amountDueMinor: 5000, currency: "usd", graceDaysLeft: 3 });
     assert.match(active.html, /stays online for 3 more day/);
     const suspended = dunningReminderEmail({ to: "o@x.invalid", tenantName: "T", amountDueMinor: 5000, currency: "usd", graceDaysLeft: 7, suspended: true });

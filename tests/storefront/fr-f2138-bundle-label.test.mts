@@ -1,7 +1,7 @@
 // F-2138 regression: a restricted-use product with no approved label cannot be sold inside a bundle.
-// Run: npx tsx tests/fr-f2138-bundle-label.test.mts
+// Run: npx tsx tests/storefront/fr-f2138-bundle-label.test.mts
 import { readFileSync } from "node:fs";
-import { labelAllowsSale } from "../lib/bundles/server";
+import { labelAllowsSale } from "../../lib/bundles/server";
 
 let failures = 0;
 function check(name: string, ok: boolean) {

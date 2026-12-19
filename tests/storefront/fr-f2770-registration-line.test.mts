@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { storeRegistrationLine } from "../lib/store-policies/dealer-licence";
+import { storeRegistrationLine } from "../../lib/store-policies/dealer-licence";
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 
 test("line shows registration number and tax ID when on file", () => {
@@ -18,7 +18,7 @@ test("nothing is shown when neither is on file", () => {
 });
 
 test("chrome data, layout and footer carry the line", () => {
-  assert.ok(read("../lib/storefront/chrome-data.ts").includes("storeRegistrationLine("));
-  assert.ok(read("../app/(storefront)/layout.tsx").includes("registrationLine={chrome.registrationLine}"));
-  assert.ok(read("../components/storefront/layout/StorefrontFooter.tsx").includes('data-testid="footer-registration"'));
+  assert.ok(read("../../lib/storefront/chrome-data.ts").includes("storeRegistrationLine("));
+  assert.ok(read("../../app/(storefront)/layout.tsx").includes("registrationLine={chrome.registrationLine}"));
+  assert.ok(read("../../components/storefront/layout/StorefrontFooter.tsx").includes('data-testid="footer-registration"'));
 });

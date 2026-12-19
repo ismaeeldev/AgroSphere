@@ -1,5 +1,5 @@
 // Payment coverage inventory (anti-omission). Read-only: scans the repo, writes docs/PAYMENT-INVENTORY.{json,md}.
-// Usage: npx tsx scripts/payment-inventory.mts [--fail-on-uncovered]
+// Usage: npx tsx scripts/payments/payment-inventory.mts [--fail-on-uncovered]
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { basename, join, relative, sep } from "node:path";
 
@@ -50,7 +50,7 @@ interface Row { file: string; kind: Kind; moneyHits: number; tests: string[]; li
 const rows: Row[] = [];
 for (const p of files) {
   const f = rel(p);
-  if (f === "scripts/payment-inventory.mts") continue;
+  if (f === "scripts/payments/payment-inventory.mts") continue;
   const src = read(p);
   const hits = (src.match(new RegExp(MONEY.source, "gi")) ?? []).length;
   if (!hits && !MONEY.test(f)) continue;

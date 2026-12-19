@@ -1,8 +1,8 @@
-// Shell live-QA regression guards (static, no browser/DB). Run: npx tsx tests/shell-qa.test.mts
+// Shell live-QA regression guards (static, no browser/DB). Run: npx tsx tests/storefront/shell-qa.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-const src = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+const src = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
 
 describe("shell QA fixes", () => {
   it("workspace header never prints the full host (it truncated next to the plan chip)", () => {

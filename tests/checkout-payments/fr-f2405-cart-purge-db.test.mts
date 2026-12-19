@@ -1,10 +1,10 @@
 // F-2405 (real Neon, THROWAWAY tenant, purged): a paid order removes exactly the ordered quantity from the cart.
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const H = await import("./helpers/audit-a.mts");
-const { clearPurchasedFromCart } = await import("../lib/cart/purge-purchased");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const H = await import("../helpers/audit-a.mts");
+const { clearPurchasedFromCart } = await import("../../lib/cart/purge-purchased");
 const fx = await H.seedTenant("standard", [10, 20], [500, 500]);
 after(async () => { await H.purgeAll(fx.T); await prisma.$disconnect(); });
 describe("F-2405 cart purge by quantity", () => {

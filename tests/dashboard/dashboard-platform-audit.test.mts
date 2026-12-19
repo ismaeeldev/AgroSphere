@@ -1,12 +1,12 @@
 // Platform audit (group C): MFA-required copy, dashboard 404 title, server-first lists, staff forgot-password link, sidebar locked list.
-// Run: npx tsx --env-file=.env.local tests/dashboard-platform-audit.test.mts
+// Run: npx tsx --env-file=.env.local tests/dashboard/dashboard-platform-audit.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createElement as h } from "react";
 import { renderToString } from "react-dom/server";
 import { join } from "node:path";
-const ROOT = new URL("..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1").replace(/%20/g, " ");
+const ROOT = new URL("../..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1").replace(/%20/g, " ");
 const src = (p: string) => readFileSync(join(ROOT, p), "utf8");
 
 describe("platform audit fixes", () => {
@@ -40,7 +40,7 @@ describe("platform audit fixes", () => {
     assert.match(src("components/dashboard/layout/DashboardSidebarNav.tsx"), /\{footer\}/);
   });
   it("impersonation banner renders as a polite status with remaining time and an End Session button", async () => {
-    const { ImpersonationBanner } = await import("../components/dashboard/layout/ImpersonationBanner");
+    const { ImpersonationBanner } = await import("../../components/dashboard/layout/ImpersonationBanner");
     const html = renderToString(h(ImpersonationBanner, { tenantName: "Acme", expiresAt: new Date(Date.now() + 5 * 60_000).toISOString(), adminUrl: "http://admin.localhost:3300/super-admin/tenants" })).replace(/<!-- -->/g, "");
     assert.match(html, /role="status"/);
     assert.ok(html.includes("Viewing as Acme (read-only)"));

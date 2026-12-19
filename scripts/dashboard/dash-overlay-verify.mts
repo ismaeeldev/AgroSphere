@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // Overlay/feedback verification on the gallery: opens each overlay, screenshots, checks Esc + focus return, toast behaviour.
-// Run: npx tsx scripts/dash-overlay-verify.mts [theme=dark] [width=1280]
+// Run: npx tsx scripts/dashboard/dash-overlay-verify.mts [theme=dark] [width=1280]
 import fs from "node:fs";
 import { chromium, type Page } from "playwright";
 const theme = process.argv[2] ?? "dark";

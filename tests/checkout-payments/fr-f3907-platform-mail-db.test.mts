@@ -1,10 +1,10 @@
 // F-3907: platform-owner mail links. No dead localhost link when the host is unset; the new-application mail carries a review link.
 // No database is used; the module imports lib/resend, so the file is named *-db per the suite convention.
-// Run: npx tsx --env-file=.env.local tests/fr-f3907-platform-mail-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/checkout-payments/fr-f3907-platform-mail-db.test.mts
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
-const { platformReviewUrl, render } = await import("../lib/notifications/platform");
+const { platformReviewUrl, render } = await import("../../lib/notifications/platform");
 
 test("F-3907: review link uses PLATFORM_HOST, else admin.<ROOT_DOMAIN>, and is null when neither is set", () => {
   const saved = { P: process.env.PLATFORM_HOST, R: process.env.ROOT_DOMAIN };

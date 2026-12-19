@@ -1,18 +1,18 @@
 // B-008..: customer signup pre-hijack + email-change needing the current password.
-// Run: npx tsx --env-file=.env.local tests/audit-b-customer-prehijack-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/audit/audit-b-customer-prehijack-db.test.mts
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import bcrypt from "bcryptjs";
-import { createTenant, installSessionStub, purgeTenant } from "./helpers/r12i.mts";
+import { createTenant, installSessionStub, purgeTenant } from "../helpers/r12i.mts";
 
 installSessionStub();
 const run = Date.now().toString(36);
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const { createTenantSession } = await import("../lib/auth/tenant-credentials");
-const { createSignupVerificationTokenTx, consumeSignupVerificationToken } = await import("../lib/email-verification");
-const { hashSessionToken } = await import("../lib/auth/session-token");
-const { verifyCustomerPassword } = await import("../lib/profile/verify-password");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const { createTenantSession } = await import("../../lib/auth/tenant-credentials");
+const { createSignupVerificationTokenTx, consumeSignupVerificationToken } = await import("../../lib/email-verification");
+const { hashSessionToken } = await import("../../lib/auth/session-token");
+const { verifyCustomerPassword } = await import("../../lib/profile/verify-password");
 const T = await createTenant(`auditb9-${run}`, "business", `auditb9 ${run}`);
 let n = 0;
 async function pendingVictimAccount() {

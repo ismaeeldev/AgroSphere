@@ -1,7 +1,7 @@
 // F-2148: a volume tier that needs more units than the stock holds is not shown or nudged to.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { nextTierNudge, tiersReachableWithStock } from "../lib/pricing/volume-pricing";
+import { nextTierNudge, tiersReachableWithStock } from "../../lib/pricing/volume-pricing";
 
 const tiers = [{ minQty: 10, price: 9 }, { minQty: 50, price: 8 }];
 

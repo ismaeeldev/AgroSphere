@@ -1,10 +1,10 @@
 // DEC-2: MFA recovery codes - format, hashing at rest, single use, regeneration, shared lockout, audit.
-// Run: npx tsx --env-file=.env.local tests/dec2-mfa-recovery.test.mts
+// Run: npx tsx --env-file=.env.local tests/auth-security/dec2-mfa-recovery.test.mts
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import bcrypt from "bcryptjs";
 process.env.RESEND_API_KEY = ""; // the use-notice e-mail must never really send from a test (the helper swallows the failure)
-import { generateRecoveryCodes, hashRecoveryCode, isRecoveryCodeShape, normalizeRecoveryCode, RECOVERY_CODE_COUNT } from "../lib/mfa-recovery";
+import { generateRecoveryCodes, hashRecoveryCode, isRecoveryCodeShape, normalizeRecoveryCode, RECOVERY_CODE_COUNT } from "../../lib/mfa-recovery";
 
 const codes = generateRecoveryCodes();
 assert.equal(codes.length, RECOVERY_CODE_COUNT);
@@ -27,14 +27,14 @@ for (const f of ["app/api/platform/mfa/verify/route.ts", "app/api/dashboard/mfa/
 }
 console.log("ok call-site contracts");
 
-const { createTenant, purgeTenant, installSessionStub } = await import("./helpers/r12i.mts");
+const { createTenant, purgeTenant, installSessionStub } = await import("../helpers/r12i.mts");
 installSessionStub();
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const { replaceRecoveryCodes, consumeRecoveryCode, countUnusedRecoveryCodes } = await import("../lib/mfa-recovery");
-const { verifyTotpGuarded, generateTotpSecret } = await import("../lib/mfa");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const { replaceRecoveryCodes, consumeRecoveryCode, countUnusedRecoveryCodes } = await import("../../lib/mfa-recovery");
+const { verifyTotpGuarded, generateTotpSecret } = await import("../../lib/mfa");
 const SECRET = generateTotpSecret();
-const { processMemoryStore } = await import("../lib/rate-limit/store");
+const { processMemoryStore } = await import("../../lib/rate-limit/store");
 const run = Date.now().toString(36);
 const T = await createTenant(`dec2-${run}`, "business", `dec2 ${run}`);
 try {

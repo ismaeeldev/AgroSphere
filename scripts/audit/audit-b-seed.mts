@@ -1,8 +1,8 @@
 // DEV-ONLY (audit B): adds one SupportTicket, OrderNote, ReturnRequest, NewsletterSubscriber, StaffInvite, CustomerMessage to a throwaway tenant (ids returned by audit-b-ids.mts).
-//   npx tsx --env-file=.env.local scripts/audit-b-seed.mts <subdomain>
+//   npx tsx --env-file=.env.local scripts/audit/audit-b-seed.mts <subdomain>
 import { createHash } from "node:crypto";
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
 const sub = process.argv[2];
 try {
   const t = await prisma.tenant.findUnique({ where: { subdomain: sub }, select: { id: true } });

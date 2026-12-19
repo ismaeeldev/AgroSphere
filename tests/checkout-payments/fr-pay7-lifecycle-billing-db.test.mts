@@ -6,9 +6,9 @@
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-const { prisma } = await import("../lib/prisma");
-const { createTenant, purgeTenant } = await import("./helpers/r12i.mts");
-const { reactivateTenant } = await import("../lib/tenant-lifecycle");
+const { prisma } = await import("../../lib/prisma");
+const { createTenant, purgeTenant } = await import("../helpers/r12i.mts");
+const { reactivateTenant } = await import("../../lib/tenant-lifecycle");
 const run = Date.now().toString(36);
 const A = await createTenant(`pay7a-${run}`, "business", `PAY7a ${run}`);
 const B = await createTenant(`pay7b-${run}`, "business", `PAY7b ${run}`);
@@ -30,7 +30,7 @@ test("payment recovery still reactivates a normal billing-suspended tenant", asy
 });
 
 test("admin plan change clears pendingPlan", () => {
-  const s = readFileSync(new URL("../app/api/super-admin/tenants/[id]/update/route.ts", import.meta.url), "utf8");
+  const s = readFileSync(new URL("../../app/api/super-admin/tenants/[id]/update/route.ts", import.meta.url), "utf8");
   assert.match(s, /data\.pendingPlan\s*=\s*null/);
   assert.match(s, /data\.pendingPlanAcknowledgedOverQuota\s*=\s*false/);
 });

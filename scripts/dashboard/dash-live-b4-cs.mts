@@ -1,5 +1,5 @@
 // DEV-ONLY: PLATFORM batch-4 REAL mutating pass on the throwaway tenant (pfb4): case studies.
-//   DASH_BASE=http://pfb4.localhost:3000 npx tsx scripts/dash-live-b4-cs.mts
+//   DASH_BASE=http://pfb4.localhost:3000 npx tsx scripts/dashboard/dash-live-b4-cs.mts
 import { chromium } from "playwright";
 import { mkdirSync, writeFileSync } from "node:fs";
 const base = process.env.DASH_BASE ?? "http://pfb4.localhost:3000";

@@ -1,7 +1,7 @@
 // F-005: a publish on one instance (shared epoch bump) makes another instance drop its cached pricing/legal values without waiting for the stale window.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-const { cachedRead, clearMarketingCache, publishMarketingChange, __setEpochStoreForTest } = await import("../lib/marketing-cache");
+const { cachedRead, clearMarketingCache, publishMarketingChange, __setEpochStoreForTest } = await import("../../lib/marketing-cache");
 
 test("epoch bump from another instance invalidates pricing:* but not copy sections", async () => {
   let shared = 0;

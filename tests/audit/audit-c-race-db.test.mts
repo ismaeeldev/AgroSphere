@@ -1,13 +1,13 @@
 // Audit C-013 (ticket reply vs close race) and C-014 (product rating recompute race) against real Neon, THROWAWAY tenant (tag auda, purged).
-// Run: npx tsx --env-file=.env.local tests/audit-c-race-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/audit/audit-c-race-db.test.mts
 import assert from "node:assert/strict";
 
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const H = await import("./helpers/audit-a.mts");
-const { addTenantReply } = await import("../lib/support/tenant-service");
-const { addStaffReply, staffTransition } = await import("../lib/support/staff-service");
-const { recomputeProductRating } = await import("../lib/reviews/storefront");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const H = await import("../helpers/audit-a.mts");
+const { addTenantReply } = await import("../../lib/support/tenant-service");
+const { addStaffReply, staffTransition } = await import("../../lib/support/staff-service");
+const { recomputeProductRating } = await import("../../lib/reviews/storefront");
 
 const noMail = (async () => true) as never; // nothing is sent
 const fx = await H.seedTenant("business", [10], [50]);

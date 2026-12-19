@@ -1,7 +1,7 @@
 // Module 14.1 (R3) namespace honesty scan: every Redis key prefix used in code (string / template literals only, so
 // comments never count) must be listed in docs/REDIS-KEY-NAMESPACE.md, and no documented `ratelimit:*` prefix may be
 // dead. Also asserts the "one limiter primitive" rule (R1): `.incr(` only appears in the documented files.
-// Run: npx tsx scripts/check-redis-namespace.mts
+// Run: npx tsx scripts/checks/check-redis-namespace.mts
 import fs from "node:fs";
 import path from "node:path";
 import ts from "typescript";

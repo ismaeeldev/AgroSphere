@@ -1,10 +1,10 @@
 // Module 15 - scans files that git tracks OR would add (not ignored) for committed-looking secrets. NEVER prints a secret:
-// only file, line number and the rule name. Read-only git (ls-files).   npx tsx scripts/check-secrets-in-repo.mts
+// only file, line number and the rule name. Read-only git (ls-files).   npx tsx scripts/checks/check-secrets-in-repo.mts
 import { execFileSync } from "node:child_process";
 import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
-const root = path.resolve(import.meta.dirname, "..");
+const root = path.resolve(import.meta.dirname, "..", "..");
 export const RULES: [string, RegExp][] = [
   ["stripe-secret-key", /\b[sr]k_(live|test)_[A-Za-z0-9]{16,}/],
   ["stripe-webhook-secret", /\bwhsec_[A-Za-z0-9]{16,}/],

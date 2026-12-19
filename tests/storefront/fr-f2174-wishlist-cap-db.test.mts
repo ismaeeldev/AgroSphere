@@ -1,11 +1,11 @@
 // F-2174: wishlist rows for archived products do not count toward the 200-item cap. Real DB, throwaway tenant.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { seedTenant, purgeAll as purgeTenant } from "./helpers/audit-a.mts";
+import { seedTenant, purgeAll as purgeTenant } from "../helpers/audit-a.mts";
 
 test("a full wishlist with 50 archived items still accepts a new save", async () => {
-  const { withTenantContext } = await import("../lib/auth-db");
-  const { toggleWishlist, WISHLIST_CAP } = await import("../lib/wishlist");
+  const { withTenantContext } = await import("../../lib/auth-db");
+  const { toggleWishlist, WISHLIST_CAP } = await import("../../lib/wishlist");
   const fx = await seedTenant("standard", [10], [100]);
   try {
     const products = Array.from({ length: WISHLIST_CAP + 1 }, (_, i) => ({

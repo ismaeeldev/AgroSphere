@@ -1,26 +1,26 @@
 // Module 9 retest (tag r9a). Pure checks (theme/CSS injection, CMS parsers, nav-vs-guard role parity, light-primary text)
 // plus real-Neon cross-tenant RLS reads/writes for every 9.x table. No server, no vendors.
-// Run: npx tsx --env-file=.env.local tests/module9-retest.test.mts
+// Run: npx tsx --env-file=.env.local tests/module-retests/module9-retest.test.mts
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import path from "node:path";
-import { parseThemeInput } from "../lib/cms/theme-service";
-import { parseSeoInput } from "../lib/cms/theme-service";
-import { HOME_SECTION_DEFAULTS } from "../lib/storefront/home-content-defaults";
-import { SECTION_ICON_NAMES } from "../components/storefront/sections/section-icons";
-import { rowToFormValues, parseSectionInput, SECTION_INVENTORY, isToggleablePageKey, isSafeImageUrl, BODY_TEXT_MAX, TOGGLEABLE_PAGE_KEYS } from "../lib/cms/shared";
-import { resolveStorefrontTheme, buildThemeOverrideCss } from "../lib/storefront/tenant-theme";
-import { buildDashboardThemeCss } from "../lib/theme/dashboard-theme";
-import { contrastAgainst, readableForeground, readableInkOnTint } from "../lib/theme/contrast";
-import { parseTimeline } from "../lib/case-studies/shared";
-import { getVisibleNavSections, type NavSectionKey } from "../lib/dashboard-nav";
-import { AGENT_ROLES } from "../lib/agents/route-guard";
-import { CASE_STUDY_ROLES } from "../lib/case-studies/route-guard";
-import { CMS_ROLES } from "../lib/cms/route-guard";
-import { CUSTOMER_ROLES } from "../lib/customers/route-guard";
-import { DOSAGE_ROLES } from "../lib/dosage/route-guard";
-import { APPEARANCE_ROLES } from "../lib/theme/dashboard-theme-route-guard";
+import { parseThemeInput } from "../../lib/cms/theme-service";
+import { parseSeoInput } from "../../lib/cms/theme-service";
+import { HOME_SECTION_DEFAULTS } from "../../lib/storefront/home-content-defaults";
+import { SECTION_ICON_NAMES } from "../../components/storefront/sections/section-icons";
+import { rowToFormValues, parseSectionInput, SECTION_INVENTORY, isToggleablePageKey, isSafeImageUrl, BODY_TEXT_MAX, TOGGLEABLE_PAGE_KEYS } from "../../lib/cms/shared";
+import { resolveStorefrontTheme, buildThemeOverrideCss } from "../../lib/storefront/tenant-theme";
+import { buildDashboardThemeCss } from "../../lib/theme/dashboard-theme";
+import { contrastAgainst, readableForeground, readableInkOnTint } from "../../lib/theme/contrast";
+import { parseTimeline } from "../../lib/case-studies/shared";
+import { getVisibleNavSections, type NavSectionKey } from "../../lib/dashboard-nav";
+import { AGENT_ROLES } from "../../lib/agents/route-guard";
+import { CASE_STUDY_ROLES } from "../../lib/case-studies/route-guard";
+import { CMS_ROLES } from "../../lib/cms/route-guard";
+import { CUSTOMER_ROLES } from "../../lib/customers/route-guard";
+import { DOSAGE_ROLES } from "../../lib/dosage/route-guard";
+import { APPEARANCE_ROLES } from "../../lib/theme/dashboard-theme-route-guard";
 
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -152,7 +152,7 @@ describe("9.x nav matches route guards (no link to a 403, no hidden reachable pa
 });
 
 // ---------------------------------------------------------------- real Neon: tenant isolation of every 9.x table
-const root = path.resolve(import.meta.dirname, "..");
+const root = path.resolve(import.meta.dirname, "..", "..");
 const req = createRequire(path.join(root, "package.json"));
 const { Pool, neonConfig } = req("@neondatabase/serverless");
 neonConfig.webSocketConstructor = WebSocket;
@@ -165,7 +165,7 @@ const q = async (sql: string, p: unknown[] = []) => {
 };
 
 describe("RLS: tenant A context cannot see or touch tenant B rows (real Neon)", async () => {
-  const { withTenantContext } = await import("../lib/auth-db");
+  const { withTenantContext } = await import("../../lib/auth-db");
   const created: { sql: string; p: unknown[] }[] = [];
   const ids: Record<string, string> = {};
   const seed = async () => {

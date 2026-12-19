@@ -1,11 +1,11 @@
 // F-2141: the storefront bundle list shows every active bundle a Business tenant can have (up to 200), not the first 50. Real DB, throwaway tenant.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { seedTenant, purgeAll as purgeTenant } from "./helpers/audit-a.mts";
+import { seedTenant, purgeAll as purgeTenant } from "../helpers/audit-a.mts";
 
 test("listStorefrontBundles returns more than 50 bundles for a Business tenant", async () => {
-  const { withTenantContext } = await import("../lib/auth-db");
-  const bundles = await import("../lib/bundles/server");
+  const { withTenantContext } = await import("../../lib/auth-db");
+  const bundles = await import("../../lib/bundles/server");
   const fx = await seedTenant("business", [10], [100]);
   try {
     const N = 60;

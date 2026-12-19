@@ -1,17 +1,17 @@
 // Audit B-006 (real Neon): concurrent removals of the SAME staff member must decrement Tenant.staffSeatsUsed exactly once.
 // Before the fix, 6 concurrent DELETEs all answered 200 and took the counter from 7 to 1 (confirmed live on the production build).
-// Run: npx tsx --env-file=.env.local tests/audit-b-staff-removal-race.test.mts
+// Run: npx tsx --env-file=.env.local tests/audit/audit-b-staff-removal-race.test.mts
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import bcrypt from "bcryptjs";
-import { installSessionStub, actAs, call, createTenant, purgeTenant } from "./helpers/r12i.mts";
+import { installSessionStub, actAs, call, createTenant, purgeTenant } from "../helpers/r12i.mts";
 
 const sub = `abr${Date.now().toString(36)}`;
 describe("audit B-006 staff removal race", async () => {
   installSessionStub();
-  const { prisma } = await import("../lib/prisma");
-  const { withTenantContext } = await import("../lib/auth-db");
-  const route = await import("../app/api/dashboard/staff/[id]/route");
+  const { prisma } = await import("../../lib/prisma");
+  const { withTenantContext } = await import("../../lib/auth-db");
+  const route = await import("../../app/api/dashboard/staff/[id]/route");
   let t = "";
   const ids: Record<string, string> = {};
   const mk = async (roles: string[], email: string) =>

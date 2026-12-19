@@ -1,7 +1,7 @@
-// F-3014: monthly AI usage CSV (pure builders; the DB loader is exercised by the route). Run: npx tsx --test tests/fr-f3014-ai-usage-csv.test.mts
+// F-3014: monthly AI usage CSV (pure builders; the DB loader is exercised by the route). Run: npx tsx --test tests/ai-rag/fr-f3014-ai-usage-csv.test.mts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { csvCell, microToUsd, mergeMonthlyRows, monthlyUsageCsv } from "../lib/ai/byok/monthly-export";
+import { csvCell, microToUsd, mergeMonthlyRows, monthlyUsageCsv } from "../../lib/ai/byok/monthly-export";
 
 const base = { feature: "chat", provider: "openai", keySource: "tenant", unmeasured: 0, inputTokens: 10, outputTokens: 5 };
 

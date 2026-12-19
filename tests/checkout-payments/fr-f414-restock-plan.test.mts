@@ -1,7 +1,7 @@
 // F-414: pure planner for manual restock (database-free; part of `npm test`).
-// Run: npx tsx tests/fr-f414-restock-plan.test.mts
+// Run: npx tsx tests/checkout-payments/fr-f414-restock-plan.test.mts
 import { readFileSync } from "node:fs";
-import { planRestock, RESTOCKABLE_ORDER_STATUSES } from "../lib/orders/restock-plan";
+import { planRestock, RESTOCKABLE_ORDER_STATUSES } from "../../lib/orders/restock-plan";
 
 let failures = 0;
 function check(name: string, ok: boolean) {

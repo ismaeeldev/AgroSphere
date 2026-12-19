@@ -1,22 +1,22 @@
 // Real Neon (tag m3hash): SECURITY-REVIEW M-3, session tokens are stored as HMAC-SHA-256 and looked up by hash.
-// Run: npx tsx --env-file=.env.local tests/session-token-hash-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/auth-security/session-token-hash-db.test.mts
 // Note on timing: the database lookup is an equality match on a unique index of an HMAC output the client cannot steer, so no
 // constant-time comparison is needed (there is no in-process string compare of secrets).
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { hashSessionToken } from "../lib/auth/session-token";
+import { hashSessionToken } from "../../lib/auth/session-token";
 
 const sub = `m3h${Date.now().toString(36)}`;
 const raw = () => randomBytes(32).toString("hex");
 const future = () => new Date(Date.now() + 3600_000);
 
 describe("session token hashing (M-3) on real Neon", async () => {
-  const { prisma } = await import("../lib/prisma");
-  const { withTenantContext } = await import("../lib/auth-db");
-  const { loadSessionContext } = await import("../lib/auth/session-context");
-  const { adapter } = await import("../lib/auth/tenant-auth");
-  const { createTenant, purgeTenant } = await import("./helpers/r12i.mts");
+  const { prisma } = await import("../../lib/prisma");
+  const { withTenantContext } = await import("../../lib/auth-db");
+  const { loadSessionContext } = await import("../../lib/auth/session-context");
+  const { adapter } = await import("../../lib/auth/tenant-auth");
+  const { createTenant, purgeTenant } = await import("../helpers/r12i.mts");
   const tenants: string[] = [];
   const users: string[] = [];
   const mkUser = async (tenantId: string, n: string) => {

@@ -1,7 +1,7 @@
 // F-3302: document excerpts reach the model up to 700 chars (not silently cut to 400), with an explicit marker when cut; other strings keep the short cap.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { wrapToolOutput, MAX_EXCERPT_CHARS, MAX_TOOL_STRING_CHARS } from "../lib/ai/tools/untrusted";
+import { wrapToolOutput, MAX_EXCERPT_CHARS, MAX_TOOL_STRING_CHARS } from "../../lib/ai/tools/untrusted";
 const body = (w: string) => JSON.parse(wrapToolOutput("search_documents", w as never).replace(/^<tool_result[^>]*>/, "").replace(/<\/tool_result>$/, ""));
 test("excerpt text keeps 700 chars; other strings 400; four excerpts fit the total", () => {
   const long = "Mancozeb 2.5 g per litre. ".repeat(60);

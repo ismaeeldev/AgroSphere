@@ -1,17 +1,17 @@
 // Audit C-007: staff removal / role change serialise on the target user row.
 //  (a) two parallel DELETEs of the same staff member must decrement Tenant.staffSeatsUsed exactly ONCE (was twice -> seat cap under-count);
 //  (b) a role PATCH racing a DELETE must not resurrect a removed member (roles [] overwritten by the PATCH).
-// Real handlers, ONE throwaway tenant, purged. Run: npx tsx --env-file=.env.local tests/audit-c-staff-race-db.test.mts
+// Real handlers, ONE throwaway tenant, purged. Run: npx tsx --env-file=.env.local tests/audit/audit-c-staff-race-db.test.mts
 import assert from "node:assert/strict";
-import { actAs, call, createTenant, installSessionStub, purgeTenant } from "./helpers/r12i.mts";
+import { actAs, call, createTenant, installSessionStub, purgeTenant } from "../helpers/r12i.mts";
 
 installSessionStub();
 const run = Date.now().toString(36);
 const sub = `auditcs-${run}`;
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const del = await import("../app/api/dashboard/staff/[id]/route");
-const role = await import("../app/api/dashboard/staff/[id]/role/route");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const del = await import("../../app/api/dashboard/staff/[id]/route");
+const role = await import("../../app/api/dashboard/staff/[id]/role/route");
 const T = await createTenant(sub, "business", `auditc staff ${run}`);
 const OWNER = `auditcs_owner_${run}`;
 const mk = (n: number) => `auditcs_s${n}_${run}`;

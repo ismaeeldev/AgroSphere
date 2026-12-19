@@ -1,11 +1,11 @@
 // F-2126: idle carts are purged (guest 30 days, customer 90 days); fresher carts stay. Real DB, throwaway tenant.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { seedTenant, purgeAll as purgeTenant } from "./helpers/audit-a.mts";
+import { seedTenant, purgeAll as purgeTenant } from "../helpers/audit-a.mts";
 
 test("purgeIdleCarts removes only carts past their idle window", async () => {
-  const { withTenantContext } = await import("../lib/auth-db");
-  const { purgeIdleCarts } = await import("../lib/cart/cart-purge");
+  const { withTenantContext } = await import("../../lib/auth-db");
+  const { purgeIdleCarts } = await import("../../lib/cart/cart-purge");
   const fx = await seedTenant("standard", [10], [100]);
   try {
     const day = 86_400_000;

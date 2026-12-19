@@ -1,13 +1,13 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- dev QA script */
-// D3 live IDOR matrix, 3 real customers on throwaway tenants d3a/d3b (create with scripts/_d3/tenants.mts). Port configurable.
-//   D3_PORT=3300 D3_STATE=<json path outside repo> npx tsx --env-file=.env.local scripts/_d3/idor.mts
+// D3 live IDOR matrix, 3 real customers on throwaway tenants d3a/d3b (create with scripts/_scratch/_d3/tenants.mts). Port configurable.
+//   D3_PORT=3300 D3_STATE=<json path outside repo> npx tsx --env-file=.env.local scripts/_scratch/_d3/idor.mts
 import { writeFileSync } from "node:fs";
-const { prisma } = await import("../../lib/prisma");
-const { withTenantContext } = await import("../../lib/auth-db");
-const { rotateSignupVerificationToken } = await import("../../lib/email-verification");
-const { generateHashedToken } = await import("../../lib/password-reset");
-const { signStockWatchToken } = await import("../../lib/stock-watch/token");
-const { signUnsubscribeToken } = await import("../../lib/newsletter/service");
+const { prisma } = await import("../../../lib/prisma");
+const { withTenantContext } = await import("../../../lib/auth-db");
+const { rotateSignupVerificationToken } = await import("../../../lib/email-verification");
+const { generateHashedToken } = await import("../../../lib/password-reset");
+const { signStockWatchToken } = await import("../../../lib/stock-watch/token");
+const { signUnsubscribeToken } = await import("../../../lib/newsletter/service");
 const PORT = process.env.D3_PORT ?? "3300";
 const A = "d3a", B = "d3b";
 const BASE = (s: string) => `http://${s}.localhost:${PORT}`;

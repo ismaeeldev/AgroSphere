@@ -1,9 +1,9 @@
 // F-3012 regression: the AI settings PUT is rate limited (10 per 10 minutes per tenant) before any provider call,
 // and the limiter denies the 11th change with the same window the keys route uses.
-// Run: npx tsx tests/fr-f3012-ai-settings-limit.test.mts
+// Run: npx tsx tests/ai-rag/fr-f3012-ai-settings-limit.test.mts
 import { readFileSync } from "node:fs";
-import { limit } from "../lib/rate-limit/limit";
-import { createMemoryStore } from "../lib/rate-limit/store";
+import { limit } from "../../lib/rate-limit/limit";
+import { createMemoryStore } from "../../lib/rate-limit/store";
 
 let failures = 0;
 function check(name: string, ok: boolean) {

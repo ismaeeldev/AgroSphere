@@ -1,8 +1,8 @@
 // F-730: the low-stock digest is sent in each store's local morning (hour 7), not at a fixed UTC hour.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createTenant, purgeTenant } from "./helpers/r12i.mts";
-import { localHour } from "../lib/tz";
+import { createTenant, purgeTenant } from "../helpers/r12i.mts";
+import { localHour } from "../../lib/tz";
 test("localHour", () => {
   const t = new Date("2026-06-15T14:30:00Z");
   assert.equal(localHour(t, "UTC"), 14);
@@ -10,8 +10,8 @@ test("localHour", () => {
   assert.equal(localHour(t, "Asia/Kolkata"), 20); // UTC+5:30
 });
 test("a tenant is listed only in its own local 07:xx hour", async () => {
-  const { prisma } = await import("../lib/prisma");
-  const { listDigestTenantIds } = await import("../lib/orders/low-stock-digest");
+  const { prisma } = await import("../../lib/prisma");
+  const { listDigestTenantIds } = await import("../../lib/orders/low-stock-digest");
   const run = Date.now().toString(36);
   const id = await createTenant(`f730-${run}`, "standard", `F730 ${run}`);
   try {

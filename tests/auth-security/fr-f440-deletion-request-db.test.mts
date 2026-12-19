@@ -1,11 +1,11 @@
 // F-440: owner deletion request creates exactly one open support ticket and is idempotent.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createTenant, purgeTenant } from "./helpers/r12i.mts";
+import { createTenant, purgeTenant } from "../helpers/r12i.mts";
 test("requestStoreDeletion creates one ticket, then reports already_open", async () => {
-  const { prisma } = await import("../lib/prisma");
-  const { requestStoreDeletion, DELETION_REQUEST_SUBJECT } = await import("../lib/tenant-deletion-request");
-  const { withTenantContext } = await import("../lib/auth-db");
+  const { prisma } = await import("../../lib/prisma");
+  const { requestStoreDeletion, DELETION_REQUEST_SUBJECT } = await import("../../lib/tenant-deletion-request");
+  const { withTenantContext } = await import("../../lib/auth-db");
   const run = Date.now().toString(36);
   const t = await createTenant(`f440-${run}`, "standard", `F440 ${run}`);
   try {

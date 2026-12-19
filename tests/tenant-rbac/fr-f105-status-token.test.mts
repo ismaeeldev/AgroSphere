@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { signStatusToken, verifyStatusToken, STATUS_TOKEN_MAX_AGE_DAYS } from "../lib/application-status-token";
+import { signStatusToken, verifyStatusToken, STATUS_TOKEN_MAX_AGE_DAYS } from "../../lib/application-status-token";
 const t0 = new Date("2026-11-22T00:00:00Z");
 test("fresh token verifies; old one expires; future-dated and tampered ones are refused", () => {
   const tok = signStatusToken("tenant_1", t0);

@@ -1,24 +1,24 @@
 // Audit B-007 (closing pass F: REAL route handlers, not source text). A soft-deleted pending application must not be approved, rejected or
 // sent an invite: the REAL approve / reject / resend-invite POST handlers run against a throwaway tenant (deletedAt set) with a real platform
 // owner session + step-up token. Asserts the HTTP refusal AND that no state changed (status, no owner user, no audit row, no mail).
-// Run: npx tsx --env-file=.env.local tests/audit-b-lifecycle-guards.test.mts
+// Run: npx tsx --env-file=.env.local tests/audit/audit-b-lifecycle-guards.test.mts
 import { describe, it, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { installCookieJar, jar, createPlatformUser, mkSession, callPlatform, cleanupPlatformUsers } from "./helpers/superadmin-a.mts";
+import { installCookieJar, jar, createPlatformUser, mkSession, callPlatform, cleanupPlatformUsers } from "../helpers/superadmin-a.mts";
 
 installCookieJar();
 
 describe("B-007 soft-deleted tenants are not reviewable", async () => {
-  const { prisma } = await import("../lib/prisma");
-  const { hashSessionToken } = await import("../lib/auth/session-token");
-  const { issueStepUpToken } = await import("../lib/guards/require-recent-mfa");
+  const { prisma } = await import("../../lib/prisma");
+  const { hashSessionToken } = await import("../../lib/auth/session-token");
+  const { issueStepUpToken } = await import("../../lib/guards/require-recent-mfa");
   const { generateSecret } = await import("otplib");
-  const { resend } = await import("../lib/resend");
+  const { resend } = await import("../../lib/resend");
   const sent: unknown[] = [];
   (resend.emails as unknown as { send: unknown }).send = async (p: unknown) => { sent.push(p); return { data: { id: "cap" }, error: null }; };
-  const approve = await import("../app/api/super-admin/tenants/[id]/approve/route");
-  const reject = await import("../app/api/super-admin/tenants/[id]/reject/route");
-  const resendInvite = await import("../app/api/super-admin/tenants/[id]/resend-invite/route");
+  const approve = await import("../../app/api/super-admin/tenants/[id]/approve/route");
+  const reject = await import("../../app/api/super-admin/tenants/[id]/reject/route");
+  const resendInvite = await import("../../app/api/super-admin/tenants/[id]/resend-invite/route");
   let tid = "";
   let uid = "";
   let raw = "";

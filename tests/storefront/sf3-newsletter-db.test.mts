@@ -1,19 +1,19 @@
 // SF3 newsletter: REAL route handlers against real Neon with two throwaway tenants (tag sf3n), the Resend send stubbed (no mail leaves).
 // Covers: double opt-in states, generic (non-enumerating) responses, honeypot, validation, consent proof, hashed tokens, single use,
 // expiry, stateless unsubscribe (tamper / cross-tenant), tenant isolation + RLS, dashboard role gate, export (BOM, audit), delete.
-// Run: npx tsx --env-file=.env.local tests/sf3-newsletter-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/storefront/sf3-newsletter-db.test.mts
 process.env.TRUST_PROXY = "1";
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { NextRequest } from "next/server";
-import { actAs, call, createTenant, installSessionStub, purgeTenant } from "./helpers/r12i.mts";
+import { actAs, call, createTenant, installSessionStub, purgeTenant } from "../helpers/r12i.mts";
 
 installSessionStub();
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const { resend } = await import("../lib/resend");
-const svc = await import("../lib/newsletter/service");
-const shared = await import("../lib/newsletter/shared");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const { resend } = await import("../../lib/resend");
+const svc = await import("../../lib/newsletter/service");
+const shared = await import("../../lib/newsletter/shared");
 
 const sent: { to: string; subject: string; html: string }[] = [];
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -204,9 +204,9 @@ describe("tenant isolation and RLS", () => {
 });
 
 describe("dashboard API (list, export, delete)", () => {
-  const route = () => import("../app/api/dashboard/subscribers/route");
-  const exportRoute = () => import("../app/api/dashboard/subscribers/export/route");
-  const idRoute = () => import("../app/api/dashboard/subscribers/[id]/route");
+  const route = () => import("../../app/api/dashboard/subscribers/route");
+  const exportRoute = () => import("../../app/api/dashboard/subscribers/export/route");
+  const idRoute = () => import("../../app/api/dashboard/subscribers/[id]/route");
   const asA = (roles: string[]) => actAs({ id: roles[0] === "tenant_owner" ? ownerA : `sf3n_u_${roles[0]}`, tenantId: A, roles });
 
   it("unauthenticated and wrong role are refused", async () => {

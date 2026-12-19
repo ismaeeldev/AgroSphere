@@ -1,11 +1,11 @@
 // SD-408/409: backup retries transient dump failures, fails loudly when exhausted, stores an encrypted asset manifest.
-// Run: npx tsx tests/audit-r-backup-retry.test.mts
+// Run: npx tsx tests/audit/audit-r-backup-retry.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
-import { runLogicalBackup, type BackupDeps, type BackupRecorder } from "../lib/backup/run";
-import { MemoryBackupStorage } from "../lib/backup/storage";
-import { logicalBackupHandler } from "../lib/inngest/functions/logical-backup";
+import { runLogicalBackup, type BackupDeps, type BackupRecorder } from "../../lib/backup/run";
+import { MemoryBackupStorage } from "../../lib/backup/storage";
+import { logicalBackupHandler } from "../../lib/inngest/functions/logical-backup";
 
 const rec: BackupRecorder = { start: async () => "r1", finish: async () => undefined };
 const key = randomBytes(32);

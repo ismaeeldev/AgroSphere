@@ -1,19 +1,19 @@
 // Module 10 re-test (no network, no DB): dose math, haversine, case-study helpers, static route/CSP/token scans,
-// renderToString states. Run: npx tsx tests/module10-retest.test.mts
+// renderToString states. Run: npx tsx tests/module-retests/module10-retest.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createElement as h, type ReactElement } from "react";
 import { renderToString } from "react-dom/server";
 import { AppRouterContext } from "next/dist/shared/lib/app-router-context.shared-runtime";
-import { computeRequiredQuantity, parseMultiplier, parseBaseDoseValue } from "../lib/dosage/shared";
-import { formatDoseQuantity } from "../lib/dosage/area-param";
-import { calculateDistance, formatDistanceAndTime } from "../lib/locationUtils";
-import { clampPercent, parseTagParam } from "../lib/storefront/case-studies";
-import { isProductLinkLive } from "../lib/case-studies/product-link";
-import { safeImageUrl } from "../lib/storefront/home-content";
+import { computeRequiredQuantity, parseMultiplier, parseBaseDoseValue } from "../../lib/dosage/shared";
+import { formatDoseQuantity } from "../../lib/dosage/area-param";
+import { calculateDistance, formatDistanceAndTime } from "../../lib/locationUtils";
+import { clampPercent, parseTagParam } from "../../lib/storefront/case-studies";
+import { isProductLinkLive } from "../../lib/case-studies/product-link";
+import { safeImageUrl } from "../../lib/storefront/home-content";
 
-const read = (p: string) => readFileSync(new URL("../" + p, import.meta.url), "utf8");
+const read = (p: string) => readFileSync(new URL("../../" + p, import.meta.url), "utf8");
 
 describe("10.1 dose math", () => {
   it("formula and bounds", () => {
@@ -99,7 +99,7 @@ const router = { back() {}, forward() {}, refresh() {}, push() {}, replace() {},
 const wrap = (el: ReactElement) => renderToString(h(AppRouterContext.Provider, { value: router as never }, el));
 describe("UI states via renderToString", () => {
   it("dose calculator: not set up, load error, manual area", async () => {
-    const { PrecisionDoseClient } = await import("../app/(storefront)/precision-dose/PrecisionDoseClient");
+    const { PrecisionDoseClient } = await import("../../app/(storefront)/precision-dose/PrecisionDoseClient");
     const sev = { low: 1, moderate: 2, severe: 3 };
     const empty = wrap(h(PrecisionDoseClient, { data: { crops: [], products: [], severity: sev } }));
     assert.match(empty, /isn&#x27;t set up yet/);

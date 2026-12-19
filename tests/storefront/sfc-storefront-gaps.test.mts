@@ -1,12 +1,12 @@
-// SF-C regressions: not-found SEO, store-name policy, per-tenant manifest. Run: npx tsx --env-file=.env.local tests/sfc-storefront-gaps.test.mts
+// SF-C regressions: not-found SEO, store-name policy, per-tenant manifest. Run: npx tsx --env-file=.env.local tests/storefront/sfc-storefront-gaps.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { notFoundMetadata } from "../lib/storefront/not-found-metadata";
-import { buildPlatformManifest, buildStorefrontManifest } from "../lib/storefront/manifest";
+import { notFoundMetadata } from "../../lib/storefront/not-found-metadata";
+import { buildPlatformManifest, buildStorefrontManifest } from "../../lib/storefront/manifest";
 
-const ROOT = new URL("..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1").replace(/%20/g, " ");
+const ROOT = new URL("../..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1").replace(/%20/g, " ");
 const src = (p: string) => readFileSync(join(ROOT, p), "utf8");
 const cl = (t: string) => `https://res.cloudinary.com/democloud/image/upload/v1/agrosphere/${t}/cms/logo.png`;
 

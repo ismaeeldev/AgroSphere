@@ -1,11 +1,11 @@
-// Storefront loading/state parity + CSP-safety scans. Run: npx tsx tests/storefront-states.test.mts
+// Storefront loading/state parity + CSP-safety scans. Run: npx tsx tests/storefront/storefront-states.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const SF = join(ROOT, "app", "(storefront)");
 
 function pages(dir: string): string[] {

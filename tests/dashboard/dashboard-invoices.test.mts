@@ -1,15 +1,15 @@
 // Invoice register (/dashboard/invoices) and the LIKE-literal fix: pure + static + SSR checks, no DB.
-// Run: npx tsx --env-file=.env.local tests/dashboard-invoices.test.mts
+// Run: npx tsx --env-file=.env.local tests/dashboard/dashboard-invoices.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 import path from "node:path";
-import { buildInvoiceListWhere, parseInvoiceNumberQuery, INVOICE_SORTS, INVOICE_STATUSES } from "../lib/orders/invoice-list";
-import { likeLiteral, parseListParams } from "../lib/dashboard-list-params";
-import { formatInvoiceNumber } from "../lib/orders/invoice-number";
-import { getVisibleNavSections, NAV_MIN_PLAN } from "../lib/dashboard-nav";
-import { getLockedNavSections } from "../lib/dashboard-nav-locked";
-import { groupNavSections, NAV_ICONS } from "../components/dashboard/layout/nav-icons";
+import { buildInvoiceListWhere, parseInvoiceNumberQuery, INVOICE_SORTS, INVOICE_STATUSES } from "../../lib/orders/invoice-list";
+import { likeLiteral, parseListParams } from "../../lib/dashboard-list-params";
+import { formatInvoiceNumber } from "../../lib/orders/invoice-number";
+import { getVisibleNavSections, NAV_MIN_PLAN } from "../../lib/dashboard-nav";
+import { getLockedNavSections } from "../../lib/dashboard-nav-locked";
+import { groupNavSections, NAV_ICONS } from "../../components/dashboard/layout/nav-icons";
 
 const root = process.cwd();
 const src = (p: string) => readFileSync(path.join(root, p), "utf8");

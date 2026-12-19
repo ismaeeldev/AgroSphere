@@ -1,8 +1,8 @@
 // Go-live helper: apply pending prisma/migrations over the Neon websocket Pool and record them in _prisma_migrations
 // (same checksum = sha256 of migration.sql that `prisma migrate deploy` stores). Equivalent to `prisma migrate deploy`
 // for hosts where the Prisma CLI cannot reach the DB; either path is fine.
-//   npx tsx --env-file=<env> scripts/apply-pending-migrations.mts --dry-run     list exactly what would run (writes nothing)
-//   npx tsx --env-file=<env> scripts/apply-pending-migrations.mts               apply pending migrations in order
+//   npx tsx --env-file=<env> scripts/db/apply-pending-migrations.mts --dry-run     list exactly what would run (writes nothing)
+//   npx tsx --env-file=<env> scripts/db/apply-pending-migrations.mts               apply pending migrations in order
 //   add --with-manual to ALSO apply prisma/manual-migrations/001 (pgvector column + HNSW + XOR checks) when its objects are missing
 // Uses DIRECT_URL (unpooled, owner role). Never touches existing rows (the known checksum mismatch of
 // 20261019100830_add_rls_policies is reported by verify-migrations.mts and NEVER altered here). Never prints the URL.
@@ -12,11 +12,11 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { Pool, neonConfig } from "@neondatabase/serverless";
-import { compareMigrations, readDiskMigrations } from "../lib/deploy/migrations";
+import { compareMigrations, readDiskMigrations } from "../../lib/deploy/migrations";
 
 const dryRun = process.argv.includes("--dry-run");
 const withManual = process.argv.includes("--with-manual");
-const root = path.resolve(import.meta.dirname, "..", "prisma");
+const root = path.resolve(import.meta.dirname, "..", "..", "prisma");
 const disk = readDiskMigrations(path.join(root, "migrations"));
 const url = process.env.DIRECT_URL || process.env.DATABASE_URL;
 if (!url) { console.error("DIRECT_URL/DATABASE_URL not set (use --env-file)."); process.exit(2); }
@@ -67,7 +67,7 @@ try {
     console.log(`applied ${m.name}`);
   }
   if (withManual && !hasEmbedding) { await pool.query(readFileSync(manualPath, "utf8")); console.log(`applied manual ${MANUAL}`); }
-  console.log("Done. Next: ALTER ROLE passwords, then `npx tsx --env-file=<env> scripts/verify-migrations.mts`.");
+  console.log("Done. Next: ALTER ROLE passwords, then `npx tsx --env-file=<env> scripts/checks/verify-migrations.mts`.");
 } finally {
   await pool.end();
 }

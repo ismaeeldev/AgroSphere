@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { structuredInterval } from "../lib/diagnosis/followup/refine";
+import { structuredInterval } from "../../lib/diagnosis/followup/refine";
 
 test("structured values are shown", () => {
   assert.equal(structuredInterval({ preHarvestDays: 7, reentryHours: 24 }), "Pre-harvest interval: 7 days. Re-entry: 24 hours.");
@@ -15,7 +15,7 @@ test("no structured value means no interval (not a sentence from the description
 });
 
 test("the follow-up no longer mines the description text", () => {
-  const s = readFileSync(new URL("../lib/diagnosis/followup/refine.ts", import.meta.url), "utf8");
+  const s = readFileSync(new URL("../../lib/diagnosis/followup/refine.ts", import.meta.url), "utf8");
   assert.ok(s.includes("safetyInterval: structuredInterval(cfg)"));
   assert.ok(!s.includes("safetyInterval: extractSafetyInterval("));
 });

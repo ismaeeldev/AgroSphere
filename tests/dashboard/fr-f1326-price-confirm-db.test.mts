@@ -1,13 +1,13 @@
 // F-1326: a price edit of more than 50% is refused with 409 large_price_change until confirmLargeChange:true is sent. Real route + DB, throwaway tenant.
 import assert from "node:assert/strict";
-import { actAs, call, createTenant, installSessionStub, purgeTenant } from "./helpers/r12i.mts";
+import { actAs, call, createTenant, installSessionStub, purgeTenant } from "../helpers/r12i.mts";
 
 installSessionStub();
 const run = Date.now().toString(36);
 const sub = `f1326-${run}`;
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const one = await import("../app/api/dashboard/products/[id]/route");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const one = await import("../../app/api/dashboard/products/[id]/route");
 const T = await createTenant(sub, "business", `f1326 ${run}`);
 const OWNER = `f1326_owner_${run}`;
 try {

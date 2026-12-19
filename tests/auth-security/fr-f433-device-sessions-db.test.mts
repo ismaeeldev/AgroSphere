@@ -1,7 +1,7 @@
 // F-433: device label / IP masking, and the per-user session list flags the current device without leaking tokens.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { deviceLabelFromUserAgent, maskIp } from "../lib/auth/device-info";
+import { deviceLabelFromUserAgent, maskIp } from "../../lib/auth/device-info";
 test("device label and ip masking", () => {
   assert.equal(deviceLabelFromUserAgent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36 Edg/120"), "Edge on Windows");
   assert.equal(deviceLabelFromUserAgent("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit Version/17 Mobile Safari/604"), "Safari on iOS");
@@ -11,10 +11,10 @@ test("device label and ip masking", () => {
   assert.equal(maskIp("unknown"), null);
 });
 test("listDeviceSessions returns only the user's live sessions and flags current", async () => {
-  const { createTenant, purgeTenant } = await import("./helpers/r12i.mts");
-  const { prisma } = await import("../lib/prisma");
-  const { listDeviceSessions } = await import("../lib/auth/device-sessions");
-  const { withTenantContext } = await import("../lib/auth-db");
+  const { createTenant, purgeTenant } = await import("../helpers/r12i.mts");
+  const { prisma } = await import("../../lib/prisma");
+  const { listDeviceSessions } = await import("../../lib/auth/device-sessions");
+  const { withTenantContext } = await import("../../lib/auth-db");
   const run = Date.now().toString(36);
   const t = await createTenant(`f433-${run}`, "standard", `F433 ${run}`);
   try {

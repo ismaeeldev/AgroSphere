@@ -1,12 +1,12 @@
 // Audit B-04 (grandfather-expiry Stripe sync must be retried) and B-05 (plan price notice: no silent cap, retry-safe idempotency key).
 // Fake clock (now = mid-2021) so ONLY this throwaway tenant (locked 2020-01-01) is an expiry candidate; no real tenant is touched.
-// Run: npx tsx --env-file=.env.local tests/superadmin-b-billing-jobs-db.test.mts
-import { createTenant, purgeTenant } from "./helpers/r12i.mts";
+// Run: npx tsx --env-file=.env.local tests/superadmin/superadmin-b-billing-jobs-db.test.mts
+import { createTenant, purgeTenant } from "../helpers/r12i.mts";
 
 const run = Date.now().toString(36);
-const { prisma } = await import("../lib/prisma");
-const { runGrandfatherExpiry } = await import("../lib/billing/jobs");
-const { notifyGrandfatheredTenants } = await import("../lib/billing/plan-price-notify");
+const { prisma } = await import("../../lib/prisma");
+const { runGrandfatherExpiry } = await import("../../lib/billing/jobs");
+const { notifyGrandfatheredTenants } = await import("../../lib/billing/plan-price-notify");
 let failed = 0;
 const check = (n: string, c: boolean, d = "") => { console.log(`${c ? "ok  " : "FAIL"} - ${n}${d ? `  [${d}]` : ""}`); if (!c) failed++; };
 

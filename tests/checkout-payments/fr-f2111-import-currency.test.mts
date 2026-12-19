@@ -1,8 +1,8 @@
 // F-2111: a CSV row whose currency differs from the store currency fails instead of being silently relabelled.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { prepareRow } from "../lib/product-import/row-validate";
-import { RowFailure } from "../lib/product-import/failures";
+import { prepareRow } from "../../lib/product-import/row-validate";
+import { RowFailure } from "../../lib/product-import/failures";
 
 const ctx = { categoryByName: new Map([["seeds", "cat1"]]), categoryIds: new Set(["cat1"]), defaultCurrency: "PKR" };
 const row = (currency: string) =>

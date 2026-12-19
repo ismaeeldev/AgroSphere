@@ -1,7 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { hasMalformedPercentEncoding } from "../lib/storefront/malformed-path";
+import { hasMalformedPercentEncoding } from "../../lib/storefront/malformed-path";
 
 describe("SF1 malformed percent-encoding guard", () => {
   it("flags undecodable paths only", () => {

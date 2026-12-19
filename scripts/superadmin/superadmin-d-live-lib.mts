@@ -7,7 +7,7 @@ import type { Page } from "playwright";
 
 export const BASE = process.env.SA_BASE ?? "http://admin.localhost:3300";
 const require = createRequire(import.meta.url);
-export const { withBrowserLock } = require("./browserlock.cjs") as { withBrowserLock: <T>(fn: () => Promise<T>) => Promise<T> };
+export const { withBrowserLock } = require("../dev/browserlock.cjs") as { withBrowserLock: <T>(fn: () => Promise<T>) => Promise<T> };
 
 export function creds(): { email: string; password: string; totpSecret?: string } {
   const p = process.env.SA_CREDS;

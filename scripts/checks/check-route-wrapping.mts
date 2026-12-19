@@ -1,5 +1,5 @@
 // Module 14.2 honesty scan: every exported HTTP handler in app/api/** must be wrapped with
-// withErrorHandling, except the documented allowlist. Run: npx tsx scripts/check-route-wrapping.mts
+// withErrorHandling, except the documented allowlist. Run: npx tsx scripts/checks/check-route-wrapping.mts
 // Exits 1 listing unwrapped handlers (so a newly added unwrapped route fails the check).
 import fs from "node:fs";
 import path from "node:path";

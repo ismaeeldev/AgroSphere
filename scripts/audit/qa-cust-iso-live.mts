@@ -1,10 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- dev QA script talking to ad-hoc JSON */
 // QA: live customer-account isolation matrix against tenants qcia / qcib.
-// Run: npx tsx --env-file=.env.local scripts/qa-cust-iso-live.mts
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const { rotateSignupVerificationToken } = await import("../lib/email-verification");
-const { generateHashedToken } = await import("../lib/password-reset");
+// Run: npx tsx --env-file=.env.local scripts/audit/qa-cust-iso-live.mts
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const { rotateSignupVerificationToken } = await import("../../lib/email-verification");
+const { generateHashedToken } = await import("../../lib/password-reset");
 const A = "qcia", B = "qcib";
 const BASE = (s: string) => `http://${s}.localhost:3000`;
 const tid: Record<string, string> = {};

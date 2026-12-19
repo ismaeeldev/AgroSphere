@@ -2,9 +2,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { PLATFORM_JOBS, maxGapMs } from "../lib/platform-system";
+import { PLATFORM_JOBS, maxGapMs } from "../../lib/platform-system";
 test("hourly", () => {
-  const src = readFileSync(new URL("../lib/inngest/functions/platform-billing.ts", import.meta.url), "utf8");
+  const src = readFileSync(new URL("../../lib/inngest/functions/platform-billing.ts", import.meta.url), "utf8");
   assert.ok(/id: "billing-trial-expiry"[^\n]*cron: "TZ=UTC 45 \* \* \* \*"/.test(src));
   const job = PLATFORM_JOBS.find((j) => j.id === "billing-trial-expiry")!;
   assert.equal(job.schedule, "hourly :45");

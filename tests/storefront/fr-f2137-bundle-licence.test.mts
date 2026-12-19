@@ -1,7 +1,7 @@
 // F-2137 regression: a restricted product inside a bundle makes the order licence-gated.
-// Run: npx tsx tests/fr-f2137-bundle-licence.test.mts
+// Run: npx tsx tests/storefront/fr-f2137-bundle-licence.test.mts
 import { readFileSync } from "node:fs";
-import { applicatorRequiredProductIdsWithBundles } from "../lib/checkout/cart";
+import { applicatorRequiredProductIdsWithBundles } from "../../lib/checkout/cart";
 
 let failures = 0;
 function check(name: string, ok: boolean) {

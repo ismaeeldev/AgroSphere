@@ -1,8 +1,8 @@
 // Audit B decision note (docs/SUPERADMIN-AUDIT-lifecycle-billing.md): platform subscription billing is USD only and has no platform tax.
 // This pins it: a price change always sends currency "usd" with integer minor units, and a tenant's defaultCurrency never reaches platform billing.
-// Run: npx tsx --env-file=.env.local tests/superadmin-b-platform-currency.test.mts
+// Run: npx tsx --env-file=.env.local tests/superadmin/superadmin-b-platform-currency.test.mts
 import fs from "node:fs";
-import { updateSubscriptionPrice } from "../lib/billing/stripe-subscription";
+import { updateSubscriptionPrice } from "../../lib/billing/stripe-subscription";
 
 let failed = 0;
 const check = (n: string, c: boolean, d = "") => { console.log(`${c ? "ok  " : "FAIL"} - ${n}${d ? `  [${d}]` : ""}`); if (!c) failed++; };

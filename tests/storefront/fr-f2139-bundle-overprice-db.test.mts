@@ -2,11 +2,11 @@
 // Real DB, throwaway tenant.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { seedTenant, purgeAll as purgeTenant } from "./helpers/audit-a.mts";
+import { seedTenant, purgeAll as purgeTenant } from "../helpers/audit-a.mts";
 
 test("a constituent price cut below the bundle price flags and hides the bundle", async () => {
-  const { withTenantContext } = await import("../lib/auth-db");
-  const bundles = await import("../lib/bundles/server");
+  const { withTenantContext } = await import("../../lib/auth-db");
+  const bundles = await import("../../lib/bundles/server");
   const fx = await seedTenant("standard", [10, 20], [100, 100]);
   try {
     const [p0, p1] = fx.products;

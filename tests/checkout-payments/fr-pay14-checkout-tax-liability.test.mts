@@ -3,7 +3,7 @@
 // record (F-2419, Terms 6), so the tax liability is the connected account.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-const { buildCheckoutSessionParams } = await import("../lib/checkout/take-rate");
+const { buildCheckoutSessionParams } = await import("../../lib/checkout/take-rate");
 const order = { id: "o1", tenantId: "t1", currency: "USD", subtotal: 10, discountAmount: 0, total: 10, items: [{ name: "Seed", price: 10, quantity: 1, productId: "p1" }] } as never;
 
 test("automatic tax names the connected account as liable whenever on_behalf_of is used", () => {

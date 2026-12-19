@@ -1,12 +1,12 @@
 // F-1377 (real Neon, THROWAWAY tenant, purged): the register lists a paid restricted-use sale with lot, qty, buyer and licence, and omits
 // general-use lines and unpaid orders.
-// Run: npx tsx --env-file=.env.local --test --test-force-exit tests/fr-f1377-restricted-register-db.test.mts
+// Run: npx tsx --env-file=.env.local --test --test-force-exit tests/dashboard/fr-f1377-restricted-register-db.test.mts
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const H = await import("./helpers/audit-a.mts");
-const { readRestrictedRegister } = await import("../lib/orders/restricted-register");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const H = await import("../helpers/audit-a.mts");
+const { readRestrictedRegister } = await import("../../lib/orders/restricted-register");
 const fx = await H.seedTenant("business", [10, 20], [50, 50]);
 after(async () => { await H.purgeAll(fx.T); await prisma.$disconnect(); });
 describe("F-1377 restricted-use register", () => {

@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { buildDashboardCrumbs, NOT_FOUND_CRUMB } from "../components/dashboard/layout/DashboardBreadcrumb";
-import { checklistProgress, type ChecklistItem } from "../components/shared/OnboardingChecklist";
-import { EmptyIllustration } from "../components/shared/EmptyIllustration";
-import { undoToastOptions, UNDO_TOAST_DURATION } from "../lib/toasts";
+import { buildDashboardCrumbs, NOT_FOUND_CRUMB } from "../../components/dashboard/layout/DashboardBreadcrumb";
+import { checklistProgress, type ChecklistItem } from "../../components/shared/OnboardingChecklist";
+import { EmptyIllustration } from "../../components/shared/EmptyIllustration";
+import { undoToastOptions, UNDO_TOAST_DURATION } from "../../lib/toasts";
 
 const t = (n: string, f: () => void) => { f(); console.log("ok ", n); };
 

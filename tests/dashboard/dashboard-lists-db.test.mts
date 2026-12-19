@@ -1,13 +1,13 @@
 // Real Neon, READ ONLY (demo tenant): server-side paging helpers behind the URL-driven dashboard lists, plus query-plan
 // guards (EXPLAIN without ANALYZE) so a main list query never regresses to a tenant-wide sort of an unbounded table.
-// Run: npx tsx --env-file=.env.local tests/dashboard-lists-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/dashboard/dashboard-lists-db.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { prisma } from "../lib/prisma";
-import { withTenantContext } from "../lib/auth-db";
-import { listCustomers, listCustomersPage } from "../lib/customers/queries";
-import { getTenantAuditLog } from "../lib/audit/tenant-audit-log";
-import { parseCustomerFilters } from "../lib/customers/shared";
+import { prisma } from "../../lib/prisma";
+import { withTenantContext } from "../../lib/auth-db";
+import { listCustomers, listCustomersPage } from "../../lib/customers/queries";
+import { getTenantAuditLog } from "../../lib/audit/tenant-audit-log";
+import { parseCustomerFilters } from "../../lib/customers/shared";
 
 let tenantId = "";
 

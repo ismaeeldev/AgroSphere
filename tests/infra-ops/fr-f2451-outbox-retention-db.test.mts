@@ -1,11 +1,11 @@
 // F-2451: delivered outbox rows (personal data in the payload) are removed after 30 days; pending and recent rows stay. Real DB, throwaway tenant.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { seedTenant, purgeAll as purgeTenant } from "./helpers/audit-a.mts";
+import { seedTenant, purgeAll as purgeTenant } from "../helpers/audit-a.mts";
 
 test("purgeSentOutbox deletes only delivered rows older than the retention window", async () => {
-  const { withTenantContext } = await import("../lib/auth-db");
-  const { purgeSentOutbox, SENT_OUTBOX_RETENTION_DAYS } = await import("../lib/notifications/outbox");
+  const { withTenantContext } = await import("../../lib/auth-db");
+  const { purgeSentOutbox, SENT_OUTBOX_RETENTION_DAYS } = await import("../../lib/notifications/outbox");
   const fx = await seedTenant("standard", [10], [100]);
   try {
     const day = 86_400_000;

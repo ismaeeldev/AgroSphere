@@ -1,14 +1,14 @@
 // DEV-ONLY (audit B): throwaway tenants abta/abtb (demo-seeded) + a throwaway platform_owner and platform_staff with TOTP.
-//   npx tsx --env-file=.env.local scripts/audit-b-setup.mts create|purge
+//   npx tsx --env-file=.env.local scripts/audit/audit-b-setup.mts create|purge
 // Credentials are generated per run and written ONLY to the scratchpad path in AUDIT_B_SECRETS (never the repo).
 import { writeFileSync, existsSync, readFileSync, unlinkSync } from "node:fs";
 import bcrypt from "bcryptjs";
 import { randomBytes } from "node:crypto";
 import { generateSecret } from "otplib";
-const { prisma } = await import("../lib/prisma");
-const { withPlatformContext } = await import("../lib/auth-db");
-const { encrypt } = await import("../lib/encryption");
-const { provisionDemoTenant, deleteThrowawayDemoTenant } = await import("../lib/demo/provision");
+const { prisma } = await import("../../lib/prisma");
+const { withPlatformContext } = await import("../../lib/auth-db");
+const { encrypt } = await import("../../lib/encryption");
+const { provisionDemoTenant, deleteThrowawayDemoTenant } = await import("../../lib/demo/provision");
 const SUBS = ["abta", "abtb"];
 const OUT = process.env.AUDIT_B_SECRETS ?? "audit-b-secrets.json";
 const mode = process.argv[2];

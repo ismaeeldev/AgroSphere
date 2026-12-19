@@ -1,21 +1,21 @@
 // RAG-2 tool-using assistant: schemas, untrusted-output wrapping, the bounded loop (fake LLM), the service (fake deps, fallback,
-// cost settle, disconnect). No DB, no network. Run: npx tsx --env-file=.env.local tests/rag2-agent.test.mts
+// cost settle, disconnect). No DB, no network. Run: npx tsx --env-file=.env.local tests/ai-rag/rag2-agent.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { z } from "zod";
-import { ALL_TOOLS } from "../lib/ai/tools/definitions";
-import { executeToolCall, enabledToolNames, parseDisabledTools, toolSpecs } from "../lib/ai/tools/registry";
-import { TOOL_NAMES } from "../lib/ai/tools/tool-names";
-import { MAX_TOOL_RESULT_CHARS, wrapToolOutput } from "../lib/ai/tools/untrusted";
-import { AgentFallback, MAX_CALLS_PER_STEP, MAX_TOOL_STEPS, runAgentLoop, validateAnswer, type CostGate } from "../lib/ai/tools/loop";
-import { runChatWithAgent, type AgentChatDeps } from "../lib/ai/tools/agent-service";
-import { buildAgentSystemPrompt } from "../lib/ai/tools/agent-prompt";
-import { eventsToResponse } from "../lib/ai/chat/stream";
-import type { AgentLlm, AgentLlmRequest, AgentLlmTurn, AgentMessage } from "../lib/ai/chat/llm";
-import type { ChatEvent } from "../lib/ai/chat/service";
-import type { ChatStore } from "../lib/ai/chat/store";
-import type { ToolContext } from "../lib/ai/tools/types";
-import { parsePersonaInput } from "../lib/ai/chat/persona";
+import { ALL_TOOLS } from "../../lib/ai/tools/definitions";
+import { executeToolCall, enabledToolNames, parseDisabledTools, toolSpecs } from "../../lib/ai/tools/registry";
+import { TOOL_NAMES } from "../../lib/ai/tools/tool-names";
+import { MAX_TOOL_RESULT_CHARS, wrapToolOutput } from "../../lib/ai/tools/untrusted";
+import { AgentFallback, MAX_CALLS_PER_STEP, MAX_TOOL_STEPS, runAgentLoop, validateAnswer, type CostGate } from "../../lib/ai/tools/loop";
+import { runChatWithAgent, type AgentChatDeps } from "../../lib/ai/tools/agent-service";
+import { buildAgentSystemPrompt } from "../../lib/ai/tools/agent-prompt";
+import { eventsToResponse } from "../../lib/ai/chat/stream";
+import type { AgentLlm, AgentLlmRequest, AgentLlmTurn, AgentMessage } from "../../lib/ai/chat/llm";
+import type { ChatEvent } from "../../lib/ai/chat/service";
+import type { ChatStore } from "../../lib/ai/chat/store";
+import type { ToolContext } from "../../lib/ai/tools/types";
+import { parsePersonaInput } from "../../lib/ai/chat/persona";
 
 const ctxAnon: ToolContext = {
   tenantId: "tenantA",

@@ -1,6 +1,6 @@
 // DEV-ONLY Audit D: diagnose step-up "incorrect code".
 import { chromium } from "playwright";
-import { BASE, login, log, freshCode, withBrowserLock } from "./superadmin-d-live-lib.mts";
+import { BASE, login, log, freshCode, withBrowserLock } from "../superadmin/superadmin-d-live-lib.mts";
 await withBrowserLock(async () => {
   const b = await chromium.launch(); const ctx = await b.newContext(); const page = await ctx.newPage(); page.setDefaultTimeout(90000);
   await login(page);

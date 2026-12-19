@@ -1,12 +1,12 @@
 // F-415: "Cancel and refund" for an ordinary paid order. Real Neon (ONE throwaway tenant, purged), Stripe faked. Money path: never a double refund.
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const H = await import("./helpers/audit-a.mts");
-const { getStripe } = await import("../lib/stripe/client");
-const { inngest } = await import("../lib/inngest/client");
-const { cancelAndRefundPaidOrder } = await import("../lib/orders/cancel-and-refund");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const H = await import("../helpers/audit-a.mts");
+const { getStripe } = await import("../../lib/stripe/client");
+const { inngest } = await import("../../lib/inngest/client");
+const { cancelAndRefundPaidOrder } = await import("../../lib/orders/cancel-and-refund");
 await H.captureEmails();
 (inngest as unknown as { send: unknown }).send = async () => ({ ids: ["x"] });
 const fx = await H.seedTenant("business", [10], [100]);

@@ -1,10 +1,10 @@
 // Closing pass F item 2: zero retrieved chunks. Information question -> deterministic not-found reply, model NOT called;
 // greetings/thanks still reach the model; same for v1 (flag off), hybrid and v2 (flag on) paths (they differ only in deps.retrieve/ragV2Enabled).
-// Run: npx tsx tests/closing-f-rag-no-context.test.mts
+// Run: npx tsx tests/ai-rag/closing-f-rag-no-context.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { runChat, NO_CONTEXT_REPLY, isNoGroundedAnswer, type ChatDeps, type ChatEvent } from "../lib/ai/chat/service";
-import { isSmallTalk, shouldShortCircuitNoContext } from "../lib/ai/chat/small-talk";
+import { runChat, NO_CONTEXT_REPLY, isNoGroundedAnswer, type ChatDeps, type ChatEvent } from "../../lib/ai/chat/service";
+import { isSmallTalk, shouldShortCircuitNoContext } from "../../lib/ai/chat/small-talk";
 
 const ident = { kind: "anonymous" as const, value: "a1" };
 function make(v2: boolean | undefined) {

@@ -1,6 +1,6 @@
 // F-601 guard: MRR and the daily MRR snapshot count only tenants that have a Stripe subscription, and a locked price never
-// exceeds the current list price. (Numeric reconciliation is covered by tests/superadmin-c-analytics-db.test.mts.)
-// Run: npx tsx tests/fr-f601-mrr-paying-only.test.mts
+// exceeds the current list price. (Numeric reconciliation is covered by tests/superadmin/superadmin-c-analytics-db.test.mts.)
+// Run: npx tsx tests/superadmin/fr-f601-mrr-paying-only.test.mts
 import { readFileSync } from "node:fs";
 
 let failures = 0;

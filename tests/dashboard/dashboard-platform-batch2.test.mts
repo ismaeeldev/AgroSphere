@@ -1,9 +1,9 @@
 // Platform batch 2 (staff, billing, audit, staff auth screens): source-level regression guards.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { DASH_THEME_SCRIPT } from "../lib/dashboard/theme-pref";
+import { DASH_THEME_SCRIPT } from "../../lib/dashboard/theme-pref";
 
-const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
+const read = (p: string) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
 const t = (n: string, f: () => void) => { f(); console.log("ok ", n); };
 
 t("staff auth screens opt into the dashboard colour scheme; storefront shells do not", () => {

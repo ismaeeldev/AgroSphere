@@ -1,11 +1,11 @@
 // Audit B-09 + billing money rules: proration in integer minor units (property test), subscription price drift repair with effective price
 // (list / grandfather lock / custom override). The injected updatePrice only RECORDS (no Stripe, no DB mutation of other tenants).
-// Run: npx tsx --env-file=.env.local tests/superadmin-b-price-reconcile-db.test.mts
-import { createTenant, purgeTenant } from "./helpers/r12i.mts";
+// Run: npx tsx --env-file=.env.local tests/superadmin/superadmin-b-price-reconcile-db.test.mts
+import { createTenant, purgeTenant } from "../helpers/r12i.mts";
 
-const { prorationMinor } = await import("../lib/billing/plan-change");
-const { runPriceReconcile } = await import("../lib/billing/price-reconcile");
-const { prisma } = await import("../lib/prisma");
+const { prorationMinor } = await import("../../lib/billing/plan-change");
+const { runPriceReconcile } = await import("../../lib/billing/price-reconcile");
+const { prisma } = await import("../../lib/prisma");
 let failed = 0;
 const check = (n: string, c: boolean, d = "") => { console.log(`${c ? "ok  " : "FAIL"} - ${n}${d ? `  [${d}]` : ""}`); if (!c) failed++; };
 

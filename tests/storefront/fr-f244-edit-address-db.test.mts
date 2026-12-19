@@ -1,9 +1,9 @@
 // F-244: staff address correction before shipping.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { withTenantContext } from "../lib/auth-db";
-import { editOrderAddress } from "../lib/orders/edit-address";
-import * as H from "./helpers/audit-a.mts";
+import { withTenantContext } from "../../lib/auth-db";
+import { editOrderAddress } from "../../lib/orders/edit-address";
+import * as H from "../helpers/audit-a.mts";
 const addr = { fullName: "Jo Farmer", phone: "+1 555 0100", line1: "5 New Rd", city: "Town", country: "US" };
 test("edit address: audited, invoice stale, refused after shipping/invalid", async () => {
   const a = await H.seedTenant("standard");

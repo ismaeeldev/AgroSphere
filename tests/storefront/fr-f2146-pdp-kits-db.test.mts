@@ -1,11 +1,11 @@
 // F-2146: the product page's kit links list only kits that can be bought now (every constituent in stock). Real DB, throwaway tenant.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { seedTenant, purgeAll as purgeTenant } from "./helpers/audit-a.mts";
+import { seedTenant, purgeAll as purgeTenant } from "../helpers/audit-a.mts";
 
 test("a kit with a sold-out constituent is not advertised on the product page", async () => {
-  const { withTenantContext } = await import("../lib/auth-db");
-  const bundles = await import("../lib/bundles/server");
+  const { withTenantContext } = await import("../../lib/auth-db");
+  const bundles = await import("../../lib/bundles/server");
   const fx = await seedTenant("standard", [10, 20, 30], [100, 100, 100]);
   try {
     const [p0, p1, p2] = fx.products;

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 test("finance page renders DisputesPanel outside the Standard+ branch", () => {
-  const s = readFileSync(new URL("../app/(dashboard)/dashboard/finance/page.tsx", import.meta.url), "utf8");
+  const s = readFileSync(new URL("../../app/(dashboard)/dashboard/finance/page.tsx", import.meta.url), "utf8");
   const gate = s.indexOf("{isStandardPlus ? (");
   assert.ok(gate > 0);
   assert.ok(s.indexOf("<DisputesPanel") > 0 && s.indexOf("<DisputesPanel") < gate, "disputes before the plan gate");

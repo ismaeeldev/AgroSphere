@@ -1,11 +1,11 @@
 // DEV-ONLY (audit C round 5): live API checks against the prod build on a THROWAWAY tenant (default aucc1).
-//   npx tsx --env-file=.env.local scripts/audit-c5-live.mts
+//   npx tsx --env-file=.env.local scripts/audit/audit-c5-live.mts
 import { createHash, randomBytes } from "node:crypto";
 import { generate } from "otplib";
 import { PW, req, login } from "./audit-c-lib.mts";
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const { hashSessionToken } = await import("../lib/auth/session-token").catch(() => ({ hashSessionToken: null as any }));
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const { hashSessionToken } = await import("../../lib/auth/session-token").catch(() => ({ hashSessionToken: null as any }));
 const SUB = process.env.AUCC_SUB ?? "aucc1";
 if (SUB === "demo") throw new Error("never the demo tenant");
 import { appendFileSync } from "node:fs";

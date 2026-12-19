@@ -2,8 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { parseShippingAddress } from "../lib/checkout/shared";
-import { shippingAddressLines } from "../lib/orders/invoice-pdf";
+import { parseShippingAddress } from "../../lib/checkout/shared";
+import { shippingAddressLines } from "../../lib/orders/invoice-pdf";
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 const base = { fullName: "Sam", phone: "+254700000000", line1: "Kamau farm", city: "Nakuru", country: "KE" };
 test("landmark is optional, trimmed and length-limited", () => {
@@ -18,8 +18,8 @@ test("address lines include it before the city", () => {
   assert.deepEqual(l.slice(0, 4), ["Sam", "Kamau farm", "Near the dam", "Nakuru, Rift"]);
 });
 test("shown at checkout, in the confirmation email and on order pages", () => {
-  assert.ok(read("../components/storefront/checkout/CheckoutView.tsx").includes('name: "landmark"'));
-  assert.ok(read("../lib/notifications/order-confirmation.ts").includes('s("landmark")'));
-  assert.ok(read("../app/(storefront)/profile/orders/[id]/page.tsx").includes('"landmark"'));
-  assert.ok(read("../components/dashboard/orders/OrderDetailClient.tsx").includes("address.landmark"));
+  assert.ok(read("../../components/storefront/checkout/CheckoutView.tsx").includes('name: "landmark"'));
+  assert.ok(read("../../lib/notifications/order-confirmation.ts").includes('s("landmark")'));
+  assert.ok(read("../../app/(storefront)/profile/orders/[id]/page.tsx").includes('"landmark"'));
+  assert.ok(read("../../components/dashboard/orders/OrderDetailClient.tsx").includes("address.landmark"));
 });

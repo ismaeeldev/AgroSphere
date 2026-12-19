@@ -1,8 +1,8 @@
 // F-3600: money and legal settings record before/after values in the audit log (pure helper; the routes call it inside the same transaction as the update, F-3601).
-// Run: npx tsx --test tests/fr-f3600-field-changes.test.mts
+// Run: npx tsx --test tests/checkout-payments/fr-f3600-field-changes.test.mts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { fieldChanges } from "../lib/audit/field-changes";
+import { fieldChanges } from "../../lib/audit/field-changes";
 
 test("F-3600: a changed tax ID is recorded with both values", () => {
   const c = fieldChanges({ taxId: "GST-111", legalName: "Acme" }, { taxId: "GST-999", legalName: "Acme" });

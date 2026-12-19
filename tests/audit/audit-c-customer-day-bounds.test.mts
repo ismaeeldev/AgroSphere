@@ -1,7 +1,7 @@
 // Audit C-005: customers from/to filter must use the TENANT-LOCAL calendar day (the picker is rendered in Tenant.timezone).
-// Run: npx tsx tests/audit-c-customer-day-bounds.test.mts
+// Run: npx tsx tests/audit/audit-c-customer-day-bounds.test.mts
 import assert from "node:assert/strict";
-import { parseCustomerFilters } from "../lib/customers/shared";
+import { parseCustomerFilters } from "../../lib/customers/shared";
 
 const sp = (q: string) => new URLSearchParams(q);
 // UTC default unchanged.

@@ -2,9 +2,9 @@
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-const { prisma } = await import("../lib/prisma");
-const R = await import("./helpers/r12i.mts");
-const { withdrawApplication, WITHDRAWN_REASON } = await import("../lib/applications/withdraw");
+const { prisma } = await import("../../lib/prisma");
+const R = await import("../helpers/r12i.mts");
+const { withdrawApplication, WITHDRAWN_REASON } = await import("../../lib/applications/withdraw");
 const made: string[] = [];
 const mk = async (status: "pending" | "active") => {
   const sub = `f102-${status}-${Date.now().toString(36)}`;
@@ -29,8 +29,8 @@ describe("F-102 withdraw application", () => {
     const t = await mk("active");
     assert.deepEqual(await withdrawApplication(t.id), { withdrawn: false });
     assert.equal((await prisma.tenant.findUniqueOrThrow({ where: { id: t.id }, select: { status: true } })).status, "active");
-    const r = readFileSync(new URL("../app/api/get-started/withdraw/route.ts", import.meta.url), "utf8");
+    const r = readFileSync(new URL("../../app/api/get-started/withdraw/route.ts", import.meta.url), "utf8");
     assert.ok(r.includes("verifyStatusToken") && r.includes("withCsrfCheck(null") && r.includes("ratelimit:application-withdraw") && r.includes("withdrawApplication("));
-    assert.ok(readFileSync(new URL("../app/(marketing)/get-started/status/page.tsx", import.meta.url), "utf8").includes("<WithdrawApplicationButton token={token} />"));
+    assert.ok(readFileSync(new URL("../../app/(marketing)/get-started/status/page.tsx", import.meta.url), "utf8").includes("<WithdrawApplicationButton token={token} />"));
   });
 });

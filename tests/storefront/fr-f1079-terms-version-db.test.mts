@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { formatTermsVersionLabel, currentTermsVersionLabel } from "../lib/legal-acceptance";
-import { prisma } from "../lib/prisma";
+import { formatTermsVersionLabel, currentTermsVersionLabel } from "../../lib/legal-acceptance";
+import { prisma } from "../../lib/prisma";
 
 test("F-1079 label pins terms and privacy versions", () => {
   assert.equal(formatTermsVersionLabel({ terms: 3, privacy: 2 }), "terms v3, privacy v2");

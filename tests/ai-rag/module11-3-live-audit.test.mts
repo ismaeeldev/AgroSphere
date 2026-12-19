@@ -1,21 +1,21 @@
-// Module 11.3 live-audit regression tests (no network, no DB). Run: npx tsx --env-file=.env.local tests/module11-3-live-audit.test.mts
+// Module 11.3 live-audit regression tests (no network, no DB). Run: npx tsx --env-file=.env.local tests/ai-rag/module11-3-live-audit.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
-import { normalizeKindwiseResponse, KindwiseApiError, isHealthyName } from "../lib/diagnosis/kindwise";
-import { runDiagnosis, type DiagnosisDeps } from "../lib/diagnosis/service";
-import { stripImageMetadata } from "../lib/diagnosis/strip-metadata";
-import { validateFileMeta, validateImageBytes } from "../lib/diagnosis/image-validation";
-import { DIAGNOSIS_MAX_IMAGE_BYTES } from "../lib/diagnosis/config";
-import { createMemoryCostStore } from "../lib/ai/cost-budget";
-import { DiagnoseResultAbove } from "../components/storefront/diagnose/DiagnoseResult";
-import { buildCspHeader } from "../lib/csp";
-import { checkDiagnosisIpRateLimit } from "../lib/diagnosis/rate-limit";
-import { createMemoryStore } from "../lib/rate-limit/store";
-import { DiagnoseErrorCard } from "../components/storefront/diagnose/DiagnoseResult";
-import { diagnoseErrorKind } from "../lib/diagnosis/client-state";
-import { humanWait, DIAGNOSIS_MESSAGES } from "../lib/diagnosis/config";
+import { normalizeKindwiseResponse, KindwiseApiError, isHealthyName } from "../../lib/diagnosis/kindwise";
+import { runDiagnosis, type DiagnosisDeps } from "../../lib/diagnosis/service";
+import { stripImageMetadata } from "../../lib/diagnosis/strip-metadata";
+import { validateFileMeta, validateImageBytes } from "../../lib/diagnosis/image-validation";
+import { DIAGNOSIS_MAX_IMAGE_BYTES } from "../../lib/diagnosis/config";
+import { createMemoryCostStore } from "../../lib/ai/cost-budget";
+import { DiagnoseResultAbove } from "../../components/storefront/diagnose/DiagnoseResult";
+import { buildCspHeader } from "../../lib/csp";
+import { checkDiagnosisIpRateLimit } from "../../lib/diagnosis/rate-limit";
+import { createMemoryStore } from "../../lib/rate-limit/store";
+import { DiagnoseErrorCard } from "../../components/storefront/diagnose/DiagnoseResult";
+import { diagnoseErrorKind } from "../../lib/diagnosis/client-state";
+import { humanWait, DIAGNOSIS_MESSAGES } from "../../lib/diagnosis/config";
 
 const live = (name: string, p: number) => ({
   result: { is_plant: { binary: true, probability: 0.99 }, disease: { suggestions: [{ id: "x", name, probability: p }, { id: "y", name: "brown spot of rice", probability: 0.1 }] } },

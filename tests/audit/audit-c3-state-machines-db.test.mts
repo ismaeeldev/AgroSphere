@@ -3,18 +3,18 @@
 //  2. moderation items (illegal transitions, reopen/resolve idempotency, concurrency)
 //  3. ProductImport rejected-rows download isolation (route level)
 //  4. newsletter states (pending/confirmed/unsubscribed replay, cross-tenant tokens)
-// Run: npx tsx --env-file=.env.local tests/audit-c3-state-machines-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/audit/audit-c3-state-machines-db.test.mts
 import assert from "node:assert/strict";
 import { NextRequest } from "next/server";
-import { actAs, installSessionStub } from "./helpers/r12i.mts";
+import { actAs, installSessionStub } from "../helpers/r12i.mts";
 
 installSessionStub();
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext, withPlatformContext } = await import("../lib/auth-db");
-const H = await import("./helpers/audit-a.mts");
-const { deleteCustomerAccount, DELETED_CUSTOMER_NAME } = await import("../lib/profile/delete-account");
-const mod = await import("../lib/moderation/queue");
-const nl = await import("../lib/newsletter/service");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext, withPlatformContext } = await import("../../lib/auth-db");
+const H = await import("../helpers/audit-a.mts");
+const { deleteCustomerAccount, DELETED_CUSTOMER_NAME } = await import("../../lib/profile/delete-account");
+const mod = await import("../../lib/moderation/queue");
+const nl = await import("../../lib/newsletter/service");
 const { createHash } = await import("node:crypto");
 
 const emails = await H.captureEmails();
@@ -151,7 +151,7 @@ try {
       });
     const ja = await mk(a, "=HYPERLINK(\"http://evil\")");
     const jb = await mk(b, "TENANT-B-SECRET");
-    const route = await import("../app/api/dashboard/products/import/[id]/rejected/route");
+    const route = await import("../../app/api/dashboard/products/import/[id]/rejected/route");
     const get = async (fx: typeof a, id: string) => {
       actAs({ id: fx.owner, tenantId: fx.T, roles: ["tenant_owner"] });
       const req = new NextRequest(`http://${fx.sub}.localhost:3000/api/x`, { headers: { "x-tenant-id": fx.T, "x-tenant-subdomain": fx.sub } });

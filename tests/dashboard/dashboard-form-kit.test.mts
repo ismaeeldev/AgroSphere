@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { backspaceRemove, clampStep, filterOptions, formatBytes, formatMinor, matchesAccept, moneyFormat, nextActive, parseMinor, sanitizeMoneyTyping, stepBy, toggleValue, validateFile, type Option } from "../components/dashboard/ui/form-logic";
+import { backspaceRemove, clampStep, filterOptions, formatBytes, formatMinor, matchesAccept, moneyFormat, nextActive, parseMinor, sanitizeMoneyTyping, stepBy, toggleValue, validateFile, type Option } from "../../components/dashboard/ui/form-logic";
 
 const t = (n: string, f: () => void) => { f(); console.log("ok ", n); };
 

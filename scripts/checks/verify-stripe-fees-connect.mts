@@ -2,8 +2,8 @@
 // REAL Stripe Connect verification of the fee pass-through (docs/STRIPE-FEE-PASSTHROUGH.md). Needs Stripe Connect ENABLED on the TEST
 // account (the platform's test account has it disabled today), so the real run is a user step (docs/PENDING-USER-ACTIONS.md).
 //
-//   npx tsx --env-file=.env.local scripts/verify-stripe-fees-connect.mts --dry-run     proves the script and its logic against fakes (no network)
-//   npx tsx --env-file=.env.local scripts/verify-stripe-fees-connect.mts               real run against Stripe TEST mode
+//   npx tsx --env-file=.env.local scripts/checks/verify-stripe-fees-connect.mts --dry-run     proves the script and its logic against fakes (no network)
+//   npx tsx --env-file=.env.local scripts/checks/verify-stripe-fees-connect.mts               real run against Stripe TEST mode
 //
 // What it does (TEST mode only; refuses any key that is not sk_test_):
 //   1. creates a TEST connected account (Custom, fully provisioned with Stripe's test data; destination charges behave exactly like Express)
@@ -13,8 +13,8 @@
 //   5. asserts: platform net == 0 (+-1 cent) and company net == amount - Stripe fee
 //   6. cleans up (rejects/deletes the test account)
 import Stripe from "stripe";
-import { estimateStripeFeeMinor, platformNetMinor } from "../lib/payments/stripe-fee";
-import { chargeToFacts, reconcileOrderStripeFee, type FeeReconcileDeps, type FeeReconcileOrder } from "../lib/payments/fee-reconcile";
+import { estimateStripeFeeMinor, platformNetMinor } from "../../lib/payments/stripe-fee";
+import { chargeToFacts, reconcileOrderStripeFee, type FeeReconcileDeps, type FeeReconcileOrder } from "../../lib/payments/fee-reconcile";
 
 const DRY = process.argv.includes("--dry-run");
 const AMOUNTS = [10000, 1234, 200000, 50]; // minor units (USD)

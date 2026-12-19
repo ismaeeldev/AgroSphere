@@ -2,7 +2,7 @@
 // 50 L water -> 4 tanks (3 full + 5 L), 375 mL per full tank, last tank 125 mL in 5 L.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { computeDosePlan, TANK_SIZES_LITERS, type PlanConfig } from "../lib/dosage/plan";
+import { computeDosePlan, TANK_SIZES_LITERS, type PlanConfig } from "../../lib/dosage/plan";
 const cfg: PlanConfig = {
   baseDoseValue: 2.5, baseDoseUnit: "liters", maxDoseValue: 5, packSizeValue: null, waterLitersPerAcre: 100, sprayCount: 1, sprayIntervalDays: null,
   preHarvestDays: null, reentryHours: null, maxApplicationsPerSeason: null, methods: ["foliar"], guidanceSource: "Label 2026", guidanceVerifiedAt: "2026-01-01",

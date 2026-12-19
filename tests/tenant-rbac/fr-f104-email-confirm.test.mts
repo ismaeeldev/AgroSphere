@@ -2,8 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 process.env.AUTH_SECRET = process.env.AUTH_SECRET || "test-secret-f104";
-const { signEmailConfirmToken, verifyEmailConfirmToken, EMAIL_CONFIRM_MAX_AGE_DAYS, emailConfirmUrl } = await import("../lib/application-email-confirm");
-const { signStatusToken } = await import("../lib/application-status-token");
+const { signEmailConfirmToken, verifyEmailConfirmToken, EMAIL_CONFIRM_MAX_AGE_DAYS, emailConfirmUrl } = await import("../../lib/application-email-confirm");
+const { signStatusToken } = await import("../../lib/application-status-token");
 test("token", () => {
   const now = new Date("2026-06-01T00:00:00Z");
   const t = signEmailConfirmToken("tenant1", "Jo@Example.com", now);

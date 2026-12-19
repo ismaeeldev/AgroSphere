@@ -1,14 +1,14 @@
 // Real Neon, THROWAWAY demo-like tenant (tag pf1), purged with deleteThrowawayDemoTenant. Checks the new Order columns, demo seed
 // consistency, the Finance fee aggregates, and the reconciliation's REAL DB dependencies (fake Stripe only).
-// Run: npx tsx --env-file=.env.local tests/stripe-fee-passthrough-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/checkout-payments/stripe-fee-passthrough-db.test.mts
 import assert from "node:assert/strict";
 
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const { provisionDemoTenant, deleteThrowawayDemoTenant } = await import("../lib/demo/provision");
-const { getFinanceOverview } = await import("../lib/finance/queries");
-const { reconcileOrderStripeFee, defaultFeeReconcileDeps } = await import("../lib/payments/fee-reconcile");
-const { estimateStripeFeeMinor } = await import("../lib/payments/stripe-fee");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const { provisionDemoTenant, deleteThrowawayDemoTenant } = await import("../../lib/demo/provision");
+const { getFinanceOverview } = await import("../../lib/finance/queries");
+const { reconcileOrderStripeFee, defaultFeeReconcileDeps } = await import("../../lib/payments/fee-reconcile");
+const { estimateStripeFeeMinor } = await import("../../lib/payments/stripe-fee");
 
 const sub = `pf1-${Date.now().toString(36)}`;
 let pass = 0;

@@ -1,10 +1,10 @@
 // Module 14.4 drift guard: lib/csp.ts pins the sha256 of the CSS sonner injects at runtime (style-src can not use a
 // nonce for it). If the sonner dependency changes that CSS, toasts would silently lose their styling under the
 // enforced CSP. This script recomputes the hash from node_modules and fails on mismatch.
-// Run: npx tsx scripts/check-csp-sonner-hash.mts
+// Run: npx tsx scripts/checks/check-csp-sonner-hash.mts
 import crypto from "node:crypto";
 import fs from "node:fs";
-import { SONNER_STYLE_HASH } from "../lib/csp";
+import { SONNER_STYLE_HASH } from "../../lib/csp";
 
 export function sonnerInjectedCssHash(distFile = "node_modules/sonner/dist/index.mjs"): string {
   const src = fs.readFileSync(distFile, "utf8");

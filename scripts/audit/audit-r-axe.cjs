@@ -1,5 +1,5 @@
-// One page per launch; axe + keyboard Tab-reachability + 320px horizontal-scroll check. Usage: node scripts/audit-r-axe.cjs <url>
-const { chromium } = require("playwright"); const { withBrowserLock } = require("./browserlock.cjs"); const fs = require("fs");
+// One page per launch; axe + keyboard Tab-reachability + 320px horizontal-scroll check. Usage: node scripts/audit/audit-r-axe.cjs <url>
+const { chromium } = require("playwright"); const { withBrowserLock } = require("../dev/browserlock.cjs"); const fs = require("fs");
 const url = process.argv[2];
 (async () => { await withBrowserLock(async () => {
   const b = await chromium.launch(); const p = await b.newPage({ viewport: { width: 1280, height: 800 } });

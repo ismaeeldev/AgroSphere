@@ -1,7 +1,7 @@
 // DEV-ONLY Audit D: start impersonation via real UI, screenshot banner, dump tenant cookies to a scratchpad file (never the repo).
 import { writeFileSync } from "node:fs";
 import { chromium } from "playwright";
-import { BASE, login, log, stepUpIfPrompted, withBrowserLock } from "./superadmin-d-live-lib.mts";
+import { BASE, login, log, stepUpIfPrompted, withBrowserLock } from "../superadmin/superadmin-d-live-lib.mts";
 const tenant = process.env.SA_TENANT_ID!; const out = process.env.IMP_OUT!;
 await withBrowserLock(async () => {
   const b = await chromium.launch(); const ctx = await b.newContext(); const page = await ctx.newPage(); page.setDefaultTimeout(120000);

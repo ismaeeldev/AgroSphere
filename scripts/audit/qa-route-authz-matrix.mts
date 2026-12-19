@@ -5,7 +5,7 @@
 // Asserts (exit 1 on any violation): anonymous + customer never pass a staff route; tenant roles never pass /super-admin;
 // platform roles never pass /dashboard (no tenant match); owner is a superset of every other tenant role; platform_owner is a
 // superset of platform_staff; no handler 5xx for any role. Prints the matrix with --matrix.
-// Run: npx tsx --env-file=.env.local scripts/qa-route-authz-matrix.mts [--matrix] [--tenant=<tenantId>] [--shard=k/n]
+// Run: npx tsx --env-file=.env.local scripts/audit/qa-route-authz-matrix.mts [--matrix] [--tenant=<tenantId>] [--shard=k/n]
 import fs from "node:fs";
 import path from "node:path";
 import Module from "node:module";

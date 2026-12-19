@@ -1,12 +1,12 @@
-// Agent D live verification of /precision-dose (throwaway tenants only for mutations). Usage: node scripts/_d_live.cjs <tenant> [flow]
+// Agent D live verification of /precision-dose (throwaway tenants only for mutations). Usage: node scripts/_scratch/_d_live.cjs <tenant> [flow]
 const { chromium } = require("playwright");
-const { withBrowserLock } = require("./browserlock.cjs");
+const { withBrowserLock } = require("../dev/browserlock.cjs");
 const fs = require("fs");
 const path = require("path");
 const tenant = process.argv[2] || "sflite";
 const only = process.argv[3] || "all";
 const BASE = `http://${tenant}.localhost:3300`;
-const SHOTS = path.join(__dirname, "..", "..", "docs", "storefront-shots");
+const SHOTS = path.join(__dirname, "..", "..", "..", "docs", "storefront-shots");
 fs.mkdirSync(SHOTS, { recursive: true });
 const out = [];
 const log = (k, v) => { out.push([k, v]); console.log(k, "=>", typeof v === "string" ? v : JSON.stringify(v)); };

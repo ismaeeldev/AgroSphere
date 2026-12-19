@@ -1,6 +1,6 @@
 // F-3000 guard: the Anthropic fallback must be subject to the company's daily and monthly SPEND caps.
 // Static guard on the gate source (the gate needs a live Redis/DB harness; the full path is covered by tests/byok/db.test.mts).
-// Run: npx tsx tests/fr-f3000-fallback-limits.test.mts
+// Run: npx tsx tests/ai-rag/fr-f3000-fallback-limits.test.mts
 import { readFileSync } from "node:fs";
 
 let failures = 0;

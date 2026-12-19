@@ -1,8 +1,8 @@
 // F-1057: a product-incident report goes through the real storefront route, is stored with product and lot, and is findable by staff.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildIncidentMessage, isIncidentSubject, INCIDENT_PREFIX } from "../lib/support-inbox/incident";
-import { createTenant, purgeTenant } from "./helpers/r12i.mts";
+import { buildIncidentMessage, isIncidentSubject, INCIDENT_PREFIX } from "../../lib/support-inbox/incident";
+import { createTenant, purgeTenant } from "../helpers/r12i.mts";
 test("message builder", () => {
   const m = buildIncidentMessage({ product: "  Neem\nOil 1L ", lot: "LOT-114", message: "Leaves burnt after one spray" });
   assert.equal(m.subject, `${INCIDENT_PREFIX} Neem Oil 1L`);
@@ -14,8 +14,8 @@ test("message builder", () => {
 });
 test("real route stores it", async () => {
   const { NextRequest } = await import("next/server");
-  const { withTenantContext } = await import("../lib/auth-db");
-  const route = await import("../app/api/storefront/contact-messages/route");
+  const { withTenantContext } = await import("../../lib/auth-db");
+  const route = await import("../../app/api/storefront/contact-messages/route");
   const run = Date.now().toString(36);
   const sub = `f1057-${run}`;
   const T = await createTenant(sub, "standard", `F1057 ${run}`);

@@ -1,8 +1,8 @@
 // F-626: job health report for the external monitor; token comparison.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildJobsReport, tokenMatches } from "../lib/health-jobs";
-import { PLATFORM_JOBS, maxGapMs } from "../lib/platform-system";
+import { buildJobsReport, tokenMatches } from "../../lib/health-jobs";
+import { PLATFORM_JOBS, maxGapMs } from "../../lib/platform-system";
 test("token matching", () => {
   const t = "x".repeat(32);
   assert.equal(tokenMatches(t, t), true);

@@ -1,6 +1,6 @@
 // Agent D live pass 3: diagnose idle height, dose CLS while typing/changing unit, axe scan, link names.
 const { chromium } = require("playwright");
-const { withBrowserLock } = require("./browserlock.cjs");
+const { withBrowserLock } = require("../dev/browserlock.cjs");
 const fs = require("fs");
 const path = require("path");
 const axeSrc = fs.readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");

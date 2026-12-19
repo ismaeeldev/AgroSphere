@@ -1,7 +1,7 @@
 // F-2710: product links match whole words only, so a short name is not found inside another word or a file name.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mentionsWholeWord } from "../lib/ai/chat/product-links";
+import { mentionsWholeWord } from "../../lib/ai/chat/product-links";
 
 test("a product name inside a longer word is not linked", () => {
   assert.equal(mentionsWholeWord("the tomato plant needs water", "mato"), false);

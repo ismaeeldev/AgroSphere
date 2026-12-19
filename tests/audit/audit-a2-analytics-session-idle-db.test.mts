@@ -1,9 +1,9 @@
 // DEC-3 regression: dormant-tenant "login in window" uses each session's OWN idle window (expires - idleTimeoutSeconds), not a fixed 30 d.
 import assert from "node:assert/strict";
-import { prisma } from "../lib/prisma";
-import { withTenantContext } from "../lib/auth-db";
-const { createTenant, purgeTenant } = await import("./helpers/r12i.mts");
-const { getDormantTenantIds } = await import("../lib/platform-analytics-db");
+import { prisma } from "../../lib/prisma";
+import { withTenantContext } from "../../lib/auth-db";
+const { createTenant, purgeTenant } = await import("../helpers/r12i.mts");
+const { getDormantTenantIds } = await import("../../lib/platform-analytics-db");
 const sub = "a2idle" + Date.now().toString(36);
 const id = await createTenant(sub, "standard", "A2 Idle Test");
 const now = Date.now();

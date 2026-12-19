@@ -1,5 +1,5 @@
 // Module 15.4 - provision / reset the permanent demo tenant. Idempotent: safe to re-run (it IS the daily reset).
-//   npx tsx --env-file=.env.local scripts/provision-demo-tenant.mts [--subdomain demo] [--real-embeddings] [--dry-run] [--confirm-production]
+//   npx tsx --env-file=.env.local scripts/db/provision-demo-tenant.mts [--subdomain demo] [--real-embeddings] [--dry-run] [--confirm-production]
 // --dry-run            read-only: reports whether a real run would create, reset or refuse; writes nothing, calls no vendor.
 // --confirm-production REQUIRED when the environment carries a LIVE Stripe key (sk_live_) i.e. a production target: a reset wipes
 //                      and re-seeds the demo tenant's content, so it must be an explicit decision, never an accident.

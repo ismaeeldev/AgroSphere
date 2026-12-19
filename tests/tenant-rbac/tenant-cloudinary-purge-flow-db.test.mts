@@ -1,11 +1,11 @@
 // Flow (real Neon, throwaway tenants tag cdl3): hardDeleteTenant calls the whole-tenant Cloudinary purge AFTER commit, records
 // ok/failed audit rows, a failure never aborts the purge, and the nightly retry list picks up failed tenants until a success row.
-// Run: npx tsx --env-file=.env.local tests/tenant-cloudinary-purge-flow-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/tenant-rbac/tenant-cloudinary-purge-flow-db.test.mts
 import assert from "node:assert/strict";
-import { createTenant, purgeTenant } from "./helpers/r12i.mts";
+import { createTenant, purgeTenant } from "../helpers/r12i.mts";
 
-const { prisma } = await import("../lib/prisma");
-const { hardDeleteTenant, purgeDeps, purgeAndRecordTenantAssets, tenantsNeedingAssetPurge } = await import("../lib/inngest/functions/tenant-deletion-expiry");
+const { prisma } = await import("../../lib/prisma");
+const { hardDeleteTenant, purgeDeps, purgeAndRecordTenantAssets, tenantsNeedingAssetPurge } = await import("../../lib/inngest/functions/tenant-deletion-expiry");
 const run = Date.now().toString(36);
 let pass = 0;
 const ok = (n: string) => { pass++; console.log("ok  " + n); };
@@ -19,7 +19,7 @@ async function expiredTenant(tag: string) {
   return id;
 }
 const fakeRes = (tenantId: string, okFlag: boolean) => ({ tenantId, ok: okFlag, deleted: 3, calls: 18, retries: 0, foldersDeleted: 1, errors: okFlag ? [] : ["boom"] });
-const { withTenantContext } = await import("../lib/auth-db");
+const { withTenantContext } = await import("../../lib/auth-db");
 const rows = (tenantId: string) => withTenantContext(tenantId, async (tx) => {
   return tx.auditLog.findMany({ where: { tenantId, action: { in: ["tenant_assets_purged", "tenant_assets_purge_failed"] } }, orderBy: { createdAt: "asc" }, select: { action: true } });
 });

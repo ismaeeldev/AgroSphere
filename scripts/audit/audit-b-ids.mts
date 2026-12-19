@@ -1,8 +1,8 @@
 // DEV-ONLY (audit B): dumps a few real ids per tenant-scoped model for the throwaway tenants, for the cross-tenant IDOR probe.
-//   npx tsx --env-file=.env.local scripts/audit-b-ids.mts <subdomain> <out.json>
+//   npx tsx --env-file=.env.local scripts/audit/audit-b-ids.mts <subdomain> <out.json>
 import { writeFileSync } from "node:fs";
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
 const sub = process.argv[2]; const out = process.argv[3];
 const MODELS: Record<string, string> = { product: "Product", order: "Order", orderNote: "OrderNote", bundle: "Bundle", category: "Category", discount: "Discount", caseStudy: "CaseStudy", ticket: "SupportTicket", ret: "ReturnRequest", review: "ProductReview", subscriber: "NewsletterSubscriber", document: "TenantDocument", chatSession: "ChatSession", crop: "CropOption", dosage: "ProductDosageConfig", listing: "OfficerTenantListing", staffInvite: "StaffInvite", audit: "AuditLog", customerMessage: "CustomerMessage" };
 try {

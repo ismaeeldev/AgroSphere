@@ -1,11 +1,11 @@
 // DEV-ONLY (audit B round 4): HTTP live checks on throwaway demo tenant abt4 (prod build :3300, not rebuilt).
-//   npx tsx --env-file=.env.local scripts/audit-b4-live.mts
+//   npx tsx --env-file=.env.local scripts/audit/audit-b4-live.mts
 import { randomBytes } from "node:crypto";
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const { provisionDemoTenant, deleteThrowawayDemoTenant } = await import("./../lib/demo/provision");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const { provisionDemoTenant, deleteThrowawayDemoTenant } = await import("../../lib/demo/provision");
 const { Client, check, ADDR } = await import("./audit-b-lib.mts");
-const { signMarketingUnsubToken } = await import("../lib/cart-recovery/unsubscribe");
+const { signMarketingUnsubToken } = await import("../../lib/cart-recovery/unsubscribe");
 const SUB = "abt4";
 const XSS = `<script>alert(1)</script><img src=x onerror=alert(2)>`;
 try {

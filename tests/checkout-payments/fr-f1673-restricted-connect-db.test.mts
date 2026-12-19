@@ -2,7 +2,7 @@
 // Runs the real guard against a fake transaction client (no database).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { assertRestrictedActivationAllowed, RESTRICTED_CONNECT_MESSAGE } from "../lib/regulatory-review";
+import { assertRestrictedActivationAllowed, RESTRICTED_CONNECT_MESSAGE } from "../../lib/regulatory-review";
 
 function tx(tenant: Record<string, unknown>) {
   return { tenant: { findUnique: async () => tenant } } as never;

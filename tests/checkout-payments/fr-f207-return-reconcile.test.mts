@@ -1,7 +1,7 @@
 // F-207: success-page poll reconciles a paid-but-unconfirmed order through the idempotent handler.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { reconcileOrderOnReturn, resetReconcileThrottle } from "../lib/checkout/reconcile-on-return";
+import { reconcileOrderOnReturn, resetReconcileThrottle } from "../../lib/checkout/reconcile-on-return";
 const paid = (id: string) => ({ id: "cs_1", status: "complete", payment_status: "paid", client_reference_id: id }) as never;
 test("confirms a paid session once, throttles, ignores unpaid/mismatched/non-pending", async () => {
   resetReconcileThrottle();

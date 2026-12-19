@@ -1,5 +1,5 @@
 // Dashboard fixes: shared list error panel, mobile card views, banner strip, MFA gate redirect, breadcrumb/404 safety.
-// Run: npx tsx --env-file=.env.local tests/dashboard-list-mobile-banners.test.mts
+// Run: npx tsx --env-file=.env.local tests/dashboard/dashboard-list-mobile-banners.test.mts
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { createElement as h, type ReactElement } from "react";
@@ -17,7 +17,7 @@ import { createRequire } from "node:module";
 const router = { back() {}, forward() {}, refresh() {}, push() {}, replace() {}, prefetch() {} };
 const wrap = (el: ReactElement, path = "/dashboard/products"): string =>
   renderToString(h(AppRouterContext.Provider, { value: router as never }, h(PathnameContext.Provider, { value: path }, h(SearchParamsContext.Provider, { value: new URLSearchParams() as never }, el)))).replace(/<!-- -->/g, "");
-const ROOT = new URL("..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1").replace(/%20/g, " ");
+const ROOT = new URL("../..", import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1").replace(/%20/g, " ");
 const src = (p: string) => readFileSync(join(ROOT, p), "utf8");
 function walk(dir: string, out: string[] = []): string[] {
   for (const n of readdirSync(dir)) { const f = join(dir, n); if (statSync(f).isDirectory()) walk(f, out); else out.push(f); }
@@ -26,7 +26,7 @@ function walk(dir: string, out: string[] = []): string[] {
 const rel = (f: string) => relative(ROOT, f).replace(/\\/g, "/");
 
 describe("ListErrorPanel (A)", async () => {
-  const { ListErrorPanel, classifyListError } = await import("../components/dashboard/lists/ListErrorPanel");
+  const { ListErrorPanel, classifyListError } = await import("../../components/dashboard/lists/ListErrorPanel");
   const cases: [string, unknown, number | undefined, RegExp, string][] = [
     ["network TypeError", new TypeError("Failed to fetch"), undefined, /offline/i, "offline"],
     ["401", { error: "unauthorized", message: "RAW SERVER TEXT", retryable: false }, undefined, /session has expired/i, "session"],
@@ -85,8 +85,8 @@ describe("ListErrorPanel (A)", async () => {
 });
 
 describe("DataTable mobile cards (B)", async () => {
-  const { DataTable } = await import("../components/dashboard/DataTable");
-  const { planMobileColumns } = await import("../components/shared/DataTableCards");
+  const { DataTable } = await import("../../components/dashboard/DataTable");
+  const { planMobileColumns } = await import("../../components/shared/DataTableCards");
   const { Package } = await import("lucide-react");
   type R = { id: string; name: string; status: string; price: number; stock: number };
   const columns: ColumnDef<R, unknown>[] = [
@@ -128,7 +128,7 @@ describe("DataTable mobile cards (B)", async () => {
     assert.match(wrap(h(DataTable<R>, { ...base, data: [], error: { onRetry: () => {} } })), /role="alert"/);
   });
   it("TableSkeleton cards renders card skeleton below md and the table at md+; routes opt in", async () => {
-    const { TableSkeleton } = await import("../components/shared/LoadingSkeleton");
+    const { TableSkeleton } = await import("../../components/shared/LoadingSkeleton");
     const both = wrap(h(TableSkeleton, { rows: 8, cols: 6, chips: 3, footer: true, cards: true }));
     assert.match(both, /data-mobile-cards-skeleton/);
     assert.match(both, /class="[^"]*md:hidden/);
@@ -163,8 +163,8 @@ describe("DataTable mobile cards (B)", async () => {
 });
 
 describe("BannerStrip (C)", async () => {
-  const { BannerStrip, orderStripMessages, stripPriority } = await import("../components/dashboard/layout/BannerStrip");
-  const { buildStripMessages } = await import("../components/dashboard/layout/DashboardBannerSlot");
+  const { BannerStrip, orderStripMessages, stripPriority } = await import("../../components/dashboard/layout/BannerStrip");
+  const { buildStripMessages } = await import("../../components/dashboard/layout/DashboardBannerSlot");
   const ann = [
     { id: "i1", title: "FYI", body: "Info body", severity: "info" as const, dismissible: true },
     { id: "c1", title: "Outage", body: "Critical body", severity: "critical" as const, dismissible: false },
@@ -221,10 +221,10 @@ describe("BannerStrip (C)", async () => {
 });
 
 describe("MFA gate redirect (D)", async () => {
-  const { guardErrorTarget } = await import("../lib/dashboard-page-redirect");
-  const { mfaRequiredUrl, safeDashboardReturnTo, postEnrolmentLoginUrl } = await import("../lib/dashboard-login-redirect");
-  const { requireMfa } = await import("../lib/guards/require-mfa");
-  const { GuardError } = await import("../lib/guards/types");
+  const { guardErrorTarget } = await import("../../lib/dashboard-page-redirect");
+  const { mfaRequiredUrl, safeDashboardReturnTo, postEnrolmentLoginUrl } = await import("../../lib/dashboard-login-redirect");
+  const { requireMfa } = await import("../../lib/guards/require-mfa");
+  const { GuardError } = await import("../../lib/guards/types");
   const owner = { user: { id: "u1", tenantId: "t1", roles: ["tenant_owner"] } } as never;
   it("enrolled owner passes; unenrolled owner gets mfa_required", async () => {
     await requireMfa(owner, "dashboard-billing", true);
@@ -244,7 +244,7 @@ describe("MFA gate redirect (D)", async () => {
     assert.equal(postEnrolmentLoginUrl("//evil"), "/dashboard/login?notice=mfa_updated");
   });
   it("prompt page renders the explanation and enrolment, preserving returnTo", async () => {
-    const { MfaRequiredView } = await import("../components/dashboard/account/MfaRequiredView");
+    const { MfaRequiredView } = await import("../../components/dashboard/account/MfaRequiredView");
     const html = wrap(h(MfaRequiredView, { returnTo: "/dashboard/billing", mfaEnabled: false }), "/dashboard/mfa-required");
     assert.match(html, /Two-step verification needed/);
     assert.match(html, /Billing controls payments and your subscription/);
@@ -257,10 +257,10 @@ describe("MFA gate redirect (D)", async () => {
 });
 
 describe("Breadcrumb and 404 never echo the URL (E)", async () => {
-  const { buildDashboardCrumbs } = await import("../components/dashboard/layout/DashboardBreadcrumb");
-  const { DashboardNotFoundView } = await import("../components/dashboard/layout/DashboardNotFoundView");
-  const { getVisibleNavSections } = await import("../lib/dashboard-nav");
-  const hostile = ["<script>alert(1)</script>", "../..", "a".repeat(5000), "%E2%82%AC-%C3%BC-‮-中文", "%3Cscript%3E", "..%2F..%2Fetc"];
+  const { buildDashboardCrumbs } = await import("../../components/dashboard/layout/DashboardBreadcrumb");
+  const { DashboardNotFoundView } = await import("../../components/dashboard/layout/DashboardNotFoundView");
+  const { getVisibleNavSections } = await import("../../lib/dashboard-nav");
+  const hostile = ["<script>alert(1)</script>", "../../..", "a".repeat(5000), "%E2%82%AC-%C3%BC-‮-中文", "%3Cscript%3E", "..%2F..%2Fetc"];
   const sections = getVisibleNavSections(["tenant_owner"], "business");
   it("unknown segments become 'Page not found', never the raw slug", () => {
     for (const s of hostile) for (const path of [`/dashboard/${s}`, `/dashboard/orders/${s}`, `/dashboard/products/${s}/edit`, `/dashboard/zzz/${s}`]) {

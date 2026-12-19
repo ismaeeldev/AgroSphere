@@ -1,9 +1,9 @@
-// Module 15.6 - static code-side Stripe readiness (no network). Exit 1 on any FAIL.   npx tsx scripts/check-stripe-readiness.mts
+// Module 15.6 - static code-side Stripe readiness (no network). Exit 1 on any FAIL.   npx tsx scripts/checks/check-stripe-readiness.mts
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
-import { parseRegistry, split } from "./list-stripe-webhook-events.mjs";
+import { parseRegistry, split } from "../payments/list-stripe-webhook-events.mjs";
 
-const root = path.resolve(import.meta.dirname, "..");
+const root = path.resolve(import.meta.dirname, "..", "..");
 const rd = (p: string) => readFileSync(path.join(root, p), "utf8");
 const res: [string, boolean, string][] = [];
 const chk = (id: string, ok: boolean, d: string) => res.push([id, ok, d]);

@@ -1,7 +1,7 @@
 // F-2777: an area typed with Urdu or Devanagari digits (Urdu keyboard) is read as the same number.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseDecimal, toNumberApprox } from "../lib/dosage/exact";
+import { parseDecimal, toNumberApprox } from "../../lib/dosage/exact";
 
 test("Urdu-digit decimal is read as ASCII", () => {
   const r = parseDecimal("\u06F2.\u06F5");

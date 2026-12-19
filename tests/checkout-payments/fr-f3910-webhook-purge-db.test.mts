@@ -1,9 +1,9 @@
 // F-3910 (real Neon): the 30-day purge removes processed events only; an unprocessed old event stays and is counted as stuck. Uses unique ids and removes them.
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
-const { prisma } = await import("../lib/prisma");
-const { withPlatformContext } = await import("../lib/auth-db");
-const { purgeExpiredStripeWebhookEventsNow, countStuckStripeWebhookEvents } = await import("../lib/inngest/functions/purge-stripe-webhook-events");
+const { prisma } = await import("../../lib/prisma");
+const { withPlatformContext } = await import("../../lib/auth-db");
+const { purgeExpiredStripeWebhookEventsNow, countStuckStripeWebhookEvents } = await import("../../lib/inngest/functions/purge-stripe-webhook-events");
 const tag = `evt_f3910_${Date.now().toString(36)}`;
 const old = new Date(Date.now() - 40 * 86_400_000);
 const ids = [`${tag}_done`, `${tag}_stuck`];

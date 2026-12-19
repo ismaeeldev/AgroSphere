@@ -1,7 +1,7 @@
 // Audit B phase 2: webhook scenarios against prod build (signed with the test whsec from .env.local). Throwaway tenant cmrc3 only.
 import Stripe from "stripe";
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
 const { check } = await import("./audit-b-lib.mts");
 const t = await prisma.tenant.findFirstOrThrow({ where: { subdomain: "cmrc3", isDemo: true }, select: { id: true } });
 const W = <T,>(f: (tx: any) => Promise<T>) => withTenantContext(t.id, f);
@@ -17,7 +17,7 @@ const send = async (evt: object, sig?: string | null, rawOverride?: string) => {
   let r: Response; try { r = await fetch("http://localhost:3300/api/webhooks/stripe", { method: "POST", headers: h, body: payload }); } catch { r = await fetch("http://localhost:3300/api/webhooks/stripe", { method: "POST", headers: h, body: payload }); }
   return { status: r.status, body: await r.text() };
 };
-const { routeStripeWebhookEvent } = await import("../lib/stripe/webhook-router");
+const { routeStripeWebhookEvent } = await import("../../lib/stripe/webhook-router");
 const proc0 = async (evt: any) => { try { await routeStripeWebhookEvent(evt as any); return { status: 200, body: "ok" }; } catch (e) { return { status: 500, body: String(e).slice(0, 200) }; } };
 let n = 0;
 const evId = () => `evt_auditb_${Date.now()}_${n++}`;

@@ -1,8 +1,8 @@
 // DEV-ONLY (audit C): real invite -> accept -> login -> access for every role + privilege-escalation probes (aucc1).
 import { createHash } from "node:crypto";
 import { req, login } from "./audit-c-lib.mts";
-const { withTenantContext } = await import("../lib/auth-db");
-const { prisma } = await import("../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const { prisma } = await import("../../lib/prisma");
 const SUB = "aucc1";
 const t = await prisma.tenant.findUnique({ where: { subdomain: SUB }, select: { id: true } });
 const TID = t!.id;

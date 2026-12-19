@@ -1,16 +1,16 @@
 // audit-a: discounts / coupons - plan gating, validation order, limits, stacking math and concurrent redemption (real Neon, THROWAWAY tenants tag auda, purged).
-// Run: npx tsx --env-file=.env.local tests/audit-a-discounts-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/audit/audit-a-discounts-db.test.mts
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
 
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const H = await import("./helpers/audit-a.mts");
-const { validateDiscountCode } = await import("../lib/discounts/validate");
-const { applyDiscountToLineItems } = await import("../lib/discounts/apply");
-const { handlePaymentConfirmation } = await import("../lib/stripe/handlers/payment-confirmation");
-const { inngest } = await import("../lib/inngest/client");
-const { getStripe } = await import("../lib/stripe/client");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const H = await import("../helpers/audit-a.mts");
+const { validateDiscountCode } = await import("../../lib/discounts/validate");
+const { applyDiscountToLineItems } = await import("../../lib/discounts/apply");
+const { handlePaymentConfirmation } = await import("../../lib/stripe/handlers/payment-confirmation");
+const { inngest } = await import("../../lib/inngest/client");
+const { getStripe } = await import("../../lib/stripe/client");
 
 await H.captureEmails();
 (inngest as unknown as { send: unknown }).send = async () => ({ ids: [] });

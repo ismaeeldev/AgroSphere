@@ -2,10 +2,10 @@
 //  - every retrieval query joins on d.audience = 'customer';
 //  - the upload API refuses a missing/invalid choice, the library default for new documents is private;
 //  - existing rows stay customer-visible (so nothing live changes), and the dashboard makes the owner choose.
-// The real retrieval run is covered by tests/fr-f2703-document-audience-db.test.mts.
-// Run: npx tsx tests/fr-f2703-document-audience.test.mts
+// The real retrieval run is covered by tests/ai-rag/fr-f2703-document-audience-db.test.mts.
+// Run: npx tsx tests/ai-rag/fr-f2703-document-audience.test.mts
 import { readFileSync } from "node:fs";
-import { DEFAULT_NEW_DOCUMENT_AUDIENCE, isDocumentAudience } from "../lib/rag/audience";
+import { DEFAULT_NEW_DOCUMENT_AUDIENCE, isDocumentAudience } from "../../lib/rag/audience";
 
 let failures = 0;
 function check(name: string, ok: boolean) {

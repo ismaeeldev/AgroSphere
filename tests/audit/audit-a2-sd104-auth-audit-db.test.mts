@@ -1,9 +1,9 @@
 // SD-104 regression: auth events land in AuditLog (platform scope tenantId null; tenant scope tenant-scoped), email masked, no raw secrets.
 import assert from "node:assert/strict";
-import { prisma } from "../lib/prisma";
-import { withPlatformContext, withTenantContext } from "../lib/auth-db";
-const { createTenant, purgeTenant } = await import("./helpers/r12i.mts");
-const { writeAuthEvent } = await import("../lib/audit/auth-events");
+import { prisma } from "../../lib/prisma";
+import { withPlatformContext, withTenantContext } from "../../lib/auth-db";
+const { createTenant, purgeTenant } = await import("../helpers/r12i.mts");
+const { writeAuthEvent } = await import("../../lib/audit/auth-events");
 const sub = "a2aud" + Date.now().toString(36);
 const id = await createTenant(sub, "standard", "A2 Auth Audit");
 const email = `probe${Date.now()}@example.test`;

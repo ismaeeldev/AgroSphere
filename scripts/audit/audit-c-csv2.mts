@@ -1,7 +1,7 @@
 import { req, login } from "./audit-c-lib.mts";
-const db = await import("../lib/product-import/db");
-const { processNextBatch, realDeps } = await import("../lib/product-import/engine");
-const { prisma } = await import("../lib/prisma");
+const db = await import("../../lib/product-import/db");
+const { processNextBatch, realDeps } = await import("../../lib/product-import/engine");
+const { prisma } = await import("../../lib/prisma");
 const S = "aucc1";
 const t = (await prisma.tenant.findUnique({ where: { subdomain: S }, select: { id: true } }))!;
 const c = (await login(S, "demo@agrosphere.com"))!;

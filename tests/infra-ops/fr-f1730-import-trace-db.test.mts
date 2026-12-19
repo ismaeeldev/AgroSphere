@@ -2,14 +2,14 @@
 // snapshotted on order lines (incl. a bundle constituent line) and printed as invoice/packing-slip detail.
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const H = await import("./helpers/audit-a.mts");
-const { snapshotLots } = await import("../lib/orders/snapshot-lot");
-const { lineTraceDetail } = await import("../lib/orders/line-trace-detail");
-const { prepareRow, finalizeInput } = await import("../lib/product-import/row-validate");
-const { TEMPLATE_COLUMNS } = await import("../lib/product-import/constants");
-const { templateCsv } = await import("../lib/product-import/csv-out");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const H = await import("../helpers/audit-a.mts");
+const { snapshotLots } = await import("../../lib/orders/snapshot-lot");
+const { lineTraceDetail } = await import("../../lib/orders/line-trace-detail");
+const { prepareRow, finalizeInput } = await import("../../lib/product-import/row-validate");
+const { TEMPLATE_COLUMNS } = await import("../../lib/product-import/constants");
+const { templateCsv } = await import("../../lib/product-import/csv-out");
 const fx = await H.seedTenant("business", [10, 20], [50, 50]);
 after(async () => { await H.purgeAll(fx.T); await prisma.$disconnect(); });
 const rec = (o: Record<string, string>) => Object.fromEntries(TEMPLATE_COLUMNS.map((c) => [c, o[c] ?? ""])) as Record<(typeof TEMPLATE_COLUMNS)[number], string>;

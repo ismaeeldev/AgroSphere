@@ -1,8 +1,8 @@
 // F-2770 regression: a store's dealer licence number is shown in the storefront footer (the storefront chrome loads it
 // and the footer renders the line). Registration number and tax ID are not shown yet (see the register entry).
-// Run: npx tsx tests/fr-f2770-store-licence-footer.test.mts
+// Run: npx tsx tests/storefront/fr-f2770-store-licence-footer.test.mts
 import { readFileSync } from "node:fs";
-import { dealerLicenceLine } from "../lib/store-policies/dealer-licence";
+import { dealerLicenceLine } from "../../lib/store-policies/dealer-licence";
 
 let failures = 0;
 function check(name: string, ok: boolean) {

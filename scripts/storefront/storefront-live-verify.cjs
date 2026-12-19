@@ -1,16 +1,16 @@
 // Live verification of the SF-C shell on a rebuilt storefront. Usage:
-//   node scripts/storefront-live-verify.cjs http://sflite.localhost:3300 sflite [--only drawer,mega,search,newsletter,policies,bar,hero,kbd,inp]
+//   node scripts/storefront/storefront-live-verify.cjs http://sflite.localhost:3300 sflite [--only drawer,mega,search,newsletter,policies,bar,hero,kbd,inp]
 // Prints one JSON line per check: {check, ok, detail}. Screenshots: docs/storefront-shots/live-<check>-<tag>.png. Uses withBrowserLock (1 Chromium).
 // Rate-limit check (newsletter) consumes the per-IP newsletter allowance (5 / 15 min) on purpose.
 const { chromium } = require("playwright");
-const { withBrowserLock } = require("./browserlock.cjs");
+const { withBrowserLock } = require("../dev/browserlock.cjs");
 const path = require("path");
 const fs = require("fs");
 const BASE = process.argv[2];
 const TAG = process.argv[3] || "tenant";
 const oi = process.argv.indexOf("--only");
 const ONLY = oi > 0 ? process.argv[oi + 1].split(",") : ["hero", "bar", "drawer", "mega", "search", "kbd", "newsletter", "policies", "inp", "footer"];
-const OUT = path.join(__dirname, "..", "..", "docs", "storefront-shots");
+const OUT = path.join(__dirname, "..", "..", "..", "docs", "storefront-shots");
 fs.mkdirSync(OUT, { recursive: true });
 const results = [];
 const report = (check, ok, detail) => { const r = { check, ok, detail }; results.push(r); console.log(JSON.stringify(r)); };

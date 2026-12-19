@@ -1,13 +1,13 @@
 // F-3903: the price-reconcile job walks subscribed tenants with a cursor, one small batch at a time (no fixed cap).
 // Three THROWAWAY tenants (purged); updatePrice only records, so no Stripe call and no other tenant is changed.
 // The walk starts just below our tenants' ids (cuids sort by creation time) so the shared dev database is not scanned from the start.
-// Run: npx tsx --env-file=.env.local --test --test-force-exit tests/fr-f3903-reconcile-cursor-db.test.mts
+// Run: npx tsx --env-file=.env.local --test --test-force-exit tests/checkout-payments/fr-f3903-reconcile-cursor-db.test.mts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { createTenant, purgeTenant } from "./helpers/r12i.mts";
+import { createTenant, purgeTenant } from "../helpers/r12i.mts";
 
-const { prisma } = await import("../lib/prisma");
-const { runPriceReconcile } = await import("../lib/billing/price-reconcile");
+const { prisma } = await import("../../lib/prisma");
+const { runPriceReconcile } = await import("../../lib/billing/price-reconcile");
 
 test("F-3903: cursor pagination reaches every subscribed tenant, in batches of two", async () => {
   const run = Date.now().toString(36);

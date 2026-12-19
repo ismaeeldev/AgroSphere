@@ -1,11 +1,11 @@
 // F-2177: a CSV row without a SKU that repeats an existing product name in the same category is refused as a duplicate. Real DB, throwaway tenant.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { seedTenant, purgeAll as purgeTenant } from "./helpers/audit-a.mts";
+import { seedTenant, purgeAll as purgeTenant } from "../helpers/audit-a.mts";
 
 test("findSameNameInCategory ignores case and spacing, the category and archived products", async () => {
-  const { withTenantContext } = await import("../lib/auth-db");
-  const { findSameNameInCategory } = await import("../lib/product-import/engine");
+  const { withTenantContext } = await import("../../lib/auth-db");
+  const { findSameNameInCategory } = await import("../../lib/product-import/engine");
   const fx = await seedTenant("standard", [10], [100]);
   try {
     await withTenantContext(fx.T, async (tx) => {

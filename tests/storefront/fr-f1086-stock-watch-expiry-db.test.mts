@@ -1,10 +1,10 @@
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
 
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const H = await import("./helpers/audit-a.mts");
-const { expireStaleStockWatches } = await import("../lib/stock-watch/notify");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const H = await import("../helpers/audit-a.mts");
+const { expireStaleStockWatches } = await import("../../lib/stock-watch/notify");
 const fx = await H.seedTenant("standard", [10, 20], [0, 0]);
 after(async () => { await H.purgeAll(fx.T); await prisma.$disconnect(); });
 

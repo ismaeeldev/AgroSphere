@@ -1,9 +1,9 @@
 // F-2730 + F-2734 regression: diagnosis safety.
 //  - below the confidence floor no treatment advice of any kind is returned;
 //  - bacterial and viral conditions never get a default (fungicide) product recommendation.
-// Run: npx tsx tests/fr-f2730-f2734-diagnosis-safety.test.mts
+// Run: npx tsx tests/ai-rag/fr-f2730-f2734-diagnosis-safety.test.mts
 import { readFileSync } from "node:fs";
-import { DISEASE_CATEGORIES, hasDefaultProductMatch } from "../lib/diagnosis/categories";
+import { DISEASE_CATEGORIES, hasDefaultProductMatch } from "../../lib/diagnosis/categories";
 
 let failures = 0;
 function check(name: string, ok: boolean) {

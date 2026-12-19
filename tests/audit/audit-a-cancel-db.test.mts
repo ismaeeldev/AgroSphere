@@ -1,15 +1,15 @@
 // audit-a: customer self-cancellation (3-phase, SRS 3.5.1b) and the reconciliation sweep, against real Neon (THROWAWAY tenant, tag auda, purged), Stripe/Inngest/email faked.
-// Run: npx tsx --env-file=.env.local tests/audit-a-cancel-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/audit/audit-a-cancel-db.test.mts
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
 
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const H = await import("./helpers/audit-a.mts");
-const { getStripe } = await import("../lib/stripe/client");
-const { inngest } = await import("../lib/inngest/client");
-const sm = await import("../lib/orders/state-machine");
-const { reconcilePendingRefundsForTenant, emptyResult } = await import("../lib/reconciliation/sweep");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const H = await import("../helpers/audit-a.mts");
+const { getStripe } = await import("../../lib/stripe/client");
+const { inngest } = await import("../../lib/inngest/client");
+const sm = await import("../../lib/orders/state-machine");
+const { reconcilePendingRefundsForTenant, emptyResult } = await import("../../lib/reconciliation/sweep");
 await H.captureEmails();
 const staffAlerts: unknown[] = [];
 (inngest as unknown as { send: unknown }).send = async (e: { name?: string; data?: unknown }) => { if (e?.name === "order/staff-alert.v1") staffAlerts.push(e.data); return { ids: ["x"] }; };
@@ -85,7 +85,7 @@ describe("customer cancellation", () => {
     state.failRetrieve = false;
     // age the marker past the settle grace and run the sweep for this tenant
     await withTenantContext(fx.T, (tx) => tx.order.update({ where: { id: o.id }, data: { refundPendingAt: new Date(Date.now() - 3600e3) } }));
-    const { issueRefund } = await import("../lib/payments/issue-refund");
+    const { issueRefund } = await import("../../lib/payments/issue-refund");
     const deps = { listPaidSessions: null, confirmPayment: async () => {}, issueRefund, alertRefundFailed: async () => {}, replayRefundEvent: async () => {}, replayDisputeEvent: async () => {}, finalizeCancellation: sm.finalizeCustomerCancellation, findCancellationsNeedingFinalize: sm.findCustomerCancellationsNeedingFinalize };
     const res = emptyResult();
     await H.retrying(() => reconcilePendingRefundsForTenant(fx.T, deps as never, new Date(), res));
@@ -126,7 +126,7 @@ describe("A-014 cancelling an UNPAID order retires its open Stripe Session (a ca
     const pend2 = await H.mkOrder(fx, fx.c1, [[0, 1]], { total: 10, session: `cs_a014_${fx.sub}_2` });
     const r = await sm.transitionOrderStatus(pend2.id, "cancelled", { initiator: "staff", tenantId: fx.T, cancelledBy: "staff" });
     assert.ok(r.success);
-    const { expireOpenCheckoutSession } = await import("../lib/orders/expire-session");
+    const { expireOpenCheckoutSession } = await import("../../lib/orders/expire-session");
     assert.equal(await expireOpenCheckoutSession(fx.T, pend2.id), "expired");
     assert.ok(expired.includes(`cs_a014_${fx.sub}_2`));
     const paidOrder = await paid(1, 10, `pi_${fx.sub}_a014`);

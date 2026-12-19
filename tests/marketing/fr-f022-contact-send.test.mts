@@ -1,5 +1,5 @@
 // F-022 regression: contact-form emails must go through the throwing sender, so a Resend { error } is reported.
-// Run: npx tsx tests/fr-f022-contact-send.test.mts
+// Run: npx tsx tests/marketing/fr-f022-contact-send.test.mts
 import { readFileSync } from "node:fs";
 
 let failures = 0;

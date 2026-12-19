@@ -1,6 +1,6 @@
 // DEV-ONLY: insert 3 confirmed + 1 pending subscribers on the THROWAWAY tenant cmrc3 only.
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
 const t = await prisma.tenant.findFirst({ where: { subdomain: "cmrc3" }, select: { id: true } });
 if (!t) throw new Error("cmrc3 missing");
 const now = new Date();

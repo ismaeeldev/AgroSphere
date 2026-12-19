@@ -1,22 +1,22 @@
 // SF-B resilience + email tests, real Neon on a THROWAWAY tenant (tag auda, purged), fake Stripe, captured email.
 // Covers: closed store refuses checkout, Stripe timeout on create-session leaves no order, Redis down degrades (rate limit + idempotency),
 // 20-way last-unit race with the smallest possible transaction (decrementStock only), email links/placeholders for confirmation/status/return/reset.
-// Run: npx tsx --env-file=.env.local tests/sfb-resilience-db.test.mts
+// Run: npx tsx --env-file=.env.local tests/storefront/sfb-resilience-db.test.mts
 import { describe, it, after } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 
-const { prisma } = await import("../lib/prisma");
-const { withTenantContext } = await import("../lib/auth-db");
-const H = await import("./helpers/audit-a.mts");
-const { createStripeCheckoutSession, CheckoutUnavailableError, CheckoutSessionError } = await import("../lib/checkout/stripe-session");
-const { decrementStock } = await import("../lib/stock");
-const { limit } = await import("../lib/rate-limit/limit");
-const { buildOrderConfirmationHtml } = await import("../lib/notifications/order-confirmation");
-const { sendOrderStatusEmail } = await import("../lib/notifications/orders");
-const { buildResetEmail } = await import("../lib/password-reset-email");
-const { tenantOrigin } = await import("../lib/password-reset-service");
-const R = await import("../lib/returns/server");
+const { prisma } = await import("../../lib/prisma");
+const { withTenantContext } = await import("../../lib/auth-db");
+const H = await import("../helpers/audit-a.mts");
+const { createStripeCheckoutSession, CheckoutUnavailableError, CheckoutSessionError } = await import("../../lib/checkout/stripe-session");
+const { decrementStock } = await import("../../lib/stock");
+const { limit } = await import("../../lib/rate-limit/limit");
+const { buildOrderConfirmationHtml } = await import("../../lib/notifications/order-confirmation");
+const { sendOrderStatusEmail } = await import("../../lib/notifications/orders");
+const { buildResetEmail } = await import("../../lib/password-reset-email");
+const { tenantOrigin } = await import("../../lib/password-reset-service");
+const R = await import("../../lib/returns/server");
 
 const sent = await H.captureEmails();
 const fx = await H.seedTenant("business", [10, 20], [50, 1]);
