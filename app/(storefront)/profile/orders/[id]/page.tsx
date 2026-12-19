@@ -23,6 +23,8 @@ import { PayNowButton } from "@/components/storefront/profile/PayNowButton";
 import { ReturnRequestCard, type ReturnCardState } from "@/components/storefront/profile/ReturnRequestCard";
 import { getReturnState } from "@/lib/returns/server";
 import { getStorePolicies } from "@/lib/store-policies/server";
+import { TemplateShell } from "@/components/storefront/edit/TemplateShell";
+import { isEditModeFor } from "@/lib/cms/edit-mode";
 
 // SF2 - /profile/orders/[id]: the order detail + tracking page (the profile list links here). Gated like /profile: no customer
 // session -> /login?returnTo=<this page>. An id that is not THIS customer's order in THIS store is a plain 404.
@@ -45,11 +47,18 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
   const resolved = await resolveStorefrontTenant();
   if (resolved.kind !== "active") return null;
   const { tenantId } = resolved.tenant;
+  const editMode = await isEditModeFor(tenantId); // 17.10 10.3c: false for every visitor
   const customer = await getStorefrontCustomer(tenantId);
-  if (!customer) redirect(`/login?returnTo=${encodeURIComponent(`/profile/orders/${id}`)}`);
+  if (!customer) {
+    if (editMode) return <OrderEditPlaceholder tenantId={tenantId} />; // editor canvas only: slots + a locked placeholder, never anyone's order
+    redirect(`/login?returnTo=${encodeURIComponent(`/profile/orders/${id}`)}`);
+  }
 
   const [order, timeZone, chrome, policies, rs] = await Promise.all([getCustomerOrderDetail(tenantId, customer.id, id), getTenantTimezone(tenantId), getStorefrontChromeData(tenantId), getStorePolicies(tenantId), getReturnState(tenantId, customer.id, id)]);
-  if (!order) notFound();
+  if (!order) {
+    if (editMode) return <OrderEditPlaceholder tenantId={tenantId} />;
+    notFound();
+  }
   const creditNotes = await withTenantContext(tenantId, (tx) => tx.creditNote.findMany({ where: { tenantId, orderId: order.id, order: { customerId: customer.id } }, orderBy: { number: "asc" }, select: { number: true, amount: true, createdAt: true } }));
   const showSubmitted = !!rs.latest && (rs.latest.status !== "rejected" || !rs.eligibility.ok);
   const returnCard: ReturnCardState | null = showSubmitted && rs.latest
@@ -72,6 +81,7 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
 
   return (
     <div className="pb-20 pt-28 lg:pt-32">
+      <TemplateShell pageKey="profile-orders" tenantId={tenantId} editMode={editMode} regionId="order-detail" regionLabel="Order detail and actions">
       <Container>
         <Link href="/profile#orders-heading" className="inline-flex min-h-11 items-center gap-1.5 rounded-md text-sm font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
           <ArrowLeft className="size-4" aria-hidden="true" />
@@ -224,6 +234,18 @@ export default async function OrderDetailPage({ params }: { params: Promise<{ id
           </div>
         </div>
       </Container>
+      </TemplateShell>
+    </div>
+  );
+}
+
+// Editor canvas without a customer session / order: the slots stay editable, the order itself is a locked placeholder.
+function OrderEditPlaceholder({ tenantId }: { tenantId: string }) {
+  return (
+    <div className="pb-20 pt-28 lg:pt-32">
+      <TemplateShell pageKey="profile-orders" tenantId={tenantId} editMode regionId="order-detail" regionLabel="Order detail and actions">
+        <Container><p className="rounded-3xl border bg-card p-6 text-sm text-muted-foreground">The customer&apos;s order details, tracking and actions appear here.</p></Container>
+      </TemplateShell>
     </div>
   );
 }

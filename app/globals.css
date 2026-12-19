@@ -908,3 +908,32 @@ select:disabled,
 .chat-dot { animation: chat-dot 1.1s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .chat-panel-in, .chat-msg-in, .chat-dot { animation: none; } }
 @keyframes mk-hero-bar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+/* Module 17.7 / 17.8 consumers of block-style.ts output. All rules key off attributes that exist ONLY when the owner set a style, so a block with no style
+   renders byte-identical markup and looks exactly as before. Existing section markup is targeted by its current classes (no component changes). */
+[data-blk-button="solid"] :is(a, button).rounded-full { background-color: var(--blk-btn, var(--primary)); color: var(--blk-btn-fg, var(--primary-foreground)); border-color: transparent; }
+[data-blk-button="outline"] :is(a, button).rounded-full { background-color: transparent; color: var(--blk-btn, currentColor); border: 2px solid var(--blk-btn, currentColor); box-shadow: none; }
+[data-blk-button="ghost"] :is(a, button).rounded-full { background-color: transparent; color: var(--blk-btn, currentColor); border-color: transparent; box-shadow: none; }
+@media (min-width: 768px) and (max-width: 1023.98px) {
+  [data-blk-button-tablet="solid"] :is(a, button).rounded-full { background-color: var(--blk-btn, var(--primary)); color: var(--blk-btn-fg, var(--primary-foreground)); border-color: transparent; }
+  [data-blk-button-tablet="outline"] :is(a, button).rounded-full { background-color: transparent; color: var(--blk-btn, currentColor); border: 2px solid var(--blk-btn, currentColor); box-shadow: none; }
+  [data-blk-button-tablet="ghost"] :is(a, button).rounded-full { background-color: transparent; color: var(--blk-btn, currentColor); border-color: transparent; box-shadow: none; }
+}
+@media (max-width: 767.98px) {
+  [data-blk-button-mobile="solid"] :is(a, button).rounded-full { background-color: var(--blk-btn, var(--primary)); color: var(--blk-btn-fg, var(--primary-foreground)); border-color: transparent; }
+  [data-blk-button-mobile="outline"] :is(a, button).rounded-full { background-color: transparent; color: var(--blk-btn, currentColor); border: 2px solid var(--blk-btn, currentColor); box-shadow: none; }
+  [data-blk-button-mobile="ghost"] :is(a, button).rounded-full { background-color: transparent; color: var(--blk-btn, currentColor); border-color: transparent; box-shadow: none; }
+}
+/* focal point (hero background + showcase image, why-choose photo) and aspect (why-choose photo) */
+[data-blk-focal] img[class*="object-[50%_60%]"], [data-blk-focal] [class*="aspect-[4/3]"] img, [data-blk-focal] [class*="aspect-[4/5]"] img { object-position: var(--focal-x, 50%) var(--focal-y, 50%); }
+[data-blk-aspect="1:1"] [class*="aspect-[4/5]"] { aspect-ratio: 1 / 1; }
+[data-blk-aspect="4:3"] [class*="aspect-[4/5]"] { aspect-ratio: 4 / 3; }
+[data-blk-aspect="3:2"] [class*="aspect-[4/5]"] { aspect-ratio: 3 / 2; }
+[data-blk-aspect="16:9"] [class*="aspect-[4/5]"] { aspect-ratio: 16 / 9; }
+[data-blk-aspect="3:4"] [class*="aspect-[4/5]"] { aspect-ratio: 3 / 4; }
+[data-blk-aspect="2:3"] [class*="aspect-[4/5]"] { aspect-ratio: 2 / 3; }
+/* mobileOrder for the 2-column image+text blocks (Hero: text first by default; WhyChoose: image first by default). Below `lg` only. */
+@media (max-width: 1023.98px) {
+  [data-blk-order="image-first"] .grid.lg\:grid-cols-12 > .lg\:col-span-6:last-child { order: -1; }
+  [data-blk-order="text-first"] .grid.lg\:grid-cols-12 > .lg\:col-span-5:first-child { order: 2; }
+}

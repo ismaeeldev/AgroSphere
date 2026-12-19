@@ -8,12 +8,14 @@ import Image from "next/image";
 import type { ResolvedSection } from "@/lib/storefront/home-content";
 import { useStoreBrand } from "@/components/storefront/layout/BrandContext";
 import { consentTextFor } from "@/lib/newsletter/shared";
+import { attrsFor, type SectionEdit } from "@/lib/cms/edit-lookup";
+import { EditableText, EditableItem } from "@/components/storefront/edit/Editable";
 
 type Phase = "form" | "sending" | "sent";
 
 // SF3: the real newsletter sign-up (double opt-in). POST /api/storefront/newsletter answers identically for every address, so
 // the success state says "check your inbox", never "you are subscribed". Consent text is shown and stored with the row.
-export function Newsletter({ content }: { content: ResolvedSection<"newsletter"> }) {
+export function Newsletter({ content, edit }: { content: ResolvedSection<"newsletter">; edit?: SectionEdit }) {
   const { name } = useStoreBrand();
   const uid = useId();
   const { headline, subheadline, body } = content;
@@ -68,8 +70,8 @@ export function Newsletter({ content }: { content: ResolvedSection<"newsletter">
                 <Leaf className="size-7" />
               </span>
               <div>
-                <h2 className="text-2xl font-black tracking-tight text-white sm:text-4xl">{headline || "Stay Updated"}</h2>
-                <p className="mt-0.5 text-sm font-medium text-white sm:text-base">{subheadline || "Get the latest updates, offers and farming tips."}</p>
+                <EditableText as="h2" edit={edit} field="headline" className="text-2xl font-black tracking-tight text-white sm:text-4xl">{headline || "Stay Updated"}</EditableText>
+                <EditableText as="p" edit={edit} field="subheadline" className="mt-0.5 text-sm font-medium text-white sm:text-base">{subheadline || "Get the latest updates, offers and farming tips."}</EditableText>
               </div>
             </div>
 
@@ -107,6 +109,7 @@ export function Newsletter({ content }: { content: ResolvedSection<"newsletter">
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder={body.placeholder || "Your email address"}
+                        {...attrsFor(edit, "placeholder")}
                         aria-invalid={error ? true : undefined}
                         aria-describedby={error ? `${uid}-err` : `${uid}-consent`}
                         className="h-14 w-full rounded-full border-0 bg-card/95 pl-6 pr-36 text-sm text-foreground shadow-inner outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-white sm:pr-44"
@@ -117,7 +120,7 @@ export function Newsletter({ content }: { content: ResolvedSection<"newsletter">
                         className="btn-shimmer absolute right-1.5 inline-flex h-11 items-center gap-1.5 rounded-full bg-primary px-4 text-sm font-bold text-primary-foreground shadow-md outline-none transition-transform hover:scale-[1.03] focus-visible:ring-2 focus-visible:ring-white active:scale-95 disabled:opacity-80 motion-reduce:transform-none sm:px-6"
                       >
                         {phase === "sending" ? <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : null}
-                        <span>{body.buttonLabel || "Subscribe"}</span>
+                        <EditableText edit={edit} field="buttonLabel">{body.buttonLabel || "Subscribe"}</EditableText>
                         {phase !== "sending" && <ArrowRight className="size-3.5" aria-hidden="true" />}
                       </button>
                     </div>

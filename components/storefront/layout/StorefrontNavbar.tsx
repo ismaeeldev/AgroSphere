@@ -8,6 +8,9 @@ import { getCategoryVisual } from "@/lib/storefront/category-visuals";
 import type { StorefrontCategory } from "@/lib/storefront/chrome-data";
 import { buttonVariants } from "@/components/ui/button-variants";
 import { NAV_LINKS } from "@/constants";
+import { attrsFor, type SectionEdit } from "@/lib/cms/edit-lookup";
+import { LockedRegion } from "@/components/storefront/edit/LockedRegion";
+import type { ResolvedLink } from "@/lib/cms/nav-model";
 import { Container } from "@/components/shared/Container";
 import { UserMenu } from "@/components/shared/UserMenu";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
@@ -51,15 +54,23 @@ export type StorefrontNavbarProps = {
   chatLive?: boolean;
   /** Crop diagnosis (/diagnose) is Business-plan only; its entry is hidden below that, like /chatbot when not live. */
   diagnoseLive?: boolean;
+  /** 17.10 10.4: the resolved header menu (lib/cms/nav-model resolveHeaderNav). Absent = the built-in NAV_LINKS (legacy callers / tests). */
+  navItems?: ResolvedLink[];
+  /** 17.10 10.4: the optional extra header button (label + typed link), or none. */
+  cta?: { name: string; href: string; external: boolean } | null;
+  /** 17.10 10.4: edit-mode attributes of the header section (undefined for every visitor: nothing is added to the HTML). */
+  edit?: SectionEdit;
 };
 
 // Fetch the search chunk on intent AND once the page is idle, so the first keystrokes after a click are never typed into a not-yet-mounted input.
 const warmSearch = () => void import("./InstantSearch");
 const FOCUS_RING = "outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2";
-export function StorefrontNavbar({ brand, customer, cartCount, categories = [], hiddenPageKeys = [], chatLive = false, diagnoseLive = false }: StorefrontNavbarProps) {
+export function StorefrontNavbar({ brand, customer, cartCount, categories = [], hiddenPageKeys = [], chatLive = false, diagnoseLive = false, navItems, cta = null, edit }: StorefrontNavbarProps) {
   // Module 9.6: NAV_LINKS entries carry a pageKey; the 4 toggleable pages drop out when disabled.
   const baseLinks = NAV_LINKS.filter((l) => !("pageKey" in l && l.pageKey && hiddenPageKeys.includes(l.pageKey)));
-  const navLinks = diagnoseLive ? [...baseLinks, { name: "Diagnose", href: "/diagnose" }] : baseLinks;
+  const legacyLinks = diagnoseLive ? [...baseLinks, { name: "Diagnose", href: "/diagnose" }] : baseLinks;
+  const navLinks: { name: string; href: string; external?: boolean; editIndex?: number | null }[] = navItems ?? legacyLinks;
+  const editMode = !!edit;
   // (The original's `isScrolled` scroll listener was removed: its state was never read by any
   // className — the header has always rendered the same solid treatment at every scroll offset.)
   const pathname = usePathname();
@@ -201,6 +212,7 @@ export function StorefrontNavbar({ brand, customer, cartCount, categories = [], 
         {/* Logo */}
         {/* min-w-0 + truncate: a long tenant name ("Green Valley Agro") must shrink, never push
             the mobile cart/menu controls off-screen (Pass IV: at 390px the toggle sat at x=415). */}
+        <LockedRegion regionId="logo" label="Logo" editMode={editMode}>
         <Link href="/" className={cn("group mr-3 flex min-h-11 shrink-0 items-center gap-2.5 rounded-md", FOCUS_RING)}>
           {brand.logoUrl ? (
             // Plain <img>: tenant logos are arbitrary Cloudinary URLs (Module 9.6), which
@@ -217,6 +229,7 @@ export function StorefrontNavbar({ brand, customer, cartCount, categories = [], 
             </>
           )}
         </Link>
+        </LockedRegion>
 
         {/* Desktop Navigation — xl+ only. At md/lg (768-1279px) the original md breakpoint crammed a
             tenant wordmark + 5 links + 4 actions into one row: links wrapped to two lines, the logo
@@ -226,24 +239,33 @@ export function StorefrontNavbar({ brand, customer, cartCount, categories = [], 
           {navLinks.map((link) => {
             const active = linkActive(link.href);
             const mega = link.href === "/products" && categories.length > 0;
-            const linkEl = (
+            const linkClass = cn(
+              "relative whitespace-nowrap rounded-sm pb-0.5 text-sm font-medium transition-colors after:absolute after:bottom-0 after:left-0 after:h-0.5 after:w-full after:origin-left after:bg-[color:var(--secondary)] after:transition-transform",
+              active ? "text-primary-ink after:scale-x-100" : "text-foreground/75 after:scale-x-0 hover:text-primary-ink hover:after:scale-x-100",
+              FOCUS_RING
+            );
+            const ei = link.editIndex;
+            const itemAttrs = typeof ei === "number" ? attrsFor(edit, `item:navItems:${ei}`) : {};
+            const labelAttrs = typeof ei === "number" ? attrsFor(edit, `list:navItems:${ei}:label`) : {};
+            const linkEl = link.external ? (
+              <a key={`${link.href}|${link.name}`} href={link.href} target="_blank" rel="noopener noreferrer nofollow ugc" className={linkClass} {...itemAttrs}>
+                <span className="relative" {...labelAttrs}>{link.name}</span>
+              </a>
+            ) : (
               <Link
-                key={link.name}
+                key={`${link.href}|${link.name}`}
                 href={link.href}
                 aria-current={active ? "page" : undefined}
-                className={cn(
-                  "relative whitespace-nowrap rounded-sm pb-0.5 text-sm font-medium transition-colors after:absolute after:bottom-0 after:left-0 after:h-0.5 after:w-full after:origin-left after:bg-[color:var(--secondary)] after:transition-transform",
-                  active ? "text-primary-ink after:scale-x-100" : "text-foreground/75 after:scale-x-0 hover:text-primary-ink hover:after:scale-x-100",
-                  FOCUS_RING
-                )}
+                className={linkClass}
+                {...itemAttrs}
               >
-                <span className="relative">{link.name}</span>
+                <span className="relative" {...labelAttrs}>{link.name}</span>
               </Link>
             );
             if (!mega) return linkEl;
             return (
               <div
-                key={link.name}
+                key={`${link.href}|${link.name}`}
                 className="flex items-center" /* hover area = the link itself (NOT the full bar height); not positioned: the panel anchors to the header container and centres under the bar */
                 onMouseEnter={openMega}
                 onMouseLeave={closeMegaSoon}
@@ -378,6 +400,7 @@ export function StorefrontNavbar({ brand, customer, cartCount, categories = [], 
         </nav>
 
         {/* Desktop Actions */}
+        <LockedRegion regionId="icons" label="Search, cart and account" editMode={editMode}>
         <div className="hidden shrink-0 items-center gap-3 xl:flex">
           <button ref={searchTriggerRef} type="button" aria-label="Search products" aria-haspopup="dialog" onPointerEnter={warmSearch} onFocus={warmSearch} onClick={() => setSearchOpen(true)} className={cn("flex h-11 w-11 items-center justify-center rounded-full text-foreground/75 transition-all duration-300 hover:bg-primary/8 hover:text-primary-ink", FOCUS_RING)}><Search className="h-5 w-5" aria-hidden="true" /></button>
 
@@ -409,6 +432,13 @@ export function StorefrontNavbar({ brand, customer, cartCount, categories = [], 
               <Sparkles className="animate-sparkle h-3.5 w-3.5 text-current" aria-hidden="true" />
               <span className="sr-only">Consult AI</span>
             </Link>
+          )}
+          {cta && (
+            cta.external ? (
+              <a href={cta.href} target="_blank" rel="noopener noreferrer nofollow ugc" data-testid="header-cta" className={cn(buttonVariants({ variant: "outline" }), "whitespace-nowrap font-semibold", FOCUS_RING)}>{cta.name}</a>
+            ) : (
+              <Link href={cta.href} data-testid="header-cta" className={cn(buttonVariants({ variant: "outline" }), "whitespace-nowrap font-semibold", FOCUS_RING)}>{cta.name}</Link>
+            )
           )}
           <div className="mx-1 h-5 w-px bg-black/10" aria-hidden="true" />
 
@@ -460,6 +490,7 @@ export function StorefrontNavbar({ brand, customer, cartCount, categories = [], 
             </>
           )}
         </div>
+        </LockedRegion>
 
         {/* Mobile bar: cart (always reachable with its badge, not only inside the drawer) + menu
             toggle. Both are 44px touch targets and never shrink. */}
@@ -506,22 +537,29 @@ export function StorefrontNavbar({ brand, customer, cartCount, categories = [], 
             className="sf-fade-up xl:hidden max-h-[calc(100dvh-4rem)] overflow-y-auto border-b bg-card shadow-lg"
           >
             <Container className="py-4 flex flex-col gap-4">
-              {navLinks.map((link, i) => (
-                <Link
-                  key={link.name}
-                  href={link.href}
-                  style={{ animationDelay: `${i * 55}ms` }}
-                  aria-current={linkActive(link.href) ? "page" : undefined}
-                  className={cn(
-                    "animate-menu-in flex min-h-11 items-center rounded-sm border-b border-l-2 border-b-border/50 py-2.5 pl-3 text-base font-medium transition-colors",
-                    linkActive(link.href) ? "border-l-primary bg-primary/5 text-primary-ink" : "border-l-transparent text-foreground",
-                    FOCUS_RING
-                  )}
-                  onClick={() => setIsMobileMenuOpen(false)}
-                >
-                  {link.name}
-                </Link>
-              ))}
+              {navLinks.map((link, i) => {
+                const mobileClass = cn(
+                  "animate-menu-in flex min-h-11 items-center rounded-sm border-b border-l-2 border-b-border/50 py-2.5 pl-3 text-base font-medium transition-colors",
+                  linkActive(link.href) ? "border-l-primary bg-primary/5 text-primary-ink" : "border-l-transparent text-foreground",
+                  FOCUS_RING
+                );
+                return link.external ? (
+                  <a key={`${link.href}|${link.name}`} href={link.href} target="_blank" rel="noopener noreferrer nofollow ugc" style={{ animationDelay: `${i * 55}ms` }} className={mobileClass} onClick={() => setIsMobileMenuOpen(false)}>
+                    {link.name}
+                  </a>
+                ) : (
+                  <Link
+                    key={`${link.href}|${link.name}`}
+                    href={link.href}
+                    style={{ animationDelay: `${i * 55}ms` }}
+                    aria-current={linkActive(link.href) ? "page" : undefined}
+                    className={mobileClass}
+                    onClick={() => setIsMobileMenuOpen(false)}
+                  >
+                    {link.name}
+                  </Link>
+                );
+              })}
               <button
                 type="button"
                 aria-haspopup="dialog"
@@ -548,6 +586,13 @@ export function StorefrontNavbar({ brand, customer, cartCount, categories = [], 
                 )}
               </Link>
               <div className="flex flex-col gap-2 py-2">
+                {cta && (
+                  cta.external ? (
+                    <a href={cta.href} target="_blank" rel="noopener noreferrer nofollow ugc" onClick={() => setIsMobileMenuOpen(false)} className={cn(buttonVariants({ variant: "outline" }), "w-full", FOCUS_RING)}>{cta.name}</a>
+                  ) : (
+                    <Link href={cta.href} onClick={() => setIsMobileMenuOpen(false)} className={cn(buttonVariants({ variant: "outline" }), "w-full", FOCUS_RING)}>{cta.name}</Link>
+                  )
+                )}
                 {chatLive && (
                   <Link
                     href="/chatbot"

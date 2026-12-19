@@ -5,6 +5,9 @@ import { edgeThrottle } from "@/lib/rate-limit/edge-proxy";
 import { getCachedTenant, getCachedTenantByDomain } from "@/lib/tenant-cache";
 import { isSuspendedTenantExemptPath } from "@/lib/suspended-tenant-exemptions";
 import { buildCspHeader, cspHeaderName, detectInterface, generateNonce } from "@/lib/csp";
+import { allowEditorFraming, isEditorShellPath } from "@/lib/cms/editor-framing";
+import { verifyEditorTokenEdge } from "@/lib/cms/editor-token-edge";
+import { EDITOR_CANVAS_HEADER } from "@/lib/cms/edit-mode-header";
 import { commitAnonymousIdForProxy, isAnonymousIdPath, prepareAnonymousIdForProxy } from "@/lib/guest-identity";
 
 // SRS 5.1.1's exact 7-step tenant-resolution pipeline, executed fresh on every request. This is
@@ -52,6 +55,7 @@ function sanitizedHeaders(req: NextRequest, pathname: string): Headers {
   h.delete("x-tenant-custom-domain"); // SD-443: server-set only
   // SRS 5.1.5 bullet 3: never forward Next's internal middleware-recursion header from client input (CVE-2025-29927 class).
   h.delete("x-middleware-subrequest");
+  h.delete(EDITOR_CANVAS_HEADER); // 17.3 step 2: trusted, proxy-set only (see resolveRequest step 7)
   h.set("x-pathname", pathname);
   h.set("x-search", req.nextUrl.search); // query string of THIS request (login returnTo keeps it); always server-set, never client-supplied
   // Module 14.3: one server-generated request id per request (never client-supplied) for structured-log correlation;
@@ -60,7 +64,23 @@ function sanitizedHeaders(req: NextRequest, pathname: string): Headers {
   return h;
 }
 
-async function resolveRequest(req: NextRequest) {
+async function isEditorCanvasRequest(req: NextRequest, tenant: { tenantId: string; liveEditorDisabled?: boolean }): Promise<boolean> {
+  if (req.nextUrl.searchParams.get("__edit") !== "1") return false;
+  const tok = await verifyEditorTokenEdge(req.cookies.get("agrosphere_editor_token")?.value);
+  return allowEditorFraming({
+    method: req.method,
+    pathname: req.nextUrl.pathname,
+    editParam: req.nextUrl.searchParams.get("__edit"),
+    secFetchDest: req.headers.get("sec-fetch-dest"),
+    secFetchSite: req.headers.get("sec-fetch-site"),
+    tokenTenantId: tok?.tenantId ?? null,
+    tenantId: tenant.tenantId,
+    tenantDisabled: tenant.liveEditorDisabled,
+    envDisabled: process.env.LIVE_EDITOR_DISABLED,
+  });
+}
+
+async function resolveRequest(req: NextRequest, ctx: { tenant?: { tenantId: string; liveEditorDisabled?: boolean }; editorFrame?: boolean } = {}) {
   const host = normalizeHost(req.headers.get("host"));
   const { pathname } = req.nextUrl;
 
@@ -229,6 +249,7 @@ async function resolveRequest(req: NextRequest) {
   // handlers/server components MUST re-derive tenantId from the verified session independently
   // (SRS 5.1.5's defense-in-depth principle) — this header is never treated as authoritative by
   // anything past this middleware.
+  ctx.tenant = tenant; // Module 17: lets proxy() decide editor framing AFTER tenant resolution
   const requestHeaders = sanitizedHeaders(req, pathname);
   requestHeaders.set("x-tenant-id", tenant.tenantId);
   requestHeaders.set("x-tenant-subdomain", subdomain);
@@ -241,6 +262,12 @@ async function resolveRequest(req: NextRequest) {
   // curl request: HTTP 307 Location: /dashboard/login, repeating). Found while testing Module 6.2.
   requestHeaders.set("x-pathname", pathname);
   requestHeaders.set("x-search", req.nextUrl.search);
+  // Module 17 (17.3 steps 1+2): ONE decision for the editor canvas. When allowed, the response may be framed AND the forwarded request carries
+  // x-editor-canvas=1 so storefront readers bypass the Data Cache and render drafts. Every other request had the header stripped above.
+  if (await isEditorCanvasRequest(req, tenant)) {
+    ctx.editorFrame = true;
+    requestHeaders.set(EDITOR_CANVAS_HEADER, "1");
+  }
 
   // Module 7.4 — the canonical guest-identity cookie (lib/guest-identity.ts), set on the FIRST
   // Storefront request if absent/invalid. Injected into the forwarded request too, so this very
@@ -280,12 +307,30 @@ export async function proxy(req: NextRequest) {
   if (hasMalformedPercentEncoding(req.nextUrl.pathname)) return new NextResponse("Bad request", { status: 400, headers: { "content-type": "text/plain; charset=utf-8" } });
   const nonce = generateNonce();
   const host = normalizeHost(req.headers.get("host"));
-  const csp = buildCspHeader(nonce, detectInterface(host, req.nextUrl.pathname, ROOT_DOMAIN, PLATFORM_HOST));
+  const iface = detectInterface(host, req.nextUrl.pathname, ROOT_DOMAIN, PLATFORM_HOST);
+  const frameSrcSelf = iface === "dashboard" && isEditorShellPath(req.nextUrl.pathname);
+  const csp = buildCspHeader(nonce, iface, { frameSrcSelf });
   const headers = new Headers(req.headers);
   headers.set("x-nonce", nonce);
   headers.set(cspHeaderName(), csp);
-  const res = await resolveRequest(new NextRequest(req, { headers }));
-  res.headers.set(cspHeaderName(), csp);
+  // A client-sent x-editor-canvas on a MUTATING request can only RESTRICT (the canvas bridge adds it to its fetches, because browsers send
+  // Sec-Fetch-Dest: empty for fetch() inside an iframe). It is carried on a separate internal header and never grants edit mode.
+  const clientCanvasMutation = headers.get(EDITOR_CANVAS_HEADER) === "1" && !["GET", "HEAD", "OPTIONS"].includes(req.method.toUpperCase());
+  headers.delete(EDITOR_CANVAS_HEADER); // never trust a client-sent copy; resolveRequest re-adds it only when framing is allowed
+  headers.delete("x-editor-mutation-block");
+  if (clientCanvasMutation) headers.set("x-editor-mutation-block", "1");
+  const ctx: { tenant?: { tenantId: string; liveEditorDisabled?: boolean }; editorFrame?: boolean } = {};
+  const res = await resolveRequest(new NextRequest(req, { headers }), ctx);
+  // Module 17 (17.3 step 1): the only framing exception. next.config.ts keeps X-Frame-Options: DENY for everything; a header set here wins
+  // (verified by tests/module17-editor/fr-m17-editor-framing.test.mts: exactly one X-Frame-Options value on an editor response).
+  let finalCsp = csp;
+  if (ctx.editorFrame) {
+    finalCsp = buildCspHeader(nonce, iface, { frameAncestorsSelf: true });
+    res.headers.set("X-Frame-Options", "SAMEORIGIN");
+    res.headers.set("Cache-Control", "private, no-store");
+    res.headers.append("Vary", "Cookie"); // best effort: Next may replace Vary at render; Cache-Control: no-store is the real guarantee
+  }
+  res.headers.set(cspHeaderName(), finalCsp);
   return res;
 }
 

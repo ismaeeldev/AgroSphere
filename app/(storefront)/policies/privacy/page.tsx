@@ -2,6 +2,9 @@ import type { Metadata } from "next";
 import { PolicyPage } from "@/components/storefront/PolicyPage";
 import { resolveStorefrontTenant } from "@/lib/storefront/resolve-tenant";
 import { getStorefrontChromeData } from "@/lib/storefront/chrome-data";
+import { getPageCopy } from "@/lib/storefront/page-copy";
+import { buildSectionEdit } from "@/lib/cms/edit-attrs";
+import { isEditModeFor } from "@/lib/cms/edit-mode";
 import { getStorePolicies } from "@/lib/store-policies/server";
 
 export const metadata: Metadata = { title: "Privacy policy" };
@@ -13,8 +16,10 @@ export default async function PrivacyPolicyPage() {
   const resolved = await resolveStorefrontTenant();
   if (resolved.kind !== "active") return null;
   const [policies, chrome] = await Promise.all([getStorePolicies(resolved.tenant.tenantId), getStorefrontChromeData(resolved.tenant.tenantId)]);
+  const [copy, editMode] = await Promise.all([getPageCopy("policy-privacy"), isEditModeFor(resolved.tenant.tenantId)]); // 17.10 10.3e: editMode is false for every visitor
   return (
     <PolicyPage
+      cms={{ pageKey: "policy-privacy", copy: copy["page-header"], edit: editMode ? buildSectionEdit("policy-privacy", "page-header") : undefined, editMode, tenantId: resolved.tenant.tenantId }}
       eyebrow="Policies"
       title="Privacy policy"
       storeName={chrome.tenantName || "This store"}

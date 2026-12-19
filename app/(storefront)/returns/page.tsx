@@ -2,7 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { LifeBuoy, PackageCheck, RotateCcw, Truck } from "lucide-react";
 import { Container } from "@/components/shared/Container";
-import { PageBanner } from "@/components/storefront/layout/PageBanner";
+import { CmsPageBanner } from "@/components/storefront/layout/CmsPageBanner";
+import { TemplateShell } from "@/components/storefront/edit/TemplateShell";
+import { EditableBlock } from "@/components/storefront/edit/EditableBlock";
+import { EditableText } from "@/components/storefront/edit/Editable";
+import { isEditModeFor } from "@/lib/cms/edit-mode";
+import { buildSectionEdit } from "@/lib/cms/edit-attrs";
+import { getPageCopy } from "@/lib/storefront/page-copy";
 import { resolveStorefrontTenant } from "@/lib/storefront/resolve-tenant";
 import { getStorefrontChromeData } from "@/lib/storefront/chrome-data";
 import { getStorePolicies } from "@/lib/store-policies/server";
@@ -12,6 +18,8 @@ import { DEFAULT_RETURN_WINDOW_DAYS, formatMinimumOrder } from "@/lib/store-poli
 // SF2 (requirement added by decision): the store's own shipping and returns policy, rendered from Dashboard > Settings. Nothing is
 // invented: a store that has not written a policy shows how to contact it instead.
 export const metadata: Metadata = { title: "Shipping and returns" };
+
+const NO_POLICY_DEFAULT = "This store has not published a shipping or returns policy yet. Please ask the store before you order.";
 
 export default async function ReturnsPolicyPage() {
   const resolved = await resolveStorefrontTenant();
@@ -26,10 +34,12 @@ export default async function ReturnsPolicyPage() {
   const window = policies.returnWindowDays ?? (policies.returnsPolicy ? DEFAULT_RETURN_WINDOW_DAYS : 0);
   const hasAnything = !!(policies.shippingPolicy || policies.returnsPolicy || policies.deliveryLeadTime || policies.minimumOrderAmount);
   const { support } = chrome;
+  const [copy, editMode] = await Promise.all([getPageCopy("returns"), isEditModeFor(tenantId)]); // 17.10 10.3e: editMode is false for every visitor
 
   return (
     <div className="min-h-svh pb-20 pt-28">
-      <PageBanner eyebrow="Customer care" title={<>Shipping &amp; <span className="text-white">returns</span></>} intro={`How ${chrome.tenantName || "this store"} delivers your order and handles returns.`} />
+      <CmsPageBanner copy={copy["page-header"]} edit={editMode ? buildSectionEdit("returns", "page-header") : undefined} tenantId={tenantId} eyebrow="Customer care" defaultTitle={<>Shipping &amp; <span className="text-white">returns</span></>} defaultIntro={`How ${chrome.tenantName || "this store"} delivers your order and handles returns.`} />
+      <TemplateShell pageKey="returns" tenantId={tenantId} editMode={editMode} regionId="return-flow" regionLabel="Return request flow">
       <Container>
         <div className="mx-auto max-w-3xl space-y-6">
           {policies.deliveryLeadTime || policies.minimumOrderAmount ? (
@@ -55,9 +65,11 @@ export default async function ReturnsPolicyPage() {
             </section>
           )}
           {!hasAnything && (
-            <section className="rounded-3xl border bg-card p-5 text-sm text-muted-foreground shadow-lg shadow-primary/5 animate-in fade-in-0 slide-in-from-bottom-3 duration-500 [animation-fill-mode:backwards] motion-reduce:animate-none sm:p-7">
-              <p>This store has not published a shipping or returns policy yet. Please ask the store before you order.</p>
-            </section>
+            <EditableBlock edit={editMode ? buildSectionEdit("returns", "empty-state") : undefined} style={copy["empty-state"]?.style} deviceVisibility={copy["empty-state"]?.deviceVisibility} tenantId={tenantId}>
+              <section className="rounded-3xl border bg-card p-5 text-sm text-muted-foreground shadow-lg shadow-primary/5 animate-in fade-in-0 slide-in-from-bottom-3 duration-500 [animation-fill-mode:backwards] motion-reduce:animate-none sm:p-7">
+                <EditableText as="p" edit={editMode ? buildSectionEdit("returns", "empty-state") : undefined} field="headline">{copy["empty-state"]?.headline ?? NO_POLICY_DEFAULT}</EditableText>
+              </section>
+            </EditableBlock>
           )}
           <section aria-labelledby="contact-heading" className="rounded-3xl border bg-card p-5 shadow-lg shadow-primary/5 animate-in fade-in-0 slide-in-from-bottom-3 duration-500 [animation-fill-mode:backwards] motion-reduce:animate-none sm:p-7">
             <h2 id="contact-heading" className="flex items-center gap-3 text-xl font-bold tracking-tight"><span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary-ink" aria-hidden="true"><LifeBuoy className="size-5" /></span>Questions?</h2>
@@ -80,6 +92,7 @@ export default async function ReturnsPolicyPage() {
           </section>
         </div>
       </Container>
+      </TemplateShell>
     </div>
   );
 }

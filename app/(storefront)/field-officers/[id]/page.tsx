@@ -10,6 +10,8 @@ import { resolveNearbyHelpGate } from "@/lib/nearby-help/gate";
 import { AVAILABILITY_DOT, AVAILABILITY_LABEL } from "@/lib/nearby-help/shared";
 import { OfficerAvatar } from "@/components/storefront/nearby-help/OfficerAvatar";
 import { RevealContact } from "@/components/storefront/nearby-help/RevealContact";
+import { TemplateShell } from "@/components/storefront/edit/TemplateShell";
+import { isEditModeFor } from "@/lib/cms/edit-mode";
 
 // Module 10.3 - officer profile. The route param is the OfficerTenantListing.id (never Officer.id) and the
 // lookup is (id, THIS request's tenantId, isActive): another tenant's listing id, an unknown id and a
@@ -45,7 +47,10 @@ export default async function FieldOfficerProfile({ params }: { params: Promise<
   const o = listing.officer;
   const rating = Number(listing.rating);
 
+  const editMode = await isEditModeFor(gate.tenantId); // 17.10 10.3b
+
   return (
+    <TemplateShell pageKey="nearby-help" tenantId={gate.tenantId} editMode={editMode} regionId="officer-card" regionLabel="Field officer profile (live)">
     <div className="relative min-h-svh overflow-hidden bg-muted/30 pb-32 pt-28">
       <div className="pointer-events-none absolute left-0 right-0 top-0 h-96 bg-gradient-to-b from-secondary/10 to-transparent" />
       <Container>
@@ -129,5 +134,6 @@ export default async function FieldOfficerProfile({ params }: { params: Promise<
         </div>
       </Container>
     </div>
+    </TemplateShell>
   );
 }

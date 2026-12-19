@@ -25,6 +25,9 @@ import { headers } from "next/headers";
 import { getStorefrontChromeData } from "@/lib/storefront/chrome-data";
 import { productIdFromSegment, productPath } from "@/lib/product-slug";
 import { buildProductJsonLd, ldScriptJson } from "@/lib/seo/product-jsonld";
+import { TemplateShell } from "@/components/storefront/edit/TemplateShell";
+import { BlockSlot } from "@/components/storefront/edit/BlockSlot";
+import { isEditModeFor } from "@/lib/cms/edit-mode";
 
 // Module 7.3 (SRS 4.3.2) — server-rendered product detail. All data is fetched HERE, in the Server
 // Component (no client-side useEffect fetch): the product (visible products of THIS tenant only —
@@ -134,9 +137,10 @@ export default async function ProductPage({ params }: Props) {
     reviews: { count: reviewData.count, average: reviewData.average, items: reviewData.reviews },
   });
   const reviewState = customer ? (eligible ? "can_review" : "none") : "sign_in";
+  const editMode = await isEditModeFor(tenantId); // 17.10 10.3b: false for every visitor => passthrough shell, identical HTML
 
   return (
-    <>
+    <TemplateShell pageKey="product-detail" tenantId={tenantId} editMode={editMode} regionId="product-core" regionLabel="Gallery, title, price, stock, variants, add to cart (live)">
     <ProductDetailsClient
       product={{ ...product, rating: reviewData.count > 0 && reviewData.average !== null ? Number(reviewData.average).toFixed(1) : null, reviewCount: reviewData.count }}
       related={related}
@@ -194,7 +198,8 @@ export default async function ProductPage({ params }: Props) {
       <script key={i} type="application/ld+json" dangerouslySetInnerHTML={{ __html: ldScriptJson(o) }} />
     ))}
     <ProductReviews productId={product.id} reviews={reviewData.reviews} count={reviewData.count} average={reviewData.average} state={reviewState} signInHref={`/login?returnTo=${encodeURIComponent(`${productPath(product.id, product.name)}#reviews-heading`)}`} />
+    <BlockSlot slot="below-details" editMode={editMode} />
     </ProductDetailsClient>
-    </>
+    </TemplateShell>
   );
 }

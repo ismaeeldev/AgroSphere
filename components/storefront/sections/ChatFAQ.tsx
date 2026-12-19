@@ -5,6 +5,8 @@ import { Container } from "@/components/shared/Container";
 import { Reveal } from "@/components/shared/Reveal";
 import { Bot, Sparkles, Send } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { attrsFor, type SectionEdit } from "@/lib/cms/edit-lookup";
+import { EditableText, EditableItem } from "@/components/storefront/edit/Editable";
 import type { ResolvedSection } from "@/lib/storefront/home-content";
 import { Highlighted } from "./Highlighted";
 
@@ -17,7 +19,7 @@ type Message = {
 // Module 7.2 — header copy, assistant name, welcome message and the question/answer pairs come
 // from the tenant's `home/chat-faq` SectionContent row (the page omits the section if the tenant
 // saved an empty FAQ list). The simulated chat interaction is the original's, unchanged.
-export function ChatFAQ({ content }: { content: ResolvedSection<"chat-faq"> }) {
+export function ChatFAQ({ content, edit }: { content: ResolvedSection<"chat-faq">; edit?: SectionEdit }) {
   const { headline, subheadline, body } = content;
   const FAQ_DATA = body.items.map((item, i) => ({ id: `q${i + 1}`, ...item }));
 
@@ -67,14 +69,14 @@ export function ChatFAQ({ content }: { content: ResolvedSection<"chat-faq"> }) {
         
         <Reveal className="mx-auto mb-14 max-w-2xl text-center">
           {body.eyebrow && (
-            <Badge className="mb-4 border border-white/25 bg-white/10 px-4 py-1.5 text-sm font-semibold uppercase tracking-wide text-white backdrop-blur hover:bg-white/15">
+            <Badge {...attrsFor(edit, "eyebrow")} className="mb-4 border border-white/25 bg-white/10 px-4 py-1.5 text-sm font-semibold uppercase tracking-wide text-white backdrop-blur hover:bg-white/15">
               {body.eyebrow}
             </Badge>
           )}
-          <h2 className="mb-4 text-3xl font-extrabold tracking-tight text-white md:text-4xl lg:text-[2.6rem]">
-            <Highlighted text={headline} highlight={body.highlight} className="text-secondary" />
-          </h2>
-          {subheadline && <p className="text-base leading-relaxed text-white/75 md:text-lg">{subheadline}</p>}
+          <EditableText as="h2" edit={edit} field="headline" className="mb-4 text-3xl font-extrabold tracking-tight text-white md:text-4xl lg:text-[2.6rem]">
+            <Highlighted text={headline} highlight={body.highlight} className="text-secondary" attrs={attrsFor(edit, "highlight")} />
+          </EditableText>
+          {subheadline && <EditableText as="p" edit={edit} field="subheadline" className="text-base leading-relaxed text-white/75 md:text-lg">{subheadline}</EditableText>}
         </Reveal>
 
         <div className="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
@@ -85,10 +87,13 @@ export function ChatFAQ({ content }: { content: ResolvedSection<"chat-faq"> }) {
               <Sparkles size={14} className="animate-sparkle text-secondary" /> Suggested Prompts
             </h3>
             
-            {FAQ_DATA.map((faq) => {
+            {FAQ_DATA.map((faq, qi) => {
               const isAsked = messages.some(m => m.id === `u-${faq.id}`);
               return (
-                 <button
+                 <EditableItem
+                  as="button"
+                  edit={edit}
+                  field={`item:items:${qi}`}
                   key={faq.id}
                   onClick={() => handleAsk(faq.id)}
                   disabled={isTyping || isAsked}
@@ -98,11 +103,11 @@ export function ChatFAQ({ content }: { content: ResolvedSection<"chat-faq"> }) {
                       : "cursor-pointer border-white/15 bg-white/10 backdrop-blur hover:-translate-y-1 hover:border-white/35 hover:bg-white/20"
                   }`}
                  >
-                   <span className={`text-sm font-bold transition-colors ${isAsked ? "text-white/50" : "text-white"}`}>
+                   <EditableText edit={edit} field={`list:items:${qi}:question`} className={`text-sm font-bold transition-colors ${isAsked ? "text-white/50" : "text-white"}`}>
                      &ldquo;{faq.question}&rdquo;
-                   </span>
+                   </EditableText>
                    {!isAsked && <Send className="h-4 w-4 shrink-0 text-secondary transition-transform duration-300 group-hover:translate-x-1" />}
-                 </button>
+                 </EditableItem>
               )
             })}
           </div>
@@ -116,7 +121,7 @@ export function ChatFAQ({ content }: { content: ResolvedSection<"chat-faq"> }) {
                  <Bot className="text-primary-foreground w-6 h-6" />
                </div>
                <div>
-                  <h3 className="text-primary-foreground font-extrabold text-lg">{body.assistantName}</h3>
+                  <EditableText as="h3" edit={edit} field="assistantName" className="text-primary-foreground font-extrabold text-lg">{body.assistantName}</EditableText>
                   <p className="flex items-center gap-1.5 text-xs font-medium text-primary-foreground/80">
                     <span className="h-2 w-2 rounded-full bg-primary-foreground/80"></span>
                     Answers from the store&apos;s FAQ
@@ -147,7 +152,7 @@ export function ChatFAQ({ content }: { content: ResolvedSection<"chat-faq"> }) {
  :"bg-card border border-border/80 text-card-foreground rounded-tl-sm mr-auto"
  }
 `}>
-                       <p className="text-sm leading-relaxed font-medium">{msg.text}</p>
+                       <p className="text-sm leading-relaxed font-medium" {...(msg.id === "welcome" ? attrsFor(edit, "welcomeMessage") : msg.id.startsWith("b-q") ? attrsFor(edit, `list:items:${Number(msg.id.slice(3)) - 1}:answer`) : {})}>{msg.text}</p>
                      </div>
                    </div>
                  ))}

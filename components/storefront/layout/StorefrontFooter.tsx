@@ -6,6 +6,9 @@ import { FooterNewsletter } from "./FooterNewsletter";
 import { InstallAppLink } from "./PwaClient";
 import { cn } from "@/lib/utils";
 import { splitWordmark } from "@/lib/storefront/wordmark";
+import { attrsFor, type SectionEdit } from "@/lib/cms/edit-lookup";
+import { LockedRegion } from "@/components/storefront/edit/LockedRegion";
+import { DEFAULT_COPYRIGHT_TEXT, DEFAULT_FOOTER_TAGLINE, type ResolvedFooter } from "@/lib/cms/nav-model";
 
 export type StorefrontFooterProps = {
   tenantName: string;
@@ -20,6 +23,10 @@ export type StorefrontFooterProps = {
   hiddenPageKeys?: string[];
   chatLive?: boolean;
   diagnoseLive?: boolean;
+  /** 17.10 10.4: the resolved footer model (lib/cms/nav-model resolveFooter). Absent = the built-in copy and links (HTML identical to before 10.4). */
+  global?: ResolvedFooter;
+  /** 17.10 10.4: edit-mode attributes of the footer section (undefined for every visitor: nothing is added to the HTML). */
+  edit?: SectionEdit;
 };
 
 const FOCUS_RING = "rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-transparent";
@@ -59,7 +66,8 @@ const SUPPORT_LINKS_BASE = [
 
 // Every link points at a page that exists; categories are the tenant's live rows; the support
 // block shows only what the tenant has configured. No invented app/social links.
-export function StorefrontFooter({ tenantName, logoUrl, categories, support, dealerLicence, registrationLine, platformLegalBaseUrl, hiddenPageKeys = [], chatLive = false, diagnoseLive = false }: StorefrontFooterProps) {
+export function StorefrontFooter({ tenantName, logoUrl, categories, support, dealerLicence, registrationLine, platformLegalBaseUrl, hiddenPageKeys = [], chatLive = false, diagnoseLive = false, global: g, edit }: StorefrontFooterProps) {
+  const editMode = !!edit;
   const SUPPORT_LINKS = chatLive ? [...SUPPORT_LINKS_BASE, { label: "AI Assistant", href: "/chatbot" }] : SUPPORT_LINKS_BASE;
   const baseExplore = EXPLORE_LINKS.filter((l) => !hiddenPageKeys.includes(l.pageKey));
   const exploreLinks = diagnoseLive ? [...baseExplore, { label: "Diagnose a Crop Problem", href: "/diagnose", pageKey: "diagnose" }] : baseExplore;
@@ -104,9 +112,17 @@ export function StorefrontFooter({ tenantName, logoUrl, categories, support, dea
                   </>
                 )}
               </Link>
-              <p className="max-w-sm text-sm leading-relaxed text-white">
-                Crop protection and farm inputs, with product guidance and a dose calculator for growers.
-              </p>
+              <p className="max-w-sm text-sm leading-relaxed text-white" {...attrsFor(edit, "tagline")}>{g?.tagline ?? DEFAULT_FOOTER_TAGLINE}</p>
+              {g?.aboutText ? <p className="max-w-sm text-sm leading-relaxed text-white" data-testid="footer-about" {...attrsFor(edit, "aboutText")}>{g.aboutText}</p> : null}
+              {g && g.social.length > 0 ? (
+                <ul data-testid="footer-social" aria-label="Social media" className="flex flex-wrap gap-x-4 gap-y-1">
+                  {g.social.map((l) => (
+                    <li key={l.href} {...attrsFor(edit, `item:social:${l.editIndex}`)}>
+                      <a href={l.href} target="_blank" rel="noopener noreferrer nofollow ugc" className={LINK} {...attrsFor(edit, `list:social:${l.editIndex}:label`)}>{l.name}</a>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
               <FooterNewsletter storeName={tenantName.trim()} />
             </div>
 
@@ -140,20 +156,39 @@ export function StorefrontFooter({ tenantName, logoUrl, categories, support, dea
                   <li key={l.href}><Link href={l.href} className={LINK}>{l.label}</Link></li>
                 ))}
               </ul>
-              {support?.email && (
+              {(support?.email || g?.contactAddress) && (
                 <address data-testid="footer-support" className="mt-5 space-y-1 text-sm not-italic text-white [overflow-wrap:anywhere]">
-                  <p><a href={`mailto:${support.email}`} className={cn(LINK, "inline-flex min-h-11 items-center")}>{support.email}</a></p>
-                  {support.phone && (
+                  {support?.email && <p><a href={`mailto:${support.email}`} className={cn(LINK, "inline-flex min-h-11 items-center")}>{support.email}</a></p>}
+                  {support?.email && support.phone && (
                     <p><a href={`tel:${support.phone.replace(/[^\d+]/g, "")}`} className={LINK}>{support.phone}</a></p>
                   )}
-                  {whatsappHref(support.phone) && (
+                  {support?.email && whatsappHref(support.phone) && (
                     <p><a href={whatsappHref(support.phone)!} target="_blank" rel="noopener noreferrer" className={LINK}>Chat on WhatsApp</a></p>
                   )}
-                  {support.hours && <p>{support.hours}</p>}
+                  {support?.email && support.hours && <p>{support.hours}</p>}
+                  {g?.contactAddress && <p data-testid="footer-address" {...attrsFor(edit, "contactAddress")}>{g.contactAddress}</p>}
                 </address>
               )}
             </div>
 
+            {g?.columns.map((c) => (
+              <nav key={c.name} aria-label={c.name} data-testid="footer-column">
+                <h4 className="mb-5 text-xs font-bold uppercase tracking-[0.18em] text-white [overflow-wrap:anywhere] md:mb-6">{c.name}</h4>
+                <ul className="space-y-3">
+                  {c.links.map((l) => (
+                    <li key={`${l.href}|${l.name}`} {...attrsFor(edit, `item:links:${l.editIndex}`)}>
+                      {l.external ? (
+                        <a href={l.href} target="_blank" rel="noopener noreferrer nofollow ugc" className={cn(LINK, "[overflow-wrap:anywhere]")} {...attrsFor(edit, `list:links:${l.editIndex}:label`)}>{l.name}</a>
+                      ) : (
+                        <Link href={l.href} className={cn(LINK, "[overflow-wrap:anywhere]")} {...attrsFor(edit, `list:links:${l.editIndex}:label`)}>{l.name}</Link>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            ))}
+
+            <LockedRegion regionId="policy-links" label="Privacy, terms and returns links" editMode={editMode}>
             <nav aria-label="Policies">
               <h4 className="mb-5 text-xs font-bold uppercase tracking-[0.18em] text-white md:mb-6">Policies</h4>
               <ul className="space-y-3">
@@ -165,11 +200,12 @@ export function StorefrontFooter({ tenantName, logoUrl, categories, support, dea
               {registrationLine && <p data-testid="footer-registration" className="mt-2 max-w-[16rem] text-xs leading-relaxed text-white [overflow-wrap:anywhere]">{registrationLine}</p>}
               <p className="mt-4 max-w-[16rem] text-xs leading-relaxed text-white">Only essential cookies (sign-in, cart). No tracking or advertising cookies.</p>
             </nav>
+            </LockedRegion>
           </div>
         </div>
 
         <div className="flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-6 text-sm text-white/85 md:flex-row">
-          <p>© {new Date().getFullYear()} {tenantName.trim()}. All rights reserved. <span className="whitespace-nowrap">Powered by AgroSphere</span></p>
+          <p>© {new Date().getFullYear()} {tenantName.trim()}{`. ${g?.copyrightText ?? DEFAULT_COPYRIGHT_TEXT} `}<span className="whitespace-nowrap">Powered by AgroSphere</span></p>
           <div className="flex flex-wrap items-center justify-center gap-x-6">
             <InstallAppLink className={cn("inline-flex min-h-11 items-center underline-offset-4 hover:underline md:min-h-0", FOCUS_RING)} />
             <a href={`${platformLegalBaseUrl}/privacy`} className={cn("inline-flex min-h-11 items-center underline-offset-4 hover:underline md:min-h-0", FOCUS_RING)}>Platform privacy</a>

@@ -7,6 +7,8 @@ import { Container } from "@/components/shared/Container";
 import type { ResolvedSection } from "@/lib/storefront/home-content";
 import type { HomeProduct } from "@/lib/storefront/home-catalog";
 import { Highlighted } from "./Highlighted";
+import { attrsFor, type SectionEdit } from "@/lib/cms/edit-lookup";
+import { EditableText, EditableImage } from "@/components/storefront/edit/Editable";
 
 /** A trust point computed from the tenant's real data (never CMS boilerplate). */
 export type HeroFact = { kind: "products" | "delivery" | "support"; text: string };
@@ -24,6 +26,7 @@ export function Hero({
   products,
   facts = [],
   notice = null,
+  edit,
 }: {
   content: ResolvedSection<"hero">;
   showCategoriesCta: boolean;
@@ -32,6 +35,8 @@ export function Hero({
   products: HomeProduct[];
   facts?: HeroFact[];
   notice?: string | null;
+  /** 17.3 edit mode only (undefined for visitors). */
+  edit?: SectionEdit;
 }) {
   preload("/images/storefront/hero-sprayers-1024.webp", { as: "image", imageSrcSet: HERO_SRCSET, imageSizes: HERO_SIZES, fetchPriority: "high" });
   const { headline, subheadline, imageUrl, body } = content;
@@ -79,24 +84,25 @@ export function Hero({
             )}
             
             {eyebrow && (
-              <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/15 px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-white backdrop-blur-md">
+              <EditableText as="div" edit={edit} field="eyebrow" className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/15 px-4 py-1.5 text-xs font-semibold uppercase tracking-wider text-white backdrop-blur-md">
                 <Sprout size={14} aria-hidden="true" className="text-emerald-400" />
                 {eyebrow}
-              </div>
+              </EditableText>
             )}
 
-            <h1 className="mb-5 max-w-xl text-[2.75rem] font-[850] leading-[1.08] tracking-tight text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.4)] sm:text-5xl xl:text-[3.25rem]">
+            <EditableText as="h1" edit={edit} field="headline" className="mb-5 max-w-xl text-[2.75rem] font-[850] leading-[1.08] tracking-tight text-white drop-shadow-[0_4px_24px_rgba(0,0,0,0.4)] sm:text-5xl xl:text-[3.25rem]">
               <Highlighted
                 text={headline}
                 highlight={body.highlight}
                 className="text-white underline decoration-[#22c55e] decoration-4 underline-offset-[10px]"
+                attrs={attrsFor(edit, "highlight")}
               />
-            </h1>
+            </EditableText>
 
             {subheadline && (
-              <p className="mb-8 max-w-lg text-base leading-relaxed text-white/90 sm:text-lg sm:leading-relaxed">
+              <EditableText as="p" edit={edit} field="subheadline" className="mb-8 max-w-lg text-base leading-relaxed text-white/90 sm:text-lg sm:leading-relaxed">
                 {subheadline}
-              </p>
+              </EditableText>
             )}
 
             {/* BUTTONS: Exactly styled as Concept 1 */}
@@ -105,7 +111,7 @@ export function Hero({
                 href="/products"
                 className="group inline-flex h-[50px] items-center justify-center gap-2.5 rounded-full bg-[#22c55e] px-8 text-[15px] font-bold text-[#052e16] border border-white/30 shadow-[0_10px_25px_-4px_rgba(34,197,94,0.5)] transition-all duration-200 hover:scale-[1.02] hover:shadow-[0_14px_30px_-4px_rgba(34,197,94,0.65)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-emerald-950 active:scale-[0.97] motion-reduce:transition-none"
               >
-                <span>{body.primaryCtaLabel}</span>
+                <EditableText edit={edit} field="primaryCtaLabel">{body.primaryCtaLabel}</EditableText>
                 <ArrowRight className="h-4.5 w-4.5 transition-transform duration-200 group-hover:translate-x-1 motion-reduce:transition-none" aria-hidden="true" />
               </Link>
 
@@ -114,7 +120,7 @@ export function Hero({
                   href="#categories"
                   className="group inline-flex h-[50px] items-center justify-center gap-2.5 rounded-full border border-white/30 bg-white/[0.08] px-7 text-[15px] font-semibold text-white backdrop-blur-xl transition-all duration-200 hover:bg-white/[0.18] hover:border-white/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-emerald-950 active:scale-[0.97] motion-reduce:transition-none"
                 >
-                  <span>{body.secondaryCtaLabel}</span>
+                  <EditableText edit={edit} field="secondaryCtaLabel">{body.secondaryCtaLabel}</EditableText>
                   <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5 motion-reduce:transition-none" aria-hidden="true" />
                 </Link>
               )}
@@ -139,7 +145,7 @@ export function Hero({
           </div>
 
           {/* RIGHT COLUMN: Concept 1 Floating Glass Showcase */}
-          <div className="relative min-w-0 lg:col-span-6 lg:-translate-y-12">
+          <EditableImage as="div" edit={edit} field="image" className="relative min-w-0 lg:col-span-6 lg:-translate-y-12">
             {shown.length >= 2 ? (
               <div className="group/stack sf-fade-in relative mx-auto flex h-[480px] w-full max-w-[560px] items-end justify-center select-none">
                 {/* CARD 1 (LEFT TILT: AgriShield Pro) */}
@@ -254,7 +260,7 @@ export function Hero({
                 </div>
               )
             )}
-          </div>
+          </EditableImage>
 
         </div>
       </Container>

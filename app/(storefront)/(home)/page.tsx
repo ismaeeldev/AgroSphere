@@ -15,7 +15,14 @@ import { Contact } from "@/components/storefront/sections/Contact";
 import { resolveStorefrontTenant } from "@/lib/storefront/resolve-tenant";
 import { getStorefrontChromeData } from "@/lib/storefront/chrome-data";
 import { getHomeRender, HOME_CATALOG_SLOTS } from "@/lib/storefront/home-content";
-import { isPreviewActiveFor } from "@/lib/cms/preview-token";
+import { isDraftReadFor, isEditModeFor } from "@/lib/cms/edit-mode";
+import { buildSectionEdit, type LockedKind } from "@/lib/cms/edit-attrs";
+import type { SectionEdit } from "@/lib/cms/edit-lookup";
+import { EditableBlock } from "@/components/storefront/edit/EditableBlock";
+import { EditModeBridgeLoader } from "@/components/storefront/edit/EditModeBridgeLoader";
+import { BlockSlot } from "@/components/storefront/edit/BlockSlot";
+import { SlotBlocks } from "@/components/storefront/edit/SlotBlocks";
+import { LockedBlock } from "@/components/storefront/edit/LockedBlock";
 import { buildPageMetadata } from "@/lib/storefront/page-config";
 import type { ReactNode } from "react";
 import { getHomeCatalog } from "@/lib/storefront/home-catalog";
@@ -65,12 +72,13 @@ export default async function Home() {
   // (uncached); everyone else gets only live published rows. Standing rule for every page module.
   // SF-C: ONE parallel wave. The uncached Neon read (catalog) starts together with the cached ones; the CMS read only needs the (cached) store name + preview flag, so it chains off those two
   // instead of waiting for the catalog / readiness / chatbot gate as before.
-  const previewP = isPreviewActiveFor(tenantId);
+  const previewP = isDraftReadFor(tenantId); // preview token OR editor canvas (17.3 step 2)
+  const editMode = await isEditModeFor(tenantId); // 17.3 step 3: computed ONCE per request; false for every visitor (no header), so no edit markup at all
   const chromeP = getStorefrontChromeData(tenantId);
   const homeP = Promise.all([previewP, chromeP]).then(([preview, chrome]) => getHomeRender(tenantId, chrome.tenantName || "our store", { preview }));
   // Bundles are optional and plan-gated (empty on plans without them); a failed read must never take the home page down.
   const bundlesP = listStorefrontBundles(tenantId).catch(() => []);
-  const [chrome, catalog, policies, chatbot, readiness, { content, order }, bundles, trust] = await Promise.all([chromeP, getHomeCatalog(tenantId), getStorePolicies(tenantId), getStorefrontChatbot(resolved.tenant), getPaymentReadiness(tenantId), homeP, bundlesP, getHomeTrust(tenantId)]);
+  const [chrome, catalog, policies, chatbot, readiness, { content, order, layout }, bundles, trust] = await Promise.all([chromeP, getHomeCatalog(tenantId), getStorePolicies(tenantId), getStorefrontChatbot(resolved.tenant), getPaymentReadiness(tenantId), homeP, bundlesP, getHomeTrust(tenantId)]);
 
   const hasCategories = catalog.categories.length > 0;
   // SF-C: hero trust points come ONLY from live data (product count, the tenant's own delivery text, a configured support contact). Max 3.
@@ -83,16 +91,23 @@ export default async function Home() {
 
   // Render order is tenant-controlled (SectionContent.order, reordered in the Content Editor, Module 9.6).
   // Categories / Products are live-data blocks pinned at fixed slots; the stats band follows Why Choose.
-  type Block = { key: string; order: number; node: ReactNode };
+  // `edit` (SectionContent-backed core section) / `locked` (live-data region) are set ONLY in edit mode; visitors get the bare node.
+  type Block = { key: string; order: number; node: ReactNode; edit?: SectionEdit; locked?: LockedKind };
+  const E = (key: string, counts?: Record<string, number>, listIndex?: Record<string, readonly number[]>) => (editMode ? buildSectionEdit("home", key, counts, listIndex) : undefined);
+  const L = (kind: LockedKind) => (editMode ? kind : undefined);
   const blocks: Block[] = [];
-  if (content.hero) blocks.push({ key: "hero", order: order.hero, node: <Hero key="hero" content={content.hero} showCategoriesCta={hasCategories} diagnoseLive={resolved.tenant.plan === "business" && resolved.tenant.diagnosisEnabled} chatLive={chatbot.live} products={catalog.products} facts={heroFacts} notice={readiness.ready || readiness.isDemo || readiness.reason === "store_closed" ? null : "Checkout is paused. Browse freely or contact the store."} /> });
-  if (hasCategories) blocks.push({ key: "categories", order: HOME_CATALOG_SLOTS.categories, node: <Categories key="categories" categories={catalog.categories} /> });
-  if (content["why-choose"]) blocks.push({ key: "why-choose", order: order["why-choose"], node: <WhyChoose key="why-choose" content={content["why-choose"]} imageUrl={content.hero?.imageUrl ?? null} /> });
+  const heroEdit = content.hero ? E("hero", { stats: content.hero.body.stats.length }) : undefined;
+  if (content.hero) blocks.push({ key: "hero", order: order.hero, edit: heroEdit, node: <Hero key="hero" edit={heroEdit} content={content.hero} showCategoriesCta={hasCategories} diagnoseLive={resolved.tenant.plan === "business" && resolved.tenant.diagnosisEnabled} chatLive={chatbot.live} products={catalog.products} facts={heroFacts} notice={readiness.ready || readiness.isDemo || readiness.reason === "store_closed" ? null : "Checkout is paused. Browse freely or contact the store."} /> });
+  if (hasCategories) blocks.push({ key: "categories", order: HOME_CATALOG_SLOTS.categories, locked: L("categories"), node: <Categories key="categories" categories={catalog.categories} /> });
+  const whyEdit = content["why-choose"] ? E("why-choose", { items: content["why-choose"].body.items.length }) : undefined;
+  if (content["why-choose"]) blocks.push({ key: "why-choose", order: order["why-choose"], edit: whyEdit, node: <WhyChoose key="why-choose" edit={whyEdit} content={content["why-choose"]} imageUrl={content.hero?.imageUrl ?? null} /> });
   // SF-C honesty: the seeded sample stories (invented names, yields) are never shown on a real store; a tenant that replaced them (or the demo store) keeps the section.
   // F-2767: filter the seeded samples one by one (a single real story must not un-hide the invented ones).
   const shownStories = content.testimonials ? realStories(content.testimonials.body.items, resolved.subdomain === "demo") : [];
-  if (content.testimonials && shownStories.length > 0) blocks.push({ key: "testimonials", order: order.testimonials, node: <Testimonials key="testimonials" content={{ ...content.testimonials, body: { ...content.testimonials.body, items: shownStories } }} /> });
-  if (content.newsletter) blocks.push({ key: "newsletter", order: order.newsletter, node: <Newsletter key="newsletter" content={content.newsletter} /> });
+  const testiEdit = content.testimonials ? E("testimonials", {}, { items: shownStories.map((st) => content.testimonials!.body.items.indexOf(st)) }) : undefined;
+  if (content.testimonials && shownStories.length > 0) blocks.push({ key: "testimonials", order: order.testimonials, edit: testiEdit, node: <Testimonials key="testimonials" edit={testiEdit} content={{ ...content.testimonials, body: { ...content.testimonials.body, items: shownStories } }} /> });
+  const newsEdit = content.newsletter ? E("newsletter") : undefined;
+  if (content.newsletter) blocks.push({ key: "newsletter", order: order.newsletter, edit: newsEdit, node: <Newsletter key="newsletter" edit={newsEdit} content={content.newsletter} /> });
 
   // Live store numbers (never invented): visible products, categories, plus the tenant's own hero stat labels.
   const totalProducts = catalog.totals.products;
@@ -106,20 +121,23 @@ export default async function Home() {
   if (bundles.length > 0) statItems.push({ value: bundles.length, label: bundles.length === 1 ? "Ready-made bundle" : "Ready-made bundles", icon: "bundle" });
   if (trust.caseStudies > 0) statItems.push({ value: trust.caseStudies, label: trust.caseStudies === 1 ? "Farm result shared" : "Farm results shared", icon: "story" });
   statItems.splice(4);
-  if (statItems.length >= 2) blocks.push({ key: "stats", order: order["why-choose"] + 0.5, node: <StatsBand key="stats" stats={statItems} /> });
+  if (statItems.length >= 2) blocks.push({ key: "stats", order: order["why-choose"] + 0.5, locked: L("stats"), node: <StatsBand key="stats" stats={statItems} /> });
 
-  if (catalog.products.length > 0) blocks.push({ key: "products", order: HOME_CATALOG_SLOTS.products, node: <Products key="products" products={catalog.products} /> });
+  if (catalog.products.length > 0) blocks.push({ key: "products", order: HOME_CATALOG_SLOTS.products, locked: L("products"), node: <Products key="products" products={catalog.products} /> });
   // Bundles sit immediately above the Solution finder (a half step before it, so a tenant who reorders the finder keeps the bundles right above it).
-  if (bundles.length > 0) blocks.push({ key: "bundles", order: (content["crop-solutions"] ? order["crop-solutions"] : HOME_CATALOG_SLOTS.products + 1) - 0.5, node: <HomeBundles key="bundles" bundles={bundles} total={bundles.length} /> });
-  if (content["crop-solutions"]) blocks.push({ key: "crop-solutions", order: order["crop-solutions"], node: <CropSolutions key="crop-solutions" content={content["crop-solutions"]} categories={catalog.categories.map((c) => ({ id: c.id, name: c.name }))} /> });
+  if (bundles.length > 0) blocks.push({ key: "bundles", locked: L("bundles"), order: (content["crop-solutions"] ? order["crop-solutions"] : HOME_CATALOG_SLOTS.products + 1) - 0.5, node: <HomeBundles key="bundles" bundles={bundles} total={bundles.length} /> });
+  const cropEdit = content["crop-solutions"] ? E("crop-solutions", { items: content["crop-solutions"].body.items.length }) : undefined;
+  if (content["crop-solutions"]) blocks.push({ key: "crop-solutions", order: order["crop-solutions"], edit: cropEdit, node: <CropSolutions key="crop-solutions" edit={cropEdit} content={content["crop-solutions"]} categories={catalog.categories.map((c) => ({ id: c.id, name: c.name }))} /> });
   const isDemoStore = resolved.subdomain === "demo";
   const faqContent = content["chat-faq"] ? { ...content["chat-faq"], body: { ...content["chat-faq"].body, items: content["chat-faq"].body.items.filter((i) => isDemoStore || !SEEDED_FAQ_ANSWERS.has(i.answer)) } } : null;
-  if (faqContent && faqContent.body.items.length > 0) blocks.push({ key: "chat-faq", order: order["chat-faq"], node: <ChatFAQ key="chat-faq" content={faqContent} /> });
+  const faqEdit = content["chat-faq"] && faqContent ? E("chat-faq", {}, { items: faqContent.body.items.map((q) => content["chat-faq"]!.body.items.indexOf(q)) }) : undefined;
+  if (faqContent && faqContent.body.items.length > 0) blocks.push({ key: "chat-faq", order: order["chat-faq"], edit: faqEdit, node: <ChatFAQ key="chat-faq" edit={faqEdit} content={faqContent} /> });
   // Contact: the tenant's real support hours replace any seeded invented ones; nothing is added when the tenant has not set hours.
   const contactContent = content.contact
     ? { ...content.contact, body: { ...content.contact.body, details: [...content.contact.body.details.filter((d) => d.value !== SEEDED_HOURS), ...(chrome.support.hours ? [{ icon: "Clock", title: "Support hours", value: chrome.support.hours }] : [])] } }
     : null;
-  if (contactContent) blocks.push({ key: "contact", order: order.contact, node: <Contact key="contact" content={contactContent} /> });
+  const contactEdit = content.contact && contactContent ? E("contact", {}, { details: contactContent.body.details.map((d) => content.contact!.body.details.indexOf(d)) }) : undefined;
+  if (contactContent) blocks.push({ key: "contact", order: order.contact, edit: contactEdit, node: <Contact key="contact" edit={contactEdit} content={contactContent} /> });
   blocks.sort((a, b) => a.order - b.order); // stable: ties keep the insertion (default) order
 
   // SF3: Organization (+ FAQPage when the tenant has FAQ items) structured data. JSON-LD is an inert data block (CSP-safe).
@@ -130,7 +148,10 @@ export default async function Home() {
   return (
     <>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(ld).replace(/</g, "\\u003c") }} />
-      {blocks.map((block) => block.node)}
+      {editMode && <EditModeBridgeLoader pageKey="home" buildId={process.env.NEXT_PUBLIC_BUILD_ID ?? process.env.VERCEL_GIT_COMMIT_SHA ?? "dev"} />}
+      {blocks.map((block) => (block.locked ? <LockedBlock key={block.key} kind={block.locked} editMode>{block.node}</LockedBlock> : <EditableBlock key={block.key} edit={block.edit} style={layout[block.key as keyof typeof layout]?.style} deviceVisibility={layout[block.key as keyof typeof layout]?.deviceVisibility} tenantId={tenantId}>{block.node}</EditableBlock>))}
+      {/* B3 (17.17 s2.7): owner-added blocks of the "main" slot, after the core sections (the live-data regions above stay where they are). Renders NO markup for a visitor when there are none. */}
+      <BlockSlot slot="main" editMode={editMode}><SlotBlocks pageKey="home" slot="main" tenantId={tenantId} editMode={editMode} /></BlockSlot>
     </>
   );
 }

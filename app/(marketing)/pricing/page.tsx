@@ -51,7 +51,7 @@ const TIER_NAME: Record<string, string> = { startup: "Startup", standard: "Stand
 
 export default async function PricingPage() {
   const [plans, tiers] = await Promise.all([cachedRead("pricing:plans", () => getLivePlanSummary()), cachedRead("pricing:tiers", () => getLiveTierFeatures())]);
-  const limitFor = (tier: string, prefix: "Staff seats" | "Storage") => (prefix === "Staff seats" ? tiers[tier as keyof typeof tiers].staffSeats : tiers[tier as keyof typeof tiers].storage);
+  const limitFor = (tier: string, prefix: "Staff seats" | "Storage" | "Custom pages") => (prefix === "Staff seats" ? tiers[tier as keyof typeof tiers].staffSeats : prefix === "Custom pages" ? tiers[tier as keyof typeof tiers].customPages : tiers[tier as keyof typeof tiers].storage);
   const faqSections = await getPricingFaqSections();
   // Comparison rows = every feature the top plan has, minus the per-tier limit rows (shown separately below).
   const allFeatures = getPlanFeatureRows("business").filter((r) => r.key !== "staff-seats" && r.key !== "storage");
@@ -126,7 +126,7 @@ export default async function PricingPage() {
                   ))}
                 </ul>
                 <p className={cn("mt-6 border-t pt-4 text-xs", featured ? "border-primary-foreground/15 text-primary-foreground/65" : "border-border text-muted-foreground")}>
-                  Staff seats: {limitFor(plan.tier, "Staff seats")} &middot; Storage: {limitFor(plan.tier, "Storage")}
+                  Staff seats: {limitFor(plan.tier, "Staff seats")} &middot; Storage: {limitFor(plan.tier, "Storage")} &middot; Custom pages: {limitFor(plan.tier, "Custom pages")}
                 </p>
               </div>
               </Reveal>
@@ -213,7 +213,7 @@ export default async function PricingPage() {
                     <td key={p.tier} className="px-1 py-3 text-center text-[10px] font-medium leading-tight sm:px-4 sm:text-sm">~2.9% + 30c</td>
                   ))}
                 </tr>
-                {(["Staff seats", "Storage"] as const).map((label) => (
+                {(["Staff seats", "Storage", "Custom pages"] as const).map((label) => (
                   <tr key={label} className="border-b bg-muted last:border-0">
                     <th scope="row" className="sticky left-0 bg-muted px-3 py-3 text-left text-xs font-medium text-foreground/90 sm:px-5 sm:text-sm">{label}</th>
                     {plans.map((p) => (
