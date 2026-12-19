@@ -1,6 +1,8 @@
 import "@/components/shell/shell.css";
 import { ErrorBoundary } from "@/components/shared/ErrorBoundary";
 import { ImpersonationBanner } from "@/components/dashboard/layout/ImpersonationBanner";
+import { EDITOR_ACCESS_ROLES } from "@/lib/editor/access";
+import { liveEditorAvailableForTenant } from "@/lib/editor/access-server";
 import { DashboardSidebar } from "@/components/dashboard/layout/DashboardSidebar";
 import { DashboardTopbar } from "@/components/dashboard/layout/DashboardTopbar";
 import { DashboardBanners } from "@/components/dashboard/layout/DashboardBanners";
@@ -199,6 +201,8 @@ export default async function DashboardLayout({
     // The grace period is useless if nobody is told: show a notice on every page until the owner accepts (the notice links to the accept page).
     if (legal?.needsAcceptance) legalNotice = { id: "legal-update", title: "Our terms have been updated.", body: "Please review and accept them at /dashboard/accept-terms; after the grace period the dashboard will ask first.", severity: "warning", dismissible: false };
   }
+  // E1: computed ONCE here (env kill switch, Tenant.liveEditorDisabled, tier flag) and passed down as a boolean; only roles that can use the editor pay for the lookup.
+  const liveEditorAvailable = session.user.roles.some((r) => EDITOR_ACCESS_ROLES.includes(r)) ? await liveEditorAvailableForTenant(resolvedTenantId!) : false;
   const brandName = brand?.name?.trim() || "AgroSphere";
   const demoHref = brand?.isDemo ? `${process.env.NEXT_PUBLIC_MARKETING_URL || `${process.env.NODE_ENV === "production" ? "https" : "http"}://${rootDomain()}`}/get-started` : null;
 
@@ -220,9 +224,9 @@ export default async function DashboardLayout({
       <RouteProgress />
       <DashboardSurfaceMarker />
       <div className="flex min-h-screen bg-muted/30">
-        <DashboardSidebar brandName={brandName} />
+        <DashboardSidebar brandName={brandName} liveEditorAvailable={liveEditorAvailable} />
         <div className="flex min-h-screen min-w-0 flex-1 flex-col">
-          <DashboardTopbar brandName={brandName} />
+          <DashboardTopbar brandName={brandName} liveEditorAvailable={liveEditorAvailable} />
           {/* Module 13.3: the ONE shared banner slot - platform announcements + Module 12.2 low-stock alert, most severe first. */}
           <Suspense fallback={<DashboardBannerSlot announcements={[]} canDismiss={false} statusUrl={statusPageHref()} stripe={stripeProps} demoHref={demoHref} />}>
             <DashboardBanners legalNotice={legalNotice} tenantId={resolvedTenantId!} userId={session.user.id!} plan={brand?.plan ?? null} canDismiss={!session.user.isImpersonation} stripe={stripeProps} demoHref={demoHref} />

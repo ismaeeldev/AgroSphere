@@ -7,6 +7,8 @@ import { ChevronDown } from "lucide-react";
 import type { NavSection, NavSectionKey } from "@/lib/dashboard-nav";
 import { NAV_ICONS, groupNavSections, isNavSectionActive } from "./nav-icons";
 import { BundleAttentionBadgeView, bundleAttentionLabel, useBundleAttentionCount } from "@/components/dashboard/bundles/BundleAttentionBadge";
+import { LiveEditorNewPill, markLiveEditorSeen } from "./LiveEditorNewPill";
+import { navT } from "@/lib/editor/nav-strings";
 import { RailTip, useSlidingPill, writeShellCookie } from "@/components/shell/sidebar-frame";
 
 export const SIDEBAR_GROUPS_COOKIE = "agro_sb_g";
@@ -20,11 +22,14 @@ export function DashboardSidebarNav({
   footer,
   badges,
   initialClosed = [],
+  liveEditorUserId,
 }: {
   sections: NavSection[];
   footer?: ReactNode;
   badges?: Partial<Record<NavSectionKey, number>>;
   initialClosed?: string[];
+  /** Present only when the Live Editor entry is shown; keys the per-user "New" pill. */
+  liveEditorUserId?: string;
 }) {
   const pathname = usePathname() ?? "";
   const bundleAttention = useBundleAttentionCount(sections.some((s) => s.key === "bundles"), pathname);
@@ -68,11 +73,21 @@ export function DashboardSidebarNav({
                   const attention = section.key === "bundles" ? bundleAttention : 0;
                   const count = section.key === "bundles" ? 0 : (badges?.[section.key] ?? 0);
                   const name = attention > 0 ? bundleAttentionLabel(section.label, attention) : count > 0 ? `${section.label}, ${count} need attention` : section.label;
+                  const isEditor = section.key === "live-editor" && !!liveEditorUserId;
                   return (
                     <RailTip
                       key={section.key}
-                      label={count > 0 ? `${section.label} (${count})` : section.label}
-                      render={<Link href={section.href} aria-current={isActive ? "page" : undefined} aria-label={name} className="sh-item" />}
+                      always={isEditor}
+                      label={isEditor ? `${section.label}: ${navT("nav.liveEditor.tooltip")}` : count > 0 ? `${section.label} (${count})` : section.label}
+                      render={
+                        <Link
+                          href={section.href}
+                          aria-current={isActive ? "page" : undefined}
+                          aria-label={isEditor ? undefined : name}
+                          onClick={isEditor ? () => markLiveEditorSeen(liveEditorUserId) : undefined}
+                          className="sh-item"
+                        />
+                      }
                     >
                       {isActive && <span data-pill="" aria-hidden="true" className="sh-pill" />}
                       <span className="relative inline-flex shrink-0">
@@ -81,6 +96,7 @@ export function DashboardSidebarNav({
                         {count > 0 && <span aria-hidden="true" className="sh-dot sh-rail-only" />}
                       </span>
                       <span className="sh-label sh-hide-rail">{section.label}</span>
+                      {isEditor && <LiveEditorNewPill userId={liveEditorUserId} active={isActive} />}
                       {count > 0 && " "}
                       {count > 0 && (
                         <span aria-hidden="true" className="sh-badge sh-hide-rail">

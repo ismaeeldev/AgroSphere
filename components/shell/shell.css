@@ -299,3 +299,13 @@ body[data-console-shell="true"] {
 #main-content {
   -webkit-overflow-scrolling: touch;
 }
+
+/* ---- Live Editor "New" pill (E1): fixed slot, one shimmer on first paint, never loops; opacity/transform only ---- */
+.sh-newslot { display: inline-flex; flex: none; width: 2.5rem; justify-content: flex-end; }
+.sh-new { position: relative; overflow: hidden; border-radius: 9999px; padding: 0.0625rem 0.4375rem; font-size: 0.625rem; font-weight: 650; letter-spacing: 0.03em; line-height: 1.25;
+  color: color-mix(in oklab, var(--primary-ink) 78%, var(--foreground)); background: color-mix(in oklab, var(--primary-ink) 12%, transparent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--primary-ink) 22%, transparent); }
+.sh-new::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; transform: translateX(-100%);
+  background: linear-gradient(100deg, transparent 30%, color-mix(in oklab, var(--primary-ink) 38%, white) 50%, transparent 70%); animation: sh-new-shimmer 1100ms 400ms ease-out 1 both; }
+@keyframes sh-new-shimmer { 0% { opacity: 0; transform: translateX(-100%); } 25% { opacity: 0.7; } 100% { opacity: 0; transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .sh-new::after { animation: none; } }
+@media (forced-colors: active) { .sh-new { border: 1px solid CanvasText; } .sh-new::after { display: none; } }

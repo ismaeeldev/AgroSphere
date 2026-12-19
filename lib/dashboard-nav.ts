@@ -1,4 +1,5 @@
 import type { PlanTier, Role } from "@prisma/client";
+import { EDITOR_ACCESS_ROLES } from "@/lib/editor/access";
 
 // Module 6.1 — pure, independently-unit-testable role-union nav logic. Deliberately NOT inlined
 // into DashboardSidebar's JSX, per this module's Master Prompt step 2, so Master Testing Prompt
@@ -20,6 +21,7 @@ export type NavSectionKey =
   | "customers"
   | "reviews"
   | "storefront-cms"
+  | "live-editor"
   | "ai-diagnosis"
   | "ai-chatbot"
   | "ai-documents"
@@ -54,6 +56,8 @@ const ALL_SECTIONS: Record<NavSectionKey, NavSection> = {
   customers: { key: "customers", label: "Customers", href: "/dashboard/customers" },
   reviews: { key: "reviews", label: "Reviews", href: "/dashboard/reviews" },
   "storefront-cms": { key: "storefront-cms", label: "Storefront CMS", href: "/dashboard/settings/branding" },
+  // Module 17 E1: dedicated Live Editor entry. Role gate = EDITOR_ACCESS_ROLES; shown only when the caller says the editor is available for the tenant.
+  "live-editor": { key: "live-editor", label: "Live Editor", href: "/dashboard/editor" },
   "ai-diagnosis": { key: "ai-diagnosis", label: "Image Diagnosis", href: "/dashboard/ai/diagnosis" },
   "ai-chatbot": { key: "ai-chatbot", label: "AI Chatbot", href: "/dashboard/ai/settings" },
   "ai-documents": { key: "ai-documents", label: "AI Documents", href: "/dashboard/ai/documents" },
@@ -151,12 +155,18 @@ const ROLE_SECTIONS: Record<Role, NavSectionKey[]> = {
 export const NAV_MIN_PLAN: Partial<Record<NavSectionKey, PlanTier>> = { audit: "standard", analytics: "business", bundles: "standard" };
 const NAV_PLAN_RANK: Record<PlanTier, number> = { startup: 0, standard: 1, business: 2 };
 
-export function getVisibleNavSections(roles: Role[], plan?: PlanTier): NavSection[] {
+export interface NavOptions {
+  /** Result of liveEditorAvailableForTenant(), computed once server-side. Absent/false hides "live-editor" (never a dead link). */
+  liveEditorAvailable?: boolean;
+}
+
+export function getVisibleNavSections(roles: Role[], plan?: PlanTier, opts: NavOptions = {}): NavSection[] {
   const visibleKeys = new Set<NavSectionKey>();
   for (const role of roles) {
     for (const key of ROLE_SECTIONS[role] ?? []) {
       visibleKeys.add(key);
     }
+    if (opts.liveEditorAvailable === true && EDITOR_ACCESS_ROLES.includes(role)) visibleKeys.add("live-editor");
   }
   return Object.values(ALL_SECTIONS).filter((section) => {
     if (!visibleKeys.has(section.key)) return false;
