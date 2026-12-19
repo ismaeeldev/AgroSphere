@@ -3,7 +3,7 @@ import { decrypt, encrypt } from "@/lib/encryption";
 
 // SD-417 (SRS 5.7): Tenant.stripeConnectAccountId is stored AES-256-GCM encrypted ("enc1:" + iv:tag:ct). Equality lookups (webhook
 // account.* events) use a deterministic HMAC-SHA256 blind index in Tenant.stripeConnectAccountIdHash. Reads are backward compatible:
-// a value without the prefix is a legacy plaintext id and is returned as is (migrate with scripts/a2-encrypt-connect-ids.mts).
+// a value without the prefix is a legacy plaintext id and is returned as is (migrate with scripts/db/a2-encrypt-connect-ids.mts).
 const PREFIX = "enc1:";
 
 function indexKey(): Buffer {

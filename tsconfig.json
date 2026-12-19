@@ -40,8 +40,6 @@
     "node_modules",
     "tests",
     "scripts",
-    ".next/dev",
-    ".next-p2",
-    ".next-ui3"
+    ".next/dev"
   ]
 }

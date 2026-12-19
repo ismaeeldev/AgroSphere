@@ -1,5 +1,5 @@
 // Module 14.8 - Performance Budgets snapshot shown on /super-admin/observability (card slot 5). The SAME figures live in
-// docs/performance-budgets.md; scripts/check-perf-budgets.mts fails if the two drift (transcription-drift guard, 14.8 Pass I-3).
+// docs/performance-budgets.md; scripts/checks/check-perf-budgets.mts fails if the two drift (transcription-drift guard, 14.8 Pass I-3).
 // HONESTY: no real HTTP load test has run. "in-process" rows are microbenchmarks with fake network (pure CPU cost of our
 // code); "config" rows are verified static ceilings; "needs-load-test" rows have no measurement. Re-run cadence: after any
 // significant architecture change and before each launch/staging load test (`npx tsx` benchmark script is documented in the doc).

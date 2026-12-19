@@ -2,7 +2,7 @@
 //
 // Safety model:
 //  - TEXT ONLY. The field element's children are swapped for ONE text node while editing; every write is `Text.data = string` (never innerHTML / eval /
-//    insertAdjacentHTML / document.write; tests/fr-m17-editor-inline.test.mts greps for them). Pasted / dropped / inserted content is read as text/plain only.
+//    insertAdjacentHTML / document.write; tests/module17-editor/fr-m17-editor-inline.test.mts greps for them). Pasted / dropped / inserted content is read as text/plain only.
 //  - Every insertion goes through the pure pipeline (editor-inline-text.ts): sanitise, newline rule per field kind, code-point limit.
 //  - IME: nothing is committed or previewed mid-composition; Enter / Esc keydowns with isComposing (or keyCode 229) belong to the IME.
 //  - Cancel / commit restore the ORIGINAL child nodes (the ones React owns) and remove every attribute this module added, so the page's DOM matches React state

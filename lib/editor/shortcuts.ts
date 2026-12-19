@@ -2,7 +2,7 @@ import type { StringId } from "./strings";
 
 // Module 17.2 / 17.16 section 4: the ONE keyboard map. The shortcuts dialog, the tooltips and the key handler all read this table.
 // A combo is written lower-case with "+" ("mod" = Ctrl on Windows/Linux, Cmd on Mac). `scope` lets the same key mean different things in different
-// places (Tab in the Outline vs. ArrowUp in the canvas); within one scope a combo may appear only once (tests/fr-m17-editor-shortcuts.test.mts).
+// places (Tab in the Outline vs. ArrowUp in the canvas); within one scope a combo may appear only once (tests/module17-editor/fr-m17-editor-shortcuts.test.mts).
 
 export type ShortcutScope = "global" | "outline" | "canvas";
 export type ShortcutGroup = "edit" | "move" | "view" | "publish";

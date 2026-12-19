@@ -1,5 +1,5 @@
 // Module 17.5: pure helpers for image editing in the editor (no React, no DOM, no network): focal-point keyboard math, aspect presets,
-// floating toolbar placement, alt-text rules and the missing-alt nudge. Unit-tested in tests/fr-m17-editor-image.test.mts.
+// floating toolbar placement, alt-text rules and the missing-alt nudge. Unit-tested in tests/module17-editor/fr-m17-editor-image.test.mts.
 import type { Box } from "@/lib/editor/canvas-geometry";
 import type { EditorDoc } from "@/lib/editor/commands";
 

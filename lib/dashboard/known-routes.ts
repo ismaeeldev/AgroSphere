@@ -2,7 +2,7 @@
 // Next commits the response status when the shell flushes. Every dashboard segment has a loading.tsx (a Suspense
 // boundary), so a notFound() thrown from a page renders the in-shell not-found view with HTTP 200. The dashboard
 // segment layout (app/(dashboard)/dashboard/layout.tsx) therefore decides BEFORE any boundary, using this list.
-// tests/dashboard-real-404.test.mts fails when this list and the folder tree under app/(dashboard)/dashboard drift.
+// tests/dashboard/dashboard-real-404.test.mts fails when this list and the folder tree under app/(dashboard)/dashboard drift.
 
 /** Every URL pattern served by a page.tsx under app/(dashboard)/dashboard (catch-all excluded). "[id]" = one dynamic segment. */
 export const KNOWN_DASHBOARD_ROUTES: readonly string[] = [

@@ -1,5 +1,5 @@
 // Module 15.2 (SRS 5.9) - wildcard DNS + SSL verification. All I/O is injected (DomainDeps) so the logic is unit-tested against
-// fakes; scripts/verify-wildcard-domain.mts wires the real dns/tls/fetch implementations and runs it against a live domain later.
+// fakes; scripts/checks/verify-wildcard-domain.mts wires the real dns/tls/fetch implementations and runs it against a live domain later.
 //
 // Why this matters: automatic wildcard certificates (Let's Encrypt DNS-01) only work when the root domain's NAMESERVERS point at
 // Vercel. Behind a third-party DNS/WAF layer the wildcard cert is NOT issued automatically and each tenant subdomain must be

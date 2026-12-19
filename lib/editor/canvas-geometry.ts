@@ -1,4 +1,4 @@
-// Module 17.3 step 5: pure geometry for the canvas. No DOM, no React: unit-tested (tests/fr-m17-editor-canvas.test.mts).
+// Module 17.3 step 5: pure geometry for the canvas. No DOM, no React: unit-tested (tests/module17-editor/fr-m17-editor-canvas.test.mts).
 // Coordinates: the storefront bridge reports rects in DOCUMENT coordinates of the iframe (CSS px, unscaled). The iframe is rendered at the device width
 // and shown through a CSS transform scale `s` (Fit / 100 %), so a rect lands in the editor at ((left) * s, (top - scrollY) * s) relative to the frame box.
 // The overlay is drawn in the EDITOR document (never inside the storefront), above the iframe, by writing transforms from a cached rects object.

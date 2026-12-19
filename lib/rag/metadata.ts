@@ -1,5 +1,5 @@
 // Module 11 rg1 - chunk metadata: document title + detected crop / product / active-ingredient keywords.
-// Pure and deterministic; written by the pipeline for new chunks and by scripts/backfill-rag-metadata.mts for old ones
+// Pure and deterministic; written by the pipeline for new chunks and by scripts/ai-rag/backfill-rag-metadata.mts for old ones
 // (no re-embedding). Used for citations ("Title, page N"), for the full-text index (weight A) and for reranking boosts.
 
 export interface ChunkMetadata {

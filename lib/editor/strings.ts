@@ -1,6 +1,6 @@
 // Module 17.2 / 17.16 section 9: the ONE dictionary of editor copy, keyed by id (translation- and RTL-ready).
 // Style: write for a shop owner. Short sentences, active voice, sentence case, no codes, no "block/node/payload/token/iframe", no exclamation marks.
-// Every id must be referenced from the codebase and every referenced id must exist (tests/fr-m17-editor-strings.test.mts).
+// Every id must be referenced from the codebase and every referenced id must exist (tests/module17-editor/fr-m17-editor-strings.test.mts).
 
 export const STRINGS = {
   // 17.16 section 9 table, in the order of its numbers

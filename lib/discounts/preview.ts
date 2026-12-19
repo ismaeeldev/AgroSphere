@@ -1,5 +1,5 @@
 // Client-safe discount money preview, all in INTEGER minor units. Used by the discount dialog ("On a 100.00 order the
-// customer saves ...") and reconciled against applyDiscountToLineItems in tests/dashboard-commerce-batch3.test.mts.
+// customer saves ...") and reconciled against applyDiscountToLineItems in tests/dashboard/dashboard-commerce-batch3.test.mts.
 import { fromMinor, toMinor } from "@/lib/orders/money";
 import type { DiscountTypeValue } from "./shared";
 

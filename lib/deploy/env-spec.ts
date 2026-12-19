@@ -1,6 +1,6 @@
 // Module 15.1/15.3 - environment-parity specification and evaluator. PURE: takes already-parsed env maps, returns findings.
 // It NEVER returns, logs or formats a variable's value: findings carry the variable NAME and a fixed-vocabulary reason only.
-// `.env.example` is the source of truth for which names exist (scripts/verify-env-parity.mts --check-example enforces that every
+// `.env.example` is the source of truth for which names exist (scripts/checks/verify-env-parity.mts --check-example enforces that every
 // name below and every `process.env.X` read in the source is listed there); this file adds per-environment rules on top.
 import { createHash } from "node:crypto";
 
@@ -37,8 +37,8 @@ export const ENV_SPEC: VarSpec[] = [
   { name: "DB_POOL_IDLE_MS", kind: "config", group: "database", need: {}, note: "optional: idle pooled connection lifetime in ms (default 120000)" },
   { name: "DB_ROUNDTRIP_OPT", kind: "config", group: "database", need: {}, note: "optional: 0 disables the pool round-trip hooks (lib/db/pool-hooks.ts); on by default" },
   { name: "DEBUG_DB_TRACE", kind: "config", group: "database", need: {}, note: "diagnostic only: 1 counts DB round trips; ignored when NODE_ENV=production" },
-  { name: "MEASURE_ROUTES", kind: "config", group: "database", need: {}, note: "diagnostic only (scripts/measure-db-roundtrips.mts)" },
-  { name: "MEASURE_VERBOSE", kind: "config", group: "database", need: {}, note: "diagnostic only (scripts/measure-db-roundtrips.mts)" },
+  { name: "MEASURE_ROUTES", kind: "config", group: "database", need: {}, note: "diagnostic only (scripts/db/measure-db-roundtrips.mts)" },
+  { name: "MEASURE_VERBOSE", kind: "config", group: "database", need: {}, note: "diagnostic only (scripts/db/measure-db-roundtrips.mts)" },
   { name: "NEXTAUTH_SECRET", kind: "secret", group: "auth", need: all, distinctFromProduction: true, check: minLen(32) },
   { name: "AUTH_SECRET", kind: "secret", group: "auth", need: {}, distinctFromProduction: true, note: "alias of NEXTAUTH_SECRET" },
   { name: "APP_URL", kind: "config", group: "auth", need: {}, note: "optional fallback origin for system-health links when NEXTAUTH_URL is unset" },
@@ -128,8 +128,8 @@ export const ENV_SPEC: VarSpec[] = [
   { name: "REQUIRE_MFA_FOR_REFUNDS", kind: "config", group: "auth", need: {}, check: (v) => (v === "0" || v === "1" ? null : "must be 0 or 1"), note: "F-430: 1 = owner, admin and finance manager must have two-step verification to refund; unset = on only for a real production deployment (never staging, local or the demo tenant); 0 = off" },
   { name: "NEXT_PUBLIC_QUERY_DEVTOOLS", kind: "public", group: "environment", need: {}, check: (v, env) => (env !== "local" && v === "1" ? "React Query devtools flag must not be set outside local development" : null), note: "dev only ('1' + NODE_ENV=development); never set on Vercel" },
   { name: "NEXT_DIST_DIR", kind: "config", group: "environment", need: {}, check: (_v, env) => (env !== "local" ? "custom build dir is a local-development helper; unset on Vercel" : null), note: "local helper to build into a separate dir while a dev server owns .next; never set on Vercel" },
-  { name: "PLATFORM_OWNER_EMAIL", kind: "config", group: "scripts", need: {}, note: "ONE-OFF CLI input of scripts/create-platform-owner.mts; set only in the shell for that command, never as a Vercel env var" },
-  { name: "PLATFORM_OWNER_PASSWORD", kind: "secret", group: "scripts", need: {}, check: minLen(16), note: "ONE-OFF CLI input of scripts/create-platform-owner.mts (16+ chars); shell only, never stored in env files, never pasted into chat" },
+  { name: "PLATFORM_OWNER_EMAIL", kind: "config", group: "scripts", need: {}, note: "ONE-OFF CLI input of scripts/db/create-platform-owner.mts; set only in the shell for that command, never as a Vercel env var" },
+  { name: "PLATFORM_OWNER_PASSWORD", kind: "secret", group: "scripts", need: {}, check: minLen(16), note: "ONE-OFF CLI input of scripts/db/create-platform-owner.mts (16+ chars); shell only, never stored in env files, never pasted into chat" },
   { name: "PLATFORM_OWNER_NAME", kind: "config", group: "scripts", need: {}, note: "optional display name for create-platform-owner.mts (default 'Platform Owner')" },
   { name: "TENANT_ID", kind: "config", group: "scripts", need: {}, note: "optional tenant id for prisma/seed/run-seed.ts (alternative to argv[2]); CLI only" },
   { name: "NEXT_PUBLIC_HIDE_STAGING_BANNER", kind: "public", group: "environment", need: {}, note: "optional: true hides the staging banner and pill on a staging-mode deployment; no effect on safety guards" },
@@ -137,11 +137,11 @@ export const ENV_SPEC: VarSpec[] = [
   { name: "TENANT_EMAIL_DAILY_CAP", kind: "config", group: "email", need: {}, note: "optional sends per store per UTC day (default 2000, clamped 50..100000)" },
   { name: "REDIS_DEADLINE_MS", kind: "config", group: "environment", need: {}, note: "optional Redis call deadline in ms (default 800 in production)" },
   { name: "EDGE_RATE_LIMIT_IN_DEV", kind: "config", group: "environment", need: {}, check: (_v, env) => (env !== "local" ? "local-development helper; unset on Vercel" : null), note: "local only: 1 exercises the edge rate limiter on a dev machine" },
-  { name: "ALLOW_LIVE_SEED", kind: "config", group: "scripts", need: {}, check: (_v, env) => (env !== "local" ? "script-only flag; unset on Vercel" : null), note: "script-only: acknowledges seeding throwaway tenants (scripts/ai-byok-live-seed.mts)" },
-  { name: "LIVE_ROOT", kind: "config", group: "scripts", need: {}, check: (_v, env) => (env !== "local" ? "script-only value; unset on Vercel" : null), note: "script-only: root host used by scripts/ai-byok-live-seed.mts" },
+  { name: "ALLOW_LIVE_SEED", kind: "config", group: "scripts", need: {}, check: (_v, env) => (env !== "local" ? "script-only flag; unset on Vercel" : null), note: "script-only: acknowledges seeding throwaway tenants (scripts/ai-rag/ai-byok-live-seed.mts)" },
+  { name: "LIVE_ROOT", kind: "config", group: "scripts", need: {}, check: (_v, env) => (env !== "local" ? "script-only value; unset on Vercel" : null), note: "script-only: root host used by scripts/ai-rag/ai-byok-live-seed.mts" },
   { name: "STAGING_EMAIL_ALLOWLIST", kind: "config", group: "email", need: { staging: "required" }, check: (v, env) => (env === "production" ? "staging-only email sandbox; must not be set in production" : v.trim() ? null : "empty allowlist suppresses all staging email"), note: "staging email sandbox: comma-separated addresses or @domain entries that may receive email; everyone else is dropped" },
-  { name: "PRODUCTION_DATABASE_HOST", kind: "config", group: "environment", need: {}, check: (_v, env) => (env === "production" ? "recorded production DB host belongs in the staging/seed environment only" : null), note: "optional, scripts/seed-staging.mts only: production DB hostname(s), comma-separated; the seed refuses when DATABASE_URL points there" },
-  { name: "STAGING_SEED_PASSWORD", kind: "secret", group: "environment", need: {}, check: minLen(12), note: "only used by scripts/seed-staging.mts" },
+  { name: "PRODUCTION_DATABASE_HOST", kind: "config", group: "environment", need: {}, check: (_v, env) => (env === "production" ? "recorded production DB host belongs in the staging/seed environment only" : null), note: "optional, scripts/db/seed-staging.mts only: production DB hostname(s), comma-separated; the seed refuses when DATABASE_URL points there" },
+  { name: "STAGING_SEED_PASSWORD", kind: "secret", group: "environment", need: {}, check: minLen(12), note: "only used by scripts/db/seed-staging.mts" },
   // ---- environment flag (15.1) ----
   {
     name: "NEXT_PUBLIC_IS_STAGING", kind: "public", group: "environment", need: { staging: "required" },
@@ -189,9 +189,9 @@ const SOURCE_BY_NAME: Record<string, string> = {
   CSP_MODE: "Leave unset (= enforce). `report-only` is an incident kill-switch only",
   SYNTHETIC_CUSTOMER_COOKIE: "Optional: the demo shopper's session cookie after a manual login on the demo storefront",
   NEXT_PUBLIC_IS_STAGING: "Set to exactly `true` in the STAGING project only; absent in production",
-  STAGING_SEED_PASSWORD: "Choose 12+ characters, only when running scripts/seed-staging.mts",
-  PLATFORM_OWNER_EMAIL: "Shell only, for scripts/create-platform-owner.mts",
-  PLATFORM_OWNER_PASSWORD: "Shell only, 16+ characters, for scripts/create-platform-owner.mts; never stored or pasted into chat",
+  STAGING_SEED_PASSWORD: "Choose 12+ characters, only when running scripts/db/seed-staging.mts",
+  PLATFORM_OWNER_EMAIL: "Shell only, for scripts/db/create-platform-owner.mts",
+  PLATFORM_OWNER_PASSWORD: "Shell only, 16+ characters, for scripts/db/create-platform-owner.mts; never stored or pasted into chat",
   PLATFORM_OWNER_NAME: "Shell only, optional",
   TENANT_ID: "CLI argument alternative for prisma/seed/run-seed.ts",
   PLATFORM_MFA_STEP_UP: "Leave UNSET (step-up enforced)",

@@ -1,6 +1,6 @@
 // Module 17.2: the editor's command skeleton. EVERY edit is a Command; applying one yields the next document, the forward patches and the
 // INVERSE patches. Undo applies the inverse patches, redo re-applies the forward ones, so "do then undo is the identity" by construction
-// (property-tested in tests/fr-m17-editor-commands.test.mts). 17.9 hardens the history (coalescing windows, persistence); this is the skeleton.
+// (property-tested in tests/module17-editor/fr-m17-editor-commands.test.mts). 17.9 hardens the history (coalescing windows, persistence); this is the skeleton.
 // Pure: no React, no DOM, no network.
 import { parseStyle } from "@/lib/cms/style-schema";
 import { planLayout, type BlockMeta, type LayoutOp } from "./layout-commands";
