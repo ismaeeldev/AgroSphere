@@ -61,3 +61,4 @@ scratch/
 prod.log
 prod.err.log
 /x
+/.amplify/

@@ -1,0 +1,6 @@
+.next*/
+.claude/
+*.log
+*.tsbuildinfo
+scripts/module17/e1-*.mts
+scripts/module17/s2-*.mts

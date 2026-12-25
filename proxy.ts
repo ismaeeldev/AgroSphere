@@ -306,11 +306,14 @@ export async function proxy(req: NextRequest) {
   // SF1: undecodable percent-encoding (e.g. /products/%E0%A4%A) made Next answer 500; it is a client error.
   if (hasMalformedPercentEncoding(req.nextUrl.pathname)) return new NextResponse("Bad request", { status: 400, headers: { "content-type": "text/plain; charset=utf-8" } });
   const nonce = generateNonce();
-  const host = normalizeHost(req.headers.get("host"));
+  const headers = new Headers(req.headers);
+  // AWS Amplify hands the server its internal compute URL as Host. APP_PUBLIC_HOST (set only there) restores the site's own
+  // host from server config, never from a client header. Unset (Vercel, local) leaves Host untouched.
+  if (process.env.APP_PUBLIC_HOST) headers.set("host", process.env.APP_PUBLIC_HOST);
+  const host = normalizeHost(headers.get("host"));
   const iface = detectInterface(host, req.nextUrl.pathname, ROOT_DOMAIN, PLATFORM_HOST);
   const frameSrcSelf = iface === "dashboard" && isEditorShellPath(req.nextUrl.pathname);
   const csp = buildCspHeader(nonce, iface, { frameSrcSelf });
-  const headers = new Headers(req.headers);
   headers.set("x-nonce", nonce);
   headers.set(cspHeaderName(), csp);
   // A client-sent x-editor-canvas on a MUTATING request can only RESTRICT (the canvas bridge adds it to its fetches, because browsers send
