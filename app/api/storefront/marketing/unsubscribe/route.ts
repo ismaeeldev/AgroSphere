@@ -3,6 +3,7 @@ import { limit } from "@/lib/rate-limit/limit";
 import { rateLimitedResponse } from "@/lib/rate-limit/response";
 import { clientIp } from "@/lib/storefront/customer-api";
 import { unsubscribeMarketing } from "@/lib/cart-recovery/unsubscribe";
+import { assertNotEditorMutation } from "@/lib/cms/editor-guard";
 import { withErrorHandling } from "@/lib/with-error-handling";
 
 // DEC-4 / RFC 8058. The HMAC token in the query string is the credential (no login, no cookies, so no CSRF surface: a mail client
@@ -16,6 +17,8 @@ async function run(req: NextRequest) {
 }
 
 export const POST = withErrorHandling(async (req: NextRequest) => {
+  const editorBlocked = assertNotEditorMutation(req); // 17.10 step 10.5 (this route has no CSRF wrapper: RFC 8058 one-click from mail clients)
+  if (editorBlocked) return editorBlocked;
   const r = await run(req);
   if (r instanceof NextResponse) return r;
   return NextResponse.json(r.ok ? { ok: true } : { error: "token_invalid" }, { status: r.ok ? 200 : 400, headers: { "Cache-Control": "no-store" } });

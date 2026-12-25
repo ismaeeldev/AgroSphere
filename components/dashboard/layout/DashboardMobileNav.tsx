@@ -9,6 +9,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription, SheetTr
 import type { NavSection, NavSectionKey } from "@/lib/dashboard-nav";
 import { NAV_ICONS, groupNavSections, isNavSectionActive } from "./nav-icons";
 import { BundleAttentionBadgeView, bundleAttentionLabel, useBundleAttentionCount } from "@/components/dashboard/bundles/BundleAttentionBadge";
+import { LiveEditorNewPill, markLiveEditorSeen } from "./LiveEditorNewPill";
 import { OPEN_PALETTE_EVENT, trapTabKey } from "@/components/shell/sidebar-frame";
 
 // Icons come from the shared client-side NAV_ICONS map (nav-icons.ts) — component references can't cross the
@@ -42,6 +43,7 @@ export function DashboardMobileNav({
   locked = [],
   user,
   signOut,
+  liveEditorUserId,
 }: {
   sections: NavSection[];
   brandName?: string;
@@ -54,6 +56,7 @@ export function DashboardMobileNav({
   user?: DrawerUser;
   /** Server-rendered <form action=...> sign-out button (server actions cannot be created here). */
   signOut?: ReactNode;
+  liveEditorUserId?: string;
 }) {
   const [open, setOpen] = useState(false);
   const pathname = usePathname() ?? "";
@@ -135,12 +138,16 @@ export function DashboardMobileNav({
                   const Icon = NAV_ICONS[section.key];
                   const attention = section.key === "bundles" ? bundleAttention : 0;
                   const count = section.key === "bundles" ? 0 : (badges?.[section.key] ?? 0);
+                  const isEditor = section.key === "live-editor" && !!liveEditorUserId;
                   return (
                     <Link
                       key={section.key}
                       href={section.href}
-                      onClick={() => setOpen(false)}
-                      aria-label={attention > 0 ? bundleAttentionLabel(section.label, attention) : count > 0 ? `${section.label}, ${count} need attention` : section.label}
+                      onClick={() => {
+                        if (isEditor) markLiveEditorSeen(liveEditorUserId);
+                        setOpen(false);
+                      }}
+                      aria-label={isEditor ? undefined : attention > 0 ? bundleAttentionLabel(section.label, attention) : count > 0 ? `${section.label}, ${count} need attention` : section.label}
                       aria-current={isActive ? "page" : undefined}
                       className="sh-item min-h-11"
                     >
@@ -150,6 +157,7 @@ export function DashboardMobileNav({
                         {attention > 0 && <BundleAttentionBadgeView count={attention} />}
                       </span>
                       <span className="sh-label">{section.label}</span>
+                      {isEditor && <LiveEditorNewPill userId={liveEditorUserId} active={isActive} />}
                       {count > 0 && " "}
                       {count > 0 && (
                         <span aria-hidden="true" className="sh-badge">

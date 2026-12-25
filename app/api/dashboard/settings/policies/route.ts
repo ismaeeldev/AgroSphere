@@ -52,7 +52,10 @@ async function putHandler(req: NextRequest) {
   if (current?.stripeConnectAccountId && (current.country ?? null) !== (parsed.data.country ?? null)) {
     return customerApiError(409, "country_locked", "The store country cannot be changed after Stripe has been connected. Contact support if it is wrong.", { field: "country" });
   }
-  const data = { ...parsed.data, dealerLicenceExpiry: parsed.data.dealerLicenceExpiry ? new Date(parsed.data.dealerLicenceExpiry + "T00:00:00Z") : null, announcementEndsAt: parsed.data.announcementEndsAt ? new Date(parsed.data.announcementEndsAt) : null };
+  // M4: a legacy client that does not send announcementVariant must not reset it (the key is kept as stored); text cleared => variant cleared by the parser.
+  const variantSent = !!body && typeof body === "object" && "announcementVariant" in (body as object);
+  const { announcementVariant: parsedVariant, ...parsedRest } = parsed.data;
+  const data = { ...parsedRest, ...(variantSent || !parsed.data.announcementText ? { announcementVariant: parsedVariant } : {}), dealerLicenceExpiry: parsed.data.dealerLicenceExpiry ? new Date(parsed.data.dealerLicenceExpiry + "T00:00:00Z") : null, announcementEndsAt: parsed.data.announcementEndsAt ? new Date(parsed.data.announcementEndsAt) : null };
   // F-3601: the setting and its audit row commit in ONE transaction (a failed audit write can no longer leave an unlogged change).
   // F-3600: the audit row records before/after values of the money and legal fields (the tax ID is masked in the UI only).
   await withTenantContext(guard.tenantId, async (tx) => {

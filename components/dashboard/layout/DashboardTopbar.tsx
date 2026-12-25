@@ -26,11 +26,11 @@ import type { NavBadges } from "./nav-badges";
 // The hamburger trigger lives here, not in DashboardSidebar, since the sidebar is `hidden` below md (no DOM presence to
 // anchor a trigger to) while this bar is always visible. "Account" (/dashboard/account, SRS 3.1.3a) has a link in the user
 // menus (it is not a role-filtered nav section by design). The sign-out server action is shared: dashboard-signout.ts.
-export async function DashboardTopbar({ brandName = "AgroSphere" }: { brandName?: string }) {
+export async function DashboardTopbar({ brandName = "AgroSphere", liveEditorAvailable = false }: { brandName?: string; liveEditorAvailable?: boolean }) {
   const session = await auth();
   const roles = session?.user?.roles ?? [];
   const plan = await getTenantPlanForNav(session?.user?.tenantId);
-  const sections = getVisibleNavSections(roles, plan);
+  const sections = getVisibleNavSections(roles, plan, { liveEditorAvailable });
   const locked = getLockedNavSections(roles, plan);
   const host = (await headers()).get("host") ?? "";
   const userName = session?.user?.name ?? "Staff";
@@ -38,6 +38,7 @@ export async function DashboardTopbar({ brandName = "AgroSphere" }: { brandName?
   const drawer = (badges?: NavBadges) => (
     <DashboardMobileNav
       sections={sections}
+      liveEditorUserId={sections.some((s) => s.key === "live-editor") ? (session?.user?.id ?? undefined) : undefined}
       brandName={brandName}
       brandMark={brandMark(brandName)}
       planName={planLabel(plan)}

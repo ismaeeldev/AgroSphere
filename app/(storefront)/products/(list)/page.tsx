@@ -7,6 +7,10 @@ import { getStorefrontCustomer } from "@/lib/storefront/customer-session";
 import { getWishlistedIds } from "@/lib/wishlist";
 import { listStorefrontBundles } from "@/lib/bundles/server";
 import { CatalogClient } from "./CatalogClient";
+import { TemplateShell } from "@/components/storefront/edit/TemplateShell";
+import { isEditModeFor } from "@/lib/cms/edit-mode";
+import { buildSectionEdit } from "@/lib/cms/edit-attrs";
+import { getPageCopy } from "@/lib/storefront/page-copy";
 
 // Module 7.3 (SRS 4.3.1) — the Storefront catalog. Previously a "use client" page filtering the
 // hardcoded data/products.ts array in memory; now a Server Component that runs a real,
@@ -60,8 +64,14 @@ export default async function ProductsPage({
   // Module 12.5: initial heart state for the whole page in ONE tenant+customer-scoped query (guest = none saved).
   const savedIds = customer ? await getWishlistedIds(resolved.tenant.tenantId, customer.id, catalog.products.map((p) => p.id)) : [];
 
+  const editMode = await isEditModeFor(resolved.tenant.tenantId); // 17.10 10.3a: false for every visitor
+  const hdr = (await getPageCopy("products"))["page-header"];
+  const eHdr = editMode ? buildSectionEdit("products", "page-header") : undefined;
+
   return (
+    <TemplateShell pageKey="products" tenantId={resolved.tenant.tenantId} editMode={editMode} regionId="product-grid" regionLabel="Product grid, filters, sort, pagination, search (live)">
     <CatalogClient
+      header={{ headline: hdr?.headline, subheadline: hdr?.subheadline, blockAttrs: eHdr?.block, titleAttrs: eHdr?.fields.headline, introAttrs: eHdr?.fields.subheadline }}
       bundleCount={bundleCount}
       savedIds={savedIds}
       products={catalog.products}
@@ -79,5 +89,6 @@ export default async function ProductsPage({
       inStock={query.inStock}
       filterActive={isCatalogFilterActive(query)}
     />
+    </TemplateShell>
   );
 }

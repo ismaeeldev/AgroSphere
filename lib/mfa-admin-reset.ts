@@ -6,7 +6,7 @@ import { STAFF_ROLES } from "@/lib/staff-roles";
 // Authority ladder (docs/MFA-RECOVERY-RUNBOOK.md):
 //   staff member   -> tenant owner (any staff) or tenant admin (non-admin staff) resets their MFA   (resetStaffMfa)
 //   tenant owner   -> platform_owner with a fresh MFA step-up, from Super Admin                     (resetTenantOwnerMfa)
-//   platform owner -> someone with DATABASE access runs scripts/reset-platform-owner-mfa.mts        (resetPlatformOwnerMfa)
+//   platform owner -> someone with DATABASE access runs scripts/db/reset-platform-owner-mfa.mts        (resetPlatformOwnerMfa)
 // All paths: clear the secret + recovery codes, bump sessionVersion (every session dies), write an AuditLog row, never touch the password.
 // The target must re-enrol (forced at next sign-in by the MFA gates) and is shown a NEW set of recovery codes.
 
@@ -80,7 +80,7 @@ export async function resetTenantOwnerMfa(p: { tenantId: string; actor: { id: st
   return { ok: true, targetEmail: r.targetEmail };
 }
 
-/** CLI path (scripts/reset-platform-owner-mfa.mts): requires DATABASE access, which is the trust anchor. */
+/** CLI path (scripts/db/reset-platform-owner-mfa.mts): requires DATABASE access, which is the trust anchor. */
 export async function resetPlatformOwnerMfa(p: { email: string; operator: string }): Promise<ResetResult> {
   return withPlatformContext(async (tx): Promise<ResetResult> => {
     const u = await tx.user.findFirst({ where: { tenantId: null, email: p.email.trim().toLowerCase(), roles: { has: "platform_owner" } }, select: { id: true, email: true } });

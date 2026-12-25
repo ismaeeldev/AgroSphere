@@ -1,0 +1,32 @@
+{
+  "subdomain": "m17base",
+  "routes": [
+    "/",
+    "/products",
+    "/products/rootboost-x-dm_m17base_bprd_agr-frt-001",
+    "/cart",
+    "/about",
+    "/checkout",
+    "/checkout/success",
+    "/bundles",
+    "/bundles/dm_m17base_bnd_00",
+    "/case-studies",
+    "/case-studies/dm_m17base_cs_00",
+    "/field-officers/dm_m17base_lst_00",
+    "/chatbot",
+    "/diagnose",
+    "/nearby-help",
+    "/precision-dose",
+    "/login",
+    "/signup",
+    "/forgot-password",
+    "/reset-password",
+    "/verify-email/confirm",
+    "/newsletter/confirm",
+    "/newsletter/unsubscribe",
+    "/policies/privacy",
+    "/policies/terms",
+    "/returns",
+    "/__m17-not-found"
+  ]
+}

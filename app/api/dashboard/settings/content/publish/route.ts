@@ -3,7 +3,8 @@ import { withCsrfCheck } from "@/lib/csrf";
 import { tenantSubdomainFromRequest } from "@/lib/orders/route-guard";
 import { cmsApiError, guardCmsRoute, recordSettingsAudit } from "@/lib/cms/route-guard";
 import { publishDraft } from "@/lib/cms/content-service";
-import { getSectionSpec, isPageKey } from "@/lib/cms/shared";
+import { getSectionSpec, isPageKeyOrGlobal, publishNeedsOwnerOrAdmin } from "@/lib/cms/shared";
+import { checkLegacyContentRateLimit } from "@/lib/cms/legacy-rate-limit";
 import { AUDIT_ACTIONS } from "@/lib/audit-actions";
 import { withErrorHandling } from "@/lib/with-error-handling";
 
@@ -11,8 +12,16 @@ import { withErrorHandling } from "@/lib/with-error-handling";
 async function post(req: NextRequest) {
   const guard = await guardCmsRoute(req);
   if (!guard.ok) return guard.response;
+  const limited = await checkLegacyContentRateLimit("publish", guard.tenantId, guard.userId);
+  if (limited) return limited;
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
-  if (!body || !isPageKey(body.pageKey) || typeof body.sectionKey !== "string" || !getSectionSpec(body.pageKey, body.sectionKey)) {
+  // checked BEFORE section validation so a content_manager gets 403 (not a revealing 400) for every Kind C page, with or without sections
+  // 17.14 M1 (17.17 s9.10): Kind C pages need owner/admin to publish or revert, exactly like publish-page / restore-revision.
+  if (body && isPageKeyOrGlobal(body.pageKey) && publishNeedsOwnerOrAdmin(body.pageKey, false)) {
+    const strict = await guardCmsRoute(req, ["tenant_owner", "tenant_admin"]);
+    if (!strict.ok) return strict.response;
+  }
+  if (!body || !isPageKeyOrGlobal(body.pageKey) || typeof body.sectionKey !== "string" || !getSectionSpec(body.pageKey, body.sectionKey)) {
     return cmsApiError(400, "invalid_input", "Unknown page or section.");
   }
   const result = await publishDraft(guard.tenantId, body.pageKey, body.sectionKey);

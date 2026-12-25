@@ -1,5 +1,5 @@
 // Marketing showcase tenant seed. Run AFTER the demo provisioner has created the tenant:
-//   npx tsx --env-file=.env.local scripts/provision-demo-tenant.mts --subdomain showcase
+//   npx tsx --env-file=.env.local scripts/db/provision-demo-tenant.mts --subdomain showcase
 //   npx tsx --env-file=.env.local scripts/marketing/seed-showcase.mts
 // Layers rich, believable, clearly-fictional data (all emails @example.test) on the `showcase` isDemo tenant so product
 // screenshots look alive: ~50 customers across 11 signup months, ~120 orders, reviews, diagnoses, chats, extra officers and

@@ -1,5 +1,5 @@
 // Module 15.5 (SRS 5.12a "release verification") - post-deploy smoke test of the four interfaces. Pure logic over an injected
-// fetch so it is unit-tested against a local fake server now and runs against the real deployment later (scripts/smoke-test.mts).
+// fetch so it is unit-tested against a local fake server now and runs against the real deployment later (scripts/ops/smoke-test.mts).
 // Read-only except the optional demo logins, which only ever use the PUBLISHED demo credentials against the demo tenant.
 export interface SmokeTargets { marketing: string; admin: string; tenant: string } // origins, no trailing slash
 export interface SmokeOptions { production: boolean; /** staging deployment: every interface must show the staging banner, robots disallow all, sitemap empty */ staging?: boolean; demoLogin?: { email: string; password: string; customerEmail?: string } }

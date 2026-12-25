@@ -1,7 +1,7 @@
 import { BookOpen, Building2, CalendarCheck, Plug, CircleHelp, Gauge, Layers, Mail, ShieldCheck, Sparkles, Tags, type LucideIcon } from "lucide-react";
 
 // Single source of truth for the marketing navbar, footer and breadcrumbs. Every href MUST be an existing app/(marketing) route
-// (tests/marketing-shell-seo.test.mts enforces this), so a renamed or removed page fails CI instead of shipping a dead link.
+// (tests/marketing/marketing-shell-seo.test.mts enforces this), so a renamed or removed page fails CI instead of shipping a dead link.
 export interface NavItem { href: string; label: string; description: string; icon: LucideIcon }
 export interface NavGroup { id: string; label: string; items: NavItem[] }
 

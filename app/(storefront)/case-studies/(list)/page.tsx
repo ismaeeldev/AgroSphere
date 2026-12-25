@@ -1,4 +1,9 @@
-import { PageBanner } from "@/components/storefront/layout/PageBanner";
+import { CmsPageBanner } from "@/components/storefront/layout/CmsPageBanner";
+import { TemplateShell } from "@/components/storefront/edit/TemplateShell";
+import { EditableBlock } from "@/components/storefront/edit/EditableBlock";
+import { EditableText } from "@/components/storefront/edit/Editable";
+import { isEditModeFor } from "@/lib/cms/edit-mode";
+import { buildSectionEdit } from "@/lib/cms/edit-attrs";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { TrendingUp } from "lucide-react";
@@ -34,13 +39,17 @@ export default async function CaseStudiesPage({
   const hdr = copy["page-header"];
   const cta = copy["cta-banner"];
   // Empty-state only when the store has NO published case study at all (tags come from published rows).
+  const editMode = await isEditModeFor(tenantId); // 17.10 10.3a: false for every visitor
+  const eHdr = editMode ? buildSectionEdit("case-studies", "page-header") : undefined;
+  const eCta = editMode ? buildSectionEdit("case-studies", "cta-banner") : undefined;
   const storeEmpty = tags.length === 0 && cases.length === 0 && !tag;
 
   return (
     <div className="min-h-svh bg-background pt-28 pb-20">
-      <PageBanner image="/images/storefront/banner-harvest.webp" eyebrow="Proof, not promises" title={hdr?.headline ?? <>Real results from <span className="text-secondary">real farms</span></>} intro={hdr?.subheadline ?? "See what farmers achieved before and after. Filter by the problem you are facing."} bodyText={hdr?.body} />
+      <CmsPageBanner copy={hdr} edit={eHdr} tenantId={tenantId} image="/images/storefront/banner-harvest.webp" eyebrow="Proof, not promises" defaultTitle={<>Real results from <span className="text-secondary">real farms</span></>} defaultIntro="See what farmers achieved before and after. Filter by the problem you are facing." />
       <Container>
 
+        <TemplateShell pageKey="case-studies" tenantId={tenantId} editMode={editMode} regionId="case-study-list" regionLabel="Case study list (live)">
         {storeEmpty ? (
           <EmptyState
             icon={TrendingUp}
@@ -65,13 +74,16 @@ export default async function CaseStudiesPage({
             )}
           </CaseFilters>
         )}
+        </TemplateShell>
 
         {cta && (cta.headline || cta.subheadline || cta.body) && (
+          <EditableBlock edit={eCta} style={cta.style} deviceVisibility={cta.deviceVisibility} tenantId={tenantId}>
           <section aria-label="Closing banner" className="mt-12 rounded-2xl bg-primary-glass px-6 py-8 text-white sm:px-10">
-            {cta.headline && <h2 className="text-2xl font-bold">{cta.headline}</h2>}
-            {cta.subheadline && <p className="mt-2 max-w-2xl text-base">{cta.subheadline}</p>}
-            {cta.body && <p className="mt-2 max-w-2xl whitespace-pre-line text-sm">{cta.body}</p>}
+            {cta.headline && <EditableText as="h2" edit={eCta} field="headline" className="text-2xl font-bold">{cta.headline}</EditableText>}
+            {cta.subheadline && <EditableText as="p" edit={eCta} field="subheadline" className="mt-2 max-w-2xl text-base">{cta.subheadline}</EditableText>}
+            {cta.body && <EditableText as="p" edit={eCta} field="body" className="mt-2 max-w-2xl whitespace-pre-line text-sm">{cta.body}</EditableText>}
           </section>
+          </EditableBlock>
         )}
 
         <p className="mt-12 border-t pt-4 text-xs text-muted-foreground">{"individual results may vary; not independently verified by AgroSphere"}</p>

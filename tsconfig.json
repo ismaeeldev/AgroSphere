@@ -34,19 +34,12 @@
     "**/*.tsx",
     ".next/types/**/*.ts",
     ".next/dev/types/**/*.ts",
-    "**/*.mts",
-    ".next-h/types/**/*.ts",
-    ".next-h/dev/types/**/*.ts",
-    ".next-perf-mk/types/**/*.ts",
-    ".next-perf-mk/dev/types/**/*.ts",
-    ".next-upg/types/**/*.ts",
-    ".next-upg/dev/types/**/*.ts"
+    "**/*.mts"
   ],
   "exclude": [
     "node_modules",
     "tests",
     "scripts",
-    ".next-h",
     ".next/dev"
   ]
 }

@@ -24,11 +24,12 @@ export interface CmsRouteActor {
 }
 
 export async function guardCmsRoute(
-  req: NextRequest
+  req: NextRequest,
+  roles: Role[] = CMS_ROLES
 ): Promise<{ ok: true; tenantId: string; userId: string; actor: CmsRouteActor } | { ok: false; response: NextResponse }> {
   try {
     const ctx = await guardDashboardRoute(
-      CMS_ROLES,
+      roles,
       req.headers.get("x-tenant-id") ?? "",
       undefined,
       undefined,

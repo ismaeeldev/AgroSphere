@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import type { ComponentProps } from "react";
 import { buildPageMetadata } from "@/lib/storefront/page-config";
 import { CartView } from "@/components/storefront/cart/CartView";
 import type { CartItem } from "@/context/CartContext";
@@ -10,6 +11,12 @@ import { getStorePolicies } from "@/lib/store-policies/server";
 import { getStorefrontChromeData } from "@/lib/storefront/chrome-data";
 import { resolveStorefrontTenant } from "@/lib/storefront/resolve-tenant";
 import { formatPrice } from "@/lib/storefront/home-catalog";
+import { CmsPageBanner } from "@/components/storefront/layout/CmsPageBanner";
+import { LockedRegion } from "@/components/storefront/edit/LockedRegion";
+import { templateSlots } from "@/components/storefront/edit/TemplateShell";
+import { isEditModeFor } from "@/lib/cms/edit-mode";
+import { buildSectionEdit } from "@/lib/cms/edit-attrs";
+import { getPageCopy } from "@/lib/storefront/page-copy";
 
 // Module 7.4 — /cart is now a Server Component over the server-persisted cart (it was a
 // "use client" page over the client-only CartContext; that markup now lives, unchanged in
@@ -46,16 +53,49 @@ function toCartItems(cart: CartWithItems): CartItem[] {
   }));
 }
 
+type CartViewProps = ComponentProps<typeof CartView>;
+const EMPTY_CART: CartViewProps = { items: [], currency: "USD", recommendations: [], removedProductNames: [] };
+
+// 17.10 10.3d: the page frame (header copy + owner slots) is CMS-driven; the cart itself (lines, quantities, totals, coupon, checkout button) is
+// ALWAYS CartView inside the locked region. In the editor canvas no cart is read at all (never a visitor's lines), only the empty cart renders.
 export default async function CartPage() {
+  const resolved = await resolveStorefrontTenant();
+  const tenantId = resolved.kind === "active" ? resolved.tenant.tenantId : undefined;
+  const editMode = tenantId ? await isEditModeFor(tenantId) : false; // false for every visitor
+  const copy = tenantId ? await getPageCopy("cart") : {};
+  const banner = (
+    <CmsPageBanner
+      copy={copy["page-header"]}
+      edit={editMode ? buildSectionEdit("cart", "page-header") : undefined}
+      tenantId={tenantId}
+      image="/images/storefront/banner-fieldwork.webp"
+      eyebrow="Secure checkout"
+      defaultTitle={<>Your <span className="text-white">Cart</span></>}
+      defaultIntro="Review your products, adjust quantities and check out when you are ready."
+    />
+  );
+  const parts = templateSlots({ pageKey: "cart", editMode, tenantId });
+  const props = editMode ? EMPTY_CART : await loadCartProps();
+  return (
+    <>
+      {parts.bridge}
+      <LockedRegion regionId="cart-core" label="Line items, totals, coupon, checkout button" editMode={editMode}>
+        <CartView {...props} banner={banner} above={parts.above} below={parts.below} />
+      </LockedRegion>
+    </>
+  );
+}
+
+async function loadCartProps(): Promise<CartViewProps> {
   const ctx = await resolveStorefrontCartContext("render");
   // The layout already rendered the suspended/unknown-tenant block; a guest without a cookie
   // (proxy.ts sets it on the first Storefront request, so this is not expected) sees an empty cart.
   if (!ctx || !ctx.owner) {
-    return <CartView items={[]} currency="USD" recommendations={[]} removedProductNames={[]} />;
+    return EMPTY_CART;
   }
   // F-2127: a read must not write. A visitor with no cart yet gets the empty cart without a Cart row being created (getCart upserts).
   if (!(await peekCart(ctx.tenantId, ctx.owner))) {
-    return <CartView items={[]} currency="USD" recommendations={[]} removedProductNames={[]} />;
+    return EMPTY_CART;
   }
 
   // SF2 perf: independent reads run together (the old version was ~7 sequential Neon transactions). Stage 1: the cart plus everything that
@@ -90,20 +130,18 @@ export default async function CartPage() {
     4 // a couple of spares so the strip can still show 2 after an in-page add
   );
 
-  return (
-    <CartView
-      items={toCartItems(cart)}
-      // F-2144: a bundle line whose price moved since it was added gets the same notice as a product line.
-      priceNotices={[
-        ...cartPriceNotices(cart.items),
-        ...bundleLines.flatMap((b) => (b.priceChanged && b.addedPrice !== null ? [{ productId: b.bundleId, name: b.name, from: formatPrice(b.addedPrice.toFixed(2), b.currency), to: formatPrice(b.unitPrice.toFixed(2), b.currency) }] : [])),
-      ]}
-      currency={cart.currency}
-      recommendations={recommendations}
-      removedProductNames={removedProductNames}
-      bundleLines={bundleLines}
-      paymentsPaused={paymentsPaused}
-      policies={{ minimumOrderAmount: policies.minimumOrderAmount, deliveryLeadTime: policies.deliveryLeadTime }}
-    />
-  );
+  return {
+    items: toCartItems(cart),
+    // F-2144: a bundle line whose price moved since it was added gets the same notice as a product line.
+    priceNotices: [
+      ...cartPriceNotices(cart.items),
+      ...bundleLines.flatMap((b) => (b.priceChanged && b.addedPrice !== null ? [{ productId: b.bundleId, name: b.name, from: formatPrice(b.addedPrice.toFixed(2), b.currency), to: formatPrice(b.unitPrice.toFixed(2), b.currency) }] : [])),
+    ],
+    currency: cart.currency,
+    recommendations,
+    removedProductNames,
+    bundleLines,
+    paymentsPaused,
+    policies: { minimumOrderAmount: policies.minimumOrderAmount, deliveryLeadTime: policies.deliveryLeadTime },
+  };
 }

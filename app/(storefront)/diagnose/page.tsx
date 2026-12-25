@@ -8,6 +8,11 @@ import { DIAGNOSIS_MESSAGES } from "@/lib/diagnosis/config";
 import { getStorefrontCustomer } from "@/lib/storefront/customer-session";
 import { getDemoGate, isDemoTenantSubdomain, type DemoGate } from "@/lib/diagnosis/demo-limit";
 import { DiagnoseClient } from "@/components/storefront/diagnose/DiagnoseClient";
+import { CmsPageBanner } from "@/components/storefront/layout/CmsPageBanner";
+import { TemplateShell } from "@/components/storefront/edit/TemplateShell";
+import { isEditModeFor } from "@/lib/cms/edit-mode";
+import { buildSectionEdit } from "@/lib/cms/edit-attrs";
+import { getPageCopy } from "@/lib/storefront/page-copy";
 
 // Module 11.3 (SRS 4.9) - /diagnose. Server Component: tenant from the subdomain only; the "Talk to a Field
 // Officer" CTA is resolved HERE (3-step precedence) so the client only ever receives a final href or null.
@@ -34,5 +39,13 @@ export default async function DiagnosePage() {
     const customer = await getStorefrontCustomer(tenantId);
     demoGate = await getDemoGate(tenantId, customer?.id ?? null);
   }
-  return <DiagnoseClient cta={cta} capMessage={capMessage} demoGate={demoGate} />;
+  const [copy, editMode] = await Promise.all([getPageCopy("diagnose"), isEditModeFor(tenantId)]); // 17.10 10.3a: editMode is false for every visitor
+  const banner = (
+    <CmsPageBanner copy={copy["page-header"]} edit={editMode ? buildSectionEdit("diagnose", "page-header") : undefined} tenantId={tenantId} eyebrow="Photo diagnosis" defaultTitle={<>Diagnose a <span className="text-secondary">crop problem</span></>} defaultIntro={<>Photograph the affected leaf or plant. We will suggest what it may be and, when we are confident enough, which of this store&apos;s products can help.</>} />
+  );
+  return (
+    <TemplateShell pageKey="diagnose" tenantId={tenantId} editMode={editMode} regionId="diagnose-tool" regionLabel="Upload and results">
+      <DiagnoseClient cta={cta} capMessage={capMessage} demoGate={demoGate} banner={banner} />
+    </TemplateShell>
+  );
 }

@@ -13,13 +13,15 @@ import { Reveal } from "@/components/shared/Reveal";
 import { useStoreBrand } from "@/components/storefront/layout/BrandContext";
 import type { ResolvedSection } from "@/lib/storefront/home-content";
 import { Highlighted } from "./Highlighted";
+import { attrsFor, type SectionEdit } from "@/lib/cms/edit-lookup";
+import { EditableText, EditableItem } from "@/components/storefront/edit/Editable";
 import { getSectionIcon } from "./section-icons";
 
 
 // Header copy, form title and detail cards come from the tenant's `home/contact` CMS row.
 // The form posts to /api/storefront/contact-messages (the staff Customer Messages inbox). Only if that
 // request cannot be made (network failure) and the store has a support email does it fall back to a mailto.
-export function Contact({ content, supportEmail }: { content: ResolvedSection<"contact">; supportEmail?: string | null }) {
+export function Contact({ content, supportEmail, edit }: { content: ResolvedSection<"contact">; supportEmail?: string | null; edit?: SectionEdit }) {
   const { headline, subheadline, body } = content;
   const { chatLive } = useStoreBrand();
   const [state, setState] = useState<"idle" | "sending" | "sent" | "mail" | "error">("idle");
@@ -80,16 +82,16 @@ ${email}`)}`;
       <Container>
         <Reveal className="mx-auto mb-14 max-w-3xl text-center">
           {body.eyebrow && (
-            <span className="mb-3 inline-flex items-center gap-3 text-sm font-semibold uppercase tracking-[0.16em] text-primary-ink">
+            <EditableText edit={edit} field="eyebrow" className="mb-3 inline-flex items-center gap-3 text-sm font-semibold uppercase tracking-[0.16em] text-primary-ink">
               <span className="h-px w-8 bg-primary/40" aria-hidden="true" />
               {body.eyebrow}
               <span className="h-px w-8 bg-primary/40" aria-hidden="true" />
-            </span>
+            </EditableText>
           )}
-          <h2 className="mb-4 text-3xl font-extrabold tracking-tight text-foreground md:text-4xl lg:text-[2.6rem]">
-            <Highlighted text={headline} highlight={body.highlight} />
-          </h2>
-          {subheadline && <p className="mx-auto max-w-2xl text-base leading-relaxed text-muted-foreground md:text-lg">{subheadline}</p>}
+          <EditableText as="h2" edit={edit} field="headline" className="mb-4 text-3xl font-extrabold tracking-tight text-foreground md:text-4xl lg:text-[2.6rem]">
+            <Highlighted text={headline} highlight={body.highlight} attrs={attrsFor(edit, "highlight")} />
+          </EditableText>
+          {subheadline && <EditableText as="p" edit={edit} field="subheadline" className="mx-auto max-w-2xl text-base leading-relaxed text-muted-foreground md:text-lg">{subheadline}</EditableText>}
         </Reveal>
 
         <div className="mx-auto grid max-w-6xl grid-cols-1 gap-6 lg:grid-cols-12">
@@ -100,15 +102,15 @@ ${email}`)}`;
             <p className="mb-8 text-sm leading-relaxed text-white/75">Reach the team directly, or get an instant answer from the AI crop assistant.</p>
             <ul className="space-y-5">
               {body.details.map((info, i) => (
-                <li key={i} className="group flex items-start gap-4">
-                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/12 ring-1 ring-white/20 transition-transform duration-300 group-hover:scale-110 group-hover:bg-white/20">
+                <EditableItem as="li" edit={edit} field={`item:details:${i}`} key={i} className="group flex items-start gap-4">
+                  <EditableText edit={edit} field={`list:details:${i}:icon`} className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/12 ring-1 ring-white/20 transition-transform duration-300 group-hover:scale-110 group-hover:bg-white/20">
                     {createElement(getSectionIcon(info.icon, Info), { size: 22, "aria-hidden": true })}
-                  </span>
+                  </EditableText>
                   <span>
-                    <span className="block text-base font-bold">{info.title}</span>
-                    <span className="mt-0.5 block text-sm leading-relaxed text-white/75">{info.value}</span>
+                    <EditableText edit={edit} field={`list:details:${i}:title`} className="block text-base font-bold">{info.title}</EditableText>
+                    <EditableText edit={edit} field={`list:details:${i}:value`} className="mt-0.5 block text-sm leading-relaxed text-white/75">{info.value}</EditableText>
                   </span>
-                </li>
+                </EditableItem>
               ))}
               {supportEmail && (
                 <li className="flex items-start gap-4">
@@ -129,7 +131,7 @@ ${email}`)}`;
           </Reveal>
 
           <Reveal delay={0.08} className="rounded-[2rem] border border-border/70 bg-card p-7 shadow-[0_24px_60px_-36px_rgba(17,59,19,0.5)] md:p-10 lg:col-span-7">
-            <h3 className="mb-6 text-2xl font-extrabold tracking-tight text-foreground">{body.formTitle}</h3>
+            <EditableText as="h3" edit={edit} field="formTitle" className="mb-6 text-2xl font-extrabold tracking-tight text-foreground">{body.formTitle}</EditableText>
             <form className="space-y-5" onSubmit={onSubmit}>
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                 <div className="space-y-2">

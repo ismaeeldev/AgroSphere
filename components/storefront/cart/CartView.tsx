@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { PriceChangeNotice, type PriceNotice } from "@/components/storefront/PriceChangeNotice";
 
 import React, { useRef, useState, useTransition } from "react";
@@ -82,7 +83,13 @@ function CartContent({
   bundleLines,
   paymentsPaused,
   policies,
+  banner,
+  above,
+  below,
 }: {
+  banner?: ReactNode;
+  above?: ReactNode;
+  below?: ReactNode;
   priceNotices: PriceNotice[];
   recommendations: CartRecommendation[];
   removedProductNames: string[];
@@ -184,7 +191,8 @@ function CartContent({
       <div className="pointer-events-none absolute -left-[10%] -top-[10%] h-1/2 w-1/2 rounded-full bg-secondary/10 blur-3xl" />
       <div className="pointer-events-none absolute -right-[10%] top-[30%] h-[40%] w-[40%] rounded-full bg-secondary/10 blur-3xl" />
 
-      <PageBanner image="/images/storefront/banner-fieldwork.webp" eyebrow="Secure checkout" title={<>Your <span className="text-white">Cart</span></>} intro="Review your products, adjust quantities and check out when you are ready." />
+      {banner ?? <PageBanner image="/images/storefront/banner-fieldwork.webp" eyebrow="Secure checkout" title={<>Your <span className="text-white">Cart</span></>} intro="Review your products, adjust quantities and check out when you are ready." />}
+      {above}
       <Container className="relative z-10">
 
         {/* Stale-item removal notice — ONE consolidated Alert, above the line items. */}
@@ -261,6 +269,7 @@ function CartContent({
         </AnimatePresence>
 
       </Container>
+      {below}
     </div>
   );
 }
@@ -274,7 +283,13 @@ export function CartView({
   paymentsPaused = null,
   policies,
   priceNotices = [],
+  banner,
+  above,
+  below,
 }: {
+  banner?: ReactNode;
+  above?: ReactNode;
+  below?: ReactNode;
   priceNotices?: PriceNotice[];
   items: CartItem[];
   currency: string;
@@ -286,7 +301,7 @@ export function CartView({
 }) {
   return (
     <CartProvider initialCart={items} currency={currency}>
-      <CartContent priceNotices={priceNotices} recommendations={recommendations} removedProductNames={removedProductNames} bundleLines={bundleLines} paymentsPaused={paymentsPaused} policies={policies} />
+      <CartContent priceNotices={priceNotices} recommendations={recommendations} removedProductNames={removedProductNames} bundleLines={bundleLines} paymentsPaused={paymentsPaused} policies={policies} banner={banner} above={above} below={below} />
     </CartProvider>
   );
 }

@@ -15,6 +15,11 @@ import { getStorePolicies } from "@/lib/store-policies/server";
 import { CheckoutView, type CheckoutLineProp } from "@/components/storefront/checkout/CheckoutView";
 import { CheckoutSteps } from "@/components/storefront/checkout/CheckoutExtras";
 import { readRememberedLicence } from "@/lib/checkout/last-licence";
+import { TemplateShell } from "@/components/storefront/edit/TemplateShell";
+import { EditableText } from "@/components/storefront/edit/Editable";
+import { isEditModeFor } from "@/lib/cms/edit-mode";
+import { buildSectionEdit } from "@/lib/cms/edit-attrs";
+import { getPageCopy } from "@/lib/storefront/page-copy";
 
 // Module 7.6 (SRS 4.3.4) — /checkout. A genuinely new page (no pre-existing codebase precedent).
 //
@@ -38,6 +43,24 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
   // The layout already rendered the not-found / suspended block for these.
   if (resolved.kind !== "active") return null;
   const { tenantId } = resolved.tenant;
+
+  // 17.10 10.3d: in the editor canvas NOTHING of the payment flow runs: no customer/cart read, no cancel-release, no CheckoutView (so no Checkout
+  // Session, Order, Stripe call or email can ever start from the canvas). The owner sees the editable header and a locked placeholder.
+  if (await isEditModeFor(tenantId)) {
+    const editCopy = await getPageCopy("checkout");
+    const edit = buildSectionEdit("checkout", "page-header");
+    return (
+      <div className="mx-auto w-full max-w-6xl px-4 pb-16 pt-28 max-lg:pb-36 sm:px-6 lg:pt-32">
+        <TemplateShell pageKey="checkout" tenantId={tenantId} editMode regionId="checkout-core" regionLabel="Address and payment form, order summary, pay button">
+          <header className="page-rise mb-2 lg:mb-3">
+            <EditableText as="h1" edit={edit} field="headline" className="text-3xl font-extrabold tracking-tight sm:text-4xl">{editCopy["page-header"]?.headline ?? "Checkout"}</EditableText>
+          </header>
+          <p className="rounded-3xl border bg-card p-6 text-sm text-muted-foreground">The delivery address form, order summary and secure payment button appear here for a signed-in customer. They are live and cannot be edited, and no payment is started while you edit.</p>
+        </TemplateShell>
+      </div>
+    );
+  }
+  const copy = await getPageCopy("checkout");
 
   const customer = await getStorefrontCustomer(tenantId);
   if (!customer) redirect(LOGIN_REDIRECT);
@@ -120,10 +143,11 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 pb-16 pt-28 max-lg:pb-36 sm:px-6 lg:pt-32">
+      <TemplateShell pageKey="checkout" tenantId={tenantId} editMode={false} regionId="checkout-core" regionLabel="Address and payment form, order summary, pay button">
       {(lines.length > 0 || bundleViews.length > 0) && (
         <header className="page-rise mb-2 lg:mb-3">
           <CheckoutSteps />
-          <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">Checkout</h1>
+          <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">{copy["page-header"]?.headline ?? "Checkout"}</h1>
           <p className="mt-1.5 text-sm text-muted-foreground">Signed in as {customer.email}</p>
         </header>
       )}
@@ -144,6 +168,7 @@ export default async function CheckoutPage({ searchParams }: { searchParams: Pro
         initialTaxId={savedTaxId}
         cancelled={sp.payment === "cancelled"}
       />
+      </TemplateShell>
     </div>
   );
 }

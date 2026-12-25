@@ -1,0 +1,736 @@
+{
+ "home": [
+  {
+   "spec": {
+    "key": "hero",
+    "label": "Hero",
+    "description": "The first screen: headline, intro, image and call-to-action buttons.",
+    "live": true,
+    "bodyMode": "json",
+    "hasImage": true,
+    "bodyFields": [
+     {
+      "key": "eyebrow",
+      "label": "Eyebrow",
+      "kind": "text",
+      "max": 80
+     },
+     {
+      "key": "highlight",
+      "label": "Highlighted words",
+      "kind": "text",
+      "max": 120,
+      "hint": "Must appear inside the headline; shown in the accent color."
+     },
+     {
+      "key": "primaryCtaLabel",
+      "label": "Primary button label",
+      "kind": "text",
+      "max": 40
+     },
+     {
+      "key": "secondaryCtaLabel",
+      "label": "Secondary button label",
+      "kind": "text",
+      "max": 40
+     },
+     {
+      "key": "badgeTitle",
+      "label": "Badge title",
+      "kind": "text",
+      "max": 60
+     },
+     {
+      "key": "badgeSubtitle",
+      "label": "Badge subtitle",
+      "kind": "text",
+      "max": 60
+     }
+    ],
+    "lists": [
+     {
+      "key": "stats",
+      "label": "Stat bubbles",
+      "itemLabel": "Stat",
+      "max": 2,
+      "fields": [
+       {
+        "key": "value",
+        "label": "Value",
+        "kind": "text",
+        "max": 30
+       },
+       {
+        "key": "label",
+        "label": "Label",
+        "kind": "text",
+        "max": 60
+       }
+      ]
+     }
+    ]
+   },
+   "via": true
+  },
+  {
+   "spec": {
+    "key": "why-choose",
+    "label": "Why choose us",
+    "description": "The icon cards explaining why farmers should buy from this store.",
+    "live": true,
+    "bodyMode": "json",
+    "hasImage": false,
+    "bodyFields": [
+     {
+      "key": "eyebrow",
+      "label": "Eyebrow",
+      "kind": "text",
+      "max": 80
+     },
+     {
+      "key": "highlight",
+      "label": "Highlighted words",
+      "kind": "text",
+      "max": 120,
+      "hint": "Must appear inside the headline; shown in the accent color."
+     }
+    ],
+    "lists": [
+     {
+      "key": "items",
+      "label": "Cards",
+      "itemLabel": "Card",
+      "max": 5,
+      "fields": [
+       {
+        "key": "icon",
+        "label": "Icon",
+        "kind": "icon"
+       },
+       {
+        "key": "title",
+        "label": "Title",
+        "kind": "text",
+        "max": 80
+       },
+       {
+        "key": "description",
+        "label": "Description",
+        "kind": "textarea",
+        "max": 300
+       }
+      ]
+     }
+    ]
+   },
+   "via": true
+  },
+  {
+   "spec": {
+    "key": "crop-solutions",
+    "label": "Crop solutions",
+    "description": "Quick links by crop problem (insects, weeds, fungal disease...).",
+    "live": true,
+    "bodyMode": "json",
+    "hasImage": false,
+    "bodyFields": [
+     {
+      "key": "highlight",
+      "label": "Highlighted words",
+      "kind": "text",
+      "max": 120,
+      "hint": "Must appear inside the headline; shown in the accent color."
+     }
+    ],
+    "lists": [
+     {
+      "key": "items",
+      "label": "Solution tiles",
+      "itemLabel": "Tile",
+      "max": 6,
+      "fields": [
+       {
+        "key": "icon",
+        "label": "Icon",
+        "kind": "icon"
+       },
+       {
+        "key": "label",
+        "label": "Label",
+        "kind": "text",
+        "max": 60
+       }
+      ]
+     }
+    ]
+   },
+   "via": true
+  },
+  {
+   "spec": {
+    "key": "testimonials",
+    "label": "Testimonials",
+    "description": "Farmer stories and results.",
+    "live": true,
+    "bodyMode": "json",
+    "hasImage": false,
+    "bodyFields": [
+     {
+      "key": "eyebrow",
+      "label": "Eyebrow",
+      "kind": "text",
+      "max": 80
+     },
+     {
+      "key": "highlight",
+      "label": "Highlighted words",
+      "kind": "text",
+      "max": 120,
+      "hint": "Must appear inside the headline; shown in the accent color."
+     }
+    ],
+    "lists": [
+     {
+      "key": "items",
+      "label": "Stories",
+      "itemLabel": "Story",
+      "max": 10,
+      "fields": [
+       {
+        "key": "name",
+        "label": "Farmer name",
+        "kind": "text",
+        "max": 80
+       },
+       {
+        "key": "role",
+        "label": "Role",
+        "kind": "text",
+        "max": 80
+       },
+       {
+        "key": "location",
+        "label": "Location",
+        "kind": "text",
+        "max": 80
+       },
+       {
+        "key": "problem",
+        "label": "Problem",
+        "kind": "textarea",
+        "max": 400
+       },
+       {
+        "key": "solution",
+        "label": "Solution",
+        "kind": "textarea",
+        "max": 400
+       },
+       {
+        "key": "quote",
+        "label": "Quote",
+        "kind": "textarea",
+        "max": 400
+       },
+       {
+        "key": "resultValue",
+        "label": "Result value",
+        "kind": "text",
+        "max": 30
+       },
+       {
+        "key": "resultLabel",
+        "label": "Result label",
+        "kind": "text",
+        "max": 60
+       },
+       {
+        "key": "product",
+        "label": "Product",
+        "kind": "text",
+        "max": 80
+       },
+       {
+        "key": "tag",
+        "label": "Tag",
+        "kind": "text",
+        "max": 40
+       }
+      ]
+     }
+    ]
+   },
+   "via": true
+  },
+  {
+   "spec": {
+    "key": "chat-faq",
+    "label": "Chat FAQ",
+    "description": "The interactive FAQ chat window.",
+    "live": true,
+    "bodyMode": "json",
+    "hasImage": false,
+    "bodyFields": [
+     {
+      "key": "eyebrow",
+      "label": "Eyebrow",
+      "kind": "text",
+      "max": 80
+     },
+     {
+      "key": "highlight",
+      "label": "Highlighted words",
+      "kind": "text",
+      "max": 120,
+      "hint": "Must appear inside the headline; shown in the accent color."
+     },
+     {
+      "key": "assistantName",
+      "label": "Assistant name",
+      "kind": "text",
+      "max": 60
+     },
+     {
+      "key": "welcomeMessage",
+      "label": "Welcome message",
+      "kind": "textarea",
+      "max": 300
+     }
+    ],
+    "lists": [
+     {
+      "key": "items",
+      "label": "Questions",
+      "itemLabel": "Question",
+      "max": 12,
+      "fields": [
+       {
+        "key": "question",
+        "label": "Question",
+        "kind": "text",
+        "max": 160
+       },
+       {
+        "key": "answer",
+        "label": "Answer",
+        "kind": "textarea",
+        "max": 600
+       }
+      ]
+     }
+    ]
+   },
+   "via": true
+  },
+  {
+   "spec": {
+    "key": "newsletter",
+    "label": "Newsletter",
+    "description": "The email sign-up band.",
+    "live": true,
+    "bodyMode": "json",
+    "hasImage": false,
+    "bodyFields": [
+     {
+      "key": "eyebrow",
+      "label": "Eyebrow",
+      "kind": "text",
+      "max": 80
+     },
+     {
+      "key": "highlight",
+      "label": "Highlighted words",
+      "kind": "text",
+      "max": 120,
+      "hint": "Must appear inside the headline; shown in the accent color."
+     },
+     {
+      "key": "trustLine",
+      "label": "Trust line",
+      "kind": "text",
+      "max": 120
+     },
+     {
+      "key": "placeholder",
+      "label": "Input placeholder",
+      "kind": "text",
+      "max": 60
+     },
+     {
+      "key": "buttonLabel",
+      "label": "Button label",
+      "kind": "text",
+      "max": 40
+     },
+     {
+      "key": "finePrint",
+      "label": "Fine print",
+      "kind": "text",
+      "max": 200
+     }
+    ],
+    "lists": []
+   },
+   "via": true
+  },
+  {
+   "spec": {
+    "key": "contact",
+    "label": "Contact",
+    "description": "The contact form block and your contact details.",
+    "live": true,
+    "bodyMode": "json",
+    "hasImage": false,
+    "bodyFields": [
+     {
+      "key": "eyebrow",
+      "label": "Eyebrow",
+      "kind": "text",
+      "max": 80
+     },
+     {
+      "key": "highlight",
+      "label": "Highlighted words",
+      "kind": "text",
+      "max": 120,
+      "hint": "Must appear inside the headline; shown in the accent color."
+     },
+     {
+      "key": "formTitle",
+      "label": "Form title",
+      "kind": "text",
+      "max": 80
+     }
+    ],
+    "lists": [
+     {
+      "key": "details",
+      "label": "Contact details",
+      "itemLabel": "Detail",
+      "max": 6,
+      "fields": [
+       {
+        "key": "icon",
+        "label": "Icon",
+        "kind": "icon"
+       },
+       {
+        "key": "title",
+        "label": "Title",
+        "kind": "text",
+        "max": 60
+       },
+       {
+        "key": "value",
+        "label": "Value",
+        "kind": "text",
+        "max": 200
+       }
+      ]
+     }
+    ]
+   },
+   "via": true
+  }
+ ],
+ "products": [
+  {
+   "spec": {
+    "key": "page-header",
+    "label": "Page header",
+    "description": "Title and intro above the catalog.",
+    "live": false,
+    "bodyMode": "text",
+    "hasImage": false,
+    "bodyFields": [],
+    "lists": []
+   },
+   "via": true
+  }
+ ],
+ "case-studies": [
+  {
+   "spec": {
+    "key": "page-header",
+    "label": "Page header",
+    "description": "Title and intro above the case-study list.",
+    "live": false,
+    "bodyMode": "text",
+    "hasImage": false,
+    "bodyFields": [],
+    "lists": []
+   },
+   "via": true
+  },
+  {
+   "spec": {
+    "key": "cta-banner",
+    "label": "Closing banner",
+    "description": "The call-to-action band under the list.",
+    "live": false,
+    "bodyMode": "text",
+    "hasImage": false,
+    "bodyFields": [],
+    "lists": []
+   },
+   "via": true
+  }
+ ],
+ "nearby-help": [
+  {
+   "spec": {
+    "key": "page-header",
+    "label": "Page header",
+    "description": "Title and intro above the officer finder.",
+    "live": false,
+    "bodyMode": "text",
+    "hasImage": false,
+    "bodyFields": [],
+    "lists": []
+   },
+   "via": true
+  }
+ ],
+ "precision-dose": [
+  {
+   "spec": {
+    "key": "page-header",
+    "label": "Page header",
+    "description": "Title and intro above the calculator.",
+    "live": false,
+    "bodyMode": "text",
+    "hasImage": false,
+    "bodyFields": [],
+    "lists": []
+   },
+   "via": true
+  }
+ ],
+ "cart": [
+  {
+   "spec": {
+    "key": "page-header",
+    "label": "Page header",
+    "description": "Title above the cart.",
+    "live": false,
+    "bodyMode": "text",
+    "hasImage": false,
+    "bodyFields": [],
+    "lists": []
+   },
+   "via": true
+  },
+  {
+   "spec": {
+    "key": "empty-state",
+    "label": "Empty cart message",
+    "description": "Shown when the cart has no items.",
+    "live": false,
+    "bodyMode": "text",
+    "hasImage": false,
+    "bodyFields": [],
+    "lists": []
+   },
+   "via": true
+  }
+ ],
+ "profile": [
+  {
+   "spec": {
+    "key": "page-header",
+    "label": "Page header",
+    "description": "Title above the account page.",
+    "live": false,
+    "bodyMode": "text",
+    "hasImage": false,
+    "bodyFields": [],
+    "lists": []
+   },
+   "via": true
+  }
+ ],
+ "about": [
+  {
+   "spec": {
+    "key": "story",
+    "label": "Our story",
+    "description": "The page title, a short intro, your story and a photo. Publishing this section is what makes the About page appear.",
+    "live": true,
+    "bodyMode": "text",
+    "hasImage": true,
+    "headlineLabel": "Page title",
+    "subheadlineLabel": "Intro",
+    "bodyFields": [],
+    "lists": []
+   },
+   "via": true
+  },
+  {
+   "spec": {
+    "key": "mission",
+    "label": "Mission",
+    "description": "What the company stands for, in a few sentences.",
+    "live": true,
+    "bodyMode": "text",
+    "hasImage": false,
+    "headlineLabel": "Heading",
+    "subheadlineLabel": "Short line under the heading",
+    "bodyFields": [],
+    "lists": []
+   },
+   "via": true
+  },
+  {
+   "spec": {
+    "key": "values",
+    "label": "Values",
+    "description": "Up to 6 icon cards: what farmers can expect from you.",
+    "live": true,
+    "bodyMode": "json",
+    "hasImage": false,
+    "headlineLabel": "Heading",
+    "subheadlineLabel": "Intro",
+    "bodyFields": [],
+    "lists": [
+     {
+      "key": "items",
+      "label": "Value cards",
+      "itemLabel": "Card",
+      "max": 6,
+      "fields": [
+       {
+        "key": "icon",
+        "label": "Icon",
+        "kind": "icon"
+       },
+       {
+        "key": "title",
+        "label": "Title",
+        "kind": "text",
+        "max": 80
+       },
+       {
+        "key": "description",
+        "label": "Description",
+        "kind": "textarea",
+        "max": 300
+       }
+      ]
+     }
+    ]
+   },
+   "via": true
+  },
+  {
+   "spec": {
+    "key": "team",
+    "label": "Team",
+    "description": "Up to 8 people with an optional photo (uploaded here, stored in your own folder).",
+    "live": true,
+    "bodyMode": "json",
+    "hasImage": false,
+    "headlineLabel": "Heading",
+    "subheadlineLabel": "Intro",
+    "bodyFields": [],
+    "lists": [
+     {
+      "key": "members",
+      "label": "Team members",
+      "itemLabel": "Member",
+      "max": 8,
+      "fields": [
+       {
+        "key": "photo",
+        "label": "Photo",
+        "kind": "image"
+       },
+       {
+        "key": "name",
+        "label": "Name",
+        "kind": "text",
+        "max": 80
+       },
+       {
+        "key": "role",
+        "label": "Role",
+        "kind": "text",
+        "max": 80
+       },
+       {
+        "key": "bio",
+        "label": "Short bio",
+        "kind": "textarea",
+        "max": 300
+       }
+      ]
+     }
+    ]
+   },
+   "via": true
+  },
+  {
+   "spec": {
+    "key": "trust",
+    "label": "Certifications and trust",
+    "description": "Up to 6 badges, e.g. licences, certifications, years in business. Only add what is true and verifiable.",
+    "live": true,
+    "bodyMode": "json",
+    "hasImage": false,
+    "headlineLabel": "Heading",
+    "subheadlineLabel": "Intro",
+    "bodyFields": [],
+    "lists": [
+     {
+      "key": "badges",
+      "label": "Badges",
+      "itemLabel": "Badge",
+      "max": 6,
+      "fields": [
+       {
+        "key": "icon",
+        "label": "Icon",
+        "kind": "icon"
+       },
+       {
+        "key": "title",
+        "label": "Title",
+        "kind": "text",
+        "max": 80
+       },
+       {
+        "key": "description",
+        "label": "Detail",
+        "kind": "textarea",
+        "max": 200
+       }
+      ]
+     }
+    ]
+   },
+   "via": true
+  },
+  {
+   "spec": {
+    "key": "cta",
+    "label": "Closing call to action",
+    "description": "The band at the bottom of the page.",
+    "live": true,
+    "bodyMode": "json",
+    "hasImage": false,
+    "headlineLabel": "Heading",
+    "subheadlineLabel": "Line under the heading",
+    "bodyFields": [
+     {
+      "key": "buttonLabel",
+      "label": "Button label",
+      "kind": "text",
+      "max": 40,
+      "hint": "The button opens the store's Contact section."
+     }
+    ],
+    "lists": []
+   },
+   "via": true
+  }
+ ]
+}

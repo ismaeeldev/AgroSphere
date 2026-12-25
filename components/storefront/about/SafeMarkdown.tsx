@@ -55,14 +55,15 @@ function inline(text: string, keyBase: string): ReactNode[] {
   return out;
 }
 
-export function SafeMarkdown({ text, className }: { text: string; className?: string }) {
+/** `attrs`: 17.3 edit mode only (data-cms-* of the body field); undefined for visitors. */
+export function SafeMarkdown({ text, className, attrs }: { text: string; className?: string; attrs?: Record<string, string> }) {
   const blocks = text
     .replace(/\r\n?/g, "\n")
     .split(/\n{2,}/)
     .map((b) => b.trim())
     .filter(Boolean);
   return (
-    <div className={className}>
+    <div className={className} {...attrs}>
       {blocks.map((block, i) => {
         const key = `b${i}`;
         const lines = block.split("\n");

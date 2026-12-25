@@ -1,6 +1,7 @@
 import { revalidateTag, unstable_cache } from "next/cache";
 import { getTenantPageSections } from "@/lib/marketing-content";
 import { withTenantContext } from "@/lib/auth-db";
+import { isImageDecorative } from "@/lib/cms/style-schema";
 import {
   HOME_LOCALE,
   HOME_PAGE_KEY,
@@ -43,6 +44,17 @@ export function homeContentCacheTag(tenantId: string): string {
   return `section-content:${tenantId}`;
 }
 
+/** Module 17 (17.17 s2.5): per-page tag (`section-content:{t}:{pageKey}`, `...:global`) carried ALONGSIDE the legacy tenant-wide tag by every SectionContent reader. */
+export function pageContentCacheTag(tenantId: string, pageKey: string): string {
+  return `section-content:${tenantId}:${pageKey}`;
+}
+
+/** Module 17 publishPage: narrow, stale-while-revalidate invalidation ('max', 17.17 s9.6) of the given page tags + extra tags; never the legacy tenant-wide tag. */
+export function invalidatePageContentCache(tenantId: string, pageKeys: string[], extraTags: string[] = []): void {
+  for (const k of pageKeys) revalidateTag(pageContentCacheTag(tenantId, k), "max");
+  for (const t of extraTags) revalidateTag(t, "max");
+}
+
 /** Call after ANY SectionContent/PageConfig write for `tenantId` (Module 9). Server runtime only. */
 export function invalidateHomeContentCache(tenantId: string): void {
   revalidateTag(homeContentCacheTag(tenantId), { expire: 0 });
@@ -59,6 +71,12 @@ export type HomeSectionRow = {
   isVisible: boolean;
   /** Module 9.6: render position among the page's blocks (SectionContent.order). */
   order: number;
+  /** Module 17 layout columns, carried through unrendered (null = unset). */
+  blockType?: string | null;
+  variant?: string | null;
+  label?: string | null;
+  style?: unknown;
+  deviceVisibility?: unknown;
 };
 
 async function readHomeSectionRows(tenantId: string): Promise<HomeSectionRow[]> {
@@ -72,6 +90,11 @@ async function readHomeSectionRows(tenantId: string): Promise<HomeSectionRow[]> 
     imageAlt: r.imageAlt,
     isVisible: r.isVisible,
     order: r.order,
+    blockType: r.blockType,
+    variant: r.variant,
+    label: r.label,
+    style: r.style,
+    deviceVisibility: r.deviceVisibility,
   }));
 }
 
@@ -97,6 +120,11 @@ async function readPreviewHomeRows(tenantId: string): Promise<HomeSectionRow[]> 
     imageAlt: r.imageAlt,
     isVisible: r.isVisible,
     order: r.order,
+    blockType: r.blockType,
+    variant: r.variant,
+    label: r.label,
+    style: r.style,
+    deviceVisibility: r.deviceVisibility,
   }));
 }
 
@@ -111,7 +139,7 @@ export async function getHomeSectionRows(tenantId: string): Promise<HomeSectionR
         return rows;
       },
       ["storefront-home-sections", tenantId, HOME_PAGE_KEY, HOME_LOCALE],
-      { tags: [homeContentCacheTag(tenantId)], revalidate: HOME_CONTENT_REVALIDATE_SECONDS }
+      { tags: [homeContentCacheTag(tenantId), pageContentCacheTag(tenantId, HOME_PAGE_KEY)], revalidate: HOME_CONTENT_REVALIDATE_SECONDS }
     )();
   } catch (err) {
     if (err instanceof EmptyHomeContentRead) return [];
@@ -297,7 +325,7 @@ function resolveSection<K extends HomeSectionKey>(
       headline: row.headline?.trim() ? row.headline : d.headline,
       subheadline: row.subheadline ?? d.subheadline,
       imageUrl: row.imageUrl === null ? d.imageUrl : safeImageUrl(row.imageUrl) ?? d.imageUrl,
-      imageAlt: row.imageUrl !== null && safeImageUrl(row.imageUrl) && row.imageAlt?.trim() ? row.imageAlt.trim().slice(0, 125) : null,
+      imageAlt: row.imageUrl !== null && safeImageUrl(row.imageUrl) && row.imageAlt?.trim() && !isImageDecorative(row.style) ? row.imageAlt.trim().slice(0, 125) : null, // decorative renders alt=""
       body: parseBody(key, row.body, tenantId),
       source: "tenant",
     };
@@ -317,7 +345,15 @@ export function resolveHomeContent(rows: HomeSectionRow[], tenantId: string, sto
  * The tenant's render-ready Home content. Never throws: a failed read (DB/RLS failure) logs and
  * renders every section from the global defaults rather than taking the storefront down.
  */
-export type HomeRender = { content: HomeContent; order: Record<HomeSectionKey, number> };
+export type HomeRender = { content: HomeContent; order: Record<HomeSectionKey, number>; /** 17.7 / 17.8: stored style + deviceVisibility per section (only keys that have either set). */ layout: Partial<Record<HomeSectionKey, { style: unknown; deviceVisibility: unknown }>> };
+
+export function resolveHomeLayout(rows: HomeSectionRow[]): HomeRender["layout"] {
+  const out: HomeRender["layout"] = {};
+  for (const r of rows) {
+    if ((HOME_SECTION_KEYS as readonly string[]).includes(r.sectionKey) && (r.style != null || r.deviceVisibility != null)) out[r.sectionKey as HomeSectionKey] = { style: r.style ?? null, deviceVisibility: r.deviceVisibility ?? null };
+  }
+  return out;
+}
 
 /** Categories / Products are live-data blocks with fixed virtual slots between Hero (0) and WhyChoose (3). */
 export const HOME_CATALOG_SLOTS = { categories: 1, products: 2 } as const;
@@ -341,7 +377,7 @@ export async function getHomeRender(tenantId: string, storeName: string, opts: {
   } catch (err) {
     console.error(`[storefront] SectionContent read failed for tenant ${tenantId}; rendering global defaults`, err);
   }
-  return { content: resolveHomeContent(rows, tenantId, storeName), order: resolveHomeOrder(rows) };
+  return { content: resolveHomeContent(rows, tenantId, storeName), order: resolveHomeOrder(rows), layout: resolveHomeLayout(rows) };
 }
 
 export async function getHomeContent(tenantId: string, storeName: string): Promise<HomeContent> {

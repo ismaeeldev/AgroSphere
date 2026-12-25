@@ -25,6 +25,7 @@ import {
   Boxes,
   Star,
   BarChart3,
+  PenLine,
   type LucideIcon,
 } from "lucide-react";
 import type { NavSectionKey } from "@/lib/dashboard-nav";
@@ -50,6 +51,7 @@ export const NAV_ICONS: Record<NavSectionKey, LucideIcon> = {
   customers: Contact,
   reviews: Star,
   "storefront-cms": LayoutTemplate,
+  "live-editor": PenLine,
   "ai-diagnosis": Sparkles,
   "ai-chatbot": MessageSquare,
   "ai-documents": FileText,
@@ -75,7 +77,7 @@ const NAV_GROUPS: { label: string; keys: NavSectionKey[] }[] = [
   { label: "Commerce", keys: ["products", "categories", "orders", "invoices", "bundles", "discounts", "customers", "support-inbox"] },
   { label: "Marketing", keys: ["subscribers"] },
   { label: "Insights", keys: ["finance", "analytics"] },
-  { label: "Field & content", keys: ["field-officers", "case-studies", "dosage-calculator", "storefront-cms"] },
+  { label: "Field & content", keys: ["field-officers", "case-studies", "dosage-calculator", "storefront-cms", "live-editor"] },
   { label: "AI tools", keys: ["ai-diagnosis", "ai-chatbot", "ai-documents", "ai-chat-logs"] },
   { label: "Workspace", keys: ["staff", "audit", "settings", "billing", "support"] },
 ];

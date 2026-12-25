@@ -293,6 +293,15 @@ export async function hardDeleteTenant(
     await tx.aiUsageMonthly.deleteMany({ where: { tenantId } });
     await tx.aiWarningState.deleteMany({ where: { tenantId } });
     await tx.tenantAiTrialUsage.deleteMany({ where: { tenantId } });
+    // Module 17 (live editor): unpublished layouts, publish history (layout + section ids) and idempotency replays are tenant content; the Tenant row survives, so FK cascade never fires.
+    await tx.pageLayoutDraft.deleteMany({ where: { tenantId } });
+    await tx.pageRevision.deleteMany({ where: { tenantId } });
+    await tx.editorIdempotency.deleteMany({ where: { tenantId } });
+    // 17.13 (M3): custom pages + redirects, and every SectionContent / PageConfig row of the tenant (SectionContent.tenantId is ON DELETE SET NULL, so the Tenant row surviving or not, orphans would become tenantId NULL = platform marketing content).
+    await tx.pageRedirect.deleteMany({ where: { tenantId } });
+    await tx.customPage.deleteMany({ where: { tenantId } });
+    await tx.sectionContent.deleteMany({ where: { tenantId } });
+    await tx.pageConfig.deleteMany({ where: { tenantId } });
 
     // Module 12 erasure completeness: customer shopping data. Wishlist/StockWatch/Cart cascade from User but anonymised
     // (order-history) customers keep their User row, so these are purged explicitly. CartItem has no tenantId (via cart).
@@ -386,6 +395,9 @@ export async function hardDeleteTenant(
       mappingRules: await tx.diseaseProductMappingRule.count({ where: { tenantId } }),
       productReviews: await tx.productReview.count({ where: { tenantId } }),
       aiSpendDaily: await tx.aiSpendDaily.count({ where: { tenantId } }),
+      pageLayoutDrafts: await tx.pageLayoutDraft.count({ where: { tenantId } }),
+      pageRevisions: await tx.pageRevision.count({ where: { tenantId } }),
+      editorIdempotency: await tx.editorIdempotency.count({ where: { tenantId } }),
       wishlists: await tx.wishlist.count({ where: { tenantId } }),
       stockWatches: await tx.stockWatch.count({ where: { tenantId } }),
       carts: await tx.cart.count({ where: { tenantId } }),
@@ -396,6 +408,7 @@ export async function hardDeleteTenant(
       newsletterSubscribers: await tx.newsletterSubscriber.count({ where: { tenantId } }),
       verificationTokens: await tx.emailVerificationToken.count({ where: { tenantId } }),
       customerAddresses: await tx.customerAddress.count({ where: { tenantId } }),
+      customPagesAndContent: (await tx.customPage.count({ where: { tenantId } })) + (await tx.pageRedirect.count({ where: { tenantId } })) + (await tx.sectionContent.count({ where: { tenantId } })) + (await tx.pageConfig.count({ where: { tenantId } })) + (await tx.pageLayoutDraft.count({ where: { tenantId } })) + (await tx.pageRevision.count({ where: { tenantId } })),
       returnNotes: await tx.returnRequest.count({ where: { tenantId, note: { not: "" } } }),
       orderNotes: await tx.orderNote.count({ where: { order: { tenantId } } }),
       officerListings: await tx.officerTenantListing.count({ where: { tenantId } }),

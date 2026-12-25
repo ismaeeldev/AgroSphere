@@ -141,7 +141,7 @@ function TankFigure({ tanks, lastFraction }: { tanks: number; lastFraction: numb
   );
 }
 
-export function PrecisionDoseClient({ data, initial }: { data: CalculatorData; initial?: SavedInputs }) {
+export function PrecisionDoseClient({ data, initial, banner }: { data: CalculatorData; initial?: SavedInputs; /** 17.10: server-rendered page header (tenant copy + edit attributes); the built-in banner when absent. */ banner?: React.ReactNode }) {
   const router = useRouter();
   const uid = useId();
   const { name: storeName } = useStoreBrand();
@@ -455,7 +455,7 @@ export function PrecisionDoseClient({ data, initial }: { data: CalculatorData; i
   return (
     <div className="pt-28 pb-28 print:pt-4">
       <div className="print:hidden">
-        <PageBanner eyebrow="Dose calculator" title={<>Precision <span className="text-secondary">Dose</span> Calculator</>} intro="Pick your crop and product, enter the area and how severe the problem is, and get a dose worked out from this store's own guidance." />
+        {banner ?? <PageBanner eyebrow="Dose calculator" title={<>Precision <span className="text-secondary">Dose</span> Calculator</>} intro="Pick your crop and product, enter the area and how severe the problem is, and get a dose worked out from this store's own guidance." />}
       </div>
       <Container>
         {notSetUp ? (

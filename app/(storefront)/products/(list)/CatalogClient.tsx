@@ -53,6 +53,8 @@ type Props = {
   filterActive: boolean;
   /** Live bundles (Standard+). When > 0 a link to /bundles is shown under the page banner. */
   bundleCount?: number;
+  /** 17.10 10.3a: the tenant's published page-header copy (built-in text when absent) and the edit-mode attributes (absent for visitors). */
+  header?: { headline?: string | null; subheadline?: string | null; blockAttrs?: Record<string, string>; titleAttrs?: Record<string, string>; introAttrs?: Record<string, string> };
 };
 
 /** 1 … 4 5 6 … 12 — keeps the control from overflowing a phone once a catalog has many pages. */
@@ -68,7 +70,7 @@ function pageWindow(page: number, totalPages: number): (number | "gap")[] {
   return out;
 }
 
-export function CatalogClient({ savedIds = [], products, categories, total, page, totalPages, q, categoryId, sort = "new", inStock = false, minPrice = null, maxPrice = null, facets, fuzzy = false, filterActive, bundleCount = 0 }: Props) {
+export function CatalogClient({ savedIds = [], products, categories, total, page, totalPages, q, categoryId, sort = "new", inStock = false, minPrice = null, maxPrice = null, facets, fuzzy = false, filterActive, bundleCount = 0, header }: Props) {
   const router = useRouter();
   // SF1: filters are server-driven; offline they cannot load, so say so instead of silently doing nothing.
   const online = useSyncExternalStore(subscribeOnline, () => navigator.onLine, () => true);
@@ -172,6 +174,7 @@ export function CatalogClient({ savedIds = [], products, categories, total, page
           initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
+          {...header?.blockAttrs}
           className="relative isolate mb-6 overflow-hidden rounded-[2rem] bg-primary-glass px-6 py-8 text-center shadow-[0_30px_70px_-34px_rgba(17,59,19,0.7)] sm:px-12 sm:py-10"
         >
           <Image src="/images/storefront/hero-sprayers.webp" alt="" aria-hidden="true" fill priority sizes="(min-width: 1280px) 1216px, 100vw" quality={60} className="-z-10 object-cover object-center opacity-50" />
@@ -180,11 +183,11 @@ export function CatalogClient({ savedIds = [], products, categories, total, page
           <span className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-white backdrop-blur">
             {total} {total === 1 ? "product" : "products"}{categoryId ? " in this category" : " in the store"}
           </span>
-          <h1 className="mx-auto mb-2 max-w-3xl text-3xl font-extrabold tracking-tight text-white md:text-4xl">
-            Our Crop Protection <span className="text-white underline decoration-secondary decoration-4 underline-offset-8">Products</span>
+          <h1 {...header?.titleAttrs} className="mx-auto mb-2 max-w-3xl text-3xl font-extrabold tracking-tight text-white md:text-4xl">
+            {header?.headline ?? <>Our Crop Protection <span className="text-white underline decoration-secondary decoration-4 underline-offset-8">Products</span></>}
           </h1>
-          <p className="mx-auto max-w-2xl text-base leading-relaxed text-white">
-            Explore our full catalog of premium, certified solutions designed to maximize yield and protect your farm.
+          <p {...header?.introAttrs} className="mx-auto max-w-2xl text-base leading-relaxed text-white">
+            {header?.subheadline ?? "Explore our full catalog of premium, certified solutions designed to maximize yield and protect your farm."}
           </p>
         </motion.div>
         {bundleCount > 0 && (

@@ -1,0 +1,117 @@
+/* Module 17.2 / 17.16 sections 2 and 7: editor tokens as CSS variables and classes. EXISTING theme tokens only (primary, muted, warning, ...):
+   no new colour, no new font. Motion animates transform and opacity only, reuses --mk-ease-out and --mk-d-fast/base/slow from app/globals.css,
+   adds ONE token (--ed-d-settle) and every motion rule has a reduced-motion twin. */
+
+.ed-root {
+  --ed-d-settle: 180ms;
+  --ed-topbar-h: 52px;
+  --ed-left-w: 280px;
+  --ed-rail-w: 56px;
+  --ed-right-w: 320px;
+  --ed-gutter: 24px;
+  --ed-stroke-inner: white; /* the 1 px inner stroke that keeps outlines readable on dark storefront sections */
+  --ed-z-canvas: 0;
+  --ed-z-overlay: 10;
+  --ed-z-panel: 20;
+  --ed-z-topbar: 30;
+  --ed-z-popover: 40;
+  --ed-z-dialog: 50;
+  --ed-z-toast: 60;
+  /* UI polish: surface tiers and elevation derived from EXISTING theme tokens only (tints and shadows, no new hue or font). */
+  --ed-surface-sunken: color-mix(in oklab, var(--muted) 55%, var(--background));
+  --ed-surface-raised: color-mix(in oklab, var(--card) 92%, var(--muted));
+  --ed-accent-soft: color-mix(in oklab, var(--primary) 10%, transparent);
+  --ed-accent-line: color-mix(in oklab, var(--primary) 35%, var(--border));
+  --ed-shadow-1: 0 1px 2px color-mix(in oklab, var(--foreground) 8%, transparent);
+  --ed-shadow-2: 0 1px 2px color-mix(in oklab, var(--foreground) 8%, transparent), 0 6px 16px -4px color-mix(in oklab, var(--foreground) 14%, transparent);
+  --ed-shadow-frame: 0 1px 2px color-mix(in oklab, var(--foreground) 10%, transparent), 0 18px 40px -12px color-mix(in oklab, var(--foreground) 22%, transparent);
+  --ed-r-control: 8px;
+  --ed-r-card: 12px;
+}
+
+/* Stage: a quiet dot grid on the sunken surface behind the device frame. */
+.ed-stage {
+  background-color: var(--ed-surface-sunken);
+  background-image: radial-gradient(color-mix(in oklab, var(--muted-foreground) 22%, transparent) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+.ed-frame-shell { box-shadow: var(--ed-shadow-frame); }
+
+/* Segmented control (device switcher) and rail indicator. */
+.ed-seg { background-color: var(--ed-surface-sunken); box-shadow: inset 0 0 0 1px var(--border); }
+.ed-seg [aria-pressed="true"] { background-color: var(--card); color: var(--foreground); box-shadow: var(--ed-shadow-1), inset 0 0 0 1px var(--border); }
+.ed-rail-btn[aria-pressed="true"] { background-color: var(--ed-accent-soft); color: var(--primary-ink, var(--primary)); }
+.ed-rail-btn[aria-pressed="true"]::before { content: ""; position: absolute; inset-inline-start: -4px; top: 10px; bottom: 10px; width: 3px; border-radius: 0 3px 3px 0; background-color: var(--primary); }
+[dir="rtl"] .ed-rail-btn[aria-pressed="true"]::before { border-radius: 3px 0 0 3px; }
+.ed-card-lift { transition-property: transform; transition-duration: var(--mk-d-fast, 120ms); transition-timing-function: var(--mk-ease-out, ease-out); }
+.ed-card-lift:enabled:hover { transform: translateY(-2px); box-shadow: var(--ed-shadow-2); }
+.ed-card-lift:enabled:active { transform: translateY(0); }
+
+/* Overlay states (applied to elements INSIDE the canvas from 17.3 on). */
+.ed-selected { outline: 2px solid var(--primary); outline-offset: 0; box-shadow: inset 0 0 0 1px var(--ed-stroke-inner); }
+.ed-hover { outline: 1px dashed color-mix(in oklab, var(--primary) 60%, transparent); box-shadow: inset 0 0 0 1px var(--ed-stroke-inner); }
+.ed-drop-target { background-color: color-mix(in oklab, var(--primary) 10%, transparent); }
+.ed-drop-line { height: 3px; border-radius: 3px; background-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in oklab, var(--primary) 18%, transparent); }
+.ed-locked {
+  background-image: repeating-linear-gradient(135deg, color-mix(in oklab, var(--muted-foreground) 11%, transparent) 0 1.5px, transparent 1.5px 8px);
+}
+.ed-hidden-block { opacity: 0.5; }
+
+/* The editor uses its own full-height frame; the shell scrolls inside its regions, never the page. */
+.ed-shell { height: 100dvh; overflow: hidden; }
+
+/* Panel open: transform + opacity only; the grid column is changed at once so the canvas is never reflowed by an animation. */
+@keyframes ed-panel-in-left { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes ed-panel-in-right { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: translateX(0); } }
+.ed-panel-left { animation: ed-panel-in-left var(--mk-d-base, 200ms) var(--mk-ease-out, ease-out) both; }
+.ed-panel-right { animation: ed-panel-in-right var(--mk-d-base, 200ms) var(--mk-ease-out, ease-out) both; }
+
+/* Content fades (skeleton to content, device switch, status text). */
+@keyframes ed-fade { from { opacity: 0; } to { opacity: 1; } }
+.ed-fade-fast { animation: ed-fade var(--mk-d-fast, 120ms) var(--mk-ease-out, ease-out) both; }
+.ed-fade-base { animation: ed-fade var(--mk-d-base, 200ms) var(--mk-ease-out, ease-out) both; }
+
+/* Undo / redo: the affected row flashes a 2 px primary ring (opacity). */
+@keyframes ed-flash { from { opacity: 1; } to { opacity: 0; } }
+.ed-flash-ring { pointer-events: none; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 2px var(--primary); animation: ed-flash var(--mk-d-base, 200ms) var(--mk-ease-out, ease-out) both; }
+
+/* Device frame: width is set at once; only the scale (transform) changes with Fit. */
+.ed-frame { transform-origin: top left; }
+
+/* Canvas overlay layer (17.3 step 5): drawn in the editor document above the iframe. Position / size are written per animation frame
+   (transform, width, height: set, never animated); only opacity fades (selection ring and hover outline: 120 ms; instant under reduced motion). */
+.ed-ov { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; pointer-events: none; transition-property: opacity; transition-duration: var(--mk-d-fast, 120ms); transition-timing-function: var(--mk-ease-out, ease-out); }
+.ed-ov-sel { outline: 2px solid var(--primary); outline-offset: -2px; box-shadow: inset 0 0 0 3px var(--ed-stroke-inner); }
+.ed-ov-hover { outline: 1px dashed color-mix(in oklab, var(--primary) 60%, transparent); outline-offset: -1px; box-shadow: inset 0 0 0 2px var(--ed-stroke-inner); }
+.ed-ov-locked { border: 1px dashed color-mix(in oklab, var(--muted-foreground) 40%, transparent); }
+.ed-ov-chip { box-shadow: var(--ed-shadow-2); position: absolute; left: 0; top: 0; opacity: 0; pointer-events: none; white-space: nowrap; transition-property: opacity; transition-duration: var(--mk-d-fast, 120ms); transition-timing-function: var(--mk-ease-out, ease-out); }
+
+@media (prefers-reduced-motion: reduce) {
+  .ed-ov, .ed-ov-chip, .ed-card-lift { transition: none; }
+  .ed-card-lift:enabled:hover { transform: none; }
+  .ed-panel-left, .ed-panel-right, .ed-fade-fast, .ed-fade-base { animation: none; }
+  .ed-flash-ring { animation: none; opacity: 1; }
+}
+
+/* 17.5 floating image toolbar: positioned by transform from the canvas painter; fades with opacity only */
+.ed-tb { position: absolute; left: 0; top: 0; opacity: 0; pointer-events: none; z-index: calc(var(--ed-z-overlay) + 1); transition-property: opacity; transition-duration: var(--mk-d-fast, 120ms); transition-timing-function: var(--mk-ease-out, ease-out); }
+.ed-tb[data-shown="true"] { opacity: 1; pointer-events: auto; }
+@media (prefers-reduced-motion: reduce) { .ed-tb { transition: none; } }
+
+/* Bug hunt 1 (T-03): forced-colors / Windows high contrast removes box-shadow and background colours, so the overlay would lose the inner stroke and the chip
+   its fill. Outlines survive; use system colours. */
+@media (forced-colors: active) {
+  .ed-ov-sel { outline: 2px solid Highlight; box-shadow: none; }
+  .ed-ov-hover { outline: 1px dashed CanvasText; box-shadow: none; }
+  .ed-ov-locked { border: 1px dashed GrayText; background-image: none; }
+  .ed-ov-chip { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  .ed-flash-ring { box-shadow: none; outline: 2px solid Highlight; outline-offset: -2px; }
+}
+
+/* UI polish 2: selected state of the segmented groups / tabs / tiles must survive forced colours (backgrounds and shadows are removed there). */
+@media (forced-colors: active) {
+  .ed-seg [aria-pressed="true"], .ed-seg [aria-selected="true"], .ed-seg [aria-checked="true"],
+  [role="radiogroup"] [aria-checked="true"], .ed-rail-btn[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -2px; }
+  .ed-drop-line { forced-color-adjust: none; background-color: Highlight; box-shadow: none; }
+  .ed-locked { background-image: none; outline: 1px dashed GrayText; }
+}

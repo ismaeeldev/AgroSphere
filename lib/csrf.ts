@@ -25,6 +25,7 @@
 // 8 does not need to special-case this; it simply never wraps the success-page route.
 
 import { NextRequest, NextResponse } from "next/server";
+import { assertNotEditorMutation } from "@/lib/cms/editor-guard";
 
 const ROOT_DOMAIN = process.env.ROOT_DOMAIN ?? "localhost:3000";
 const PLATFORM_HOST = process.env.PLATFORM_HOST ?? `admin.${ROOT_DOMAIN}`;
@@ -129,6 +130,11 @@ export function withCsrfCheck(
   handler: CsrfHandler
 ): CsrfHandler {
   return async (req, ...args) => {
+    // Module 17 / 17.10 step 10.5: the ONE shared edit-mode safety check. A mutation made from inside the editor canvas (Sec-Fetch-Dest: iframe or
+    // X-Editor-Canvas: 1) is refused with 403 BEFORE any origin/guard/handler work, so it can create no Order, Stripe session, account or email.
+    // Stripe webhooks never use this wrapper (server-to-server, outside the proxy matcher).
+    const editorBlocked = assertNotEditorMutation(req);
+    if (editorBlocked) return editorBlocked;
     const subdomain = typeof resolvedSubdomain === "function" ? resolvedSubdomain(req) : resolvedSubdomain;
     // subdomain === null routes through verifyOriginMatchesMarketingRoot rather than calling
     // verifyOriginMatchesTenant(req, null) directly — this is the actual, enforced equivalence

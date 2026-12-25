@@ -5,6 +5,7 @@ import { cmsApiError, guardCmsRoute, recordSettingsAudit } from "@/lib/cms/route
 import { reorderSections } from "@/lib/cms/content-service";
 import { isPageKey } from "@/lib/cms/shared";
 import { AUDIT_ACTIONS } from "@/lib/audit-actions";
+import { checkLegacyContentRateLimit } from "@/lib/cms/legacy-rate-limit";
 import { withErrorHandling } from "@/lib/with-error-handling";
 
 // PUT - drag-reorder. IMMEDIATE (no publish step): the live AND draft rows of every section are
@@ -12,6 +13,8 @@ import { withErrorHandling } from "@/lib/with-error-handling";
 async function put(req: NextRequest) {
   const guard = await guardCmsRoute(req);
   if (!guard.ok) return guard.response;
+  const limited = await checkLegacyContentRateLimit("order", guard.tenantId, guard.userId);
+  if (limited) return limited;
   const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   if (!body || !isPageKey(body.pageKey) || !Array.isArray(body.order) || !body.order.every((k) => typeof k === "string")) {
     return cmsApiError(400, "invalid_input", "Invalid order.");

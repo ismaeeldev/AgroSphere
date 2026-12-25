@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { cn } from "@/lib/utils";
 import {
-  PAGE_KEYS,
+  SETTINGS_PAGE_KEYS,
   PAGE_LABELS,
   SECTION_INVENTORY,
   type PageEditorDTO,
@@ -224,12 +224,12 @@ export function ContentEditor({ iconNames }: { iconNames: string[] }) {
             if (dirtyRef.current.size > 0 && !window.confirm("You have unsaved edits on this page. Switch page and discard them?")) return;
             dirtyRef.current.clear();
             setPageKey(v as PageKey);
-          }} items={PAGE_KEYS.map((k) => ({ value: k, label: PAGE_LABELS[k] }))}>
+          }} items={SETTINGS_PAGE_KEYS.map((k) => ({ value: k, label: PAGE_LABELS[k] }))}>
             <SelectTrigger id="content-page" className={cn("w-full rounded-xl border-border/80 shadow-2xs transition-colors duration-150 motion-reduce:transition-none", FOCUS_RING)}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent className="rounded-xl border-border/80 shadow-xl backdrop-blur-md">
-              {PAGE_KEYS.map((k) => (
+              {SETTINGS_PAGE_KEYS.map((k) => (
                 <SelectItem key={k} value={k}>
                   {PAGE_LABELS[k]}
                 </SelectItem>

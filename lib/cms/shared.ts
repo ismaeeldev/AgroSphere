@@ -2,7 +2,13 @@
 // Storefront CMS / Theme Editor. No server imports: the editor uses the same parsers for inline
 // errors and the API routes re-run them as the authoritative check.
 
+import { getBlockDefinition, listBlockDefinitions } from "./blocks/registry";
+import { isValidLinkValue } from "./link-refs";
+import { isValidSpecial } from "./blocks/field-validators";
 import { isTenantImageUrl } from "@/lib/case-studies/shared";
+import { parseStyle, parseStyleDetailed, type BlockStyleValue } from "@/lib/cms/style-schema";
+import { EXTENDED_PAGE_KEYS } from "@/lib/cms/page-coverage";
+import { isValidNavLink, isValidSocialUrl } from "./nav-model";
 
 export const CMS_LOCALE = "en"; // Module 0.8 localization is not active: a single locale.
 export const CMS_SETTINGS_PATH = "/dashboard/settings";
@@ -16,6 +22,8 @@ export const PAGE_KEYS = [
   "cart",
   "profile",
   "about",
+  // 17.10 step 10.1: the keys the SQL CHECK (migration module17_core) allows beyond the original 8; parity with the CHECK is tested (tests/cms/cms-page-coverage.test.mts).
+  ...EXTENDED_PAGE_KEYS,
 ] as const;
 export type PageKey = (typeof PAGE_KEYS)[number];
 
@@ -28,7 +36,27 @@ export const PAGE_LABELS: Record<PageKey, string> = {
   cart: "Cart",
   profile: "Profile",
   about: "About",
+  "product-detail": "Product Detail",
+  bundles: "Bundles",
+  "bundle-detail": "Bundle Detail",
+  checkout: "Checkout",
+  "checkout-success": "Order Confirmation",
+  login: "Sign In",
+  signup: "Sign Up",
+  "forgot-password": "Forgot Password",
+  "reset-password": "Reset Password",
+  "verify-email": "Verify Email",
+  "profile-orders": "Orders",
+  returns: "Returns",
+  "policy-privacy": "Privacy Policy",
+  "policy-terms": "Terms",
+  diagnose: "Diagnose",
+  chatbot: "Chatbot",
+  "not-found": "Page Not Found",
 };
+
+/** The 8 pages the Settings content/SEO editors list (unchanged by 17.10: the new keys are edited in the visual editor, not in those forms). */
+export const SETTINGS_PAGE_KEYS = ["home", "products", "case-studies", "nearby-help", "precision-dose", "cart", "profile", "about"] as const;
 
 export const PAGE_ROUTES: Record<PageKey, string> = {
   home: "/",
@@ -39,6 +67,23 @@ export const PAGE_ROUTES: Record<PageKey, string> = {
   cart: "/cart",
   profile: "/profile",
   about: "/about",
+  "product-detail": "/products",
+  bundles: "/bundles",
+  "bundle-detail": "/bundles",
+  checkout: "/checkout",
+  "checkout-success": "/checkout/success",
+  login: "/login",
+  signup: "/signup",
+  "forgot-password": "/forgot-password",
+  "reset-password": "/reset-password",
+  "verify-email": "/verify-email/confirm",
+  "profile-orders": "/profile/orders",
+  returns: "/returns",
+  "policy-privacy": "/policies/privacy",
+  "policy-terms": "/policies/terms",
+  diagnose: "/diagnose",
+  chatbot: "/chatbot",
+  "not-found": "/",
 };
 
 // SRS 3.10.3 (+ addendum 3.10.3a, SF3: About): EXACTLY these pages are toggle-eligible. Home / Products / Cart / Profile (and
@@ -53,8 +98,33 @@ export const TOGGLEABLE_PAGE_INFO: Record<ToggleablePageKey, { label: string; de
   about: { label: "About", description: "Hides /about and removes its nav and footer links. The page only appears once you have published its Our story section." },
 };
 
+// Module 17 (17.17 s9.10): Kind C (functional) pages and the global header/footer region may be DRAFTED by a content_manager but only PUBLISHED by tenant_owner / tenant_admin.
+// Includes the keys 17.10 adds to PAGE_KEYS so the rule is already in force when they arrive.
+export const GLOBAL_PAGE_KEY = "global";
+export const KIND_C_PAGE_KEYS: readonly string[] = [
+  "cart",
+  "profile",
+  "profile-orders",
+  "checkout",
+  "checkout-success",
+  "login",
+  "signup",
+  "forgot-password",
+  "reset-password",
+  "verify-email",
+  "returns",
+  "chatbot",
+];
+export function publishNeedsOwnerOrAdmin(pageKey: string, includeGlobal: boolean): boolean {
+  return includeGlobal || pageKey === GLOBAL_PAGE_KEY || KIND_C_PAGE_KEYS.includes(pageKey);
+}
+
 export function isPageKey(v: unknown): v is PageKey {
   return typeof v === "string" && (PAGE_KEYS as readonly string[]).includes(v);
+}
+/** 17.10 10.4: a built-in page key OR the shared header / footer ("global"). Typed as PageKey like custom pages: the content pipeline treats the key generically. */
+export function isPageKeyOrGlobal(v: unknown): v is PageKey {
+  return v === GLOBAL_PAGE_KEY || isPageKey(v);
 }
 export function isToggleablePageKey(v: unknown): v is ToggleablePageKey {
   return typeof v === "string" && (TOGGLEABLE_PAGE_KEYS as readonly string[]).includes(v);
@@ -65,7 +135,7 @@ export function isToggleablePageKey(v: unknown): v is ToggleablePageKey {
 // 7.2). `live: false` = FORWARD-PROVISIONED editing slots (Master Prompt step 3): the page's own build
 // module will read them later; documented as intentional, not a bug.
 
-export type FieldSpec = { key: string; label: string; kind: "text" | "textarea" | "icon" | "image"; max?: number; hint?: string };
+export type FieldSpec = { key: string; label: string; kind: "text" | "textarea" | "icon" | "image"; max?: number; hint?: string; /** 17.12: "link" = must pass the shared link validator (lib/cms/links.ts) when non-empty. */ validate?: "link" | "video" | "email" | "phone" | "navlink" | "social" };
 export type ListSpec = { key: string; label: string; itemLabel: string; max: number; fields: FieldSpec[] };
 
 export type SectionSpec = {
@@ -80,234 +150,15 @@ export type SectionSpec = {
   subheadlineLabel?: string;
   bodyFields: FieldSpec[];
   lists: ListSpec[];
+  /** 17.10 10.4 (global header / footer): the headline is not required for a "json" section. */
+  headlineOptional?: boolean;
+  /** 17.10 10.4: cross-field save validation of the parsed body; returns field-path errors (`fields.x`, `lists.l.i.f`). Pure. */
+  validateBody?: (body: { fields: Record<string, string>; lists: Record<string, Record<string, string>[]> }) => Record<string, string>;
 };
 
-const eyebrow: FieldSpec = { key: "eyebrow", label: "Eyebrow", kind: "text", max: 80 };
-const highlight = (hint = "Must appear inside the headline; shown in the accent color."): FieldSpec => ({
-  key: "highlight",
-  label: "Highlighted words",
-  kind: "text",
-  max: 120,
-  hint,
-});
-
-const HOME_SECTIONS: SectionSpec[] = [
-  {
-    key: "hero",
-    label: "Hero",
-    description: "The first screen: headline, intro, image and call-to-action buttons.",
-    live: true,
-    bodyMode: "json",
-    hasImage: true,
-    bodyFields: [
-      eyebrow,
-      highlight(),
-      { key: "primaryCtaLabel", label: "Primary button label", kind: "text", max: 40 },
-      { key: "secondaryCtaLabel", label: "Secondary button label", kind: "text", max: 40 },
-      { key: "badgeTitle", label: "Badge title", kind: "text", max: 60 },
-      { key: "badgeSubtitle", label: "Badge subtitle", kind: "text", max: 60 },
-    ],
-    lists: [
-      {
-        key: "stats",
-        label: "Stat bubbles",
-        itemLabel: "Stat",
-        max: 2,
-        fields: [
-          { key: "value", label: "Value", kind: "text", max: 30 },
-          { key: "label", label: "Label", kind: "text", max: 60 },
-        ],
-      },
-    ],
-  },
-  {
-    key: "why-choose",
-    label: "Why choose us",
-    description: "The icon cards explaining why farmers should buy from this store.",
-    live: true,
-    bodyMode: "json",
-    hasImage: false,
-    bodyFields: [eyebrow, highlight()],
-    lists: [
-      {
-        key: "items",
-        label: "Cards",
-        itemLabel: "Card",
-        max: 5,
-        fields: [
-          { key: "icon", label: "Icon", kind: "icon" },
-          { key: "title", label: "Title", kind: "text", max: 80 },
-          { key: "description", label: "Description", kind: "textarea", max: 300 },
-        ],
-      },
-    ],
-  },
-  {
-    key: "crop-solutions",
-    label: "Crop solutions",
-    description: "Quick links by crop problem (insects, weeds, fungal disease...).",
-    live: true,
-    bodyMode: "json",
-    hasImage: false,
-    bodyFields: [highlight()],
-    lists: [
-      {
-        key: "items",
-        label: "Solution tiles",
-        itemLabel: "Tile",
-        max: 6,
-        fields: [
-          { key: "icon", label: "Icon", kind: "icon" },
-          { key: "label", label: "Label", kind: "text", max: 60 },
-        ],
-      },
-    ],
-  },
-  {
-    key: "testimonials",
-    label: "Testimonials",
-    description: "Farmer stories and results.",
-    live: true,
-    bodyMode: "json",
-    hasImage: false,
-    bodyFields: [eyebrow, highlight()],
-    lists: [
-      {
-        key: "items",
-        label: "Stories",
-        itemLabel: "Story",
-        max: 10,
-        fields: [
-          { key: "name", label: "Farmer name", kind: "text", max: 80 },
-          { key: "role", label: "Role", kind: "text", max: 80 },
-          { key: "location", label: "Location", kind: "text", max: 80 },
-          { key: "problem", label: "Problem", kind: "textarea", max: 400 },
-          { key: "solution", label: "Solution", kind: "textarea", max: 400 },
-          { key: "quote", label: "Quote", kind: "textarea", max: 400 },
-          { key: "resultValue", label: "Result value", kind: "text", max: 30 },
-          { key: "resultLabel", label: "Result label", kind: "text", max: 60 },
-          { key: "product", label: "Product", kind: "text", max: 80 },
-          { key: "tag", label: "Tag", kind: "text", max: 40 },
-        ],
-      },
-    ],
-  },
-  {
-    key: "chat-faq",
-    label: "Chat FAQ",
-    description: "The interactive FAQ chat window.",
-    live: true,
-    bodyMode: "json",
-    hasImage: false,
-    bodyFields: [
-      eyebrow,
-      highlight(),
-      { key: "assistantName", label: "Assistant name", kind: "text", max: 60 },
-      { key: "welcomeMessage", label: "Welcome message", kind: "textarea", max: 300 },
-    ],
-    lists: [
-      {
-        key: "items",
-        label: "Questions",
-        itemLabel: "Question",
-        max: 12,
-        fields: [
-          { key: "question", label: "Question", kind: "text", max: 160 },
-          { key: "answer", label: "Answer", kind: "textarea", max: 600 },
-        ],
-      },
-    ],
-  },
-  {
-    key: "newsletter",
-    label: "Newsletter",
-    description: "The email sign-up band.",
-    live: true,
-    bodyMode: "json",
-    hasImage: false,
-    bodyFields: [
-      eyebrow,
-      highlight(),
-      { key: "trustLine", label: "Trust line", kind: "text", max: 120 },
-      { key: "placeholder", label: "Input placeholder", kind: "text", max: 60 },
-      { key: "buttonLabel", label: "Button label", kind: "text", max: 40 },
-      { key: "finePrint", label: "Fine print", kind: "text", max: 200 },
-    ],
-    lists: [],
-  },
-  {
-    key: "contact",
-    label: "Contact",
-    description: "The contact form block and your contact details.",
-    live: true,
-    bodyMode: "json",
-    hasImage: false,
-    bodyFields: [eyebrow, highlight(), { key: "formTitle", label: "Form title", kind: "text", max: 80 }],
-    lists: [
-      {
-        key: "details",
-        label: "Contact details",
-        itemLabel: "Detail",
-        max: 6,
-        fields: [
-          { key: "icon", label: "Icon", kind: "icon" },
-          { key: "title", label: "Title", kind: "text", max: 60 },
-          { key: "value", label: "Value", kind: "text", max: 200 },
-        ],
-      },
-    ],
-  },
-];
-
-// SF3 (decision, SRS addendum 3.10.2b): the tenant-editable About page. Story / Mission are Markdown-lite text (safe renderer, no HTML);
-// Values, Team (photos limited to the tenant's own uploads) and Trust badges are structured lists; the closing CTA is a headline + button label.
-const ABOUT_SECTIONS: SectionSpec[] = [
-  { key: "story", label: "Our story", description: "The page title, a short intro, your story and a photo. Publishing this section is what makes the About page appear.", live: true, bodyMode: "text", hasImage: true, headlineLabel: "Page title", subheadlineLabel: "Intro", bodyFields: [], lists: [] },
-  { key: "mission", label: "Mission", description: "What the company stands for, in a few sentences.", live: true, bodyMode: "text", hasImage: false, headlineLabel: "Heading", subheadlineLabel: "Short line under the heading", bodyFields: [], lists: [] },
-  {
-    key: "values", label: "Values", description: "Up to 6 icon cards: what farmers can expect from you.", live: true, bodyMode: "json", hasImage: false, headlineLabel: "Heading", subheadlineLabel: "Intro", bodyFields: [],
-    lists: [{ key: "items", label: "Value cards", itemLabel: "Card", max: 6, fields: [{ key: "icon", label: "Icon", kind: "icon" }, { key: "title", label: "Title", kind: "text", max: 80 }, { key: "description", label: "Description", kind: "textarea", max: 300 }] }],
-  },
-  {
-    key: "team", label: "Team", description: "Up to 8 people with an optional photo (uploaded here, stored in your own folder).", live: true, bodyMode: "json", hasImage: false, headlineLabel: "Heading", subheadlineLabel: "Intro", bodyFields: [],
-    lists: [{ key: "members", label: "Team members", itemLabel: "Member", max: 8, fields: [{ key: "photo", label: "Photo", kind: "image" }, { key: "name", label: "Name", kind: "text", max: 80 }, { key: "role", label: "Role", kind: "text", max: 80 }, { key: "bio", label: "Short bio", kind: "textarea", max: 300 }] }],
-  },
-  {
-    key: "trust", label: "Certifications and trust", description: "Up to 6 badges, e.g. licences, certifications, years in business. Only add what is true and verifiable.", live: true, bodyMode: "json", hasImage: false, headlineLabel: "Heading", subheadlineLabel: "Intro", bodyFields: [],
-    lists: [{ key: "badges", label: "Badges", itemLabel: "Badge", max: 6, fields: [{ key: "icon", label: "Icon", kind: "icon" }, { key: "title", label: "Title", kind: "text", max: 80 }, { key: "description", label: "Detail", kind: "textarea", max: 200 }] }],
-  },
-  {
-    key: "cta", label: "Closing call to action", description: "The band at the bottom of the page.", live: true, bodyMode: "json", hasImage: false, headlineLabel: "Heading", subheadlineLabel: "Line under the heading",
-    bodyFields: [{ key: "buttonLabel", label: "Button label", kind: "text", max: 40, hint: "The button opens the store's Contact section." }], lists: [],
-  },
-];
-
-function textSlot(key: string, label: string, description: string, withImage = false): SectionSpec {
-  return { key, label, description, live: false, bodyMode: "text", hasImage: withImage, bodyFields: [], lists: [] };
-}
-
-// Forward-provisioned inventories (SRS-stated page sections). Live-data blocks (product grids, the
-// cart line items, the order list, maps) are NEVER listed: they are not SectionContent-backed.
-export const SECTION_INVENTORY: Record<PageKey, SectionSpec[]> = {
-  home: HOME_SECTIONS,
-  products: [textSlot("page-header", "Page header", "Title and intro above the catalog.")],
-  "case-studies": [
-    textSlot("page-header", "Page header", "Title and intro above the case-study list."),
-    textSlot("cta-banner", "Closing banner", "The call-to-action band under the list."),
-  ],
-  "nearby-help": [textSlot("page-header", "Page header", "Title and intro above the officer finder.")],
-  "precision-dose": [textSlot("page-header", "Page header", "Title and intro above the calculator.")],
-  cart: [
-    textSlot("page-header", "Page header", "Title above the cart."),
-    textSlot("empty-state", "Empty cart message", "Shown when the cart has no items."),
-  ],
-  profile: [textSlot("page-header", "Page header", "Title above the account page.")],
-  about: ABOUT_SECTIONS,
-};
-
-export function getSectionSpec(pageKey: PageKey, sectionKey: string): SectionSpec | undefined {
-  return SECTION_INVENTORY[pageKey].find((s) => s.key === sectionKey);
-}
+// Section inventory + `FieldSpec`/`ListSpec`/`SectionSpec` consumers: the data now lives in the Module 17.1 block registry
+// (lib/cms/blocks/registry.ts); re-exported here so every existing import keeps working unchanged.
+export { SECTION_INVENTORY, getSectionSpec } from "./blocks/registry";
 
 // ---------------------------------------------------------------------------------------------
 // Validation
@@ -346,13 +197,54 @@ export interface SectionFormValues {
   imageUrl: string | null;
   /** Alt text for imageUrl (screen readers / SEO). Only kept while an image is set. */
   imageAlt: string;
+  /** Module 17 (optional, absent for rows that never set them). */
+  blockType?: string;
+  variant?: string;
+  label?: string;
+  style?: unknown;
+  deviceVisibility?: unknown;
 }
 
 /** Longest alt text accepted (screen readers read it in one go; 125 is the usual guidance). */
 export const IMAGE_ALT_MAX = 125;
 
+// Module 17 (17.17 s2.3 / 17.8): per-block layout columns. In a parsed result a key that is `undefined` was NOT sent (keep what is stored); `null` clears it.
+export const BLOCK_LABEL_MAX = 40;
+export const DEVICES = ["desktop", "tablet", "mobile"] as const;
+export type DeviceVisibility = { desktop: boolean; tablet: boolean; mobile: boolean };
+export type BlockStyle = BlockStyleValue; // 17.7 / 17.8: the real schema lives in lib/cms/style-schema.ts ({} = no style)
+const BLOCK_ID_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
+
+/** Style validator (17.17 s2.3, 17.7, 17.8): NULL/{} stay valid; everything else goes through the strict token schema (2 KB cap). `tenantId` makes background.imageUrl tenant-owned. */
+export function parseBlockStyle(v: unknown, tenantId?: string): { ok: true; value: BlockStyle } | { ok: false } {
+  return parseStyle(v, { tenantId });
+}
+
+/** Full deviceVisibility schema: exactly {desktop,tablet,mobile} booleans; hidden on all three is refused (17.8). */
+export function parseDeviceVisibility(v: unknown): { ok: true; value: DeviceVisibility } | { ok: false; error: string } {
+  if (typeof v !== "object" || v === null || Array.isArray(v)) return { ok: false, error: "Device visibility is invalid." };
+  const o = v as Record<string, unknown>;
+  if (Object.keys(o).some((k) => !(DEVICES as readonly string[]).includes(k))) return { ok: false, error: "Device visibility is invalid." };
+  for (const d of DEVICES) if (typeof o[d] !== "boolean") return { ok: false, error: "Device visibility is invalid." };
+  const value = { desktop: o.desktop as boolean, tablet: o.tablet as boolean, mobile: o.mobile as boolean };
+  if (!value.desktop && !value.tablet && !value.mobile) return { ok: false, error: "A block cannot be hidden on every device." };
+  return { ok: true, value };
+}
+
 export type ParsedSection =
-  | { ok: true; headline: string | null; subheadline: string | null; body: string | null; imageUrl: string | null; imageAlt: string | null }
+  | {
+      ok: true;
+      headline: string | null;
+      subheadline: string | null;
+      body: string | null;
+      imageUrl: string | null;
+      imageAlt: string | null;
+      blockType?: string | null;
+      variant?: string | null;
+      label?: string | null;
+      style?: BlockStyle | null;
+      deviceVisibility?: DeviceVisibility | null;
+    }
   | { ok: false; errors: Record<string, string> };
 
 function asString(v: unknown): string | null {
@@ -368,7 +260,7 @@ export function parseSectionInput(spec: SectionSpec, input: unknown, iconNames: 
   const headline = asString(raw.headline);
   const subheadline = asString(raw.subheadline ?? "");
   if (headline === null) errors.headline = "Headline is required.";
-  else if (headline.trim().length === 0 && spec.bodyMode === "json") errors.headline = "Headline is required.";
+  else if (headline.trim().length === 0 && spec.bodyMode === "json" && !spec.headlineOptional) errors.headline = "Headline is required.";
   else if (headline.length > HEADLINE_MAX) errors.headline = `Keep the headline under ${HEADLINE_MAX} characters.`;
   if (subheadline === null) errors.subheadline = "Invalid subheadline.";
   else if (subheadline.length > SUBHEADLINE_MAX) errors.subheadline = `Keep the subheadline under ${SUBHEADLINE_MAX} characters.`;
@@ -401,7 +293,11 @@ export function parseSectionInput(spec: SectionSpec, input: unknown, iconNames: 
       const v = asString(fieldsIn[f.key] ?? "");
       if (v === null) errors[`fields.${f.key}`] = `${f.label} is invalid.`;
       else if (v.length > (f.max ?? 300)) errors[`fields.${f.key}`] = `${f.label}: keep under ${f.max ?? 300} characters.`;
-      else out[f.key] = v;
+      else if (f.validate === "link" && v.trim() !== "" && !isValidLinkValue(v.trim())) errors[`fields.${f.key}`] = `${f.label}: That link isn't valid. Use a web address starting with https://, a phone number, or pick a page from the list.`;
+      else if (f.validate === "navlink" && v.trim() !== "" && !isValidNavLink(v.trim())) errors[`fields.${f.key}`] = `${f.label}: that link isn't valid. Pick a page from the list or use a web address starting with https://.`;
+      else if (f.validate === "social" && v.trim() !== "" && !isValidSocialUrl(v.trim())) errors[`fields.${f.key}`] = `${f.label}: use the https:// address of a social profile (Facebook, Instagram, YouTube, ...).`;
+      else if ((f.validate === "video" || f.validate === "email" || f.validate === "phone") && !isValidSpecial(f.validate, v.trim())) errors[`fields.${f.key}`] = `${f.label}: that value isn't valid.`;
+      else out[f.key] = f.validate ? v.trim() : v;
     }
     const listsIn = (typeof raw.lists === "object" && raw.lists !== null ? raw.lists : {}) as Record<string, unknown>;
     for (const l of spec.lists) {
@@ -424,14 +320,62 @@ export function parseSectionInput(spec: SectionSpec, input: unknown, iconNames: 
           if (v === null) errors[path] = `${f.label} is invalid.`;
           else if (v.length > (f.max ?? 300)) errors[path] = `${f.label}: keep under ${f.max ?? 300} characters.`;
           else if (f.kind === "icon" && !iconNames.includes(v)) errors[path] = "Pick an icon from the list.";
+          else if (f.validate === "link" && v.trim() !== "" && !isValidLinkValue(v.trim())) errors[path] = `${f.label}: that link isn't valid.`;
+          else if (f.validate === "navlink" && v.trim() !== "" && !isValidNavLink(v.trim())) errors[path] = `${f.label}: that link isn't valid. Pick a page from the list or use a web address starting with https://.`;
+          else if (f.validate === "social" && v.trim() !== "" && !isValidSocialUrl(v.trim())) errors[path] = `${f.label}: use the https:// address of a social profile (Facebook, Instagram, YouTube, ...).`;
           else if (f.kind === "image" && v !== "" && (!isSafeImageUrl(v) || (tenantId ? !isTenantImageUrl(v, tenantId) : false))) errors[path] = "Photo must be an image uploaded from this page.";
-          else parsed[f.key] = v;
+          else parsed[f.key] = f.validate === "link" || f.validate === "navlink" || f.validate === "social" ? v.trim() : v;
         }
         items.push(parsed);
       });
       out[l.key] = items;
     }
+    if (spec.validateBody && Object.keys(errors).length === 0) {
+      const extra = spec.validateBody({ fields: Object.fromEntries(spec.bodyFields.map((f) => [f.key, String(out[f.key] ?? "")])), lists: (Object.fromEntries(spec.lists.map((l) => [l.key, (out[l.key] as Record<string, string>[]) ?? []])) as Record<string, Record<string, string>[]>) });
+      Object.assign(errors, extra);
+    }
     body = JSON.stringify(out);
+  }
+
+  // Module 17 optional layout columns (absent = untouched, null = clear).
+  const layout: { blockType?: string | null; variant?: string | null; label?: string | null; style?: BlockStyle | null; deviceVisibility?: DeviceVisibility | null } = {};
+  for (const k of ["blockType", "variant"] as const) {
+    const v = raw[k];
+    if (v === undefined) continue;
+    if (v === null) layout[k] = null;
+    else if (typeof v === "string" && BLOCK_ID_RE.test(v)) layout[k] = v;
+    else errors[k] = k === "blockType" ? "Invalid block type." : "Invalid variant.";
+  }
+  // 17.12: a variant must be one the block type's registry definition lists (empty / absent / null stay allowed).
+  if (typeof layout.variant === "string" && layout.variant !== "") {
+    const bt = typeof layout.blockType === "string" && layout.blockType ? layout.blockType : typeof raw.blockType === "string" && raw.blockType ? raw.blockType : spec.key;
+    const def = getBlockDefinition(bt) ?? listBlockDefinitions().filter((d) => bt.startsWith(`${d.type}-`)).sort((a, b) => b.type.length - a.type.length)[0];
+    if (def && !def.variants.includes(layout.variant)) errors.variant = "Pick one of the available layouts.";
+  }
+  if (raw.label !== undefined) {
+    if (raw.label === null) layout.label = null;
+    else if (typeof raw.label !== "string" || raw.label.length > BLOCK_LABEL_MAX) errors.label = `Keep the label under ${BLOCK_LABEL_MAX} characters.`;
+    else layout.label = raw.label.trim() === "" ? null : raw.label.trim();
+  }
+  if (raw.style !== undefined) {
+    if (raw.style === null) layout.style = null;
+    else {
+      const st = parseStyleDetailed(raw.style, { tenantId });
+      if (st.ok) layout.style = st.value;
+      else {
+        errors.style = "Style is invalid.";
+        // per-value errors (`style.background.imageUrl`, ...) so the editor can mark the exact control
+        for (const path of st.paths) errors[`style.${path}`] = path.endsWith("imageUrl") ? "Pick one of this store's uploaded images." : "This value is not allowed.";
+      }
+    }
+  }
+  if (raw.deviceVisibility !== undefined) {
+    if (raw.deviceVisibility === null) layout.deviceVisibility = null;
+    else {
+      const dv = parseDeviceVisibility(raw.deviceVisibility);
+      if (dv.ok) layout.deviceVisibility = dv.value;
+      else errors.deviceVisibility = dv.error;
+    }
   }
 
   if (Object.keys(errors).length > 0) return { ok: false, errors };
@@ -442,13 +386,25 @@ export function parseSectionInput(spec: SectionSpec, input: unknown, iconNames: 
     body,
     imageUrl,
     imageAlt,
+    ...layout,
   };
 }
 
 /** Stored row -> editor form values (the inverse of parseSectionInput). Never throws. */
 export function rowToFormValues(
   spec: SectionSpec,
-  row: { headline: string | null; subheadline: string | null; body: string | null; imageUrl: string | null; imageAlt?: string | null }
+  row: {
+    headline: string | null;
+    subheadline: string | null;
+    body: string | null;
+    imageUrl: string | null;
+    imageAlt?: string | null;
+    blockType?: string | null;
+    variant?: string | null;
+    label?: string | null;
+    style?: unknown;
+    deviceVisibility?: unknown;
+  }
 ): SectionFormValues {
   const values: SectionFormValues = {
     headline: row.headline ?? "",
@@ -459,6 +415,12 @@ export function rowToFormValues(
     imageUrl: row.imageUrl,
     imageAlt: row.imageAlt ?? "",
   };
+  // Module 17 layout columns are carried only when present, so existing rows yield exactly the previous shape.
+  if (row.blockType) values.blockType = row.blockType;
+  if (row.variant) values.variant = row.variant;
+  if (row.label) values.label = row.label;
+  if (row.style !== undefined && row.style !== null) values.style = row.style;
+  if (row.deviceVisibility !== undefined && row.deviceVisibility !== null) values.deviceVisibility = row.deviceVisibility;
   if (spec.bodyMode === "text") {
     values.bodyText = row.body ?? "";
     return values;
@@ -495,6 +457,13 @@ export interface VersionDTO {
   imageAlt: string | null;
   publishedAt: string | null;
   updatedAt: string;
+  /** Module 17: layout columns (null = unset) and the content-only concurrency token (17.17 s9.5). */
+  blockType: string | null;
+  variant: string | null;
+  label: string | null;
+  style: unknown;
+  deviceVisibility: unknown;
+  contentVersion: number;
 }
 
 export interface SectionEditorDTO {

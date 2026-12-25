@@ -7,10 +7,12 @@ import Link from "next/link";
 import type { ResolvedSection } from "@/lib/storefront/home-content";
 import { Highlighted } from "./Highlighted";
 import { getSectionIcon } from "./section-icons";
+import { attrsFor, type SectionEdit } from "@/lib/cms/edit-lookup";
+import { EditableText, EditableItem } from "@/components/storefront/edit/Editable";
 
 // Headline, eyebrow, intro and the icon tiles all come from the tenant's `home/why-choose` CMS row.
 // Layout: photo | copy + CTA | 2x2 icon tiles. One reveal pattern (fade + rise), no horizontal offsets.
-export function WhyChoose({ content, imageUrl }: { content: ResolvedSection<"why-choose">; imageUrl?: string | null }) {
+export function WhyChoose({ content, imageUrl, edit }: { content: ResolvedSection<"why-choose">; imageUrl?: string | null; edit?: SectionEdit }) {
   const { headline, subheadline, body } = content;
   const photo = imageUrl && imageUrl !== "/hero_image.png" ? imageUrl : "/images/storefront/hero-farmer.webp";
 
@@ -44,29 +46,29 @@ export function WhyChoose({ content, imageUrl }: { content: ResolvedSection<"why
 
           <Reveal delay={0.12} className="lg:col-span-7">
             {body.eyebrow && (
-              <span className="mb-3 inline-flex items-center gap-3 text-sm font-semibold uppercase tracking-[0.16em] text-primary-ink">
+              <EditableText edit={edit} field="eyebrow" className="mb-3 inline-flex items-center gap-3 text-sm font-semibold uppercase tracking-[0.16em] text-primary-ink">
                 <span className="h-px w-8 bg-primary/40" aria-hidden="true" />
                 {body.eyebrow}
-              </span>
+              </EditableText>
             )}
-            <h2 className="mb-4 text-3xl font-extrabold tracking-tight text-foreground md:text-4xl lg:text-[2.6rem] lg:leading-[1.1]">
-              <Highlighted text={headline} highlight={body.highlight} />
-            </h2>
-            {subheadline && <p className="mb-8 max-w-xl text-base leading-relaxed text-muted-foreground">{subheadline}</p>}
+            <EditableText as="h2" edit={edit} field="headline" className="mb-4 text-3xl font-extrabold tracking-tight text-foreground md:text-4xl lg:text-[2.6rem] lg:leading-[1.1]">
+              <Highlighted text={headline} highlight={body.highlight} attrs={attrsFor(edit, "highlight")} />
+            </EditableText>
+            {subheadline && <EditableText as="p" edit={edit} field="subheadline" className="mb-8 max-w-xl text-base leading-relaxed text-muted-foreground">{subheadline}</EditableText>}
 
             <Stagger className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2">
               {body.items.map((feat, i) => (
                 <StaggerItem key={i} className="h-full">
-                <article className="group relative flex h-full flex-col overflow-hidden rounded-3xl border border-border/70 bg-card p-6 shadow-[0_12px_32px_-26px_rgba(17,59,19,0.45)] transition-all duration-500 hover:-translate-y-2 hover:border-primary/30 hover:shadow-[0_28px_50px_-26px_rgba(17,59,19,0.55)]">
+                <EditableItem as="article" edit={edit} field={`item:items:${i}`} className="group relative flex h-full flex-col overflow-hidden rounded-3xl border border-border/70 bg-card p-6 shadow-[0_12px_32px_-26px_rgba(17,59,19,0.45)] transition-all duration-500 hover:-translate-y-2 hover:border-primary/30 hover:shadow-[0_28px_50px_-26px_rgba(17,59,19,0.55)]">
                   <span aria-hidden="true" className="absolute right-5 top-4 text-4xl font-black tracking-tighter text-primary/[0.07] transition-colors duration-500 group-hover:text-primary/[0.14]">
                     {String(i + 1).padStart(2, "0")}
                   </span>
-                  <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary-ink transition-all duration-500 group-hover:rotate-[-6deg] group-hover:scale-110 group-hover:bg-primary group-hover:text-primary-foreground">
+                  <EditableText edit={edit} field={`list:items:${i}:icon`} className="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary-ink transition-all duration-500 group-hover:rotate-[-6deg] group-hover:scale-110 group-hover:bg-primary group-hover:text-primary-foreground">
                     {createElement(getSectionIcon(feat.icon, ShieldCheck), { size: 24, "aria-hidden": true })}
-                  </span>
-                  <h3 className="mb-1.5 text-base font-bold tracking-tight text-foreground">{feat.title}</h3>
-                  <p className="text-sm leading-relaxed text-muted-foreground">{feat.description}</p>
-                </article>
+                  </EditableText>
+                  <EditableText as="h3" edit={edit} field={`list:items:${i}:title`} className="mb-1.5 text-base font-bold tracking-tight text-foreground">{feat.title}</EditableText>
+                  <EditableText as="p" edit={edit} field={`list:items:${i}:description`} className="text-sm leading-relaxed text-muted-foreground">{feat.description}</EditableText>
+                </EditableItem>
                 </StaggerItem>
               ))}
             </Stagger>

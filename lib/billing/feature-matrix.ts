@@ -30,6 +30,7 @@ export const MATRIX_ROWS: readonly MatrixRowDef[] = [
   { key: "tenant-api", label: "Tenant-facing API/webhooks (post-MVP)", kind: "module" },
   { key: "staff-seats", label: "Staff seats (including the owner; blank = unlimited)", kind: "limit", unit: "seats" },
   { key: "storage-gb", label: "Storage (blank = unlimited)", kind: "limit", unit: "GB" },
+  { key: "custom-pages", label: "Custom storefront pages (blank = unlimited)", kind: "limit", unit: "pages" },
   { key: "ai-chat-messages", label: "AI chat messages per billing month (blank = no cap)", kind: "limit", unit: "messages" },
   { key: "ai-diagnoses", label: "Diagnosis requests per billing month (blank = no cap)", kind: "limit", unit: "requests" },
 ];

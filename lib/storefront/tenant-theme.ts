@@ -1,5 +1,6 @@
 import { revalidateTag, unstable_cache } from "next/cache";
 import { withTenantContext } from "@/lib/auth-db";
+import { isEditModeFor } from "@/lib/cms/edit-mode";
 import { glassSurface, readableForeground, readableInkOnTint } from "@/lib/theme/contrast";
 
 // NOTE (dark mode): the tenant override emitted from this theme is a light-palette :root block with NO `.dark`
@@ -25,6 +26,8 @@ export type StorefrontTheme = {
   secondaryColor: string;
   accentColor: string;
   fontFamily: string;
+  /** M4: heading face, or null = headings follow fontFamily. */
+  headingFontFamily: string | null;
   logoUrl: string | null;
   faviconUrl: string | null;
   /** Module 9.6: false = the tenant has no TenantTheme row (never edited) -> NO override tag is emitted. */
@@ -39,6 +42,7 @@ export const DEFAULT_STOREFRONT_THEME: StorefrontTheme = {
   secondaryColor: "#4CAF50",
   accentColor: "#C9A227",
   fontFamily: "geist-sans",
+  headingFontFamily: null,
   logoUrl: null,
   faviconUrl: null,
   hasRow: false,
@@ -85,6 +89,7 @@ export function resolveStorefrontTheme(
     secondaryColor: isValidHexColor(row.secondaryColor) ? row.secondaryColor : DEFAULT_STOREFRONT_THEME.secondaryColor,
     accentColor: isValidHexColor(row.accentColor) ? row.accentColor : DEFAULT_STOREFRONT_THEME.accentColor,
     fontFamily: typeof row.fontFamily === "string" && row.fontFamily ? row.fontFamily : DEFAULT_STOREFRONT_THEME.fontFamily,
+    headingFontFamily: typeof row.headingFontFamily === "string" && row.headingFontFamily ? row.headingFontFamily : null,
     logoUrl: isSafeLogoUrl(row.logoUrl) ? row.logoUrl : null,
     faviconUrl: isSafeLogoUrl(row.faviconUrl) ? row.faviconUrl : null,
     hasRow: true,
@@ -95,7 +100,7 @@ async function readTenantThemeRow(tenantId: string) {
   return withTenantContext(tenantId, (tx) =>
     tx.tenantTheme.findUnique({
       where: { tenantId },
-      select: { primaryColor: true, secondaryColor: true, accentColor: true, fontFamily: true, logoUrl: true, faviconUrl: true },
+      select: { primaryColor: true, secondaryColor: true, accentColor: true, fontFamily: true, headingFontFamily: true, logoUrl: true, faviconUrl: true },
     })
   );
 }
@@ -106,10 +111,13 @@ async function readTenantThemeRow(tenantId: string) {
  */
 export async function getStorefrontTheme(tenantId: string): Promise<StorefrontTheme> {
   try {
-    const row = await unstable_cache(() => readTenantThemeRow(tenantId), ["storefront-theme", tenantId], {
-      tags: [tenantThemeCacheTag(tenantId)],
-      revalidate: 300,
-    })();
+    // Editor canvas (17.3 step 2): read fresh, never touch the Data Cache. Visitors keep the cached path unchanged.
+    const row = (await isEditModeFor(tenantId))
+      ? await readTenantThemeRow(tenantId)
+      : await unstable_cache(() => readTenantThemeRow(tenantId), ["storefront-theme", tenantId], {
+          tags: [tenantThemeCacheTag(tenantId)],
+          revalidate: 300,
+        })();
     return resolveStorefrontTheme(row);
   } catch (err) {
     console.error("[storefront] TenantTheme read failed; rendering platform defaults", err);
@@ -141,12 +149,14 @@ export function storefrontThemeCssVars(_theme: StorefrontTheme): Record<string, 
  * tag follows it in document order, so equal-specificity `:root` wins by cascade order.
  * `fontCss` is the resolved font-family (lib/theme/fonts.ts) or null for the platform stack.
  */
-export function buildThemeOverrideCss(theme: StorefrontTheme, fontCss: string | null): string | null {
+export function buildThemeOverrideCss(theme: StorefrontTheme, fontCss: string | null, headingCss: string | null = null): string | null {
   if (!theme.hasRow) return null;
   const fg = readableForeground;
   let css = `:root{--primary:${theme.primaryColor};--primary-foreground:${fg(theme.primaryColor)};--primary-ink:${readableInkOnTint(theme.primaryColor)};--primary-glass:${glassSurface(theme.primaryColor)};--secondary:${theme.secondaryColor};--secondary-foreground:${fg(theme.secondaryColor)};--accent:${theme.accentColor};--accent-foreground:${fg(theme.accentColor)};}`;
   if (fontCss) {
     css += `html,body,h1,h2,h3,h4,.font-heading{font-family:${fontCss};}`;
   }
+  // M4: the heading face is emitted ONLY when the tenant set one; it follows the body rule so equal specificity lets it win for headings.
+  if (headingCss) css += `h1,h2,h3,h4,.font-heading{font-family:${headingCss};}`;
   return css;
 }

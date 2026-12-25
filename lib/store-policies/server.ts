@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { EMPTY_POLICIES, type StorePolicies } from "./shared";
+import { EMPTY_POLICIES, isAnnouncementVariant, type StorePolicies } from "./shared";
 
 // SF2: the tenant's shipping and policy settings. Tenant carries no RLS (it is the tenancy root), same as chrome-data's read.
 // Perf: read through unstable_cache (60 s, tagged) so product, cart, checkout and order pages do not each pay a Neon round trip for
@@ -13,10 +13,10 @@ export function storePoliciesCacheTag(tenantId: string): string {
 async function readPolicies(tenantId: string): Promise<StorePolicies> {
   const t = await prisma.tenant.findUnique({
     where: { id: tenantId },
-    select: { deliveryLeadTime: true, minimumOrderAmount: true, shippingPolicy: true, returnsPolicy: true, returnWindowDays: true, customerCancelAfterPayment: true, holdNewReviews: true, country: true, taxId: true, legalName: true, legalAddress: true, dealerLicenceNo: true, dealerLicenceIssuer: true, dealerLicenceExpiry: true, announcementText: true, announcementLink: true, announcementEndsAt: true, storeClosedMessage: true, privacyPolicy: true, termsPolicy: true },
+    select: { deliveryLeadTime: true, minimumOrderAmount: true, shippingPolicy: true, returnsPolicy: true, returnWindowDays: true, customerCancelAfterPayment: true, holdNewReviews: true, country: true, taxId: true, legalName: true, legalAddress: true, dealerLicenceNo: true, dealerLicenceIssuer: true, dealerLicenceExpiry: true, announcementText: true, announcementLink: true, announcementEndsAt: true, announcementVariant: true, storeClosedMessage: true, privacyPolicy: true, termsPolicy: true },
   });
   if (!t) return EMPTY_POLICIES;
-  return { ...t, minimumOrderAmount: t.minimumOrderAmount === null ? null : Number(t.minimumOrderAmount), dealerLicenceExpiry: t.dealerLicenceExpiry ? t.dealerLicenceExpiry.toISOString().slice(0, 10) : null, announcementEndsAt: t.announcementEndsAt ? t.announcementEndsAt.toISOString() : null };
+  return { ...t, announcementVariant: isAnnouncementVariant(t.announcementVariant) ? t.announcementVariant : null, minimumOrderAmount: t.minimumOrderAmount === null ? null : Number(t.minimumOrderAmount), dealerLicenceExpiry: t.dealerLicenceExpiry ? t.dealerLicenceExpiry.toISOString().slice(0, 10) : null, announcementEndsAt: t.announcementEndsAt ? t.announcementEndsAt.toISOString() : null };
 }
 
 export const getStorePolicies = cache(async (tenantId: string): Promise<StorePolicies> => {

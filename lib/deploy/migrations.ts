@@ -1,5 +1,5 @@
 // Module 15.3/15.5 - migration-folder vs _prisma_migrations consistency (pure comparison; the CLI supplies the rows).
-// READ-ONLY by construction: nothing here (or in scripts/verify-migrations.mts) ever writes to _prisma_migrations or alters a
+// READ-ONLY by construction: nothing here (or in scripts/checks/verify-migrations.mts) ever writes to _prisma_migrations or alters a
 // migration file. Known historical anomaly: 20261019100830_add_rls_policies has a checksum that no longer matches its file (the
 // file was edited after being applied). It is FLAGGED, never "fixed": editing the checksum row or the file would make a clean
 // production history look different from the dev history it was verified against. See docs/go-live-checklist.md section 3.

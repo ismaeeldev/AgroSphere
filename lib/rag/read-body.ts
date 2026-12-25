@@ -8,12 +8,19 @@ export class BodyTooLargeError extends Error {
 }
 
 export async function readBodyCapped(
-  req: { headers: Headers; body: ReadableStream<Uint8Array> | null },
+  req: { headers: Headers; body: ReadableStream<Uint8Array> | null; bodyUsed?: boolean; arrayBuffer?: () => Promise<ArrayBuffer> },
   maxBytes: number,
 ): Promise<{ bytes: Uint8Array; bytesRead: number }> {
   const declared = Number(req.headers.get("content-length") ?? 0);
   if (declared > maxBytes) throw new BodyTooLargeError(maxBytes);
   if (!req.body) return { bytes: new Uint8Array(0), bytesRead: 0 };
+  // withErrorHandling (capUndeclaredJsonBody) already drained a chunked JSON body (no Content-Length) and replaced arrayBuffer() with the buffered copy: the stream is
+  // locked/used, so read the copy (it was capped at the central 1 MB; this route's own, smaller cap is enforced below).
+  if ((req.body.locked || req.bodyUsed) && typeof req.arrayBuffer === "function") {
+    const buf = new Uint8Array(await req.arrayBuffer());
+    if (buf.byteLength > maxBytes) throw new BodyTooLargeError(maxBytes);
+    return { bytes: buf, bytesRead: buf.byteLength };
+  }
   const reader = req.body.getReader();
   const parts: Uint8Array[] = [];
   let total = 0;

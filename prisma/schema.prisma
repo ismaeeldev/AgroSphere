@@ -10,6 +10,7 @@ generator client {
 
 model Tenant {
   id                               String                 @id @default(cuid())
+  liveEditorDisabled               Boolean                @default(false) // Module 17 per-tenant kill switch for the live editor
   escalatedForReviewAt             DateTime? // Module 13.4: set by a chat-anomaly Escalate
   escalationNote                   String?
   name                             String
@@ -116,6 +117,8 @@ model Tenant {
   announcementText                 String?
   announcementLink                 String?
   announcementEndsAt               DateTime?
+  // M4: announcement bar variant (info | offer | warning; CHECK-constrained). NULL = the original look.
+  announcementVariant              String?
   storeClosedMessage               String?
   privacyPolicy                    String?
   termsPolicy                      String?
@@ -128,7 +131,7 @@ model Tenant {
   // Rejection: Module 5.2's approve/reject review workflow writes these; both null until the
   // tenant is actually rejected or an invite email send fails.
   rejectionReason                  String?
-  country                        String? // F-1668: ISO 3166-1 alpha-2; drives the Stripe Connect country; locked once a Connect account exists
+  country                          String? // F-1668: ISO 3166-1 alpha-2; drives the Stripe Connect country; locked once a Connect account exists
   appliedPriceMinor                Int? // F-100: the monthly list price (minor units) the applicant was shown at submit; the approval price lock keeps it for 60 days
   appliedPriceAt                   DateTime?
   ownerEmailConfirmedAt            DateTime? // F-104: set when the applicant clicks the confirm link sent to the owner email; approval needs it (or an audited offline confirmation)
@@ -191,6 +194,11 @@ model Tenant {
   impersonationSessions   ImpersonationSession[]
   stripeWebhookEvents     StripeWebhookEvent[]
   sectionContents         SectionContent[]
+  pageLayoutDrafts        PageLayoutDraft[]
+  pageRevisions           PageRevision[]
+  customPages             CustomPage[]
+  pageRedirects           PageRedirect[]
+  editorIdempotency       EditorIdempotency[]
   theme                   TenantTheme?
   dashboardTheme          DashboardTheme?
   pageConfigs             PageConfig[]
@@ -967,13 +975,13 @@ model BundleItem {
 }
 
 model BundleCartItem {
-  id        String   @id @default(cuid())
-  tenantId  String
-  cartId    String
-  bundleId  String
-  quantity  Int
+  id         String   @id @default(cuid())
+  tenantId   String
+  cartId     String
+  bundleId   String
+  quantity   Int
   addedPrice Decimal? @db.Decimal(10, 2) // F-2144: the bundle price when the line was added; the cart notices a change. NULL = legacy row
-  createdAt DateTime @default(now())
+  createdAt  DateTime @default(now())
 
   cart   Cart   @relation(fields: [cartId], references: [id], onDelete: Cascade)
   bundle Bundle @relation(fields: [bundleId], references: [id], onDelete: Cascade)
@@ -1588,26 +1596,33 @@ enum EmailVerificationPurpose {
 // nullable-tenantId exception. Module 4.2 uses only the tenantId:null case for the Marketing
 // Site; Module 9 extends this same model for tenant storefront CMS.
 model SectionContent {
-  id           String    @id @default(cuid())
-  tenantId     String?
-  pageKey      String
-  sectionKey   String
-  locale       String    @default("en")
-  headline     String?
-  subheadline  String?
-  body         String?
-  imageUrl     String?
-  imageAlt     String? // optional alt text for imageUrl (max 125 chars, validated in lib/cms/shared.ts)
-  order        Int       @default(0)
-  isVisible    Boolean   @default(true)
-  publishedAt  DateTime?
-  revisionOf   String?
+  id               String    @id @default(cuid())
+  tenantId         String?
+  pageKey          String
+  sectionKey       String
+  locale           String    @default("en")
+  headline         String?
+  subheadline      String?
+  body             String?
+  imageUrl         String?
+  imageAlt         String? // optional alt text for imageUrl (max 125 chars, validated in lib/cms/shared.ts)
+  // Module 17 (live editor). blockType NULL means "same as sectionKey" (no backfill). style <= 2 KB and deviceVisibility <= 200 B (DB CHECKs + app validation).
+  blockType        String?
+  variant          String?
+  style            Json?
+  deviceVisibility Json?
+  label            String?   @db.VarChar(40)
+  contentVersion   Int       @default(0) // bumped by content writes only (not layout-only writes); the optimistic-concurrency token (17.17 �9.5)
+  order            Int       @default(0)
+  isVisible        Boolean   @default(true)
+  publishedAt      DateTime?
+  revisionOf       String?
   // Module 9.6: set when a newer revision is published. The ONE live row per section is
   // `publishedAt IS NOT NULL AND supersededAt IS NULL`; superseded rows are the version history
   // (they must stay published-dated but cannot stay "live" under the partial unique index).
-  supersededAt DateTime?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  supersededAt     DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
 
   tenant Tenant? @relation(fields: [tenantId], references: [id])
 
@@ -1665,19 +1680,21 @@ model DashboardTheme {
 }
 
 model TenantTheme {
-  id             String    @id @default(cuid())
-  tenantId       String    @unique
-  primaryColor   String    @default("#1B5E20")
-  secondaryColor String    @default("#4CAF50")
-  accentColor    String    @default("#C9A227")
-  fontFamily     String    @default("geist-sans")
-  logoUrl        String?
-  faviconUrl     String?
+  id                String    @id @default(cuid())
+  tenantId          String    @unique
+  primaryColor      String    @default("#1B5E20")
+  secondaryColor    String    @default("#4CAF50")
+  accentColor       String    @default("#C9A227")
+  fontFamily        String    @default("geist-sans")
+  // M4: optional separate heading face (closed font list, app-validated). NULL = headings follow fontFamily (byte-identical to before).
+  headingFontFamily String?
+  logoUrl           String?
+  faviconUrl        String?
   // Module 6.2 — set whenever any theme field is changed away from its seeded default (Module
   // 9.6's save route sets it). Null = still on platform defaults.
-  customizedAt   DateTime?
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  customizedAt      DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 }
@@ -2329,10 +2346,16 @@ model UploadedAsset {
   url       String
   bytes     Int
   createdAt DateTime @default(now())
+  // Module 17.5 (M2 uploaded_asset_dims): all nullable (rows uploaded earlier have none). avgColor is "#rrggbb" for the 17.7 contrast check.
+  width     Int?
+  height    Int?
+  folder    String?
+  avgColor  String?
 
   tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@unique([tenantId, url])
+  @@index([tenantId, createdAt, id])
 }
 
 // SF3 (decision of the SF3 audit, SRS addendum 3.15): the storefront newsletter. Double opt-in: a row is `pending` until the
@@ -2401,19 +2424,19 @@ enum ReturnRequestStatus {
 
 // SF2 (requirement added by decision): customer return / refund request on an order. One open (new/approved) request per order.
 model ReturnRequest {
-  id         String              @id @default(cuid())
-  tenantId   String
-  orderId    String
-  customerId String
-  reason     String
-  note       String              @default("")
-  status     ReturnRequestStatus @default(new)
-  staffNote  String              @default("")
-  resolvedAt DateTime?
+  id                       String              @id @default(cuid())
+  tenantId                 String
+  orderId                  String
+  customerId               String
+  reason                   String
+  note                     String              @default("")
+  status                   ReturnRequestStatus @default(new)
+  staffNote                String              @default("")
+  resolvedAt               DateTime?
   // F-3604: the order's cumulative refund at the moment the return was approved; "refunded" needs a refund recorded after this.
-  refundedAmountAtApproval Decimal? @db.Decimal(10, 2)
-  createdAt  DateTime            @default(now())
-  updatedAt  DateTime            @updatedAt
+  refundedAmountAtApproval Decimal?            @db.Decimal(10, 2)
+  createdAt                DateTime            @default(now())
+  updatedAt                DateTime            @updatedAt
 
   tenant   Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   order    Order  @relation(fields: [orderId], references: [id], onDelete: Cascade)
@@ -2563,11 +2586,11 @@ model AiUsageMonthly {
 }
 
 model AiWarningState {
-  id        String   @id @default(cuid())
-  tenantId  String
-  kind      String // limit_80 | limit_100 | key_invalid | out_of_credit | fallback_on | unmeasured_spike
-  period    String // e.g. 2026-11-20, 2026-11, or a state-change counter
-  createdAt DateTime @default(now())
+  id         String    @id @default(cuid())
+  tenantId   String
+  kind       String // limit_80 | limit_100 | key_invalid | out_of_credit | fallback_on | unmeasured_spike
+  period     String // e.g. 2026-11-20, 2026-11, or a state-change counter
+  createdAt  DateTime  @default(now())
   // F-3007: set when the e-mail was sent. A row left unset (the send failed) is taken again by the next attempt for the same period.
   notifiedAt DateTime?
 
@@ -2667,4 +2690,89 @@ model DemoChatUse {
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@unique([tenantId, userId])
+}
+
+// Module 17: the ONLY storage for an unpublished page layout ({slots,hidden,removed}); updatedAt is the draftLayoutVersion. json <= 32 KB (DB CHECK).
+model PageLayoutDraft {
+  id        String   @id @default(cuid())
+  tenantId  String
+  pageKey   String
+  json      Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, pageKey])
+}
+
+// Module 17: one row per page publish (history, restore and the publish summary read ONLY this). Keep-last-50 pruning is application logic.
+model PageRevision {
+  id                 String   @id @default(cuid())
+  tenantId           String
+  pageKey            String
+  publishedBy        String
+  publishedAt        DateTime @default(now())
+  layoutJson         Json
+  sectionRevisionIds String[] @default([])
+  summaryJson        Json?
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, pageKey, publishedAt(sort: Desc)])
+}
+
+// Module 17: Idempotency-Key replay store for the editor's publish/discard/restore/page-save routes (24 h TTL, swept daily). responseJson <= 8 KB (DB CHECK).
+model EditorIdempotency {
+  id           String   @id @default(cuid())
+  tenantId     String
+  userId       String
+  key          String
+  route        String
+  status       Int      @default(0)
+  responseJson Json?
+  createdAt    DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, userId, key, route])
+  @@index([createdAt])
+}
+
+// Module 17 / 17.13 (M3): an owner-made storefront page served at /p/<slug>. Blocks and SEO live under pageKey "custom:<id>" in SectionContent/PageConfig/PageLayoutDraft/PageRevision
+// (the id, never the slug, so a rename never moves content). On/off state is isPublished here, never PageConfig.isEnabled.
+model CustomPage {
+  id          String   @id @default(cuid())
+  tenantId    String
+  slug        String   @db.VarChar(60)
+  title       String   @db.VarChar(120)
+  isPublished Boolean  @default(false)
+  showInNav   Boolean  @default(false)
+  navLabel    String?  @db.VarChar(40)
+  navOrder    Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant    Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  redirects PageRedirect[]
+
+  @@unique([tenantId, slug])
+  @@index([tenantId, isPublished, showInNav, navOrder])
+}
+
+// Module 17 / 17.13: 301 from a retired slug to the page's current slug, kept 90 days (expiresAt; swept by a daily job).
+model PageRedirect {
+  id        String   @id @default(cuid())
+  tenantId  String
+  fromSlug  String   @db.VarChar(60)
+  toPageId  String
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  tenant Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  page   CustomPage @relation(fields: [toPageId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, fromSlug])
+  @@index([expiresAt])
+  @@index([toPageId])
 }

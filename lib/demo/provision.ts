@@ -16,7 +16,7 @@ import { withPlatformContext } from "@/lib/auth-db";
 import { AUDIT_ACTIONS } from "@/lib/audit-actions";
 import { seedDefaultCatalog } from "../../prisma/seed/seed-catalog";
 import { seedDefaultTenantContent } from "@/lib/tenant-content-seed";
-import { PAGE_KEYS } from "@/lib/cms/shared";
+import { SETTINGS_PAGE_KEYS } from "@/lib/cms/shared";
 import {
   DEMO_CUSTOMER_EMAIL, DEMO_OWNER_EMAIL, DEMO_PASSWORD, demoOwnerPassword, DEMO_STAFF, DEMO_SUBDOMAIN, DEMO_TENANT_NAME, demoId,
 } from "./constants";
@@ -241,7 +241,7 @@ async function seedContent(tx: Tx, tenantId: string, sub: string, embed: Embed, 
 
   // ---- page toggles: EVERY optional page enabled, with SEO copy ----
   await tx.pageConfig.createMany({
-    data: PAGE_KEYS.map((k) => ({ id: demoId(sub, "pg_", k), tenantId, pageKey: k, isEnabled: true, metaTitle: `${DEMO_TENANT_NAME} - ${k}`, metaDescription: "Explore the AgroSphere demo storefront: a fully working crop protection and nutrition store." })),
+    data: SETTINGS_PAGE_KEYS.map((k) => ({ id: demoId(sub, "pg_", k), tenantId, pageKey: k, isEnabled: true, metaTitle: `${DEMO_TENANT_NAME} - ${k}`, metaDescription: "Explore the AgroSphere demo storefront: a fully working crop protection and nutrition store." })),
   });
 
   // ---- About page (SF3): a demo store shows the whole feature; real tenants opt in by publishing their own story ----

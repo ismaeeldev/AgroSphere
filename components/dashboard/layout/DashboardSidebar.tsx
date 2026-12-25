@@ -22,11 +22,11 @@ import { brandMark, initialsOf, primaryRoleLabel } from "./shell-identity";
 // byte already has the right width (no flash). No extra database query: session + plan + the shared notification counts.
 export const SIDEBAR_COOKIE = "agro_sb";
 
-export async function DashboardSidebar({ brandName = "AgroSphere" }: { brandName?: string }) {
+export async function DashboardSidebar({ brandName = "AgroSphere", liveEditorAvailable = false }: { brandName?: string; liveEditorAvailable?: boolean }) {
   const session = await auth();
   const roles = session?.user?.roles ?? [];
   const plan = await getTenantPlanForNav(session?.user?.tenantId);
-  const sections = getVisibleNavSections(roles, plan);
+  const sections = getVisibleNavSections(roles, plan, { liveEditorAvailable });
   const locked = getLockedNavSections(roles, plan);
   const jar = await cookies();
   const collapsed = jar.get(SIDEBAR_COOKIE)?.value === "1";
@@ -75,7 +75,7 @@ export async function DashboardSidebar({ brandName = "AgroSphere" }: { brandName
       </div>
     ) : null;
 
-  const nav = (badges?: NavBadges) => <DashboardSidebarNav sections={sections} footer={footer} badges={badges} initialClosed={initialClosed} />;
+  const nav = (badges?: NavBadges) => <DashboardSidebarNav sections={sections} footer={footer} badges={badges} initialClosed={initialClosed} liveEditorUserId={sections.some((s) => s.key === "live-editor") ? (session?.user?.id ?? undefined) : undefined} />;
 
   return (
     <SidebarFrame cookieName={SIDEBAR_COOKIE} initialCollapsed={collapsed} variant="tenant" label="Workspace">

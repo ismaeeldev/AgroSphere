@@ -59,7 +59,7 @@ function DemoGateCard({ gate }: { gate: Exclude<DemoGate, { kind: "open" }> }) {
   );
 }
 
-export function DiagnoseClient({ cta, capMessage = null, demoGate = null }: { cta: FieldOfficerCta; capMessage?: string | null; demoGate?: DemoGate | null }) {
+export function DiagnoseClient({ cta, capMessage = null, demoGate = null, banner }: { cta: FieldOfficerCta; capMessage?: string | null; demoGate?: DemoGate | null; /** 17.10: server-rendered page header carrying the tenant copy / edit attributes; the built-in banner when absent. */ banner?: React.ReactNode }) {
   // null until mounted: avoids a server/client mismatch and a flash of the wrong gate state.
   const [needsDisclaimer, setNeedsDisclaimer] = useState<boolean | null>(null);
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
@@ -185,7 +185,7 @@ export function DiagnoseClient({ cta, capMessage = null, demoGate = null }: { ct
 
   return (
     <div className="min-h-svh pt-28 pb-24 pb-chatbot-safe">
-      <PageBanner eyebrow="Photo diagnosis" title={<>Diagnose a <span className="text-secondary">crop problem</span></>} intro={<>Photograph the affected leaf or plant. We will suggest what it may be and, when we are confident enough, which of this store&apos;s products can help.</>} />
+      {banner ?? <PageBanner eyebrow="Photo diagnosis" title={<>Diagnose a <span className="text-secondary">crop problem</span></>} intro={<>Photograph the affected leaf or plant. We will suggest what it may be and, when we are confident enough, which of this store&apos;s products can help.</>} />}
       <div className="mx-auto w-full max-w-3xl px-4">
 
       {/* Single live region: announces analyzing -> done without moving focus. */}

@@ -12,6 +12,8 @@ import { resolveStorefrontTenant } from "@/lib/storefront/resolve-tenant";
 import { notFoundMetadata } from "@/lib/storefront/not-found-metadata";
 import { getPublishedCase, getPublishedCases, getSimilarCases } from "@/lib/storefront/case-studies";
 import { safeSlice } from "@/lib/safe-slice";
+import { TemplateShell } from "@/components/storefront/edit/TemplateShell";
+import { isEditModeFor } from "@/lib/cms/edit-mode";
 
 // Module 10.2 (SRS 4.5) - server-rendered case-study detail. Everything is fetched HERE (no client
 // useEffect). A nonexistent id, a draft, a later-unpublished case study and another tenant's id all
@@ -74,7 +76,10 @@ export default async function CaseStudyDetailPage({ params }: Props) {
     { label: "The result", text: study.result },
   ].filter((b) => b.text.trim());
 
+  const editMode = await isEditModeFor(tenantId); // 17.10 10.3b
+
   return (
+    <TemplateShell pageKey="case-studies" tenantId={tenantId} editMode={editMode} regionId="case-study-body" regionLabel="Case study body (tenant data)">
     <div className="min-h-svh bg-background pt-28 pb-20">
       <Container>
         <Link
@@ -229,5 +234,6 @@ export default async function CaseStudyDetailPage({ params }: Props) {
         <p className="mt-8 border-t pt-4 text-xs text-muted-foreground">{"individual results may vary; not independently verified by AgroSphere"}</p>
       </Container>
     </div>
+    </TemplateShell>
   );
 }

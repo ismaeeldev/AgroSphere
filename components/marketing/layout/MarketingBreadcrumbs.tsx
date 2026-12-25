@@ -8,7 +8,7 @@ export interface AppOffer { name: string; price: number }
 
 // Route-keyed structured data, server-rendered (client components are SSR'd) so no page file has to remember it:
 // BreadcrumbList (Home > Page) on every inner page, SoftwareApplication on the home page and /pricing.
-// The offers mirror lib/plans.ts, which tests/marketing-pricing-accuracy.test.mts pins to billing.
+// The offers mirror lib/plans.ts, which tests/marketing/marketing-pricing-accuracy.test.mts pins to billing.
 export function MarketingBreadcrumbs({ origin, offers }: { origin: string; offers: AppOffer[] }) {
   const pathname = usePathname();
   const name = PAGE_NAMES[pathname];
